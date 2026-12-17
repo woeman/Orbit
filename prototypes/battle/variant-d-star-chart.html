@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ORBIT — Variant D: Star Chart</title>
+<style>
+  :root {
+    --paper: #231d1b;
+    --paper-lt: #2e2521;
+    --ink: #eadcc4;
+    --ink-dim: rgba(234, 220, 196, 0.55);
+    --sepia: #a88f72;
+    --ochre: #cf743a;
+    --amber: #e6aa54;
+    --teal: #347c79;
+    --teal-hi: #66bbb4;
+    --magenta: #98466f;
+    --stamp: #c94c4c;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: radial-gradient(circle at 50% 25%, #2a211e, #120e0d);
+    color: var(--ink);
+    font-family: Georgia, "Times New Roman", serif;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .phone {
+    width: min(100vw, 430px);
+    height: min(100dvh, 860px);
+    aspect-ratio: 9 / 16;
+    max-height: 100dvh;
+    background: var(--paper);
+    border: 2px solid #443731;
+    border-radius: 20px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.68);
+    display: flex; flex-direction: column; overflow: hidden; position: relative;
+  }
+  @media (max-width: 480px) {
+    .phone { width: 100vw; height: 100dvh; border-radius: 0; border: none; aspect-ratio: auto; }
+  }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .variant-bar {
+    padding: 7px 12px; background: #1a1514;
+    border-bottom: 1px solid rgba(230,170,84,0.34);
+    font-family: ui-monospace, monospace; font-size: 9.8px; color: var(--amber);
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-shrink: 0;
+  }
+  .variant-bar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-btn {
+    background: transparent; border: 1px solid rgba(230,170,84,0.4); color: var(--ink);
+    font: inherit; font-size: 9px; padding: 2px 7px; border-radius: 3px; cursor: pointer;
+  }
+  .plate-hdr {
+    padding: 7px 12px 6px; background: #201a18;
+    border-bottom: 1px double rgba(234,220,196,0.24); flex-shrink: 0;
+  }
+  .hdr-top {
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: ui-monospace, monospace; font-size: 10px; margin-bottom: 5px;
+  }
+  .therm {
+    height: 8px; background: #151110; border: 1px solid rgba(234,220,196,0.35);
+    border-radius: 3px; overflow: hidden;
+  }
+  .therm-fill {
+    height: 100%; width: 13%;
+    background: linear-gradient(90deg, var(--teal-hi), var(--amber) 55%, var(--stamp));
+    transition: width 0.35s ease;
+  }
+  .mode-bar {
+    display: flex; gap: 6px; padding: 6px 12px; background: #1c1715;
+    border-bottom: 1px solid rgba(234,220,196,0.14); flex-shrink: 0;
+  }
+  .m-btn {
+    flex: 1; padding: 6px; border-radius: 4px; font-family: ui-monospace, monospace;
+    font-size: 10px; font-weight: 800; cursor: pointer;
+    border: 1px solid rgba(234,220,196,0.22); background: var(--paper-lt); color: var(--sepia);
+  }
+  .m-btn.q-on { border-color: var(--teal-hi); color: var(--ink); background: rgba(52,124,121,0.32); }
+  .m-btn.l-on { border-color: var(--ochre); color: var(--amber); background: rgba(207,116,58,0.28); }
+  .chart-wrap { flex: 1; position: relative; min-height: 0; overflow: hidden; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .caption-strip {
+    padding: 5px 12px; background: #181312;
+    border-top: 1px solid rgba(230,170,84,0.28);
+    font-family: ui-monospace, monospace; font-size: 9.8px; color: var(--amber);
+    text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0;
+  }
+  .ledger-dock {
+    padding: 9px 11px 12px; background: linear-gradient(180deg, #251e1b, #191412);
+    border-top: 1px solid rgba(234,220,196,0.22);
+    display: flex; flex-direction: column; gap: 7px; flex-shrink: 0;
+  }
+  .tokens { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .tok {
+    background: #2c2320; border: 1px solid rgba(234,220,196,0.22); border-radius: 6px;
+    padding: 5px 3px; text-align: center; color: var(--ink);
+    font-family: ui-monospace, monospace; cursor: pointer;
+  }
+  .tok.sel { border-color: var(--amber); background: rgba(230,170,84,0.18); }
+  .tok.dead { opacity: 0.35; pointer-events: none; }
+  .tok b { display: block; font-size: 9.5px; }
+  .tok span { display: block; font-size: 8px; color: var(--teal-hi); }
+  .tok-rule { font-family: ui-monospace, monospace; font-size: 9.2px; color: var(--sepia); padding: 0 2px; }
+  .cmds { display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: 6px; }
+  .cmd {
+    padding: 11px 6px; border-radius: 6px; font-family: ui-monospace, monospace;
+    font-size: 10.5px; font-weight: 800; cursor: pointer;
+    border: 1px solid rgba(234,220,196,0.3); background: #2e2420; color: var(--ink);
+  }
+  .cmd.armed { border-color: var(--teal-hi); background: rgba(52,124,121,0.34); color: var(--teal-hi); }
+  .cmd.end { background: var(--ochre); border-color: var(--ink); color: #191311; }
+  .cmd.loud { background: linear-gradient(135deg, var(--ochre), var(--magenta)); border-color: var(--amber); color: var(--ink); }
+  .overlay {
+    position: absolute; inset: 0; background: rgba(22,17,16,0.88);
+    display: none; align-items: center; justify-content: center; padding: 20px; z-index: 12;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    background: #271f1c; border: 1.5px solid var(--amber); border-radius: 10px;
+    padding: 18px; text-align: center; width: 100%; max-width: 300px;
+  }
+  .modal h2 { margin: 0 0 8px; font-family: ui-monospace, monospace; font-size: 14px; color: var(--amber); }
+  .modal p { margin: 0 0 14px; font-family: ui-monospace, monospace; font-size: 11px; color: var(--ink); line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="variant-bar">
+    <span><b>VARIANT D</b> · Star Chart — vintage astronomical hex atlas with ink &amp; paper grain</span>
+    <button class="mini-btn" id="btnReset">RESET</button>
+  </div>
+
+  <div class="plate-hdr">
+    <div class="hdr-top">
+      <span>PLATE IV · TURN <b id="lblTurn">01</b> · <span id="lblRem">2 UNLISTED</span></span>
+      <span>COSMIC ATTN <b id="lblAttn" style="color:var(--amber)">13%</b></span>
+    </div>
+    <div class="therm"><div class="therm-fill" id="attnBar"></div></div>
+  </div>
+
+  <div class="mode-bar">
+    <button class="m-btn q-on" id="btnQuiet">QUIET // CHART STEALTH</button>
+    <button class="m-btn" id="btnLoud">LOUD // SEAL SYNERGY</button>
+  </div>
+
+  <div class="chart-wrap">
+    <canvas id="chart"></canvas>
+    <div class="overlay" id="overlay">
+      <div class="modal">
+        <h2 id="ovTitle">CHART ARCHIVED</h2>
+        <p id="ovBody"></p>
+        <button class="cmd end" style="width:100%" id="btnOvReset">NEW SURVEY</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="caption-strip" id="caption">SELECT TOKEN TO PLOT HEX COURSE · PING SCRIBES COMPASS ARC</div>
+
+  <div class="ledger-dock">
+    <div class="tokens" id="tokens"></div>
+    <div class="tok-rule" id="tokRule"></div>
+    <div class="cmds">
+      <button class="cmd" id="btnPing">PING</button>
+      <button class="cmd" id="btnFire">STRIKE</button>
+      <button class="cmd end" id="btnEnd">END TURN ↻</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('chart');
+  const ctx = canvas.getContext('2d');
+  const lblTurn = document.getElementById('lblTurn');
+  const lblRem = document.getElementById('lblRem');
+  const lblAttn = document.getElementById('lblAttn');
+  const attnBar = document.getElementById('attnBar');
+  const caption = document.getElementById('caption');
+  const tokensEl = document.getElementById('tokens');
+  const tokRule = document.getElementById('tokRule');
+  const btnQuiet = document.getElementById('btnQuiet');
+  const btnLoud = document.getElementById('btnLoud');
+  const btnPing = document.getElementById('btnPing');
+  const btnFire = document.getElementById('btnFire');
+  const btnEnd = document.getElementById('btnEnd');
+  const overlay = document.getElementById('overlay');
+  const ovTitle = document.getElementById('ovTitle');
+  const ovBody = document.getElementById('ovBody');
+
+  const PAL = {
+    ink: '#eadcc4', sepia: '#a88f72', ochre: '#cf743a', amber: '#e6aa54',
+    teal: '#347c79', tealHi: '#66bbb4', mag: '#98466f', magHi: '#d16d9e', stamp: '#c94c4c'
+  };
+
+  // Smooth archival parchment fiber pattern (NO blocky pixels!)
+  const paperC = document.createElement('canvas');
+  paperC.width = 160; paperC.height = 160;
+  const pctx = paperC.getContext('2d');
+  pctx.fillStyle = '#241e1c'; pctx.fillRect(0, 0, 160, 160);
+  for (let i = 0; i < 120; i++) {
+    pctx.strokeStyle = i % 2 === 0 ? 'rgba(234,220,196,0.035)' : 'rgba(12,8,7,0.07)';
+    pctx.lineWidth = 0.8;
+    const x = Math.random() * 160, y = Math.random() * 160;
+    pctx.beginPath(); pctx.moveTo(x, y); pctx.quadraticCurveTo(x + 8, y - 4, x + 18, y + 3); pctx.stroke();
+  }
+  const paperPat = ctx.createPattern(paperC, 'repeat');
+
+  // Axial hex coordinates (radius 2 = 19 smooth hex sectors)
+  const HEXES = [];
+  for (let q = -2; q <= 2; q++) {
+    for (let r = -2; r <= 2; r++) {
+      if (Math.abs(q + r) <= 2) HEXES.push({ q, r });
+    }
+  }
+  const DIRS = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+  // Engraved planet orbit ring around center
+  const ORBIT_HEXES = [{q:0,r:-1},{q:1,r:-1},{q:1,r:0},{q:0,r:1},{q:-1,r:1},{q:-1,r:0}];
+
+  function hKey(q, r) { return `${q},${r}`; }
+  function hDist(a, b) {
+    return (Math.abs(a.q - b.q) + Math.abs(a.q + a.r - b.q - b.r) + Math.abs(a.r - b.r)) / 2;
+  }
+  function inChart(q, r) { return HEXES.some(h => h.q === q && h.r === r); }
+
+  let st = null;
+  let t = 0;
+
+  function makeState() {
+    return {
+      turn: 1, mode: 'quiet', tool: 'move', attention: 13, ap: 2,
+      selectedId: 'tape',
+      orbitIdx: 0, // Planet starts at (0, -1)
+      loudPlaying: false, loudTimer: 0,
+      pings: [], arcs: [],
+      revealed: new Set(['0,2','-1,2','1,1','0,1','-1,1','0,0','0,-1']),
+      ships: [
+        { id: 'tape', name: 'TAPE-04', role: '1-HEX ANCHOR', syn: 'PHALANX', rule: 'Moves 1 adjacent hex; immune to planet gravity pull', q: 0, r: 2, hp: 3 },
+        { id: 'optic', name: 'OPTIC-09', role: 'AXIAL RAY', syn: 'TRIANGULATE', rule: 'Glides up to 3 hexes along straight chart axes', q: 1, r: 1, hp: 2 },
+        { id: 'skiff', name: 'VOYAGER-K', role: '2-HEX LEAP', syn: 'SLINGSHOT', rule: 'Leaps exactly 2 hexes over gravity wells + reveals neighbors', q: -1, r: 2, hp: 2 },
+        { id: 'ark', name: 'ARK-M1', role: 'SEAL RELAY', syn: 'RELAY', rule: 'Moves 1 hex; extends strike range & buffs adjacent seals', q: -1, r: 1, hp: 3 }
+      ],
+      enemies: [
+        { id: 'e1', name: 'INK-MITE', q: 1, r: -2, hp: 2, revealed: false, sig: 4 },
+        { id: 'e2', name: 'ABYSS-LEECH', q: -2, r: 0, hp: 3, revealed: false, sig: 6 }
+      ],
+      log: 'CHART PLATE IV: SELECT BRASS TOKEN · PING VEILED HEXES'
+    };
+  }
+
+  function planetHex() { return ORBIT_HEXES[st.orbitIdx % ORBIT_HEXES.length]; }
+  function shipAt(q, r, skip = null) { return st.ships.find(s => s.hp > 0 && s.id !== skip && s.q === q && s.r === r); }
+  function enemyAt(q, r) { return st.enemies.find(e => e.hp > 0 && e.q === q && e.r === r); }
+
+  function revealHexes(q, r, rad) {
+    for (const h of HEXES) {
+      if (hDist({ q, r }, h) <= rad) {
+        st.revealed.add(hKey(h.q, h.r));
+        const en = enemyAt(h.q, h.r);
+        if (en) en.revealed = true;
+      }
+    }
+  }
+
+  function getLegalMoves(ship) {
+    if (!ship || ship.hp <= 0) return [];
+    const p = planetHex();
+    const out = [];
+    const ok = (q, r) => inChart(q, r) && !(q === p.q && r === p.r) && !shipAt(q, r, ship.id) && !enemyAt(q, r);
+
+    if (ship.id === 'tape' || ship.id === 'ark') {
+      for (const [dq, dr] of DIRS) {
+        if (ok(ship.q + dq, ship.r + dr)) out.push({ q: ship.q + dq, r: ship.r + dr });
+      }
+    } else if (ship.id === 'optic') {
+      for (const [dq, dr] of DIRS) {
+        for (let step = 1; step <= 3; step++) {
+          const nq = ship.q + dq * step, nr = ship.r + dr * step;
+          if (!inChart(nq, nr) || (nq === p.q && nr === p.r)) break;
+          if (!shipAt(nq, nr, ship.id) && !enemyAt(nq, nr)) out.push({ q: nq, r: nr });
+          else break;
+        }
+      }
+    } else if (ship.id === 'skiff') {
+      for (const h of HEXES) {
+        if (hDist(ship, h) === 2 && ok(h.q, h.r)) out.push(h);
+      }
+    }
+    return out;
+  }
+
+  function getStrikeTargets(ship) {
+    if (!ship || ship.hp <= 0) return [];
+    const arkNear = st.ships.some(s => s.id === 'ark' && s.hp > 0 && hDist(s, ship) <= 1);
+    const rng = (ship.id === 'optic' ? 3 : 2) + (arkNear ? 1 : 0);
+    return st.enemies.filter(e => e.hp > 0 && (e.revealed || st.mode === 'loud') && hDist(ship, e) <= rng);
+  }
+
+  function getSynergies() {
+    const alive = st.ships.filter(s => s.hp > 0);
+    const links = [];
+    for (let i = 0; i < alive.length; i++) {
+      for (let j = i + 1; j < alive.length; j++) {
+        if (hDist(alive[i], alive[j]) === 1) {
+          links.push({ a: alive[i], b: alive[j], col: PAL.amber });
+        }
+      }
+    }
+    return links;
+  }
+
+  function checkEnd() {
+    const rem = st.enemies.filter(e => e.hp > 0);
+    if (rem.length === 0) {
+      ovTitle.textContent = 'SURVEY SEALED — THREATS ERASED';
+      ovBody.textContent = `All unlisted anomalies struck from Plate IV in ${st.turn} cycles (${st.attention}% Cosmic Attention).`;
+      overlay.classList.add('show');
+      return true;
+    }
+    if (st.attention >= 100) {
+      ovTitle.textContent = 'COSMIC ATTENTION 100%';
+      ovBody.textContent = 'Red ink floods the star atlas. Something vast outside the margin has noticed Sol.';
+      overlay.classList.add('show');
+      return true;
+    }
+    const sig = rem.find(e => e.sig <= 0);
+    if (sig) {
+      ovTitle.textContent = 'SIGNAL COMPLETED';
+      ovBody.textContent = `${sig.name} transmitted Sol's ecliptic coordinates before eradication.`;
+      overlay.classList.add('show');
+      return true;
+    }
+    return false;
+  }
+
+  function advanceEclipticAndGravity() {
+    st.turn += 1;
+    st.ap = 2;
+    st.orbitIdx = (st.orbitIdx + 1) % ORBIT_HEXES.length;
+    const p = planetHex();
+    let gravLog = [];
+
+    for (const s of st.ships) {
+      if (s.hp <= 0) continue;
+      if (s.q === p.q && s.r === p.r) {
+        // Bumped out along ecliptic rim
+        const free = DIRS.map(([dq, dr]) => ({ q: p.q + dq, r: p.r + dr })).find(h => inChart(h.q, h.r) && !shipAt(h.q, h.r, s.id));
+        if (free) { s.q = free.q; s.r = free.r; gravLog.push(`${s.name} SLUNG`); }
+      } else if (s.id !== 'tape' && hDist(s, p) === 2) {
+        // Gravity well pulls ship 1 hex closer to planet!
+        const step = DIRS.map(([dq, dr]) => ({ q: s.q + dq, r: s.r + dr }))
+          .find(h => inChart(h.q, h.r) && hDist(h, p) === 1 && !shipAt(h.q, h.r, s.id) && !enemyAt(h.q, h.r));
+        if (step) { s.q = step.q; s.r = step.r; gravLog.push(`${s.name} PULLED`); }
+      }
+      revealHexes(s.q, s.r, 0);
+    }
+
+    for (const e of st.enemies) {
+      if (e.hp <= 0) continue;
+      e.sig -= 1;
+      // Subtle drift along outer chart
+      const cand = DIRS.map(([dq, dr]) => ({ q: e.q + dq, r: e.r + dr }))
+        .find(h => inChart(h.q, h.r) && hDist(h, { q: 0, r: 0 }) <= 2 && !(h.q === p.q && h.r === p.r) && !shipAt(h.q, h.r) && !enemyAt(h.q, h.r) && hDist(h, { q: 0, r: 2 }) < hDist(e, { q: 0, r: 2 }));
+      if (cand) { e.q = cand.q; e.r = cand.r; }
+      if (st.revealed.has(hKey(e.q, e.r))) e.revealed = true;
+    }
+
+    st.log = gravLog.length
+      ? `PLANET ADVANCED · GRAVITY: ${gravLog[0]}`
+      : `CYCLE ${st.turn}: PLANET SHIFTED ALONG ECLIPTIC TRACK`;
+    syncUI();
+    checkEnd();
+  }
+
+  function triggerLoudSealSalvo() {
+    const syns = getSynergies();
+    const aliveE = st.enemies.filter(e => e.hp > 0);
+    st.loudPlaying = true;
+    st.loudTimer = 1.4;
+    st.attention = Math.min(100, st.attention + 20 + syns.length * 5);
+    aliveE.forEach(e => e.revealed = true);
+    st.arcs = [];
+    const bonus = syns.length > 0 ? 1 : 0;
+    for (const s of st.ships) {
+      if (s.hp <= 0) continue;
+      const tgt = aliveE.find(e => e.hp > 0);
+      if (!tgt) break;
+      const dmg = (s.id === 'optic' ? 2 : 1) + bonus;
+      st.arcs.push({ a: { q: s.q, r: s.r }, b: { q: tgt.q, r: tgt.r }, col: syns.length ? PAL.amber : PAL.stamp, age: 0 });
+      tgt.hp = Math.max(0, tgt.hp - dmg);
+    }
+    st.log = `LOUD FORMATION SEAL! ${syns.length} ADJACENT SEALS · ATTN SURGED!`;
+    syncUI();
+  }
+
+  function chartGeo() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const size = Math.min(w, h) / 9.2;
+    return { w, h, cx: w * 0.5, cy: h * 0.5, size };
+  }
+
+  function hexToXY(q, r, g) {
+    return {
+      x: g.cx + g.size * (1.5 * q),
+      y: g.cy + g.size * (Math.sqrt(3) * 0.5 * q + Math.sqrt(3) * r)
+    };
+  }
+
+  function drawHexPath(cx, cy, rad) {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI / 3) * i;
+      const x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  }
+
+  function render() {
+    t += 0.02;
+    if (st.loudPlaying) {
+      st.loudTimer -= 0.02;
+      if (st.loudTimer <= 0) {
+        st.loudPlaying = false;
+        if (!checkEnd()) advanceEclipticAndGravity();
+      }
+    }
+    st.pings.forEach(p => p.age += 0.024);
+    st.pings = st.pings.filter(p => p.age < 1.15);
+    st.arcs.forEach(a => a.age += 0.022);
+    st.arcs = st.arcs.filter(a => a.age < 1.15);
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const g = chartGeo();
+    if (canvas.width !== Math.round(g.w * dpr) || canvas.height !== Math.round(g.h * dpr)) {
+      canvas.width = Math.round(g.w * dpr); canvas.height = Math.round(g.h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Archival parchment backing + aged sepia border vignette
+    ctx.fillStyle = paperPat; ctx.fillRect(0, 0, g.w, g.h);
+    const vig = ctx.createRadialGradient(g.cx, g.cy, g.size * 1.4, g.cx, g.cy, Math.max(g.w, g.h) * 0.7);
+    vig.addColorStop(0, 'rgba(230,170,84,0.06)');
+    vig.addColorStop(1, st.attention > 60 ? 'rgba(92,24,38,0.52)' : 'rgba(14,10,9,0.58)');
+    ctx.fillStyle = vig; ctx.fillRect(0, 0, g.w, g.h);
+
+    // Engraved celestial longitude circles & border frame
+    ctx.strokeStyle = 'rgba(234,220,196,0.14)'; ctx.lineWidth = 1;
+    ctx.strokeRect(10, 10, g.w - 20, g.h - 20);
+    ctx.beginPath(); ctx.arc(g.cx, g.cy, g.size * 4.45, 0, Math.PI * 2); ctx.stroke();
+
+    // Red classification ink stamp at top-right
+    ctx.save();
+    ctx.translate(g.w - 64, 28); ctx.rotate(0.08);
+    ctx.strokeStyle = 'rgba(201,76,76,0.65)'; ctx.lineWidth = 1.2;
+    ctx.strokeRect(-42, -10, 84, 18);
+    ctx.font = '700 8px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(201,76,76,0.85)';
+    ctx.fillText('EYES ONLY // 01', 0, 2);
+    ctx.restore();
+
+    // Brass compass rose in lower-left
+    const rx = 34, ry = g.h - 34;
+    ctx.strokeStyle = 'rgba(230,170,84,0.4)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(rx, ry, 14, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(rx, ry - 18); ctx.lineTo(rx, ry + 18); ctx.moveTo(rx - 18, ry); ctx.lineTo(rx + 18, ry); ctx.stroke();
+    ctx.font = '700 8px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillStyle = PAL.amber;
+    ctx.fillText('N', rx, ry - 20);
+
+    const p = planetHex();
+    const sel = st.ships.find(s => s.id === st.selectedId && s.hp > 0);
+    const legal = (st.tool === 'move' && sel) ? getLegalMoves(sel) : [];
+    const strikeT = (st.tool === 'fire' && sel) ? getStrikeTargets(sel) : [];
+
+    // Smooth Hex Sectors
+    for (const h of HEXES) {
+      const pt = hexToXY(h.q, h.r, g);
+      const rev = st.revealed.has(hKey(h.q, h.r)) || st.mode === 'loud';
+      const isLeg = legal.some(m => m.q === h.q && m.r === h.r);
+      const isGrav = hDist(h, p) === 1;
+
+      drawHexPath(pt.x, pt.y, g.size * 0.94);
+      if (isLeg) ctx.fillStyle = 'rgba(230,170,84,0.24)';
+      else if (!rev) ctx.fillStyle = 'rgba(152,70,111,0.18)';
+      else if (isGrav) ctx.fillStyle = 'rgba(207,116,58,0.15)';
+      else ctx.fillStyle = 'rgba(52,124,121,0.11)';
+      ctx.fill();
+
+      ctx.strokeStyle = isLeg ? PAL.amber : (isGrav ? 'rgba(207,116,58,0.55)' : 'rgba(102,187,180,0.34)');
+      ctx.lineWidth = isLeg ? 1.8 : 1;
+      ctx.stroke();
+
+      // Diagonal ink wash hatching inside fogged hexes
+      if (!rev) {
+        ctx.save(); ctx.clip();
+        ctx.strokeStyle = 'rgba(234,220,196,0.08)'; ctx.lineWidth = 1;
+        for (let d = -g.size; d <= g.size; d += 8) {
+          ctx.beginPath(); ctx.moveTo(pt.x + d - 12, pt.y - g.size); ctx.lineTo(pt.x + d + 12, pt.y + g.size); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Gravity pull ink ticks pointing inward to planet!
+      if (isGrav) {
+        const pp = hexToXY(p.q, p.r, g);
+        ctx.strokeStyle = 'rgba(207,116,58,0.65)'; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(pt.x, pt.y);
+        ctx.lineTo(pt.x + (pp.x - pt.x) * 0.34, pt.y + (pp.y - pt.y) * 0.34); ctx.stroke();
+      }
+    }
+
+    // Engraved dotted planet ecliptic track
+    ctx.strokeStyle = 'rgba(230,170,84,0.45)'; ctx.setLineDash([3, 4]); ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    [...ORBIT_HEXES, ORBIT_HEXES[0]].forEach((oh, i) => {
+      const pt = hexToXY(oh.q, oh.r, g);
+      if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+    });
+    ctx.stroke(); ctx.setLineDash([]);
+
+    // Hand-illustrated Planet Disk
+    const pp = hexToXY(p.q, p.r, g);
+    ctx.fillStyle = '#c46c37'; ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(pp.x, pp.y, g.size * 0.48, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = PAL.amber; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(pp.x, pp.y, g.size * 0.78, g.size * 0.22, -0.35, 0, Math.PI * 2); ctx.stroke();
+
+    // LOUD mode Formation Synergy Seals
+    if (st.mode === 'loud') {
+      for (const lnk of getSynergies()) {
+        const pa = hexToXY(lnk.a.q, lnk.a.r, g), pb = hexToXY(lnk.b.q, lnk.b.r, g);
+        ctx.strokeStyle = PAL.amber; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+      }
+    }
+
+    // Compass-caliper Ping circles
+    for (const pg of st.pings) {
+      const pt = hexToXY(pg.q, pg.r, g);
+      ctx.strokeStyle = `rgba(102,187,184,${Math.max(0, 1 - pg.age)})`; ctx.lineWidth = 2;
+      ctx.setLineDash([6, 3]);
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, g.size * (0.4 + pg.age * 2.1), 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Ink-and-amber trajectory arcs
+    for (const a of st.arcs) {
+      const p1 = hexToXY(a.a.q, a.a.r, g), p2 = hexToXY(a.b.q, a.b.r, g);
+      ctx.strokeStyle = a.col; ctx.globalAlpha = Math.max(0, 1 - a.age); ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.quadraticCurveTo((p1.x + p2.x) * 0.5, (p1.y + p2.y) * 0.5 - 24, p2.x, p2.y); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // Eldritch Parasites as calligraphic dark-magenta ink anomalies
+    for (const e of st.enemies) {
+      if (e.hp <= 0 || (!e.revealed && st.mode === 'quiet')) continue;
+      const pt = hexToXY(e.q, e.r, g);
+      const canHit = strikeT.some(x => x.id === e.id);
+      if (canHit) {
+        ctx.strokeStyle = PAL.stamp; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, g.size * 0.56, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = '#1d0f18'; ctx.strokeStyle = PAL.magHi; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 + t * 0.5;
+        const rad = i % 2 === 0 ? g.size * 0.44 : g.size * 0.18;
+        const x = pt.x + Math.cos(ang) * rad, y = pt.y + Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.font = '700 8.5px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = PAL.stamp;
+      ctx.fillText(`SIG:${e.sig} HP:${e.hp}`, pt.x, pt.y + g.size * 0.68);
+    }
+
+    // Player Ships as flat illustrated brass-and-enamel astronomical tokens!
+    for (const s of st.ships) {
+      if (s.hp <= 0) continue;
+      const pt = hexToXY(s.q, s.r, g);
+      const isSel = s.id === st.selectedId;
+      ctx.fillStyle = isSel ? '#3b2b20' : '#2a221f';
+      ctx.strokeStyle = isSel ? PAL.amber : PAL.ink;
+      ctx.lineWidth = isSel ? 2.4 : 1.5;
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, g.size * 0.44, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // Flat nautical/astronomical emblem inside brass token
+      ctx.fillStyle = s.id === 'optic' ? PAL.tealHi : (s.id === 'skiff' ? PAL.amber : PAL.ink);
+      ctx.beginPath();
+      if (s.id === 'tape') { ctx.arc(pt.x, pt.y, g.size * 0.17, 0, Math.PI * 2); }
+      else if (s.id === 'optic') { ctx.moveTo(pt.x, pt.y - 9); ctx.lineTo(pt.x + 7, pt.y + 7); ctx.lineTo(pt.x - 7, pt.y + 7); ctx.closePath(); }
+      else if (s.id === 'skiff') { ctx.moveTo(pt.x, pt.y - 9); ctx.lineTo(pt.x + 9, pt.y); ctx.lineTo(pt.x, pt.y + 9); ctx.lineTo(pt.x - 9, pt.y); ctx.closePath(); }
+      else { ctx.arc(pt.x, pt.y, g.size * 0.22, 0, Math.PI * 2); ctx.strokeStyle = PAL.magHi; ctx.lineWidth = 2; ctx.stroke(); }
+      ctx.fill();
+
+      ctx.font = '700 7.5px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = PAL.ink;
+      ctx.fillText(s.name.split('-')[0], pt.x, pt.y + g.size * 0.72);
+    }
+
+    requestAnimationFrame(render);
+  }
+
+  function handleTap(e) {
+    if (st.loudPlaying) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    const g = chartGeo();
+
+    // Find closest hex center
+    let hit = null, bestD = g.size * 0.92;
+    for (const h of HEXES) {
+      const pt = hexToXY(h.q, h.r, g);
+      const d = Math.hypot(x - pt.x, y - pt.y);
+      if (d < bestD) { bestD = d; hit = h; }
+    }
+    if (!hit) return;
+
+    if (st.tool === 'ping') {
+      st.pings.push({ q: hit.q, r: hit.r, age: 0 });
+      revealHexes(hit.q, hit.r, 1);
+      st.attention = Math.min(100, st.attention + 4);
+      st.tool = 'move';
+      const found = st.enemies.find(en => en.hp > 0 && en.revealed && hDist(en, hit) <= 1);
+      st.log = found ? `COMPASS PING: ${found.name} CHARTED (+4% ATTN)` : 'SURVEYED HEX CLUSTER CLEAR (+4% ATTN)';
+      syncUI(); checkEnd(); return;
+    }
+
+    const sel = st.ships.find(s => s.id === st.selectedId && s.hp > 0);
+    if (st.tool === 'fire' && sel) {
+      const target = getStrikeTargets(sel).find(en => en.q === hit.q && en.r === hit.r);
+      if (target) {
+        const dmg = sel.id === 'optic' ? 2 : 1;
+        target.hp = Math.max(0, target.hp - dmg);
+        st.arcs.push({ a: { q: sel.q, r: sel.r }, b: { q: target.q, r: target.r }, col: PAL.tealHi, age: 0 });
+        st.attention = Math.min(100, st.attention + 5);
+        st.ap = Math.max(0, st.ap - 1);
+        st.tool = 'move';
+        st.log = target.hp === 0 ? `${target.name} EXPUNGED FROM CHART (+5% ATTN)` : `STRUCK ${target.name} (${target.hp} HP LEFT)`;
+        syncUI(); checkEnd(); return;
+      }
+    }
+
+    const tappedShip = shipAt(hit.q, hit.r);
+    if (tappedShip) {
+      st.selectedId = tappedShip.id;
+      st.log = `${tappedShip.name}: ${tappedShip.rule}`;
+      syncUI(); return;
+    }
+
+    if (sel && getLegalMoves(sel).some(m => m.q === hit.q && m.r === hit.r)) {
+      if (st.mode === 'quiet' && st.ap <= 0) { st.log = '0 ACTIONS LEFT — TAP END TURN'; syncUI(); return; }
+      sel.q = hit.q; sel.r = hit.r;
+      revealHexes(hit.q, hit.r, sel.id === 'skiff' ? 1 : 0);
+      if (st.mode === 'quiet') st.ap -= 1;
+      st.log = `${sel.name} PLOTTED TO HEX (${hit.q}, ${hit.r})`;
+      syncUI();
+    }
+  }
+
+  function syncUI() {
+    lblTurn.textContent = String(st.turn).padStart(2, '0');
+    const rem = st.enemies.filter(e => e.hp > 0).length;
+    lblRem.textContent = `${rem} UNLISTED`;
+    lblAttn.textContent = `${st.attention}%`;
+    lblAttn.style.color = st.attention > 65 ? PAL.stamp : PAL.amber;
+    attnBar.style.width = `${st.attention}%`;
+    caption.textContent = st.log;
+
+    btnQuiet.className = `m-btn ${st.mode === 'quiet' ? 'q-on' : ''}`;
+    btnLoud.className = `m-btn ${st.mode === 'loud' ? 'l-on' : ''}`;
+    btnPing.className = `cmd ${st.tool === 'ping' ? 'armed' : ''}`;
+    btnFire.className = `cmd ${st.tool === 'fire' ? 'armed' : ''}`;
+    btnFire.disabled = st.mode === 'loud';
+    btnFire.style.opacity = st.mode === 'loud' ? '0.4' : '1';
+    btnEnd.className = `cmd ${st.mode === 'loud' ? 'loud' : 'end'}`;
+    btnEnd.textContent = st.mode === 'loud' ? 'ENGAGE LOUD ✦' : 'END TURN ↻';
+
+    tokensEl.innerHTML = '';
+    for (const s of st.ships) {
+      const b = document.createElement('button');
+      b.className = `tok ${s.id === st.selectedId ? 'sel' : ''} ${s.hp <= 0 ? 'dead' : ''}`;
+      b.innerHTML = `<b>${s.name}</b><span>${st.mode === 'loud' ? s.syn : s.role}</span>`;
+      b.onclick = () => { st.selectedId = s.id; st.tool = 'move'; st.log = `${s.name}: ${s.rule}`; syncUI(); };
+      tokensEl.appendChild(b);
+    }
+    const sel = st.ships.find(s => s.id === st.selectedId);
+    tokRule.textContent = sel ? `${sel.name} — ${sel.rule}` : '';
+  }
+
+  canvas.addEventListener('pointerup', handleTap);
+  btnQuiet.onclick = () => { st.mode = 'quiet'; st.tool = 'move'; st.log = 'QUIET CHART: PING VEILED HEXES & STRIKE BEFORE SIGNAL'; syncUI(); };
+  btnLoud.onclick = () => { st.mode = 'loud'; st.tool = 'move'; st.log = 'LOUD SEAL MODE: PLACE TOKENS ADJACENT FOR SYNERGY · ENGAGE'; syncUI(); };
+  btnPing.onclick = () => { st.tool = st.tool === 'ping' ? 'move' : 'ping'; st.log = st.tool === 'ping' ? 'PING ARMED: TAP ANY HEX SECTOR TO SCRIBE (+4% ATTN)' : 'PLOT MODE'; syncUI(); };
+  btnFire.onclick = () => { st.tool = st.tool === 'fire' ? 'move' : 'fire'; st.log = st.tool === 'fire' ? 'STRIKE ARMED: TAP REVEALED PARASITE IN RANGE' : 'PLOT MODE'; syncUI(); };
+  btnEnd.onclick = () => { if (st.loudPlaying) return; if (st.mode === 'loud') triggerLoudSealSalvo(); else advanceEclipticAndGravity(); };
+  document.getElementById('btnReset').onclick = () => { overlay.classList.remove('show'); st = makeState(); syncUI(); };
+  document.getElementById('btnOvReset').onclick = () => { overlay.classList.remove('show'); st = makeState(); syncUI(); };
+
+  st = makeState();
+  syncUI();
+  render();
+})();
+</script>
+</body>
+</html>

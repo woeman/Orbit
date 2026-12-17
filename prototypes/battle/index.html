@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ORBIT — Battle Screen Prototypes (Variants A–D)</title>
+<style>
+  :root {
+    --bg: #141016;
+    --card: #1d1720;
+    --border: rgba(232, 172, 84, 0.34);
+    --amber: #e8ac54;
+    --ochre: #cf743a;
+    --teal: #66bfb8;
+    --magenta: #d16a99;
+    --cream: #ebe0c9;
+    --muted: #a6988d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(circle at 25% 15%, #271b29 0%, var(--bg) 58%, #0e0b10 100%);
+    color: var(--cream);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    padding: 28px 18px 48px;
+  }
+  .wrap { max-width: 820px; margin: 0 auto; }
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 16px;
+    margin-bottom: 24px;
+  }
+  .eyebrow {
+    font-size: 11px; color: var(--amber); letter-spacing: 0.12em; margin-bottom: 6px;
+  }
+  h1 {
+    margin: 0 0 8px; font-size: 26px; letter-spacing: 0.14em; color: var(--cream);
+  }
+  p.lead {
+    margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.6;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: rgba(29, 23, 32, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .card:hover { border-color: var(--amber); transform: translateY(-2px); }
+  .badge {
+    display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 0.08em;
+    padding: 3px 8px; border-radius: 4px;
+    background: rgba(232, 172, 84, 0.16); color: var(--amber);
+    border: 1px solid rgba(232, 172, 84, 0.36); margin-bottom: 8px;
+  }
+  .card h2 { margin: 0 0 6px; font-size: 16px; color: var(--cream); }
+  .card p { margin: 0; font-size: 11.5px; color: var(--muted); line-height: 1.55; }
+  .tags {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;
+  }
+  .tag {
+    font-size: 9.5px; padding: 2px 7px; border-radius: 99px;
+    border: 1px solid rgba(102, 191, 184, 0.35); color: var(--teal);
+  }
+  .open-btn {
+    display: block; text-align: center; text-decoration: none;
+    padding: 10px 12px; border-radius: 7px; font-weight: 800; font-size: 11.5px;
+    letter-spacing: 0.06em; background: var(--ochre); color: #141016;
+    border: 1px solid var(--cream);
+  }
+  .open-btn:hover { background: var(--amber); }
+  footer {
+    margin-top: 26px; padding-top: 14px; border-top: 1px solid rgba(235, 224, 201, 0.12);
+    font-size: 11px; color: var(--muted); display: flex; flex-wrap: wrap;
+    justify-content: space-between; gap: 10px;
+  }
+  footer a { color: var(--amber); text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">CUSTODIAN CORE 01 // BATTLE SCREEN EXPLORATION (PORTRAIT 9:16)</div>
+    <h1>ORBIT — BATTLE PROTOTYPES</h1>
+    <p class="lead">
+      Four standalone, double-clickable mobile battle prototypes testing distinct visual paradigms for the same dual-style loop:
+      <b>QUIET</b> (Battleship sonar stealth before parasites signal) vs. <b>LOUD</b> (TFT auto-battle synergies that spike Cosmic Attention),
+      each built around moving planetary gravity with 4 distinct ship movement rules.
+    </p>
+  </header>
+
+  <main class="grid">
+    <section class="card">
+      <div>
+        <span class="badge">VARIANT A</span>
+        <h2>Orbital Rings</h2>
+        <p>Smooth concentric gravity lanes around a central dusty planet. Inner rings rotate faster each turn while an orbiting shepherd moon pulls unanchored ships inward.</p>
+        <div class="tags">
+          <span class="tag">Polar Lanes</span>
+          <span class="tag">Keplerian Shear</span>
+          <span class="tag">Ring Synergies</span>
+        </div>
+      </div>
+      <a class="open-btn" href="variant-a-orbital-rings.html">LAUNCH VARIANT A →</a>
+    </section>
+
+    <section class="card">
+      <div>
+        <span class="badge">VARIANT B</span>
+        <h2>Radar Scope</h2>
+        <p>Circular 1970s amber CRT oscilloscope with a live phosphor sweep, decaying ghost echoes, and a rotating moon casting a real radar shadow cone and gravity drift.</p>
+        <div class="tags">
+          <span class="tag">Amber CRT Sweep</span>
+          <span class="tag">Moon Occlusion</span>
+          <span class="tag">Vector Envelopes</span>
+        </div>
+      </div>
+      <a class="open-btn" href="variant-b-radar-scope.html">LAUNCH VARIANT B →</a>
+    </section>
+
+    <section class="card">
+      <div>
+        <span class="badge">VARIANT C</span>
+        <h2>Tilted 3D Diorama</h2>
+        <p>Rotatable low-poly triangular fleet hovering above a massive curved burnt-ochre planetary horizon with elevation tethers, altitude controls, and sweeping moon gravity streams.</p>
+        <div class="tags">
+          <span class="tag">Drag 3D Camera</span>
+          <span class="tag">Curved Horizon</span>
+          <span class="tag">Smooth Low-Poly</span>
+        </div>
+      </div>
+      <a class="open-btn" href="variant-c-diorama.html">LAUNCH VARIANT C →</a>
+    </section>
+
+    <section class="card">
+      <div>
+        <span class="badge">VARIANT D</span>
+        <h2>Star Chart</h2>
+        <p>Weathered astronomical parchment atlas with smooth hexagonal sectors, ink-wash fog hatching, brass enamel ship tokens, red classification stamps, and engraved ecliptic gravity arrows.</p>
+        <div class="tags">
+          <span class="tag">Archival Vellum</span>
+          <span class="tag">Smooth Hex Atlas</span>
+          <span class="tag">Brass Tokens</span>
+        </div>
+      </div>
+      <a class="open-btn" href="variant-d-star-chart.html">LAUNCH VARIANT D →</a>
+    </section>
+  </main>
+
+  <footer>
+    <span>Palette: charcoal-sepia · oxidized teal · burnt ochre · faded magenta · amber CRT</span>
+    <span>See <a href="NOTES.md">NOTES.md</a> for per-variant trade-offs &amp; Unity needs</span>
+  </footer>
+</div>
+</body>
+</html>

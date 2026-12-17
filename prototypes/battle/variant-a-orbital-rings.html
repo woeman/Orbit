@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ORBIT — Variant A: Orbital Rings</title>
+<style>
+  :root {
+    --bg: #141016;
+    --panel: #1d1720;
+    --panel-2: #261e29;
+    --border: rgba(232, 172, 84, 0.34);
+    --amber: #e8ac54;
+    --amber-glow: #f7cf86;
+    --ochre: #cf743a;
+    --teal: #337b78;
+    --teal-hi: #66bfb8;
+    --magenta: #98456e;
+    --magenta-hi: #d16a99;
+    --cream: #ebe0c9;
+    --muted: #a39589;
+    --danger: #d95252;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: radial-gradient(circle at 50% 25%, #231926 0%, #0d0a0f 100%);
+    color: var(--cream);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .phone {
+    width: min(100vw, 430px);
+    height: min(100dvh, 860px);
+    aspect-ratio: 9 / 16;
+    max-height: 100dvh;
+    background: var(--bg);
+    border: 1px solid rgba(235, 224, 201, 0.16);
+    border-radius: 22px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    display: flex; flex-direction: column;
+    overflow: hidden; position: relative;
+  }
+  @media (max-width: 480px) {
+    .phone { width: 100vw; height: 100dvh; border-radius: 0; border: none; aspect-ratio: auto; }
+  }
+  .variant-bar {
+    padding: 7px 12px;
+    background: #110d13;
+    border-bottom: 1px solid var(--border);
+    font-size: 10px; letter-spacing: 0.05em; color: var(--amber);
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    flex-shrink: 0;
+  }
+  .variant-bar span.tag {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .reset-link {
+    background: transparent; border: 1px solid var(--border); color: var(--cream);
+    font: inherit; font-size: 9px; padding: 2px 7px; border-radius: 4px; cursor: pointer;
+  }
+  .telemetry {
+    padding: 8px 12px 7px;
+    background: linear-gradient(180deg, #1b151e, #161119);
+    border-bottom: 1px solid rgba(235, 224, 201, 0.12);
+    flex-shrink: 0;
+  }
+  .tele-row {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 10.5px; margin-bottom: 5px;
+  }
+  .attn-track {
+    width: 100%; height: 8px; background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(232,172,84,0.35); border-radius: 4px; overflow: hidden;
+  }
+  .attn-fill {
+    height: 100%; width: 18%;
+    background: linear-gradient(90deg, var(--teal-hi), var(--amber) 55%, var(--danger));
+    transition: width 0.35s ease;
+  }
+  .mode-strip {
+    display: flex; gap: 6px; padding: 6px 12px;
+    background: #17121a; border-bottom: 1px solid rgba(235,224,201,0.1);
+    flex-shrink: 0;
+  }
+  .mode-btn {
+    flex: 1; padding: 6px 8px; border-radius: 6px; font: inherit; font-size: 10.5px;
+    font-weight: 700; letter-spacing: 0.04em; cursor: pointer;
+    border: 1px solid rgba(235,224,201,0.2); background: var(--panel); color: var(--muted);
+    transition: all 0.2s;
+  }
+  .mode-btn.active-quiet {
+    background: rgba(51, 123, 120, 0.32); border-color: var(--teal-hi); color: var(--cream);
+    box-shadow: inset 0 0 10px rgba(102, 191, 184, 0.2);
+  }
+  .mode-btn.active-loud {
+    background: rgba(207, 116, 58, 0.32); border-color: var(--amber); color: var(--amber-glow);
+    box-shadow: inset 0 0 12px rgba(232, 172, 84, 0.25);
+  }
+  .stage-wrap {
+    flex: 1; position: relative; min-height: 0; overflow: hidden;
+  }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .log-strip {
+    padding: 5px 12px;
+    background: rgba(17, 13, 19, 0.94);
+    border-top: 1px solid rgba(232,172,84,0.28);
+    font-size: 10px; color: var(--amber);
+    text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    flex-shrink: 0;
+  }
+  .dock {
+    padding: 9px 11px 12px;
+    background: linear-gradient(180deg, #1d1721, #141017);
+    border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 7px;
+    flex-shrink: 0;
+  }
+  .ship-strip {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+  }
+  .ship-pill {
+    background: var(--panel-2); border: 1px solid rgba(235,224,201,0.18);
+    border-radius: 7px; padding: 5px 4px; text-align: center; cursor: pointer;
+    color: var(--cream); font: inherit; transition: all 0.15s;
+  }
+  .ship-pill.selected { border-color: var(--amber); background: rgba(232,172,84,0.18); }
+  .ship-pill.dead { opacity: 0.35; pointer-events: none; }
+  .ship-pill .nm { font-size: 9.5px; font-weight: 700; display: block; }
+  .ship-pill .rl { font-size: 8px; color: var(--teal-hi); display: block; margin-top: 1px; }
+  .ship-info {
+    font-size: 9.5px; color: var(--muted); display: flex; justify-content: space-between;
+    padding: 0 2px;
+  }
+  .ship-info b { color: var(--cream); }
+  .actions {
+    display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 6px;
+  }
+  .act-btn {
+    padding: 11px 6px; border-radius: 8px; font: inherit; font-size: 10.5px; font-weight: 800;
+    letter-spacing: 0.04em; cursor: pointer; border: 1px solid rgba(235,224,201,0.28);
+    background: var(--panel-2); color: var(--cream);
+  }
+  .act-btn.armed { border-color: var(--teal-hi); background: rgba(51,123,120,0.35); color: var(--teal-hi); }
+  .act-btn.primary { background: var(--ochre); border-color: var(--cream); color: #141016; }
+  .act-btn.loud-go { background: linear-gradient(135deg, var(--ochre), var(--magenta)); border-color: var(--amber-glow); color: var(--cream); }
+  .overlay {
+    position: absolute; inset: 0; background: rgba(15, 11, 18, 0.86);
+    display: none; align-items: center; justify-content: center; padding: 20px; z-index: 10;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    background: #1e1722; border: 1.5px solid var(--amber); border-radius: 12px;
+    padding: 18px; text-align: center; width: 100%; max-width: 310px;
+  }
+  .modal h2 { margin: 0 0 8px; font-size: 15px; color: var(--amber); letter-spacing: 0.08em; }
+  .modal p { margin: 0 0 14px; font-size: 11px; color: var(--cream); line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="variant-bar">
+    <span class="tag"><b>VARIANT A</b> · Orbital Rings — rotating concentric gravity lanes</span>
+    <button class="reset-link" id="btnReset">RESET</button>
+  </div>
+
+  <div class="telemetry">
+    <div class="tele-row">
+      <span>TURN <b id="lblTurn">01</b> · <span id="lblTargets">2 PARASITES</span></span>
+      <span>COSMIC ATTENTION <b id="lblAttn" style="color:var(--amber)">14%</b></span>
+    </div>
+    <div class="attn-track"><div class="attn-fill" id="attnFill"></div></div>
+  </div>
+
+  <div class="mode-strip">
+    <button class="mode-btn active-quiet" id="btnQuiet">QUIET // STEALTH</button>
+    <button class="mode-btn" id="btnLoud">LOUD // TFT AUTO</button>
+  </div>
+
+  <div class="stage-wrap">
+    <canvas id="canvas"></canvas>
+    <div class="overlay" id="overlay">
+      <div class="modal">
+        <h2 id="ovTitle">SECTOR SILENT</h2>
+        <p id="ovBody"></p>
+        <button class="act-btn primary" style="width:100%" id="btnOvReset">RE-INITIALIZE WATCH</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="log-strip" id="logStrip">TAP A SHIP TO MOVE ON ORBITAL RINGS · PING REVEALS FOG</div>
+
+  <div class="dock">
+    <div class="ship-strip" id="shipStrip"></div>
+    <div class="ship-info" id="shipInfo"></div>
+    <div class="actions">
+      <button class="act-btn" id="btnPing">PING</button>
+      <button class="act-btn" id="btnStrike">STRIKE</button>
+      <button class="act-btn primary" id="btnEndTurn">END TURN ↻</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const lblTurn = document.getElementById('lblTurn');
+  const lblTargets = document.getElementById('lblTargets');
+  const lblAttn = document.getElementById('lblAttn');
+  const attnFill = document.getElementById('attnFill');
+  const logStrip = document.getElementById('logStrip');
+  const shipStrip = document.getElementById('shipStrip');
+  const shipInfo = document.getElementById('shipInfo');
+  const btnQuiet = document.getElementById('btnQuiet');
+  const btnLoud = document.getElementById('btnLoud');
+  const btnPing = document.getElementById('btnPing');
+  const btnStrike = document.getElementById('btnStrike');
+  const btnEndTurn = document.getElementById('btnEndTurn');
+  const overlay = document.getElementById('overlay');
+  const ovTitle = document.getElementById('ovTitle');
+  const ovBody = document.getElementById('ovBody');
+
+  const RINGS = 4; // 0 = inner high-gravity lane, 3 = outer rim
+  const SECTORS = 12;
+  const RING_ROT = [2, 1, 1, 0]; // Keplerian differential rotation per turn!
+
+  const PAL = {
+    bg: '#141016', teal: '#337b78', tealHi: '#66bfb8',
+    ochre: '#cf743a', amber: '#e8ac54', magenta: '#98456e',
+    magentaHi: '#d16a99', cream: '#ebe0c9', danger: '#d95252'
+  };
+
+  let state = null;
+  let animTime = 0;
+
+  function makeInitialState() {
+    return {
+      turn: 1,
+      mode: 'quiet', // 'quiet' | 'loud'
+      tool: 'move',  // 'move' | 'ping' | 'strike'
+      attention: 14,
+      moonSector: 2, // Orbiting shepherd moon whose gravity pulls inner ring & blocks line
+      planetAngle: 0,
+      selectedShipId: 'tape',
+      ap: 2,
+      loudPlaying: false,
+      loudTimer: 0,
+      pings: [],
+      beams: [],
+      revealed: new Set(['0:6','0:7','1:6','1:7','1:8','2:5','2:6','2:7','2:8','3:6','3:7']),
+      ships: [
+        { id: 'tape', name: 'TAPE-04', role: 'ADJ STEP', syn: 'ANCHOR', rule: 'Moves 1 adjacent sector or ring; resists grav pull', ring: 2, sec: 6, hp: 3, maxHp: 3, moved: false },
+        { id: 'optic', name: 'OPTIC-09', role: 'RING RAIL', syn: 'LANCE', rule: 'Glides up to 4 slots along its own orbital ring', ring: 1, sec: 8, hp: 2, maxHp: 2, moved: false },
+        { id: 'skiff', name: 'VOYAGER-K', role: 'GRAV LEAP', syn: 'FLANK', rule: 'Slingshots 2 rings inward/outward + reveals landing', ring: 3, sec: 7, hp: 2, maxHp: 2, moved: false },
+        { id: 'ark', name: 'ARK-M1', role: 'RELAY HUB', syn: 'RELAY', rule: 'Drifts 1 slot; grants +1 range & synergy aura nearby', ring: 2, sec: 5, hp: 3, maxHp: 3, moved: false }
+      ],
+      enemies: [
+        { id: 'e1', name: 'MITE-SEEKER', ring: 1, sec: 1, hp: 2, revealed: false, signalIn: 4 },
+        { id: 'e2', name: 'TENDRIL-LEECH', ring: 3, sec: 10, hp: 3, revealed: false, signalIn: 6 }
+      ],
+      log: 'QUIET MODE: TAP A SHIP TO MOVE · PING FOG TO LOCATE PARASITES'
+    };
+  }
+
+  function normSec(s) { return ((s % SECTORS) + SECTORS) % SECTORS; }
+  function secDist(a, b) {
+    const d = Math.abs(normSec(a) - normSec(b));
+    return Math.min(d, SECTORS - d);
+  }
+  function cellKey(r, s) { return `${r}:${normSec(s)}`; }
+
+  function isOccupiedByShip(r, s, ignoreId = null) {
+    return state.ships.some(sh => sh.hp > 0 && sh.id !== ignoreId && sh.ring === r && sh.sec === normSec(s));
+  }
+  function enemyAt(r, s) {
+    return state.enemies.find(e => e.hp > 0 && e.ring === r && e.sec === normSec(s));
+  }
+
+  function getLegalMoves(ship) {
+    if (!ship || ship.hp <= 0) return [];
+    const out = [];
+    const add = (r, s) => {
+      s = normSec(s);
+      if (r < 0 || r >= RINGS) return;
+      if (isOccupiedByShip(r, s, ship.id)) return;
+      if (r === 0 && s === state.moonSector) return; // Moon occupies inner sector!
+      if (!out.some(m => m.ring === r && m.sec === s)) out.push({ ring: r, sec: s });
+    };
+    if (ship.id === 'tape') {
+      add(ship.ring, ship.sec + 1); add(ship.ring, ship.sec - 1);
+      add(ship.ring + 1, ship.sec); add(ship.ring - 1, ship.sec);
+    } else if (ship.id === 'optic') {
+      for (let d = 1; d <= 4; d++) { add(ship.ring, ship.sec + d); add(ship.ring, ship.sec - d); }
+    } else if (ship.id === 'skiff') {
+      // Gravity leap across 2 rings + orbital drift
+      add(ship.ring - 2, ship.sec + 1); add(ship.ring - 2, ship.sec - 1);
+      add(ship.ring + 2, ship.sec + 1); add(ship.ring + 2, ship.sec - 1);
+      add(ship.ring - 1, ship.sec + 2); add(ship.ring + 1, ship.sec + 2);
+      add(ship.ring - 1, ship.sec - 2); add(ship.ring + 1, ship.sec - 2);
+    } else if (ship.id === 'ark') {
+      add(ship.ring, ship.sec + 1); add(ship.ring, ship.sec - 1);
+      add(ship.ring + 1, ship.sec); add(ship.ring - 1, ship.sec);
+    }
+    return out;
+  }
+
+  function getSynergies() {
+    const alive = state.ships.filter(s => s.hp > 0);
+    const links = [];
+    for (let i = 0; i < alive.length; i++) {
+      for (let j = i + 1; j < alive.length; j++) {
+        const a = alive[i], b = alive[j];
+        if (a.ring === b.ring) {
+          links.push({ a, b, name: 'ORBITAL RESONANCE (+DMG)', col: PAL.amber });
+        } else if (secDist(a.sec, b.sec) <= 1 && Math.abs(a.ring - b.ring) === 1) {
+          links.push({ a, b, name: 'CROSS-RING RELAY (+SHIELD)', col: PAL.tealHi });
+        }
+      }
+    }
+    return links;
+  }
+
+  function revealAround(r, s, rad = 1) {
+    for (let dr = -rad; dr <= rad; dr++) {
+      for (let ds = -rad; ds <= rad; ds++) {
+        const nr = r + dr;
+        if (nr >= 0 && nr < RINGS) {
+          const ns = normSec(s + ds);
+          state.revealed.add(cellKey(nr, ns));
+          const en = enemyAt(nr, ns);
+          if (en) en.revealed = true;
+        }
+      }
+    }
+  }
+
+  function getStrikeTargets(ship) {
+    if (!ship || ship.hp <= 0) return [];
+    const arkNear = state.ships.some(s => s.id === 'ark' && s.hp > 0 && Math.abs(s.ring - ship.ring) <= 1 && secDist(s.sec, ship.sec) <= 2);
+    const range = (ship.id === 'optic' ? 4 : 2) + (arkNear ? 1 : 0);
+    return state.enemies.filter(e => e.hp > 0 && e.revealed && (
+      (ship.id === 'optic' && e.ring === ship.ring && secDist(e.sec, ship.sec) <= range) ||
+      (ship.id !== 'optic' && Math.abs(e.ring - ship.ring) + secDist(e.sec, ship.sec) <= range)
+    ));
+  }
+
+  function checkEndConditions() {
+    const aliveEnemies = state.enemies.filter(e => e.hp > 0);
+    if (aliveEnemies.length === 0) {
+      ovTitle.textContent = 'ZERO-TRACE EXTERMINATION';
+      ovBody.textContent = `All parasites erased in ${state.turn} cycles. Final Cosmic Attention: ${state.attention}%. Humanity remains blissfully unaware.`;
+      overlay.classList.add('show');
+      return true;
+    }
+    if (state.attention >= 100) {
+      ovTitle.textContent = 'THE SKY OPENED ITS EYE';
+      ovBody.textContent = 'Cosmic Attention reached 100%. The Multi-Galaxy Entity locked onto Sol. Silence failed.';
+      overlay.classList.add('show');
+      return true;
+    }
+    const signaled = aliveEnemies.find(e => e.signalIn <= 0);
+    if (signaled) {
+      ovTitle.textContent = 'DISTRESS SIGNAL TRANSMITTED';
+      ovBody.textContent = `${signaled.name} broadcast Earth's coordinates back to the Host before destruction.`;
+      overlay.classList.add('show');
+      return true;
+    }
+    return false;
+  }
+
+  function endTurn() {
+    if (state.loudPlaying) return;
+    if (state.mode === 'loud') {
+      triggerLoudAutoBattle();
+      return;
+    }
+    applyPlanetAndGravity();
+  }
+
+  function applyPlanetAndGravity() {
+    state.turn += 1;
+    state.ap = 2;
+    state.moonSector = normSec(state.moonSector + 2);
+    let gravNotes = [];
+
+    // Rotate concentric rings & apply moon gravity pull!
+    for (const s of state.ships) {
+      if (s.hp <= 0) continue;
+      s.moved = false;
+      const rot = RING_ROT[s.ring];
+      s.sec = normSec(s.sec + rot);
+      // Gravity pull: ships in ring 1 near moon get pulled inward unless TAPE-04 anchor!
+      if (s.ring === 1 && secDist(s.sec, state.moonSector) <= 2 && s.id !== 'tape') {
+        if (!isOccupiedByShip(0, s.sec, s.id) && s.sec !== state.moonSector) {
+          s.ring = 0;
+          gravNotes.push(`${s.name} pulled to Ring 1`);
+        }
+      }
+      revealAround(s.ring, s.sec, 0);
+    }
+
+    // Rotate & tick hidden parasites
+    for (const e of state.enemies) {
+      if (e.hp <= 0) continue;
+      e.sec = normSec(e.sec + RING_ROT[e.ring]);
+      e.signalIn -= 1;
+      if (state.revealed.has(cellKey(e.ring, e.sec))) e.revealed = true;
+    }
+
+    state.log = gravNotes.length
+      ? `ORBIT SHIFTED · MOON GRAVITY: ${gravNotes[0]}`
+      : `TURN ${state.turn}: INNER RINGS ROTATED · MOON AT SECTOR ${state.moonSector + 1}`;
+    syncUI();
+    checkEndConditions();
+  }
+
+  function triggerLoudAutoBattle() {
+    const synergies = getSynergies();
+    const aliveEnemies = state.enemies.filter(e => e.hp > 0);
+    state.loudPlaying = true;
+    state.loudTimer = 1.45;
+    state.attention = Math.min(100, state.attention + 22 + synergies.length * 4);
+    aliveEnemies.forEach(e => e.revealed = true);
+    state.beams = [];
+
+    // Auto-fire dramatic beams from every ship with TFT synergy boost!
+    const dmgBonus = synergies.length > 0 ? 1 : 0;
+    for (const s of state.ships) {
+      if (s.hp <= 0) continue;
+      const target = aliveEnemies.find(e => e.hp > 0);
+      if (!target) break;
+      const dmg = (s.id === 'optic' ? 2 : 1) + dmgBonus;
+      state.beams.push({ fromR: s.ring, fromS: s.sec, toR: target.ring, toS: target.sec, col: synergies.length ? PAL.amber : PAL.magentaHi, age: 0 });
+      target.hp = Math.max(0, target.hp - dmg);
+    }
+    state.log = `LOUD AUTO-VOLLEY! ${synergies.length} SYNERGIES ACTIVE · COSMIC ATTN SURGED!`;
+    syncUI();
+  }
+
+  // Polar geometry helper
+  function getGeo() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const cx = w * 0.5, cy = h * 0.5;
+    const maxR = Math.min(w, h) * 0.45;
+    const planetR = maxR * 0.24;
+    const ringW = (maxR - planetR) / RINGS;
+    return { w, h, cx, cy, maxR, planetR, ringW };
+  }
+
+  function polarToXY(ring, sec, geo) {
+    const r = geo.planetR + (ring + 0.5) * geo.ringW;
+    const a = (sec / SECTORS) * Math.PI * 2 - Math.PI * 0.5 + (Math.PI / SECTORS);
+    return { x: geo.cx + Math.cos(a) * r, y: geo.cy + Math.sin(a) * r, r, a };
+  }
+
+  function drawShipGlyph(x, y, id, selected) {
+    ctx.save();
+    ctx.translate(x, y);
+    if (selected) {
+      ctx.strokeStyle = PAL.amber;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.strokeStyle = '#120d14'; ctx.lineWidth = 1.4;
+    if (id === 'tape') {
+      ctx.fillStyle = PAL.cream;
+      ctx.beginPath(); ctx.roundRect(-8, -6, 16, 12, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = PAL.ochre; ctx.fillRect(-5, -2, 10, 4);
+    } else if (id === 'optic') {
+      ctx.fillStyle = PAL.tealHi;
+      ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(7, 8); ctx.lineTo(0, 4); ctx.lineTo(-7, 8); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    } else if (id === 'skiff') {
+      ctx.fillStyle = PAL.amber;
+      ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(10, 4); ctx.lineTo(0, 9); ctx.lineTo(-10, 4); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    } else {
+      ctx.fillStyle = PAL.cream;
+      ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = PAL.magentaHi;
+      ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function render() {
+    animTime += 0.02;
+    if (state.loudPlaying) {
+      state.loudTimer -= 0.02;
+      if (state.loudTimer <= 0) {
+        state.loudPlaying = false;
+        if (!checkEndConditions()) applyPlanetAndGravity();
+      }
+    }
+    state.pings.forEach(p => p.age += 0.024);
+    state.pings = state.pings.filter(p => p.age < 1.1);
+    state.beams.forEach(b => b.age += 0.022);
+    state.beams = state.beams.filter(b => b.age < 1.1);
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const geo = getGeo();
+    if (canvas.width !== Math.round(geo.w * dpr) || canvas.height !== Math.round(geo.h * dpr)) {
+      canvas.width = Math.round(geo.w * dpr);
+      canvas.height = Math.round(geo.h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Dusty charcoal-sepia cosmic wash (reacts to Cosmic Attention!)
+    const bg = ctx.createRadialGradient(geo.cx, geo.cy, 20, geo.cx, geo.cy, geo.maxR * 1.45);
+    bg.addColorStop(0, '#251a24');
+    bg.addColorStop(0.6, state.attention > 60 ? '#2b1623' : '#18141c');
+    bg.addColorStop(1, '#110d14');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, geo.w, geo.h);
+
+    // Subtle psychedelic nebula curves in corners
+    const n1 = ctx.createRadialGradient(geo.w * 0.15, geo.h * 0.14, 10, geo.w * 0.15, geo.h * 0.14, geo.w * 0.55);
+    n1.addColorStop(0, 'rgba(51,123,120,0.22)'); n1.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = n1; ctx.fillRect(0, 0, geo.w, geo.h);
+    const n2 = ctx.createRadialGradient(geo.w * 0.86, geo.h * 0.82, 10, geo.w * 0.86, geo.h * 0.82, geo.w * 0.55);
+    n2.addColorStop(0, 'rgba(152,69,110,0.24)'); n2.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = n2; ctx.fillRect(0, 0, geo.w, geo.h);
+
+    const sel = state.ships.find(s => s.id === state.selectedShipId && s.hp > 0);
+    const legalMoves = (state.tool === 'move' && sel) ? getLegalMoves(sel) : [];
+    const strikeTargets = (state.tool === 'strike' && sel) ? getStrikeTargets(sel) : [];
+
+    // Draw smooth concentric orbital ring sectors
+    const stepA = (Math.PI * 2) / SECTORS;
+    for (let r = 0; r < RINGS; r++) {
+      const rIn = geo.planetR + r * geo.ringW;
+      const rOut = rIn + geo.ringW;
+      for (let s = 0; s < SECTORS; s++) {
+        const a0 = s * stepA - Math.PI * 0.5;
+        const a1 = a0 + stepA;
+        const rev = state.revealed.has(cellKey(r, s)) || state.mode === 'loud';
+        const isLeg = legalMoves.some(m => m.ring === r && m.sec === s);
+        const isGravZone = r === 1 && secDist(s, state.moonSector) <= 2;
+
+        ctx.beginPath();
+        ctx.arc(geo.cx, geo.cy, rOut, a0, a1);
+        ctx.arc(geo.cx, geo.cy, rIn, a1, a0, true);
+        ctx.closePath();
+
+        if (isLeg) ctx.fillStyle = 'rgba(232,172,84,0.26)';
+        else if (!rev) ctx.fillStyle = (r + s) % 2 === 0 ? 'rgba(152,69,110,0.20)' : 'rgba(51,123,120,0.16)';
+        else if (isGravZone) ctx.fillStyle = 'rgba(207,116,58,0.16)';
+        else ctx.fillStyle = 'rgba(30,24,35,0.28)';
+        ctx.fill();
+
+        ctx.strokeStyle = isLeg ? PAL.amber : 'rgba(232,172,84,0.2)';
+        ctx.lineWidth = isLeg ? 1.5 : 0.8;
+        ctx.stroke();
+      }
+      // Orbital rotation flow arrow on ring rim
+      if (RING_ROT[r] > 0) {
+        const rr = rIn + geo.ringW * 0.5;
+        const aa = animTime * 0.35 * RING_ROT[r] + r;
+        ctx.strokeStyle = 'rgba(102,191,184,0.35)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(geo.cx, geo.cy, rr, aa, aa + 0.32); ctx.stroke();
+      }
+    }
+
+    // Central dusty ochre planet
+    const pg = ctx.createRadialGradient(geo.cx - geo.planetR * 0.3, geo.cy - geo.planetR * 0.3, 4, geo.cx, geo.cy, geo.planetR);
+    pg.addColorStop(0, '#f1c987'); pg.addColorStop(0.55, '#cf743a'); pg.addColorStop(1, '#3b1e28');
+    ctx.fillStyle = pg;
+    ctx.beginPath(); ctx.arc(geo.cx, geo.cy, geo.planetR * 0.88, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(235,224,201,0.4)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(geo.cx, geo.cy, geo.planetR * 1.15, geo.planetR * 0.25, -0.3, 0, Math.PI * 2); ctx.stroke();
+
+    // Orbiting Shepherd Moon (in Ring 0) + Gravity Pull indicator!
+    const moonPos = polarToXY(0, state.moonSector, geo);
+    const mg = ctx.createRadialGradient(moonPos.x, moonPos.y, 2, moonPos.x, moonPos.y, 22);
+    mg.addColorStop(0, 'rgba(207,116,58,0.5)'); mg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(moonPos.x, moonPos.y, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#c8b8a4'; ctx.strokeStyle = PAL.amber; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(moonPos.x, moonPos.y, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.font = '700 8px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = PAL.amber;
+    ctx.fillText('MOON', moonPos.x, moonPos.y - 12);
+
+    // LOUD mode TFT Synergy Arcs!
+    if (state.mode === 'loud') {
+      const syns = getSynergies();
+      for (const lnk of syns) {
+        const pa = polarToXY(lnk.a.ring, lnk.a.sec, geo);
+        const pb = polarToXY(lnk.b.ring, lnk.b.sec, geo);
+        ctx.strokeStyle = lnk.col; ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.quadraticCurveTo(geo.cx, geo.cy, pb.x, pb.y); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    // Expanding Ping Rings
+    for (const p of state.pings) {
+      const pt = polarToXY(p.ring, p.sec, geo);
+      ctx.strokeStyle = `rgba(102,191,184,${Math.max(0, 1 - p.age)})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, 10 + p.age * 70, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // Beams
+    for (const b of state.beams) {
+      const p1 = polarToXY(b.fromR, b.fromS, geo);
+      const p2 = polarToXY(b.toR, b.toS, geo);
+      ctx.strokeStyle = b.col; ctx.globalAlpha = Math.max(0, 1 - b.age); ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // Enemies (hidden in fog until pinged, or pulsing faint anomaly hint)
+    for (const e of state.enemies) {
+      if (e.hp <= 0) continue;
+      const pt = polarToXY(e.ring, e.sec, geo);
+      if (!e.revealed && state.mode === 'quiet') continue;
+      const canHit = strikeTargets.some(t => t.id === e.id);
+      if (canHit) {
+        ctx.strokeStyle = PAL.danger; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, 16 + Math.sin(animTime * 5) * 2, 0, Math.PI * 2); ctx.stroke();
+      }
+      // Smooth skeletal eldritch silhouette
+      ctx.fillStyle = '#190f1e'; ctx.strokeStyle = PAL.magentaHi; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(pt.x, pt.y - 10); ctx.lineTo(pt.x + 11, pt.y - 2); ctx.lineTo(pt.x + 5, pt.y + 9);
+      ctx.lineTo(pt.x, pt.y + 4); ctx.lineTo(pt.x - 5, pt.y + 9); ctx.lineTo(pt.x - 11, pt.y - 2);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.font = '700 8.5px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = PAL.danger;
+      ctx.fillText(`SIG:${e.signalIn} · HP:${e.hp}`, pt.x, pt.y + 19);
+    }
+
+    // Player Ships
+    for (const s of state.ships) {
+      if (s.hp <= 0) continue;
+      const pt = polarToXY(s.ring, s.sec, geo);
+      drawShipGlyph(pt.x, pt.y, s.id, s.id === state.selectedShipId);
+    }
+
+    // Subtle analog reticle & gravity legend at top of canvas
+    ctx.font = '700 9px ui-monospace, monospace';
+    ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(235,224,201,0.55)';
+    ctx.fillText(`ROTATION: INNER +2 · MID +1 · OUTER 0`, 10, 16);
+    if (state.mode === 'loud') {
+      const syns = getSynergies();
+      ctx.textAlign = 'right'; ctx.fillStyle = PAL.amber;
+      ctx.fillText(`SYNERGIES: ${syns.length}`, geo.w - 10, 16);
+    } else {
+      ctx.textAlign = 'right'; ctx.fillStyle = PAL.tealHi;
+      ctx.fillText(`ACTIONS: ${state.ap}`, geo.w - 10, 16);
+    }
+
+    requestAnimationFrame(render);
+  }
+
+  function handleCanvasTap(e) {
+    if (state.loudPlaying) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    const geo = getGeo();
+    const dx = x - geo.cx, dy = y - geo.cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist < geo.planetR || dist > geo.maxR) return;
+
+    const ring = Math.min(RINGS - 1, Math.floor((dist - geo.planetR) / geo.ringW));
+    let ang = Math.atan2(dy, dx) + Math.PI * 0.5;
+    if (ang < 0) ang += Math.PI * 2;
+    const sec = Math.floor((ang / (Math.PI * 2)) * SECTORS) % SECTORS;
+
+    if (state.tool === 'ping') {
+      state.pings.push({ ring, sec, age: 0 });
+      revealAround(ring, sec, 1);
+      state.attention = Math.min(100, state.attention + 4);
+      state.tool = 'move';
+      const found = state.enemies.filter(en => en.hp > 0 && en.revealed && Math.abs(en.ring - ring) <= 1 && secDist(en.sec, sec) <= 1);
+      state.log = found.length
+        ? `PING LOCK: ${found[0].name} IN RING ${found[0].ring + 1} (+4% ATTN)`
+        : `RING ${ring + 1} SECTOR ${sec + 1} CLEAR (+4% ATTN)`;
+      syncUI();
+      checkEndConditions();
+      return;
+    }
+
+    const sel = state.ships.find(s => s.id === state.selectedShipId && s.hp > 0);
+    if (state.tool === 'strike' && sel) {
+      const target = getStrikeTargets(sel).find(en => en.ring === ring && en.sec === sec);
+      if (target) {
+        const dmg = sel.id === 'optic' ? 2 : 1;
+        target.hp = Math.max(0, target.hp - dmg);
+        state.beams.push({ fromR: sel.ring, fromS: sel.sec, toR: target.ring, toS: target.sec, col: PAL.tealHi, age: 0 });
+        state.attention = Math.min(100, state.attention + 5);
+        state.ap = Math.max(0, state.ap - 1);
+        state.tool = 'move';
+        state.log = target.hp === 0 ? `${target.name} ERASED SILENTLY (+5% ATTN)` : `HIT ${target.name} FOR ${dmg} DMG (+5% ATTN)`;
+        syncUI();
+        checkEndConditions();
+        return;
+      }
+    }
+
+    // Select ship if tapped
+    const tappedShip = state.ships.find(s => s.hp > 0 && s.ring === ring && s.sec === sec);
+    if (tappedShip) {
+      state.selectedShipId = tappedShip.id;
+      state.log = `${tappedShip.name}: ${tappedShip.rule}`;
+      syncUI();
+      return;
+    }
+
+    // Move selected ship if legal
+    if (sel && getLegalMoves(sel).some(m => m.ring === ring && m.sec === sec)) {
+      if (state.mode === 'quiet' && state.ap <= 0) {
+        state.log = 'NO ACTIONS LEFT THIS CYCLE — TAP END TURN';
+        syncUI();
+        return;
+      }
+      sel.ring = ring; sel.sec = sec;
+      if (sel.id === 'skiff') revealAround(ring, sec, 1);
+      else revealAround(ring, sec, 0);
+      if (state.mode === 'quiet') state.ap -= 1;
+      state.log = `${sel.name} MOVED TO RING ${ring + 1} · SECTOR ${sec + 1}`;
+      syncUI();
+    }
+  }
+
+  function syncUI() {
+    lblTurn.textContent = String(state.turn).padStart(2, '0');
+    const rem = state.enemies.filter(e => e.hp > 0).length;
+    lblTargets.textContent = `${rem} PARASITE${rem === 1 ? '' : 'S'}`;
+    lblAttn.textContent = `${state.attention}%`;
+    lblAttn.style.color = state.attention > 65 ? PAL.danger : PAL.amber;
+    attnFill.style.width = `${state.attention}%`;
+    logStrip.textContent = state.log;
+
+    btnQuiet.className = `mode-btn ${state.mode === 'quiet' ? 'active-quiet' : ''}`;
+    btnLoud.className = `mode-btn ${state.mode === 'loud' ? 'active-loud' : ''}`;
+    btnPing.className = `act-btn ${state.tool === 'ping' ? 'armed' : ''}`;
+    btnStrike.className = `act-btn ${state.tool === 'strike' ? 'armed' : ''}`;
+    btnStrike.disabled = state.mode === 'loud';
+    btnStrike.style.opacity = state.mode === 'loud' ? '0.4' : '1';
+    btnEndTurn.className = `act-btn ${state.mode === 'loud' ? 'loud-go' : 'primary'}`;
+    btnEndTurn.textContent = state.mode === 'loud' ? 'ENGAGE LOUD ✦' : 'END TURN ↻';
+
+    shipStrip.innerHTML = '';
+    for (const s of state.ships) {
+      const b = document.createElement('button');
+      b.className = `ship-pill ${s.id === state.selectedShipId ? 'selected' : ''} ${s.hp <= 0 ? 'dead' : ''}`;
+      b.innerHTML = `<span class="nm">${s.name}</span><span class="rl">${state.mode === 'loud' ? s.syn : s.role}</span>`;
+      b.onclick = () => { state.selectedShipId = s.id; state.tool = 'move'; state.log = `${s.name}: ${s.rule}`; syncUI(); };
+      shipStrip.appendChild(b);
+    }
+    const sel = state.ships.find(s => s.id === state.selectedShipId);
+    shipInfo.innerHTML = sel
+      ? `<span><b>${sel.name}</b> · ${sel.rule}</span>`
+      : '';
+  }
+
+  canvas.addEventListener('pointerup', handleCanvasTap);
+  btnQuiet.onclick = () => { state.mode = 'quiet'; state.tool = 'move'; state.log = 'QUIET STEALTH: PING FOG & SILENTLY STRIKE PARASITES'; syncUI(); };
+  btnLoud.onclick = () => { state.mode = 'loud'; state.tool = 'move'; state.log = 'LOUD TFT MODE: ARRANGE SHIPS FOR RING SYNERGIES · THEN ENGAGE'; syncUI(); };
+  btnPing.onclick = () => { state.tool = state.tool === 'ping' ? 'move' : 'ping'; state.log = state.tool === 'ping' ? 'PING ARMED: TAP ANY ORBITAL SECTOR TO SCAN (+4% ATTN)' : 'MOVE MODE'; syncUI(); };
+  btnStrike.onclick = () => { state.tool = state.tool === 'strike' ? 'move' : 'strike'; state.log = state.tool === 'strike' ? 'STRIKE ARMED: TAP A REVEALED PARASITE IN RANGE' : 'MOVE MODE'; syncUI(); };
+  btnEndTurn.onclick = endTurn;
+  document.getElementById('btnReset').onclick = () => { overlay.classList.remove('show'); state = makeInitialState(); syncUI(); };
+  document.getElementById('btnOvReset').onclick = () => { overlay.classList.remove('show'); state = makeInitialState(); syncUI(); };
+
+  state = makeInitialState();
+  syncUI();
+  render();
+})();
+</script>
+</body>
+</html>

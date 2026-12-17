@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ORBIT — Variant B: Radar Scope</title>
+<style>
+  :root {
+    --bezel: #171418;
+    --crt-bg: #110d0f;
+    --amber: #f0b254;
+    --amber-dim: rgba(240, 178, 84, 0.34);
+    --ochre: #cc6f37;
+    --teal: #499f98;
+    --magenta: #b34d7e;
+    --cream: #ece0c8;
+    --danger: #e25555;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: radial-gradient(circle at 50% 30%, #241b1e, #0c0a0d);
+    color: var(--cream);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .phone {
+    width: min(100vw, 430px);
+    height: min(100dvh, 860px);
+    aspect-ratio: 9 / 16;
+    max-height: 100dvh;
+    background: var(--bezel);
+    border: 2px solid #2b232a;
+    border-radius: 22px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.72), inset 0 0 24px rgba(0,0,0,0.65);
+    display: flex; flex-direction: column; overflow: hidden; position: relative;
+  }
+  @media (max-width: 480px) {
+    .phone { width: 100vw; height: 100dvh; border-radius: 0; border: none; aspect-ratio: auto; }
+  }
+  .variant-bar {
+    padding: 7px 12px; background: #100d11;
+    border-bottom: 1px solid var(--amber-dim);
+    font-size: 10px; color: var(--amber);
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    flex-shrink: 0;
+  }
+  .variant-bar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-btn {
+    background: transparent; border: 1px solid var(--amber-dim); color: var(--amber);
+    font: inherit; font-size: 9px; padding: 2px 7px; border-radius: 3px; cursor: pointer;
+  }
+  .crt-header {
+    padding: 8px 12px 6px; background: #151116;
+    border-bottom: 1px solid rgba(240,178,84,0.2);
+    flex-shrink: 0;
+  }
+  .crt-row {
+    display: flex; justify-content: space-between; align-items: center; font-size: 10px;
+    color: var(--amber); margin-bottom: 5px;
+  }
+  .meter {
+    height: 7px; background: #0b090c; border: 1px solid var(--amber-dim);
+    border-radius: 3px; overflow: hidden;
+  }
+  .meter-bar {
+    height: 100%; width: 16%;
+    background: linear-gradient(90deg, var(--teal), var(--amber) 55%, var(--danger));
+    transition: width 0.35s ease;
+  }
+  .scope-area {
+    flex: 1; position: relative; min-height: 0;
+    background: radial-gradient(circle at 50% 50%, #1d1617 0%, #0d0a0c 78%);
+  }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .crt-scanlines {
+    pointer-events: none; position: absolute; inset: 0;
+    background: repeating-linear-gradient(180deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,0.16) 3px);
+  }
+  .readout {
+    padding: 5px 12px; background: #0f0c10;
+    border-top: 1px solid var(--amber-dim);
+    font-size: 10px; color: var(--amber);
+    text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    text-shadow: 0 0 8px rgba(240,178,84,0.45);
+    flex-shrink: 0;
+  }
+  .console-deck {
+    padding: 9px 11px 12px;
+    background: linear-gradient(180deg, #1d181e, #120f13);
+    border-top: 1px solid rgba(240,178,84,0.38);
+    display: flex; flex-direction: column; gap: 7px;
+    flex-shrink: 0;
+  }
+  .toggle-row { display: flex; gap: 6px; }
+  .sw-btn {
+    flex: 1; padding: 6px; border-radius: 5px; font: inherit; font-size: 10px; font-weight: 800;
+    border: 1px solid rgba(236,224,200,0.2); background: #141016; color: #8c7f77; cursor: pointer;
+  }
+  .sw-btn.on-quiet { border-color: var(--teal); color: var(--teal); background: rgba(73,159,152,0.16); }
+  .sw-btn.on-loud { border-color: var(--amber); color: var(--amber); background: rgba(204,111,55,0.24); }
+  .fleet-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .unit-key {
+    background: #1a151c; border: 1px solid rgba(240,178,84,0.22); border-radius: 6px;
+    padding: 5px 3px; color: var(--cream); font: inherit; text-align: center; cursor: pointer;
+  }
+  .unit-key.sel { border-color: var(--amber); background: rgba(240,178,84,0.18); box-shadow: 0 0 10px rgba(240,178,84,0.2); }
+  .unit-key.dead { opacity: 0.3; pointer-events: none; }
+  .unit-key b { display: block; font-size: 9.5px; color: var(--amber); }
+  .unit-key span { display: block; font-size: 8px; color: var(--teal); }
+  .unit-desc { font-size: 9.5px; color: #b5a699; padding: 0 2px; }
+  .cmd-row { display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: 6px; }
+  .cmd {
+    padding: 11px 6px; border-radius: 6px; font: inherit; font-size: 10.5px; font-weight: 800;
+    border: 1px solid rgba(240,178,84,0.35); background: #211a21; color: var(--amber); cursor: pointer;
+  }
+  .cmd.armed { background: rgba(73,159,152,0.28); border-color: var(--teal); color: var(--cream); }
+  .cmd.end { background: var(--ochre); border-color: var(--cream); color: #120d11; }
+  .cmd.loud { background: linear-gradient(135deg, var(--ochre), var(--magenta)); border-color: var(--amber); color: var(--cream); }
+  .overlay {
+    position: absolute; inset: 0; background: rgba(11,8,12,0.88);
+    display: none; align-items: center; justify-content: center; padding: 20px; z-index: 10;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    background: #1a141a; border: 1.5px solid var(--amber); border-radius: 10px;
+    padding: 18px; text-align: center; width: 100%; max-width: 300px;
+  }
+  .modal h2 { margin: 0 0 8px; font-size: 14px; color: var(--amber); }
+  .modal p { margin: 0 0 14px; font-size: 11px; color: var(--cream); line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="variant-bar">
+    <span><b>VARIANT B</b> · Radar Scope — circular amber CRT sweep &amp; phosphor blips</span>
+    <button class="mini-btn" id="btnReset">RESET</button>
+  </div>
+
+  <div class="crt-header">
+    <div class="crt-row">
+      <span>CYCLE <b id="lblTurn">01</b> · CONTACTS <b id="lblRem">2</b></span>
+      <span>COSMIC ATTN <b id="lblAttn">12%</b></span>
+    </div>
+    <div class="meter"><div class="meter-bar" id="attnBar"></div></div>
+  </div>
+
+  <div class="scope-area">
+    <canvas id="scope"></canvas>
+    <div class="crt-scanlines"></div>
+    <div class="overlay" id="overlay">
+      <div class="modal">
+        <h2 id="ovTitle">SCOPE CLEAR</h2>
+        <p id="ovBody"></p>
+        <button class="cmd end" style="width:100%" id="btnOvReset">REBOOT SCOPE</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="readout" id="readout">SWEEP ACTIVE · TAP PING TO ILLUMINATE DARK CONTACTS</div>
+
+  <div class="console-deck">
+    <div class="toggle-row">
+      <button class="sw-btn on-quiet" id="btnQuiet">QUIET // SONAR STEALTH</button>
+      <button class="sw-btn" id="btnLoud">LOUD // AUTO-SALVO</button>
+    </div>
+    <div class="fleet-row" id="fleetRow"></div>
+    <div class="unit-desc" id="unitDesc"></div>
+    <div class="cmd-row">
+      <button class="cmd" id="btnPing">PING</button>
+      <button class="cmd" id="btnFire">TORPEDO</button>
+      <button class="cmd end" id="btnEnd">END TURN ↻</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('scope');
+  const ctx = canvas.getContext('2d');
+  const lblTurn = document.getElementById('lblTurn');
+  const lblRem = document.getElementById('lblRem');
+  const lblAttn = document.getElementById('lblAttn');
+  const attnBar = document.getElementById('attnBar');
+  const readout = document.getElementById('readout');
+  const fleetRow = document.getElementById('fleetRow');
+  const unitDesc = document.getElementById('unitDesc');
+  const btnQuiet = document.getElementById('btnQuiet');
+  const btnLoud = document.getElementById('btnLoud');
+  const btnPing = document.getElementById('btnPing');
+  const btnFire = document.getElementById('btnFire');
+  const btnEnd = document.getElementById('btnEnd');
+  const overlay = document.getElementById('overlay');
+  const ovTitle = document.getElementById('ovTitle');
+  const ovBody = document.getElementById('ovBody');
+
+  const PAL = { amber: '#f0b254', ochre: '#cc6f37', teal: '#499f98', mag: '#c95c8f', cream: '#ece0c8', danger: '#e25555' };
+
+  let st = null;
+  let sweepAngle = 0;
+  let t = 0;
+
+  // Coordinates are normalized inside circular scope radius [-1..1]
+  function initState() {
+    return {
+      turn: 1,
+      mode: 'quiet',
+      tool: 'move',
+      attention: 12,
+      ap: 2,
+      selectedId: 'tape',
+      moonAngle: -0.9,
+      moonDist: 0.42,
+      loudPlaying: false,
+      loudTimer: 0,
+      pings: [],
+      traces: [],
+      ships: [
+        { id: 'tape', name: 'TAPE-04', tag: 'SHORT HOP', syn: 'WALL', rule: 'Short 0.28R move; immune to moon grav drift', x: -0.25, y: 0.48, hp: 3, range: 0.30, fireRange: 0.46 },
+        { id: 'optic', name: 'OPTIC-09', tag: 'BEARING LINE', syn: 'SNIPER', rule: 'Long 0.62R straight vector; blocked by moon shadow', x: 0.28, y: 0.52, hp: 2, range: 0.62, fireRange: 0.78 },
+        { id: 'skiff', name: 'VOYAGER-K', tag: 'SLING ARC', syn: 'FLANK', rule: 'Curved 0.55R flank leap; passively pings 0.32R on arrival', x: -0.52, y: 0.22, hp: 2, range: 0.55, fireRange: 0.42 },
+        { id: 'ark', name: 'ARK-M1', tag: 'PING RELAY', syn: 'BOOST', rule: 'Slow 0.22R drift; keeps contacts lit within 0.42R', x: 0.02, y: 0.66, hp: 3, range: 0.22, fireRange: 0.40 }
+      ],
+      enemies: [
+        { id: 'e1', name: 'SEEKER-A', x: -0.34, y: -0.46, hp: 2, echo: 0.0, locked: false, sig: 4 },
+        { id: 'e2', name: 'LEECH-B', x: 0.48, y: -0.22, hp: 3, echo: 0.0, locked: false, sig: 6 }
+      ],
+      log: 'QUIET SCOPE: TAP SHIP TO PLOT VECTOR · PING REVEALS PHOSPHOR ECHOES'
+    };
+  }
+
+  function moonXY() {
+    return { x: Math.cos(st.moonAngle) * st.moonDist, y: Math.sin(st.moonAngle) * st.moonDist };
+  }
+
+  function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
+
+  function inMoonShadow(tx, ty, ox, oy) {
+    const m = moonXY();
+    // Line-segment to moon distance check
+    const vx = tx - ox, vy = ty - oy;
+    const len2 = vx * vx + vy * vy || 1;
+    const u = Math.max(0, Math.min(1, ((m.x - ox) * vx + (m.y - oy) * vy) / len2));
+    const px = ox + u * vx, py = oy + u * vy;
+    return dist(px, py, m.x, m.y) < 0.14;
+  }
+
+  function getSynergies() {
+    const alive = st.ships.filter(s => s.hp > 0);
+    const links = [];
+    for (let i = 0; i < alive.length; i++) {
+      for (let j = i + 1; j < alive.length; j++) {
+        const d = dist(alive[i].x, alive[i].y, alive[j].x, alive[j].y);
+        if (d < 0.42) links.push({ a: alive[i], b: alive[j], col: PAL.amber });
+      }
+    }
+    return links;
+  }
+
+  function checkEnd() {
+    const rem = st.enemies.filter(e => e.hp > 0);
+    if (rem.length === 0) {
+      ovTitle.textContent = 'SCOPE SILENT — ALL CLEAR';
+      ovBody.textContent = `Erased all hostile blips in ${st.turn} sweeps at ${st.attention}% Cosmic Attention.`;
+      overlay.classList.add('show');
+      return true;
+    }
+    if (st.attention >= 100) {
+      ovTitle.textContent = 'SIGNAL OVERLOAD — ENTITY AWAKE';
+      ovBody.textContent = 'Cosmic Attention hit 100%. The radar glass fractures under an impossible gaze.';
+      overlay.classList.add('show');
+      return true;
+    }
+    const sig = rem.find(e => e.sig <= 0);
+    if (sig) {
+      ovTitle.textContent = 'HOSTILE BEACON SENT';
+      ovBody.textContent = `${sig.name} completed its transmission back to the multi-galaxy Host.`;
+      overlay.classList.add('show');
+      return true;
+    }
+    return false;
+  }
+
+  function advanceOrbitAndGravity() {
+    st.turn += 1;
+    st.ap = 2;
+    st.moonAngle += 0.58; // Planet/moon orbits across the scope!
+    const m = moonXY();
+    let pulled = [];
+
+    for (const s of st.ships) {
+      if (s.hp <= 0 || s.id === 'tape') continue;
+      const d = dist(s.x, s.y, m.x, m.y);
+      if (d < 0.48 && d > 0.16) {
+        // Gravity bends ship position inward + tangentially around the moon!
+        const nx = (m.x - s.x) / d, ny = (m.y - s.y) / d;
+        s.x += nx * 0.09 - ny * 0.08;
+        s.y += ny * 0.09 + nx * 0.08;
+        const mag = Math.hypot(s.x, s.y);
+        if (mag > 0.88) { s.x *= 0.88 / mag; s.y *= 0.88 / mag; }
+        pulled.push(s.name);
+      }
+    }
+
+    for (const e of st.enemies) {
+      if (e.hp <= 0) continue;
+      e.sig -= 1;
+      // Parasites creep subtly inward toward Earth center unless locked
+      e.x *= 0.92; e.y *= 0.92;
+      // Fade lock slightly unless Ark-M1 is keeping them illuminated
+      const ark = st.ships.find(s => s.id === 'ark' && s.hp > 0);
+      if (!(ark && dist(ark.x, ark.y, e.x, e.y) < 0.42)) {
+        e.echo = Math.max(0.15, e.echo - 0.35);
+      }
+    }
+
+    st.log = pulled.length
+      ? `MOON ORBITED · GRAVITY BENT ${pulled.join(', ')}`
+      : `CYCLE ${st.turn}: MOON SHIFTED BEARING · CONTACTS CLOSING`;
+    syncUI();
+    checkEnd();
+  }
+
+  function fireLoudSalvo() {
+    const syns = getSynergies();
+    const aliveE = st.enemies.filter(e => e.hp > 0);
+    st.loudPlaying = true;
+    st.loudTimer = 1.4;
+    st.attention = Math.min(100, st.attention + 20 + syns.length * 5);
+    aliveE.forEach(e => { e.locked = true; e.echo = 1.0; });
+    st.traces = [];
+
+    const bonus = syns.length > 0 ? 1 : 0;
+    for (const s of st.ships) {
+      if (s.hp <= 0) continue;
+      const target = aliveE.find(e => e.hp > 0);
+      if (!target) break;
+      const dmg = (s.id === 'optic' ? 2 : 1) + bonus;
+      st.traces.push({ ax: s.x, ay: s.y, bx: target.x, by: target.y, col: syns.length ? PAL.amber : PAL.mag, age: 0 });
+      target.hp = Math.max(0, target.hp - dmg);
+    }
+    st.log = `LOUD AUTO-SALVO! ${syns.length} FORMATION LINKS · ATTN SPIKED!`;
+    syncUI();
+  }
+
+  function getScopeGeo() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const cx = w * 0.5, cy = h * 0.5;
+    const R = Math.min(w, h) * 0.44;
+    return { w, h, cx, cy, R };
+  }
+
+  function render() {
+    t += 0.02;
+    sweepAngle = (sweepAngle + 0.026) % (Math.PI * 2);
+    if (st.loudPlaying) {
+      st.loudTimer -= 0.02;
+      if (st.loudTimer <= 0) {
+        st.loudPlaying = false;
+        if (!checkEnd()) advanceOrbitAndGravity();
+      }
+    }
+    st.pings.forEach(p => p.age += 0.022);
+    st.pings = st.pings.filter(p => p.age < 1.15);
+    st.traces.forEach(tr => tr.age += 0.02);
+    st.traces = st.traces.filter(tr => tr.age < 1.15);
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const g = getScopeGeo();
+    if (canvas.width !== Math.round(g.w * dpr) || canvas.height !== Math.round(g.h * dpr)) {
+      canvas.width = Math.round(g.w * dpr); canvas.height = Math.round(g.h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, g.w, g.h);
+
+    const toPx = (nx, ny) => ({ x: g.cx + nx * g.R, y: g.cy + ny * g.R });
+
+    // Outer recessed CRT bezel ring
+    ctx.save();
+    ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R + 7, 0, Math.PI * 2);
+    ctx.fillStyle = '#0c090b'; ctx.fill();
+    ctx.strokeStyle = 'rgba(240,178,84,0.45)'; ctx.lineWidth = 2; ctx.stroke();
+
+    // Clip inside round CRT tube
+    ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R, 0, Math.PI * 2); ctx.clip();
+
+    // Phosphor sepia-amber glow background
+    const bg = ctx.createRadialGradient(g.cx, g.cy, 8, g.cx, g.cy, g.R);
+    bg.addColorStop(0, st.attention > 60 ? '#2b151c' : '#241c15');
+    bg.addColorStop(0.7, '#141010');
+    bg.addColorStop(1, '#0b090b');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, g.w, g.h);
+
+    // Concentric range rings & bearing radials
+    for (let i = 1; i <= 4; i++) {
+      ctx.strokeStyle = 'rgba(240,178,84,0.18)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(g.cx, g.cy, (g.R * i) / 4, 0, Math.PI * 2); ctx.stroke();
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      ctx.strokeStyle = 'rgba(240,178,84,0.12)';
+      ctx.beginPath(); ctx.moveTo(g.cx, g.cy); ctx.lineTo(g.cx + Math.cos(a) * g.R, g.cy + Math.sin(a) * g.R); ctx.stroke();
+    }
+
+    // Phosphor trailing radar sweep wedge!
+    for (let k = 0; k < 14; k++) {
+      const a0 = sweepAngle - k * 0.042;
+      const a1 = a0 - 0.045;
+      ctx.fillStyle = `rgba(240, 178, 84, ${(1 - k / 14) * 0.14})`;
+      ctx.beginPath(); ctx.moveTo(g.cx, g.cy); ctx.arc(g.cx, g.cy, g.R, a1, a0); ctx.closePath(); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(240,178,84,0.82)'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(g.cx, g.cy);
+    ctx.lineTo(g.cx + Math.cos(sweepAngle) * g.R, g.cy + Math.sin(sweepAngle) * g.R); ctx.stroke();
+
+    // Orbiting Moon & Curved Gravity Contour Rings + Sensor Shadow Cone!
+    const m = moonXY();
+    const mp = toPx(m.x, m.y);
+    // Moon orbit dashed circle
+    ctx.strokeStyle = 'rgba(204,111,55,0.28)'; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.arc(g.cx, g.cy, st.moonDist * g.R, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    // Gravity well pull rings around moon
+    for (let k = 1; k <= 2; k++) {
+      ctx.strokeStyle = `rgba(204,111,55,${0.42 - k * 0.12})`; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(mp.x, mp.y, (0.24 * k) * g.R, 0, Math.PI * 2); ctx.stroke();
+    }
+    // Moon dark radar occlusion cone away from center
+    const mAng = Math.atan2(m.y, m.x);
+    ctx.fillStyle = 'rgba(9, 7, 10, 0.55)';
+    ctx.beginPath(); ctx.moveTo(mp.x, mp.y);
+    ctx.arc(g.cx, g.cy, g.R * 1.1, mAng - 0.22, mAng + 0.22); ctx.closePath(); ctx.fill();
+
+    // Moon disk
+    ctx.fillStyle = '#a8653c'; ctx.strokeStyle = PAL.amber; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(mp.x, mp.y, 0.11 * g.R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.font = '700 8px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = PAL.amber;
+    ctx.fillText('GRAV MASS', mp.x, mp.y - 0.13 * g.R);
+
+    // Selected Ship move/fire envelope
+    const sel = st.ships.find(s => s.id === st.selectedId && s.hp > 0);
+    if (sel) {
+      const sp = toPx(sel.x, sel.y);
+      const rad = (st.tool === 'fire' ? sel.fireRange : sel.range) * g.R;
+      ctx.strokeStyle = st.tool === 'fire' ? 'rgba(226,85,85,0.65)' : 'rgba(73,159,152,0.58)';
+      ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.arc(sp.x, sp.y, rad, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // LOUD TFT Synergy links (oscilloscope glowing connectors)
+    if (st.mode === 'loud') {
+      for (const lnk of getSynergies()) {
+        const a = toPx(lnk.a.x, lnk.a.y), b = toPx(lnk.b.x, lnk.b.y);
+        ctx.strokeStyle = PAL.amber; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+    }
+
+    // Expanding Sonar Pings
+    for (const p of st.pings) {
+      const pp = toPx(p.x, p.y);
+      ctx.strokeStyle = `rgba(73,159,152,${Math.max(0, 1 - p.age)})`; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(pp.x, pp.y, p.age * g.R * 0.72, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // Fire traces
+    for (const tr of st.traces) {
+      const a = toPx(tr.ax, tr.ay), b = toPx(tr.bx, tr.by);
+      ctx.strokeStyle = tr.col; ctx.globalAlpha = Math.max(0, 1 - tr.age); ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // Hidden Parasites — flicker faintly when sweep crosses them, bright magenta when ping-locked!
+    for (const e of st.enemies) {
+      if (e.hp <= 0) continue;
+      const eAng = (Math.atan2(e.y, e.x) + Math.PI * 2) % (Math.PI * 2);
+      const diff = Math.abs(eAng - sweepAngle);
+      if (diff < 0.08 && !inMoonShadow(e.x, e.y, 0, 0)) {
+        e.echo = Math.max(e.echo, 0.38); // Ghostly passive whisper on sweep!
+      }
+      const vis = st.mode === 'loud' ? 1 : (e.locked ? 1 : e.echo);
+      if (vis < 0.12) continue;
+      const ep = toPx(e.x, e.y);
+      ctx.save(); ctx.globalAlpha = vis;
+      ctx.strokeStyle = PAL.mag; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(ep.x, ep.y, 10 + Math.sin(t * 4) * 2, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = PAL.danger;
+      ctx.beginPath(); ctx.arc(ep.x, ep.y, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '700 8.5px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = PAL.mag;
+      ctx.fillText(e.locked || st.mode === 'loud' ? `${e.name} SIG:${e.sig}` : 'UNKNOWN ECHO?', ep.x, ep.y + 18);
+      ctx.restore();
+    }
+
+    // Player Ships as crisp amber-teal CRT symbology
+    for (const s of st.ships) {
+      if (s.hp <= 0) continue;
+      const sp = toPx(s.x, s.y);
+      const isSel = s.id === st.selectedId;
+      if (isSel) {
+        ctx.strokeStyle = PAL.amber; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, 13, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = s.id === 'optic' ? PAL.teal : PAL.amber;
+      ctx.beginPath();
+      if (s.id === 'tape') { ctx.arc(sp.x, sp.y, 6, 0, Math.PI * 2); }
+      else if (s.id === 'optic') { ctx.moveTo(sp.x, sp.y - 9); ctx.lineTo(sp.x + 6, sp.y + 7); ctx.lineTo(sp.x - 6, sp.y + 7); ctx.closePath(); }
+      else if (s.id === 'skiff') { ctx.moveTo(sp.x, sp.y - 8); ctx.lineTo(sp.x + 8, sp.y); ctx.lineTo(sp.x, sp.y + 8); ctx.lineTo(sp.x - 8, sp.y); ctx.closePath(); }
+      else { ctx.arc(sp.x, sp.y, 7.5, 0, Math.PI * 2); }
+      ctx.fill();
+      ctx.font = '700 8px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = PAL.cream;
+      ctx.fillText(s.name, sp.x, sp.y - 12);
+    }
+
+    ctx.restore();
+
+    // Bearing labels around outer bezel
+    ctx.font = '700 9px ui-monospace, monospace'; ctx.fillStyle = 'rgba(240,178,84,0.65)'; ctx.textAlign = 'center';
+    ctx.fillText('000°', g.cx, g.cy - g.R - 11);
+    ctx.fillText('180°', g.cx, g.cy + g.R + 18);
+    ctx.textAlign = 'left'; ctx.fillText('090°', g.cx + g.R + 10, g.cy + 3);
+    ctx.textAlign = 'right'; ctx.fillText('270°', g.cx - g.R - 10, g.cy + 3);
+
+    requestAnimationFrame(render);
+  }
+
+  function handleTap(e) {
+    if (st.loudPlaying) return;
+    const rect = canvas.getBoundingClientRect();
+    const g = getScopeGeo();
+    const nx = (e.clientX - rect.left - g.cx) / g.R;
+    const ny = (e.clientY - rect.top - g.cy) / g.R;
+    if (Math.hypot(nx, ny) > 0.96) return;
+
+    if (st.tool === 'ping') {
+      st.pings.push({ x: nx, y: ny, age: 0 });
+      st.attention = Math.min(100, st.attention + 4);
+      st.tool = 'move';
+      let locked = null;
+      for (const en of st.enemies) {
+        if (en.hp > 0 && dist(en.x, en.y, nx, ny) < 0.45) {
+          en.locked = true; en.echo = 1; locked = en;
+        }
+      }
+      st.log = locked ? `ACTIVE PING LOCK: ${locked.name} (HP ${locked.hp}) (+4% ATTN)` : 'PING RETURN NEGATIVE (+4% ATTN)';
+      syncUI(); checkEnd(); return;
+    }
+
+    const sel = st.ships.find(s => s.id === st.selectedId && s.hp > 0);
+    if (st.tool === 'fire' && sel) {
+      const target = st.enemies.find(en => en.hp > 0 && (en.locked || st.mode === 'loud') && dist(en.x, en.y, nx, ny) < 0.22);
+      if (target) {
+        if (dist(sel.x, sel.y, target.x, target.y) > sel.fireRange) {
+          st.log = `${sel.name} OUT OF RANGE — MOVE CLOSER`; syncUI(); return;
+        }
+        if (sel.id === 'optic' && inMoonShadow(target.x, target.y, sel.x, sel.y)) {
+          st.log = 'OPTIC-09 BEAM BLOCKED BY MOON GRAV SHADOW!'; syncUI(); return;
+        }
+        const dmg = sel.id === 'optic' ? 2 : 1;
+        target.hp = Math.max(0, target.hp - dmg);
+        st.traces.push({ ax: sel.x, ay: sel.y, bx: target.x, by: target.y, col: PAL.teal, age: 0 });
+        st.attention = Math.min(100, st.attention + 5);
+        st.ap = Math.max(0, st.ap - 1);
+        st.tool = 'move';
+        st.log = target.hp === 0 ? `${target.name} SILENCED (+5% ATTN)` : `TORPEDO HIT ${target.name} (${target.hp} HP LEFT)`;
+        syncUI(); checkEnd(); return;
+      }
+    }
+
+    // Select ship?
+    const hitShip = st.ships.find(s => s.hp > 0 && dist(s.x, s.y, nx, ny) < 0.14);
+    if (hitShip) {
+      st.selectedId = hitShip.id;
+      st.log = `${hitShip.name}: ${hitShip.rule}`;
+      syncUI(); return;
+    }
+
+    // Move ship within its smooth range envelope!
+    if (sel) {
+      const d = dist(sel.x, sel.y, nx, ny);
+      const m = moonXY();
+      if (dist(nx, ny, m.x, m.y) < 0.14) { st.log = 'CANNOT ENTER MOON COLLISION RADIUS'; syncUI(); return; }
+      if (d <= sel.range) {
+        if (st.mode === 'quiet' && st.ap <= 0) { st.log = '0 ACTIONS LEFT — TAP END TURN'; syncUI(); return; }
+        sel.x = nx; sel.y = ny;
+        if (sel.id === 'skiff') {
+          st.pings.push({ x: nx, y: ny, age: 0 });
+          st.enemies.forEach(en => { if (en.hp > 0 && dist(en.x, en.y, nx, ny) < 0.34) { en.locked = true; en.echo = 1; } });
+        }
+        if (st.mode === 'quiet') st.ap -= 1;
+        st.log = `${sel.name} REPOSITIONED ON SCOPE`;
+        syncUI();
+      } else {
+        st.log = `BEYOND ${sel.name} VECTOR LIMIT`; syncUI();
+      }
+    }
+  }
+
+  function syncUI() {
+    lblTurn.textContent = String(st.turn).padStart(2, '0');
+    lblRem.textContent = st.enemies.filter(e => e.hp > 0).length;
+    lblAttn.textContent = `${st.attention}%`;
+    lblAttn.style.color = st.attention > 65 ? PAL.danger : PAL.amber;
+    attnBar.style.width = `${st.attention}%`;
+    readout.textContent = st.log;
+
+    btnQuiet.className = `sw-btn ${st.mode === 'quiet' ? 'on-quiet' : ''}`;
+    btnLoud.className = `sw-btn ${st.mode === 'loud' ? 'on-loud' : ''}`;
+    btnPing.className = `cmd ${st.tool === 'ping' ? 'armed' : ''}`;
+    btnFire.className = `cmd ${st.tool === 'fire' ? 'armed' : ''}`;
+    btnFire.disabled = st.mode === 'loud';
+    btnFire.style.opacity = st.mode === 'loud' ? '0.4' : '1';
+    btnEnd.className = `cmd ${st.mode === 'loud' ? 'loud' : 'end'}`;
+    btnEnd.textContent = st.mode === 'loud' ? 'ENGAGE LOUD ✦' : 'END TURN ↻';
+
+    fleetRow.innerHTML = '';
+    for (const s of st.ships) {
+      const b = document.createElement('button');
+      b.className = `unit-key ${s.id === st.selectedId ? 'sel' : ''} ${s.hp <= 0 ? 'dead' : ''}`;
+      b.innerHTML = `<b>${s.name}</b><span>${st.mode === 'loud' ? s.syn : s.tag}</span>`;
+      b.onclick = () => { st.selectedId = s.id; st.tool = 'move'; st.log = `${s.name}: ${s.rule}`; syncUI(); };
+      fleetRow.appendChild(b);
+    }
+    const sel = st.ships.find(s => s.id === st.selectedId);
+    unitDesc.textContent = sel ? `${sel.name} — ${sel.rule}` : '';
+  }
+
+  canvas.addEventListener('pointerup', handleTap);
+  btnQuiet.onclick = () => { st.mode = 'quiet'; st.tool = 'move'; st.log = 'QUIET STEALTH: WATCH PHOSPHOR SWEEP & PING DARK CONTACTS'; syncUI(); };
+  btnLoud.onclick = () => { st.mode = 'loud'; st.tool = 'move'; st.log = 'LOUD AUTO-SALVO: CLUSTER SHIPS FOR TFT LINKS · THEN ENGAGE'; syncUI(); };
+  btnPing.onclick = () => { st.tool = st.tool === 'ping' ? 'move' : 'ping'; st.log = st.tool === 'ping' ? 'PING ARMED: TAP ANYWHERE ON SCOPE (+4% ATTN)' : 'VECTOR MOVE MODE'; syncUI(); };
+  btnFire.onclick = () => { st.tool = st.tool === 'fire' ? 'move' : 'fire'; st.log = st.tool === 'fire' ? 'TORPEDO ARMED: TAP A LOCKED BLIP IN RANGE' : 'VECTOR MOVE MODE'; syncUI(); };
+  btnEnd.onclick = () => { if (st.loudPlaying) return; if (st.mode === 'loud') fireLoudSalvo(); else advanceOrbitAndGravity(); };
+  document.getElementById('btnReset').onclick = () => { overlay.classList.remove('show'); st = initState(); syncUI(); };
+  document.getElementById('btnOvReset').onclick = () => { overlay.classList.remove('show'); st = initState(); syncUI(); };
+
+  st = initState();
+  syncUI();
+  render();
+})();
+</script>
+</body>
+</html>
