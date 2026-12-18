@@ -1,0 +1,1867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORBIT — Battle Arena v2 (Free-Form Saturn Orbit, Zero Cubes)</title>
+  <style>
+    :root {
+      --bg-ink: #120e17;
+      --bg-void: #16121b;
+      --panel: #1d1725;
+      --teal: #2f7274;
+      --teal-hi: #63b4ae;
+      --ochre: #cf743a;
+      --magenta: #94436e;
+      --violet: #6c4d94;
+      --eldritch: #be89ff;
+      --amber: #e5aa56;
+      --cream: #eadec6;
+      --crimson: #d45252;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 18% 12%, rgba(148, 67, 110, 0.2), transparent 50%),
+        radial-gradient(ellipse at 84% 88%, rgba(47, 114, 116, 0.2), transparent 52%),
+        var(--bg-ink);
+      color: var(--cream);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 10px 16px;
+      gap: 10px;
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(25, 20, 33, 0.9);
+      border: 1px solid rgba(229, 170, 86, 0.26);
+      font-size: 11px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tbtn {
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(234, 222, 198, 0.24);
+      background: rgba(18, 14, 23, 0.8);
+      color: var(--cream);
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease;
+    }
+    .tbtn:hover { border-color: var(--amber); }
+    .tbtn.active {
+      background: rgba(229, 170, 86, 0.24);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+    .tbtn.loud-on {
+      background: rgba(207, 116, 58, 0.26);
+      border-color: var(--ochre);
+      color: var(--cream);
+    }
+
+    .chk-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: rgba(234, 222, 198, 0.82);
+      cursor: pointer;
+      user-select: none;
+    }
+    .chk-label input { accent-color: var(--amber); }
+
+    .vp-wrap {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+
+    .vp-stage {
+      position: relative;
+      width: 100%;
+      height: 580px;
+      border-radius: 18px;
+      overflow: hidden;
+      background: var(--bg-void);
+      border: 1.5px solid rgba(229, 170, 86, 0.34);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.62), inset 0 0 32px rgba(18, 14, 23, 0.82);
+      transition: width 0.28s ease, height 0.28s ease;
+    }
+    .vp-stage.phone {
+      width: 390px;
+      height: 700px;
+      border-radius: 28px;
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      user-select: none;
+      touch-action: none;
+    }
+    #hudCanvas { cursor: grab; }
+    #hudCanvas:active { cursor: grabbing; }
+
+    /* After-Action Amber CRT Modal */
+    .aar-modal {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      background: rgba(18, 14, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .aar-modal.show { display: flex; }
+    .aar-card {
+      width: 100%;
+      max-width: 356px;
+      border-radius: 16px;
+      padding: 16px 16px 14px;
+      background: linear-gradient(180deg, #231c2c 0%, #16121b 100%);
+      border: 1.5px solid var(--amber);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72);
+    }
+    .aar-kicker {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--amber);
+      margin-bottom: 4px;
+    }
+    .aar-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 19px;
+      color: var(--cream);
+      margin-bottom: 10px;
+    }
+    .aar-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .aar-stat {
+      background: rgba(18, 14, 23, 0.8);
+      border: 1px solid rgba(234, 222, 198, 0.18);
+      border-radius: 10px;
+      padding: 8px 9px;
+    }
+    .aar-stat span {
+      display: block;
+      font-size: 9px;
+      color: rgba(234, 222, 198, 0.68);
+      margin-bottom: 2px;
+    }
+    .aar-stat strong {
+      font-size: 16px;
+      color: var(--amber);
+    }
+    .aar-stat.bad strong { color: var(--crimson); }
+    .aar-stat.good strong { color: var(--teal-hi); }
+    .aar-note {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 12px;
+      line-height: 1.4;
+      color: rgba(234, 222, 198, 0.86);
+      margin-bottom: 12px;
+      padding: 8px 10px;
+      border-left: 2px solid var(--ochre);
+      background: rgba(18, 14, 23, 0.55);
+      border-radius: 0 8px 8px 0;
+    }
+    .aar-btn {
+      width: 100%;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--cream);
+      background: linear-gradient(180deg, #cf743a, #a65424);
+      color: var(--bg-ink);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+    }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 10px;
+      color: rgba(234, 222, 198, 0.68);
+      padding: 0 4px;
+    }
+    .meta-strip strong { color: var(--teal-hi); }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="toolbar">
+      <div class="btn-group">
+        <button id="btnView3D" class="tbtn active" type="button">1. Open Space 3D</button>
+        <button id="btnViewSlice" class="tbtn" type="button">2. Altitude Deck Slice</button>
+        <button id="btnPhone" class="tbtn" type="button">Phone 9:16</button>
+        <button id="btnSwarm" class="tbtn" type="button">+ NeuralSwarm (ATT +4)</button>
+        <button id="btnSpeed" class="tbtn" type="button">Sim 1×</button>
+      </div>
+      <div class="btn-group">
+        <span style="color:rgba(234,222,198,0.65);">Drag 360° · Scroll zoom</span>
+        <label class="chk-label">
+          <input id="crtToggle" type="checkbox" checked />
+          <span>70s Dust</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="vp-wrap">
+      <div id="vpStage" class="vp-stage">
+        <canvas id="glCanvas"></canvas>
+        <canvas id="hudCanvas"></canvas>
+
+        <div id="aarModal" class="aar-modal" role="dialog" aria-modal="true" aria-label="Auto-battle telemetry report">
+          <div class="aar-card">
+            <div class="aar-kicker" id="aarKicker">SATURN ORBITAL CLASH // RESOLVED</div>
+            <h2 class="aar-title" id="aarTitle">Zero-Trace Extermination</h2>
+            <div class="aar-grid">
+              <div class="aar-stat good"><span>PARASITES KILLED</span><strong id="aarKills">0</strong></div>
+              <div class="aar-stat"><span>HULLS LOST</span><strong id="aarLosses">0</strong></div>
+              <div class="aar-stat bad"><span>ESCAPES / SIGNALS</span><strong id="aarEscapes">0</strong></div>
+              <div class="aar-stat"><span>ATTENTION DELTA</span><strong id="aarAtt">+0.0</strong></div>
+            </div>
+            <div class="aar-note" id="aarNote"></div>
+            <button id="btnRestage" class="aar-btn" type="button">RESTAGE NEXT SATURN WAVE</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="meta-strip">
+      <span>DATA SOURCE: <strong id="dataSrc">Loading JSON / Built-in Defaults</strong></span>
+      <span>RULES: Smooth open space · Moon occludes OpticalLink beams · TapeHulls never improvise · 90 s auto-battle cap</span>
+    </div>
+  </div>
+
+  <script>
+    // ==================== 0. PALETTE & BUILT-IN DATA DEFAULTS ====================
+    const PAL = {
+      voidDark: "#16121b",
+      ink: "#120e17",
+      teal: "#2f7274",
+      tealBright: "#63b4ae",
+      ochre: "#cf743a",
+      magenta: "#94436e",
+      violet: "#6c4d94",
+      eldritch: "#be89ff",
+      amber: "#e5aa56",
+      cream: "#eadec6",
+      crimson: "#d45252"
+    };
+
+    const DEFAULT_SHIPS = [
+      { id: "HULL_TAPE_ARK_FLAGSHIP", displayName: "Ark Flagship", hull: "TapeHull", moveArchetype: "King", hp: 260, armour: 16, shield: 0, speed: 2.1, thrust: 1.8, weapons: [{ name: "Twin Cold-Rail Broadside", range: 5.8, damage: 20, cooldown: 2.1, projectileSpeed: 13 }], sensorRange: 7.5, signature: 1.6, attentionPerBattle: 0, needsLineOfSight: false, improvises: false },
+      { id: "HULL_TAPE_FREIGHTER", displayName: "Rail-Freighter", hull: "TapeHull", moveArchetype: "Rook", hp: 150, armour: 12, shield: 0, speed: 2.4, thrust: 2.1, weapons: [{ name: "Spinal Cold-Coil Railgun", range: 6.6, damage: 24, cooldown: 2.5, projectileSpeed: 15 }], sensorRange: 5.5, signature: 1.0, attentionPerBattle: 0, needsLineOfSight: false, improvises: false },
+      { id: "HULL_OPTICAL_INTERCEPTOR", displayName: "Laser Interceptor", hull: "OpticalLink", moveArchetype: "Knight", hp: 90, armour: 5, shield: 15, speed: 5.4, thrust: 4.8, weapons: [{ name: "Focused Pulse Mirror", range: 5.2, damage: 15, cooldown: 1.2, projectileSpeed: 0 }], sensorRange: 6.5, signature: 3.0, attentionPerBattle: 1, needsLineOfSight: true, improvises: true },
+      { id: "HULL_OPTICAL_PRISM_CARRIER", displayName: "Prism Relay Carrier", hull: "OpticalLink", moveArchetype: "Bishop", hp: 120, armour: 6, shield: 25, speed: 4.2, thrust: 3.6, weapons: [{ name: "Long-Aperture Coherent Lance", range: 7.8, damage: 17, cooldown: 2.0, projectileSpeed: 0 }], sensorRange: 9.2, signature: 3.4, attentionPerBattle: 1, needsLineOfSight: true, improvises: true },
+      { id: "HULL_SWARM_CHOIR", displayName: "Synapse Choir", hull: "NeuralSwarm", moveArchetype: "Knight", hp: 115, armour: 6, shield: 45, speed: 6.0, thrust: 5.5, weapons: [{ name: "Synchronised Micro-Beam Array", range: 5.8, damage: 21, cooldown: 0.9, projectileSpeed: 0 }], sensorRange: 8.2, signature: 9.0, attentionPerBattle: 4, needsLineOfSight: false, improvises: true }
+    ];
+
+    const DEFAULT_PARASITES = [
+      { id: "PAR_TICK", hp: 40, speed: 5.8, damage: 6, signature: 4.5, escapeRadius: 11.5, signalSeconds: 10, attentionOnEscape: 3, minAttention: 0, behaviour: "Rush", salvageMass: 2, mimicSample: 1 },
+      { id: "PAR_REMORA", hp: 150, speed: 2.3, damage: 14, signature: 5.5, escapeRadius: 11.5, signalSeconds: 90, attentionOnEscape: 5, minAttention: 10, behaviour: "Skulk", salvageMass: 2, mimicSample: 2 },
+      { id: "PAR_LISTENER", hp: 88, speed: 1.5, damage: 0, signature: 8.5, escapeRadius: 12.0, signalSeconds: 40, attentionOnEscape: 8, minAttention: 20, behaviour: "Skulk", salvageMass: 2, mimicSample: 2 },
+      { id: "PAR_SHADE", hp: 65, speed: 4.5, damage: 10, signature: 1.5, escapeRadius: 11.5, signalSeconds: 90, attentionOnEscape: 6, minAttention: 35, behaviour: "Hide", salvageMass: 2, mimicSample: 3 }
+    ];
+
+    let shipDefs = new Map(DEFAULT_SHIPS.map(s => [s.id, s]));
+    let parasiteDefs = new Map(DEFAULT_PARASITES.map(p => [p.id, p]));
+
+    async function loadExternalData() {
+      const el = document.getElementById("dataSrc");
+      try {
+        const [sRes, pRes] = await Promise.all([
+          fetch("../data/ships/ships.json"),
+          fetch("../data/parasites/parasites.json")
+        ]);
+        if (sRes.ok && pRes.ok) {
+          const [sArr, pArr] = await Promise.all([sRes.json(), pRes.json()]);
+          if (Array.isArray(sArr) && sArr.length) shipDefs = new Map(sArr.map(s => [s.id, s]));
+          if (Array.isArray(pArr) && pArr.length) parasiteDefs = new Map(pArr.map(p => [p.id, p]));
+          el.textContent = `Live JSON (${shipDefs.size} ships, ${parasiteDefs.size} parasites)`;
+          resetScenario(false);
+          return;
+        }
+      } catch (_) {}
+      el.textContent = `Built-in Defaults (${shipDefs.size} ships, ${parasiteDefs.size} parasites)`;
+    }
+
+    // ==================== 1. WEBGL 360° PAINTED 1970s NEBULA SKYBOX ====================
+    const vpStage = document.getElementById("vpStage");
+    const glCanvas = document.getElementById("glCanvas");
+    const hudCanvas = document.getElementById("hudCanvas");
+    const ctx = hudCanvas.getContext("2d");
+    const crtToggle = document.getElementById("crtToggle");
+
+    let gl = null, glProg = null, glU = {};
+    function initWebGL() {
+      try {
+        gl = glCanvas.getContext("webgl", { antialias: false, alpha: false });
+        if (!gl) return false;
+        const vs = `attribute vec2 a_pos; varying vec2 v_uv; void main(){ v_uv=a_pos; gl_Position=vec4(a_pos,0.0,1.0); }`;
+        const fs = `
+          precision mediump float;
+          varying vec2 v_uv;
+          uniform vec2 u_res;
+          uniform float u_time, u_yaw, u_pitch, u_fov, u_crt;
+          float h3(vec3 p){ p=fract(p*0.3183099+vec3(0.1,0.2,0.3)); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+          float n3(vec3 x){
+            vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
+            return mix(mix(mix(h3(i+vec3(0,0,0)),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+                       mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);
+          }
+          float fbm(vec3 p){ float v=0.0, a=0.5; for(int i=0;i<4;i++){ v+=a*n3(p); p=p*2.02+vec3(1.7,9.2,4.1); a*=0.5; } return v; }
+          void main(){
+            vec2 p = v_uv; p.x *= u_res.x / max(u_res.y, 1.0);
+            vec3 ray = normalize(vec3(p.x, p.y, u_fov));
+            float cp=cos(u_pitch), sp=sin(u_pitch);
+            vec3 r1 = vec3(ray.x, ray.y*cp - ray.z*sp, ray.y*sp + ray.z*cp);
+            float cy=cos(u_yaw), sy=sin(u_yaw);
+            vec3 dir = normalize(vec3(r1.x*cy + r1.z*sy, r1.y, -r1.x*sy + r1.z*cy));
+
+            vec3 q = dir*2.0 + vec3(u_time*0.01, -u_time*0.006, u_time*0.008);
+            float n1 = fbm(q);
+            float n2 = fbm(q*1.6 + vec3(n1*1.9, -n1*1.2, u_time*0.008));
+            float band = exp(-abs(dir.y*1.4 + dir.x*0.38 + (n1-0.5)*0.55)*2.9);
+
+            vec3 col = vec3(0.086, 0.071, 0.106);
+            col = mix(col, vec3(0.184, 0.447, 0.455), smoothstep(0.38, 0.80, n1)*0.48);
+            col = mix(col, vec3(0.580, 0.263, 0.431), smoothstep(0.44, 0.82, n2)*0.48);
+            col += vec3(0.812, 0.455, 0.227) * band * smoothstep(0.34, 0.80, n2) * 0.46;
+            col += vec3(0.424, 0.302, 0.580) * smoothstep(0.55, 0.92, n1*n2*1.85) * 0.44;
+
+            vec3 sg = dir * 145.0;
+            float s1 = h3(floor(sg));
+            if(s1 > 0.9915){
+              float d = length(fract(sg)-0.5);
+              float tw = 0.72 + 0.28*sin(u_time*2.0 + s1*290.0);
+              col += mix(vec3(0.92,0.87,0.78), vec3(0.90,0.67,0.34), fract(s1*67.1)) * smoothstep(0.34,0.04,d) * tw;
+            }
+            if(u_crt > 0.5){
+              col = mix(col, vec3(0.12,0.095,0.13), 0.11);
+              col += (h3(vec3(gl_FragCoord.xy*0.65, fract(u_time)*23.0))-0.5)*0.036;
+              col -= sin(gl_FragCoord.y*1.7)*0.014;
+            }
+            col *= clamp(1.0 - dot(v_uv*0.64, v_uv*0.64), 0.42, 1.03);
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `;
+        const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return gl.getShaderParameter(sh, gl.COMPILE_STATUS) ? sh : null; };
+        const v = mk(gl.VERTEX_SHADER, vs), f = mk(gl.FRAGMENT_SHADER, fs);
+        if (!v || !f) return false;
+        glProg = gl.createProgram(); gl.attachShader(glProg, v); gl.attachShader(glProg, f); gl.linkProgram(glProg);
+        if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) return false;
+        const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+        const l = gl.getAttribLocation(glProg, "a_pos"); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
+        glU = { res: gl.getUniformLocation(glProg, "u_res"), time: gl.getUniformLocation(glProg, "u_time"), yaw: gl.getUniformLocation(glProg, "u_yaw"), pitch: gl.getUniformLocation(glProg, "u_pitch"), fov: gl.getUniformLocation(glProg, "u_fov"), crt: gl.getUniformLocation(glProg, "u_crt") };
+        return true;
+      } catch { return false; }
+    }
+    const webglOk = initWebGL();
+
+    // ==================== 2. LOGICAL STAGING LATTICE + CONTINUOUS 3D SPACE ====================
+    // Logical 4 x 3 x 4 staging spots (never drawn as cubes — small glowing orbital markers while staging only)
+    const NX = 4, NY = 3, NZ = 4;
+    const STEP = 2.6;
+    const DECK_NAMES = ["ALT -1 SUB", "ALT 0 ECLIPTIC", "ALT +1 HIGH"];
+    const ORBIT_PATH = [{ x: 1, y: 1, z: 1 }, { x: 2, y: 1, z: 1 }, { x: 2, y: 1, z: 2 }, { x: 1, y: 1, z: 2 }];
+    const SATURN_RADIUS = 1.28;
+    const MOON_RADIUS = 0.62;
+    const MOON_ORBIT_R = 2.65;
+    const ESCAPE_RADIUS = 11.2;
+
+    let viewMode = "3d";
+    let phoneMode = false;
+    let includeSwarm = false;
+    let simSpeed = 1;
+    let t = 0;
+
+    const cam = {
+      yaw: 0.48, pitch: -0.36, targetYaw: 0.48, targetPitch: -0.36,
+      dist: 17.0, targetDist: 17.0, fov: 1.24
+    };
+
+    const state = {
+      phase: "stage", // "stage" | "battle" | "done"
+      cycle: 8,
+      orbitStep: 1,
+      moonAngle: 0.55,
+      activeDeck: 1,
+      tool: "move", // "move" | "ping"
+      selectedId: "interc",
+      banner: "OPEN-SPACE STAGING: TAP A GLOWING MARKER TO POSITION · MOON BLOCKS OPTICAL BEAMS",
+      pingCount: 0,
+      battleTime: 0,
+      simAccum: 0,
+      pings: [],
+      beams: [],
+      projectiles: [],
+      sparks: [],
+      revealed: new Set(),
+      echoes: new Set(),
+      ships: [],
+      parasites: [],
+      hitTargets: [],
+      hudBtns: []
+    };
+
+    function slotToWorld(x, y, z) {
+      return {
+        x: (x - (NX - 1) / 2) * STEP,
+        y: (y - (NY - 1) / 2) * (STEP * 0.92),
+        z: (z - (NZ - 1) / 2) * STEP
+      };
+    }
+
+    function getSaturnGrid() { return ORBIT_PATH[state.orbitStep % ORBIT_PATH.length]; }
+    function getSaturnPos() { const p = getSaturnGrid(); return slotToWorld(p.x, p.y, p.z); }
+    function getMoonPos() {
+      const s = getSaturnPos();
+      return {
+        x: s.x + Math.cos(state.moonAngle) * MOON_ORBIT_R,
+        y: s.y + Math.sin(state.moonAngle) * 0.24,
+        z: s.z + Math.sin(state.moonAngle) * MOON_ORBIT_R
+      };
+    }
+
+    function isGravityWell(x, y, z) {
+      const p = getSaturnGrid();
+      const d = Math.abs(x - p.x) + Math.abs(y - p.y) + Math.abs(z - p.z);
+      return d === 1 || (Math.abs(x - p.x) <= 1 && Math.abs(z - p.z) <= 1 && y === p.y && !(x === p.x && z === p.z));
+    }
+
+    // Exact 3D Segment-vs-Sphere LOS Test (Moon and Saturn occlude OpticalLink beams!)
+    function segmentHitsSphere(a, b, center, radius) {
+      const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+      const len2 = dx * dx + dy * dy + dz * dz;
+      if (len2 < 1e-6) return null;
+      const fx = a.x - center.x, fy = a.y - center.y, fz = a.z - center.z;
+      const B = 2 * (fx * dx + fy * dy + fz * dz);
+      const C = fx * fx + fy * fy + fz * fz - radius * radius;
+      const disc = B * B - 4 * len2 * C;
+      if (disc < 0) return null;
+      const sq = Math.sqrt(disc);
+      const t1 = (-B - sq) / (2 * len2);
+      const t2 = (-B + sq) / (2 * len2);
+      const hitT = (t1 >= 0.02 && t1 <= 0.98) ? t1 : ((t2 >= 0.02 && t2 <= 0.98) ? t2 : -1);
+      if (hitT < 0) return null;
+      return {
+        t: hitT,
+        point: { x: a.x + dx * hitT, y: a.y + dy * hitT, z: a.z + dz * hitT }
+      };
+    }
+
+    function checkOpticalLink(ship) {
+      if (!ship.def.needsLineOfSight) return { ok: true, blocker: null, hit: null };
+      const flag = state.ships.find(s => s.def.moveArchetype === "King" && s.alive);
+      if (!flag) return { ok: false, blocker: "NO FLAGSHIP", hit: null };
+      const moonHit = segmentHitsSphere(flag.pos, ship.pos, getMoonPos(), MOON_RADIUS * 1.12);
+      const satHit = segmentHitsSphere(flag.pos, ship.pos, getSaturnPos(), SATURN_RADIUS * 1.04);
+      if (moonHit && (!satHit || moonHit.t < satHit.t)) return { ok: false, blocker: "MOON", hit: moonHit.point };
+      if (satHit) return { ok: false, blocker: "SATURN", hit: satHit.point };
+      return { ok: true, blocker: null, hit: null };
+    }
+
+    function makeShip(id, defId, gx, gy, gz) {
+      const def = shipDefs.get(defId) || DEFAULT_SHIPS[0];
+      const pos = slotToWorld(gx, gy, gz);
+      return {
+        id, defId, def, gx, gy, gz,
+        pos: { ...pos },
+        vel: { x: 0, y: 0, z: 0 },
+        hp: def.hp, maxHp: def.hp,
+        shield: def.shield || 0, maxShield: def.shield || 0,
+        cd: 0.4 + Math.random() * 0.5,
+        alive: true,
+        losOk: true,
+        losBlocker: null,
+        losHit: null,
+        slingshotBoost: 0
+      };
+    }
+
+    function makeParasite(id, defId, gx, gy, gz, startRevealed = false) {
+      const def = parasiteDefs.get(defId) || DEFAULT_PARASITES[0];
+      const pos = slotToWorld(gx, gy, gz);
+      return {
+        id, defId, def, gx, gy, gz,
+        pos: { ...pos },
+        vel: { x: 0, y: 0, z: 0 },
+        hp: def.hp, maxHp: def.hp,
+        alive: true,
+        escaped: false,
+        signalled: false,
+        revealed: startRevealed,
+        sightTimer: 0,
+        signalTimer: 0,
+        latchedId: null,
+        fleeing: false,
+        cd: 1.0
+      };
+    }
+
+    function resetScenario(advanceOrbit = false) {
+      if (advanceOrbit) {
+        state.cycle += 1;
+        state.orbitStep = (state.orbitStep + 1) % ORBIT_PATH.length;
+      }
+      state.phase = "stage";
+      state.battleTime = 0;
+      state.simAccum = 0;
+      state.pingCount = 0;
+      state.pings = [];
+      state.beams = [];
+      state.projectiles = [];
+      state.sparks = [];
+      document.getElementById("aarModal").classList.remove("show");
+
+      // Position moon squarely along Flagship -> Laser Interceptor sightline so Moon LOS blocking reads immediately
+      state.moonAngle = 1.55;
+
+      const baseShips = [
+        makeShip("ark", "HULL_TAPE_ARK_FLAGSHIP", 0, 1, 2),
+        makeShip("freighter", "HULL_TAPE_FREIGHTER", 1, 1, 3),
+        makeShip("interc", "HULL_OPTICAL_INTERCEPTOR", 3, 1, 2),
+        makeShip("prism", "HULL_OPTICAL_PRISM_CARRIER", 0, 0, 2)
+      ];
+      if (includeSwarm) {
+        baseShips.push(makeShip("swarm", "HULL_SWARM_CHOIR", 2, 2, 3));
+      }
+      state.ships = baseShips;
+      if (!state.ships.some(s => s.id === state.selectedId)) state.selectedId = "interc";
+
+      state.parasites = [
+        makeParasite("p1", "PAR_TICK", 3, 2, 0, false),
+        makeParasite("p2", "PAR_TICK", 0, 2, 0, false),
+        makeParasite("p3", "PAR_REMORA", 2, 0, 0, false),
+        makeParasite("p4", "PAR_LISTENER", 3, 1, 0, false)
+      ];
+
+      state.revealed = new Set(["0,1,2", "1,1,3", "3,1,2", "0,0,2", "2,1,1", "1,1,2", "2,1,2"]);
+      state.echoes = new Set(["3,2,0", "0,2,0", "3,1,0"]);
+      state.banner = "STAGE ON GLOWING MARKERS · DRAG 360° TO INSPECT MOON LOS · PRESS ENGAGE";
+      updateStagingLOS();
+    }
+
+    function updateStagingLOS() {
+      for (const s of state.ships) {
+        const chk = checkOpticalLink(s);
+        s.losOk = chk.ok;
+        s.losBlocker = chk.blocker;
+        s.losHit = chk.hit;
+      }
+    }
+
+    // Chess-archetype 3D staging moves (exact v1 rules, zero visible cubes)
+    function getLegal3DMoves(ship) {
+      const p = getSaturnGrid();
+      const blocked = (x, y, z) => (x === p.x && y === p.y && z === p.z) || state.ships.some(s => s.gx === x && s.gy === y && s.gz === z);
+      const inB = (x, y, z) => x >= 0 && x < NX && y >= 0 && y < NY && z >= 0 && z < NZ;
+      const moves = [];
+      const add = (x, y, z, slingshot = false) => {
+        if (inB(x, y, z) && !blocked(x, y, z) && !moves.some(m => m.x === x && m.y === y && m.z === z)) {
+          moves.push({ x, y, z, slingshot });
+        }
+      };
+
+      const arch = ship.def.moveArchetype;
+      if (arch === "Rook") {
+        [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]].forEach(([dx,dy,dz]) => {
+          for (let s = 1; s <= 3; s++) {
+            const nx = ship.gx + dx * s, ny = ship.gy + dy * s, nz = ship.gz + dz * s;
+            if (!inB(nx, ny, nz) || blocked(nx, ny, nz)) break;
+            add(nx, ny, nz, isGravityWell(ship.gx, ship.gy, ship.gz) && s === 3);
+          }
+        });
+      } else if (arch === "Knight") {
+        [[1,0,2],[2,0,1],[-1,0,2],[-2,0,1],[1,0,-2],[2,0,-1],[-1,0,-2],[-2,0,-1],
+         [1,1,0],[-1,1,0],[0,1,1],[0,1,-1],[1,-1,0],[-1,-1,0],[0,-1,1],[0,-1,-1]].forEach(([dx,dy,dz]) => {
+          add(ship.gx + dx, ship.gy + dy, ship.gz + dz);
+        });
+      } else if (arch === "Bishop") {
+        [[1,0,1],[-1,0,1],[1,0,-1],[-1,0,-1],[1,1,1],[-1,1,-1],[1,-1,1],[-1,-1,-1],[0,1,1],[0,-1,-1]].forEach(([dx,dy,dz]) => {
+          for (let s = 1; s <= 2; s++) {
+            const nx = ship.gx + dx * s, ny = ship.gy + dy * s, nz = ship.gz + dz * s;
+            if (!inB(nx, ny, nz) || blocked(nx, ny, nz)) break;
+            add(nx, ny, nz);
+          }
+        });
+      } else {
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+          if (dx || dy || dz) add(ship.gx + dx, ship.gy + dy, ship.gz + dz);
+        }
+      }
+      return moves;
+    }
+
+    function advanceOrbitAndGravity() {
+      if (state.phase !== "stage") return;
+      state.cycle += 1;
+      state.orbitStep = (state.orbitStep + 1) % ORBIT_PATH.length;
+      state.moonAngle += 1.05;
+      const p = getSaturnGrid();
+      const pulled = [];
+      for (const s of state.ships) {
+        const dx = p.x - s.gx, dy = p.y - s.gy, dz = p.z - s.gz;
+        const man = Math.abs(dx) + Math.abs(dy) + Math.abs(dz);
+        if (man === 0) {
+          s.gx = Math.max(0, Math.min(NX - 1, s.gx + (s.gx < 2 ? -1 : 1)));
+          pulled.push(`${s.def.displayName} SLUNG`);
+        } else if (man === 2 && Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && Math.abs(dz) <= 1) {
+          const cx = s.gx + Math.sign(dx), cy = s.gy + Math.sign(dy), cz = s.gz;
+          const free = !(cx === p.x && cy === p.y && cz === p.z) && !state.ships.some(o => o !== s && o.gx === cx && o.gy === cy && o.gz === cz);
+          if (free) { s.gx = cx; s.gy = cy; pulled.push(s.def.displayName); }
+        }
+        s.pos = slotToWorld(s.gx, s.gy, s.gz);
+      }
+      updateStagingLOS();
+      state.banner = pulled.length
+        ? `CYCLE ${state.cycle}: SATURN ORBITED · GRAVITY PULLED ${pulled[0]}`
+        : `CYCLE ${state.cycle}: SATURN & MOON ADVANCED · CHECK OPTICAL BEAMS`;
+    }
+
+    // ==================== 3. CONTINUOUS 20 Hz AUTO-BATTLE SIMULATION (UP TO 90 s) ====================
+    function startAutoBattle() {
+      if (state.phase !== "stage") return;
+      state.phase = "battle";
+      state.battleTime = 0;
+      state.simAccum = 0;
+      state.beams = [];
+      state.projectiles = [];
+      state.sparks = [];
+      state.banner = "AUTO-BATTLE ENGAGED · 90s LIMIT · STOP ALL ESCAPES & SIGNALS";
+
+      // Give TapeHulls a fixed pre-cut formation drift toward the inbound flank (they never improvise!)
+      const sat = getSaturnPos();
+      for (const s of state.ships) {
+        const inWell = isGravityWell(s.gx, s.gy, s.gz);
+        s.slingshotBoost = inWell ? 1.45 : 1.0;
+        if (!s.def.improvises) {
+          const aimZ = -0.75 * s.def.speed * 0.42 * s.slingshotBoost;
+          const aimX = (0 - s.pos.x) * 0.08;
+          s.vel = { x: aimX, y: (0 - s.pos.y) * 0.05, z: aimZ };
+        } else {
+          s.vel = { x: (sat.x - s.pos.x) * 0.06, y: 0, z: -0.6 };
+        }
+      }
+      for (const p of state.parasites) {
+        p.vel = { x: (0 - p.pos.x) * 0.14, y: (0 - p.pos.y) * 0.08, z: 0.9 };
+      }
+    }
+
+    function dist3(a, b) { return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); }
+
+    function applyGravity(ent, dt) {
+      const sat = getSaturnPos();
+      const dx = sat.x - ent.pos.x, dy = sat.y - ent.pos.y, dz = sat.z - ent.pos.z;
+      const r2 = Math.max(2.6, dx * dx + dy * dy + dz * dz);
+      const r = Math.sqrt(r2);
+      const pull = Math.min(2.2, 4.6 / r2);
+      ent.vel.x += (dx / r) * pull * dt;
+      ent.vel.y += (dy / r) * pull * dt;
+      ent.vel.z += (dz / r) * pull * dt;
+
+      // Soft repulsion right at Saturn's cloud tops so ships slingshot around rather than clip inside
+      if (r < SATURN_RADIUS + 0.55) {
+        const nx = -dx / r, ny = -dy / r, nz = -dz / r;
+        ent.pos.x = sat.x + nx * (SATURN_RADIUS + 0.56);
+        ent.pos.y = sat.y + ny * (SATURN_RADIUS + 0.56);
+        ent.pos.z = sat.z + nz * (SATURN_RADIUS + 0.56);
+        ent.vel.x += nx * 1.6; ent.vel.z += nz * 1.6;
+      }
+    }
+
+    function stepBattle(dt) {
+      state.battleTime += dt;
+      state.moonAngle += 0.24 * dt; // Moon orbits gently during battle, sweeping shadow across optical links!
+
+      const satPos = getSaturnPos();
+      const moonPos = getMoonPos();
+      const liveShips = state.ships.filter(s => s.alive);
+      const livePars = state.parasites.filter(p => p.alive && !p.escaped && !p.signalled);
+
+      // 1. SENSE: reveal hidden parasites entering ship sensorRange
+      for (const p of livePars) {
+        if (!p.revealed) {
+          const near = liveShips.some(s => dist3(s.pos, p.pos) <= s.def.sensorRange * 0.85);
+          if (near) p.revealed = true;
+        }
+      }
+
+      // 2. LINK: OpticalLink line-of-sight check against Moon & Saturn
+      for (const s of liveShips) {
+        const chk = checkOpticalLink(s);
+        s.losOk = chk.ok;
+        s.losBlocker = chk.blocker;
+        s.losHit = chk.hit;
+      }
+
+      // 3. DECIDE & 4. MOVE (Ships)
+      for (const s of liveShips) {
+        applyGravity(s, dt);
+        const visiblePars = livePars.filter(p => p.revealed);
+        let target = null, bestD = 999;
+        for (const p of visiblePars) {
+          const prio = p.defId === "PAR_LISTENER" ? -3.0 : (p.fleeing ? -2.0 : 0);
+          const d = dist3(s.pos, p.pos) + prio;
+          if (d < bestD) { bestD = d; target = p; }
+        }
+
+        // TapeHull never improvises (follows pre-cut drum velocity + gravity);
+        // OpticalLink loses steering when moon blocks beam (drifts on last heading)!
+        const canSteer = s.def.improvises && s.losOk;
+        if (canSteer && target) {
+          const dx = target.pos.x - s.pos.x, dy = target.pos.y - s.pos.y, dz = target.pos.z - s.pos.z;
+          const d = Math.hypot(dx, dy, dz) || 1;
+          const desiredRange = (s.def.weapons[0]?.range || 5) * 0.62;
+          const thrust = (s.def.thrust || 3.0) * 0.72;
+          if (d > desiredRange) {
+            s.vel.x += (dx / d) * thrust * dt;
+            s.vel.y += (dy / d) * thrust * dt;
+            s.vel.z += (dz / d) * thrust * dt;
+          } else {
+            // Orbiting flank vector around target
+            s.vel.x += (-dz / d) * thrust * 0.65 * dt;
+            s.vel.z += (dx / d) * thrust * 0.65 * dt;
+          }
+        }
+
+        const spd = Math.hypot(s.vel.x, s.vel.y, s.vel.z);
+        const maxSpd = s.def.speed * 0.62 * (s.slingshotBoost || 1);
+        if (spd > maxSpd) {
+          const k = maxSpd / spd;
+          s.vel.x *= k; s.vel.y *= k; s.vel.z *= k;
+        }
+        s.pos.x += s.vel.x * dt;
+        s.pos.y += s.vel.y * dt;
+        s.pos.z += s.vel.z * dt;
+
+        // Keep TapeHulls smoothly inside orbital theatre
+        const rad = Math.hypot(s.pos.x, s.pos.y, s.pos.z);
+        if (rad > 8.8) {
+          s.vel.x -= (s.pos.x / rad) * 1.4 * dt;
+          s.vel.y -= (s.pos.y / rad) * 1.4 * dt;
+          s.vel.z -= (s.pos.z / rad) * 1.4 * dt;
+        }
+
+        // 5. FIRE (TapeHulls still fire at targets crossing their firing arc; occluded OpticalLinks hold fire!)
+        s.cd -= dt;
+        const canFire = !s.def.needsLineOfSight || s.losOk;
+        if (canFire && s.cd <= 0 && target) {
+          const wep = s.def.weapons[0];
+          const d = dist3(s.pos, target.pos);
+          if (wep && d <= wep.range * 1.15) {
+            s.cd = wep.cooldown;
+            if (wep.projectileSpeed <= 0) {
+              // Hitscan optical/swarm beam
+              target.hp -= wep.damage;
+              state.beams.push({ a: { ...s.pos }, b: { ...target.pos }, col: s.def.hull === "NeuralSwarm" ? PAL.eldritch : PAL.tealBright, age: 0, maxAge: 0.24 });
+              state.sparks.push({ pos: { ...target.pos }, col: PAL.amber, age: 0 });
+              if (target.hp <= 0) { target.alive = false; state.sparks.push({ pos: { ...target.pos }, col: PAL.crimson, age: 0, big: true }); }
+            } else {
+              // Kinetic cold-rail projectile
+              const dx = target.pos.x - s.pos.x, dy = target.pos.y - s.pos.y, dz = target.pos.z - s.pos.z;
+              const len = Math.hypot(dx, dy, dz) || 1;
+              state.projectiles.push({
+                pos: { ...s.pos },
+                vel: { x: (dx / len) * wep.projectileSpeed * 0.72, y: (dy / len) * wep.projectileSpeed * 0.72, z: (dz / len) * wep.projectileSpeed * 0.72 },
+                damage: wep.damage,
+                targetId: target.id,
+                age: 0
+              });
+            }
+          }
+        }
+      }
+
+      // Advance kinetic projectiles
+      for (const pr of state.projectiles) {
+        pr.age += dt;
+        pr.pos.x += pr.vel.x * dt;
+        pr.pos.y += pr.vel.y * dt;
+        pr.pos.z += pr.vel.z * dt;
+        for (const p of livePars) {
+          if (!p.alive) continue;
+          if (dist3(pr.pos, p.pos) < 0.75) {
+            // Latched Remoras take double damage from cold broadsides!
+            const mult = (p.defId === "PAR_REMORA" && p.latchedId) ? 2.0 : 1.0;
+            p.hp -= pr.damage * mult;
+            pr.age = 99;
+            state.sparks.push({ pos: { ...p.pos }, col: PAL.cream, age: 0 });
+            if (p.hp <= 0) { p.alive = false; state.sparks.push({ pos: { ...p.pos }, col: PAL.crimson, age: 0, big: true }); }
+            break;
+          }
+        }
+      }
+      state.projectiles = state.projectiles.filter(pr => pr.age < 2.2);
+
+      // Move & act Parasites
+      for (const p of livePars) {
+        if (!p.alive) continue;
+        let nearShip = null, nearD = 999;
+        for (const s of liveShips) {
+          const d = dist3(p.pos, s.pos);
+          if (d < nearD) { nearD = d; nearShip = s; }
+        }
+
+        if (p.defId === "PAR_LISTENER") {
+          // Slow drift; transmits to outer space (0, 0, -25) unless Saturn/Moon blocks its throat!
+          const outerEdge = { x: p.pos.x, y: p.pos.y, z: -26 };
+          const blockedBySat = segmentHitsSphere(p.pos, outerEdge, satPos, SATURN_RADIUS * 1.02);
+          const blockedByMoon = segmentHitsSphere(p.pos, outerEdge, moonPos, MOON_RADIUS * 1.05);
+          if (!blockedBySat && !blockedByMoon) {
+            p.signalTimer += dt;
+            if (p.signalTimer >= p.def.signalSeconds) {
+              p.signalled = true;
+              continue;
+            }
+          }
+          p.pos.x += Math.sin(state.battleTime * 0.4 + 1) * 0.25 * dt;
+          p.pos.z -= 0.14 * dt;
+        } else if (p.defId === "PAR_REMORA") {
+          // Approaches nearest ship and latches!
+          if (p.latchedId) {
+            const host = state.ships.find(s => s.id === p.latchedId && s.alive);
+            if (host) {
+              p.pos.x = host.pos.x + 0.35; p.pos.y = host.pos.y + 0.15; p.pos.z = host.pos.z;
+              p.cd -= dt;
+              if (p.cd <= 0) { p.cd = 2.0; damageShip(host, p.def.damage * 0.4); }
+            } else {
+              p.latchedId = null;
+            }
+          } else if (nearShip) {
+            const dx = nearShip.pos.x - p.pos.x, dy = nearShip.pos.y - p.pos.y, dz = nearShip.pos.z - p.pos.z;
+            const d = Math.hypot(dx, dy, dz) || 1;
+            const spd = p.def.speed * 0.52;
+            p.pos.x += (dx / d) * spd * dt; p.pos.y += (dy / d) * spd * dt; p.pos.z += (dz / d) * spd * dt;
+            if (d < 0.72) p.latchedId = nearShip.id;
+          }
+        } else {
+          // PAR_TICK: darts in, accumulates 10s sighting near ships, then bolts outward!
+          if (!p.fleeing && nearShip) {
+            if (nearD < 6.5) p.sightTimer += dt;
+            if (p.sightTimer >= p.def.signalSeconds) {
+              p.fleeing = true;
+            } else {
+              const dx = nearShip.pos.x - p.pos.x, dy = nearShip.pos.y - p.pos.y, dz = nearShip.pos.z - p.pos.z;
+              const d = Math.hypot(dx, dy, dz) || 1;
+              const spd = p.def.speed * 0.46;
+              if (d > 2.4) {
+                p.pos.x += (dx / d) * spd * dt; p.pos.y += (dy / d) * spd * dt; p.pos.z += (dz / d) * spd * dt;
+              } else {
+                p.pos.x += (-dz / d) * spd * dt; p.pos.z += (dx / d) * spd * dt;
+              }
+              p.cd -= dt;
+              if (p.cd <= 0 && d < 3.6) {
+                p.cd = 2.2;
+                damageShip(nearShip, p.def.damage);
+                state.beams.push({ a: { ...p.pos }, b: { ...nearShip.pos }, col: PAL.crimson, age: 0, maxAge: 0.18 });
+              }
+            }
+          } else {
+            // Bolt straight toward nearest outer edge!
+            const len = Math.hypot(p.pos.x, p.pos.y, p.pos.z) || 1;
+            const spd = p.def.speed * 0.62;
+            p.pos.x += (p.pos.x / len) * spd * dt;
+            p.pos.y += (p.pos.y / len) * spd * dt;
+            p.pos.z += (p.pos.z / len - 0.35) * spd * dt;
+          }
+        }
+
+        // 6. ESCAPE check
+        const outR = Math.hypot(p.pos.x, p.pos.y, p.pos.z);
+        if (outR >= ESCAPE_RADIUS) {
+          p.escaped = true;
+        }
+      }
+
+      // Check battle end conditions (all parasites resolved, all ships lost, or 90s cap)
+      const stillFighting = state.parasites.some(p => p.alive && !p.escaped && !p.signalled);
+      const anyShip = state.ships.some(s => s.alive);
+      if (!stillFighting || !anyShip || state.battleTime >= 90) {
+        finishBattle();
+      }
+    }
+
+    function damageShip(ship, dmg) {
+      let rem = dmg;
+      if (ship.shield > 0) {
+        const ab = Math.min(ship.shield, rem);
+        ship.shield -= ab; rem -= ab;
+      }
+      ship.hp -= rem;
+      if (ship.hp <= 0) {
+        ship.hp = 0; ship.alive = false;
+        state.sparks.push({ pos: { ...ship.pos }, col: PAL.ochre, age: 0, big: true });
+      }
+    }
+
+    function finishBattle() {
+      state.phase = "done";
+      // Any parasite alive at 90s cap escapes!
+      for (const p of state.parasites) {
+        if (p.alive && !p.escaped && !p.signalled) p.escaped = true;
+      }
+
+      const kills = state.parasites.filter(p => !p.alive).length;
+      const losses = state.ships.filter(s => !s.alive).length;
+      const escapes = state.parasites.filter(p => p.escaped || p.signalled).length;
+      const salvageMass = state.parasites.filter(p => !p.alive).reduce((acc, p) => acc + (p.def.salvageMass || 2), 0);
+
+      // Compute Attention delta: OpticalLink +1 (once), NeuralSwarm +4 (+1 extra), Pings +1 each, Escapes/Signals per archetype
+      let attHulls = 0;
+      if (state.ships.some(s => s.def.hull === "OpticalLink")) attHulls += 1;
+      const nsCount = state.ships.filter(s => s.def.hull === "NeuralSwarm").length;
+      if (nsCount > 0) attHulls += 4 + Math.max(0, nsCount - 1);
+      const attPings = state.pingCount * 1.0;
+      let attEscapes = 0;
+      for (const p of state.parasites) {
+        if (p.escaped || p.signalled) {
+          if (p.defId === "PAR_REMORA" && p.latchedId) {
+            const host = state.ships.find(s => s.id === p.latchedId);
+            attEscapes += (host && host.def.hull === "TapeHull") ? 1 : 5;
+          } else {
+            attEscapes += p.def.attentionOnEscape || 3;
+          }
+        }
+      }
+      const totalAtt = +(attHulls + attPings + attEscapes).toFixed(1);
+
+      document.getElementById("aarKicker").textContent = `CYCLE ${state.cycle} · SATURN CLASH · ${state.battleTime.toFixed(1)}s`;
+      document.getElementById("aarTitle").textContent = escapes === 0
+        ? (losses === 0 ? "Zero-Trace Extermination" : "Contained — With Hull Losses")
+        : "Signal Leak — Sky Stirred";
+      document.getElementById("aarKills").textContent = `${kills} (+${salvageMass} M)`;
+      document.getElementById("aarLosses").textContent = `${losses} / ${state.ships.length}`;
+      document.getElementById("aarEscapes").textContent = `${escapes}`;
+      document.getElementById("aarAtt").textContent = `+${totalAtt.toFixed(1)}`;
+      document.getElementById("aarNote").textContent =
+        `Breakdown: Hulls +${attHulls.toFixed(1)} · Pings +${attPings.toFixed(1)} · Escapes/Signals +${attEscapes.toFixed(1)}. ` +
+        (escapes === 0
+          ? "No parasite reached escape radius or completed transmission. Saturn rings remain silent."
+          : "One or more parasites broke orbit or finished signalling the Host. Expect heavier waves if Attention climbs.");
+      document.getElementById("aarModal").classList.add("show");
+    }
+
+    // ==================== 4. 3D PROJECTION & PAINTED RENDERING (ZERO CUBES) ====================
+    function getOrigin() {
+      const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
+      return { x: -sy * cp * cam.dist, y: -sp * cam.dist, z: -cy * cp * cam.dist };
+    }
+    function toCam(pt, orig) {
+      const dx = pt.x - orig.x, dy = pt.y - orig.y, dz = pt.z - orig.z;
+      const cy = Math.cos(-cam.yaw), sy = Math.sin(-cam.yaw);
+      const x1 = dx * cy + dz * sy, z1 = -dx * sy + dz * cy;
+      const cp = Math.cos(-cam.pitch), sp = Math.sin(-cam.pitch);
+      return { x: x1, y: dy * cp - z1 * sp, z: dy * sp + z1 * cp };
+    }
+    function proj(pt, orig, W, H) {
+      const c = toCam(pt, orig);
+      if (c.z <= 0.35) return null;
+      const s = (H * 0.5 * cam.fov) / c.z;
+      return { x: W * 0.5 + c.x * s, y: H * 0.5 - c.y * s, z: c.z, s };
+    }
+
+    // Smooth painted robotic hull icons (zero boxy rectangles)
+    function drawShipGlyph(cx, cy, ship, sc, selected) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(sc, sc);
+
+      if (selected && state.phase === "stage") {
+        ctx.strokeStyle = PAL.amber;
+        ctx.lineWidth = 1.9 / sc;
+        ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      const hull = ship.def.hull;
+      const arch = ship.def.moveArchetype;
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = 1.4;
+
+      if (arch === "King") {
+        // Ark Flagship: curved oxidised-teal cylinder + ochre collar + brass optical cupola
+        ctx.fillStyle = PAL.teal;
+        ctx.beginPath(); ctx.ellipse(0, 0, 15, 7.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = PAL.ochre; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(-11, 0); ctx.quadraticCurveTo(0, -4, 11, 0); ctx.stroke();
+        ctx.fillStyle = PAL.amber;
+        ctx.beginPath(); ctx.arc(6, -2.5, 3, 0, Math.PI * 2); ctx.fill();
+      } else if (hull === "TapeHull") {
+        // Rail-Freighter: smooth lozenge freighter + twin cold rail spine
+        ctx.fillStyle = PAL.teal;
+        ctx.beginPath();
+        ctx.moveTo(-13, 0); ctx.quadraticCurveTo(-7, -8, 10, -4.5);
+        ctx.quadraticCurveTo(15, 0, 10, 4.5); ctx.quadraticCurveTo(-7, 8, -13, 0);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = PAL.cream; ctx.lineWidth = 1.7;
+        ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(16, 0); ctx.stroke();
+      } else if (hull === "OpticalLink" && arch === "Bishop") {
+        // Prism Relay Carrier: smooth spindle + concentric dish ring
+        ctx.fillStyle = PAL.tealBright;
+        ctx.beginPath(); ctx.ellipse(0, 0, 13, 5.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = PAL.cream; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.arc(0, 0, 7.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = ship.losOk ? PAL.amber : PAL.ochre;
+        ctx.beginPath(); ctx.arc(0, 0, 2.8, 0, Math.PI * 2); ctx.fill();
+      } else if (hull === "OpticalLink") {
+        // Laser Interceptor: sleek curved dart + amber prism dome
+        ctx.fillStyle = PAL.tealBright;
+        ctx.beginPath();
+        ctx.moveTo(-13, 0); ctx.quadraticCurveTo(0, -9, 15, 0); ctx.quadraticCurveTo(0, 9, -13, 0);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = ship.losOk ? PAL.amber : PAL.crimson;
+        ctx.beginPath(); ctx.arc(1, 0, 3.2, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // NeuralSwarm: sleek curved corporate teardrop + violet telemetry halo
+        ctx.strokeStyle = "rgba(190,137,255,0.75)"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = PAL.cream; ctx.strokeStyle = PAL.magenta; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-11, 0); ctx.quadraticCurveTo(2, -10, 13, 0); ctx.quadraticCurveTo(2, 10, -11, 0);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawParasiteGlyph(cx, cy, p, sc) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(sc, sc);
+
+      // Listener expanding crimson signal aura
+      if (p.defId === "PAR_LISTENER" && state.phase === "battle") {
+        const prog = Math.min(1, p.signalTimer / p.def.signalSeconds);
+        ctx.strokeStyle = "rgba(212,82,82,0.85)";
+        ctx.lineWidth = 2.0 / sc;
+        ctx.beginPath();
+        ctx.arc(0, 0, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
+        ctx.stroke();
+      }
+
+      // Spindly obsidian skeletal silhouette with violet joint glow
+      ctx.fillStyle = "#1a1322";
+      ctx.strokeStyle = PAL.eldritch;
+      ctx.lineWidth = 1.5;
+      if (p.defId === "PAR_LISTENER") {
+        ctx.beginPath();
+        ctx.moveTo(0, -13); ctx.quadraticCurveTo(12, -4, 9, 9);
+        ctx.quadraticCurveTo(0, 14, -9, 9); ctx.quadraticCurveTo(-12, -4, 0, -13);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = PAL.crimson;
+        ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+      } else if (p.defId === "PAR_REMORA") {
+        ctx.beginPath(); ctx.ellipse(0, 0, 12, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = PAL.magenta;
+        ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(0, -11); ctx.quadraticCurveTo(7, -1, 10, 8);
+        ctx.quadraticCurveTo(0, 3, -10, 8); ctx.quadraticCurveTo(-7, -1, 0, -11);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = p.fleeing ? PAL.amber : PAL.crimson;
+        ctx.beginPath(); ctx.arc(0, -2, 3, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawPaintedSaturn(cp, rad) {
+      // Back rings
+      ctx.save();
+      ctx.translate(cp.x, cp.y);
+      ctx.rotate(-0.26);
+      ctx.strokeStyle = "rgba(234,222,198,0.20)"; ctx.lineWidth = Math.max(3, rad * 0.22);
+      ctx.beginPath(); ctx.ellipse(0, 0, rad * 2.25, rad * 0.48, 0, Math.PI, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = "rgba(229,170,86,0.34)"; ctx.lineWidth = Math.max(2, rad * 0.12);
+      ctx.beginPath(); ctx.ellipse(0, 0, rad * 1.82, rad * 0.38, 0, Math.PI, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      // Banded painted gas giant sphere
+      const pg = ctx.createRadialGradient(cp.x - rad * 0.34, cp.y - rad * 0.32, rad * 0.08, cp.x, cp.y, rad);
+      pg.addColorStop(0, "#eadec6");
+      pg.addColorStop(0.32, "#e5aa56");
+      pg.addColorStop(0.66, "#cf743a");
+      pg.addColorStop(0.92, "#582a35");
+      pg.addColorStop(1, "#18121f");
+      ctx.fillStyle = pg;
+      ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, 0, Math.PI * 2); ctx.fill();
+
+      // Soft painted cloud bands clipped to sphere
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, 0, Math.PI * 2); ctx.clip();
+      ctx.strokeStyle = "rgba(234,222,198,0.22)"; ctx.lineWidth = rad * 0.14;
+      ctx.beginPath(); ctx.moveTo(cp.x - rad, cp.y - rad * 0.16); ctx.quadraticCurveTo(cp.x, cp.y + rad * 0.04, cp.x + rad, cp.y - rad * 0.2); ctx.stroke();
+      ctx.strokeStyle = "rgba(108,77,148,0.24)"; ctx.lineWidth = rad * 0.16;
+      ctx.beginPath(); ctx.moveTo(cp.x - rad, cp.y + rad * 0.24); ctx.quadraticCurveTo(cp.x, cp.y + rad * 0.42, cp.x + rad, cp.y + rad * 0.18); ctx.stroke();
+      ctx.restore();
+
+      // Front rings passing cleanly across Saturn's face
+      ctx.save();
+      ctx.translate(cp.x, cp.y);
+      ctx.rotate(-0.26);
+      ctx.strokeStyle = "rgba(234,222,198,0.32)"; ctx.lineWidth = Math.max(3, rad * 0.20);
+      ctx.beginPath(); ctx.ellipse(0, 0, rad * 2.25, rad * 0.48, 0, 0, Math.PI); ctx.stroke();
+      ctx.strokeStyle = "rgba(229,170,86,0.52)"; ctx.lineWidth = Math.max(2, rad * 0.11);
+      ctx.beginPath(); ctx.ellipse(0, 0, rad * 1.82, rad * 0.38, 0, 0, Math.PI); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawPaintedMoon(cp, rad) {
+      const mg = ctx.createRadialGradient(cp.x - rad * 0.32, cp.y - rad * 0.32, rad * 0.08, cp.x, cp.y, rad);
+      mg.addColorStop(0, "#eadec6");
+      mg.addColorStop(0.62, "#877f8e");
+      mg.addColorStop(1, "#221b2c");
+      ctx.fillStyle = mg;
+      ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(234,222,198,0.28)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, 0, Math.PI * 2); ctx.stroke();
+      ctx.font = "700 8.5px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(234,222,198,0.78)";
+      ctx.fillText("MOON (BLOCKS LOS)", cp.x, cp.y + rad + 11);
+    }
+
+    // ==================== 5. VIEW 1: OPEN-SPACE 3D ARENA (NO CUBES!) ====================
+    function renderOpenSpace3D(W, H) {
+      const orig = getOrigin();
+      const selShip = state.ships.find(s => s.id === state.selectedId);
+      const legal = (state.phase === "stage" && state.tool === "move" && selShip) ? getLegal3DMoves(selShip) : [];
+      const satPos = getSaturnPos();
+      const moonPos = getMoonPos();
+
+      // Soft curved Entity bone-ridge horizon silhouette in far deep sky
+      const entP = proj({ x: -16, y: 10 + Math.sin(t * 0.7) * 0.4, z: -26 }, orig, W, H);
+      if (entP && entP.z > 2) {
+        const s = entP.s;
+        const g = ctx.createRadialGradient(entP.x, entP.y, s * 0.3, entP.x, entP.y, s * 6.5);
+        g.addColorStop(0, "rgba(190,137,255,0.28)");
+        g.addColorStop(0.5, "rgba(148,67,110,0.14)");
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(entP.x, entP.y, s * 6.5, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Smooth orbital path ellipse for Saturn on Ecliptic plane
+      ctx.save();
+      ctx.strokeStyle = "rgba(229,170,86,0.34)";
+      ctx.setLineDash([5, 6]);
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      for (let i = 0; i <= 40; i++) {
+        const a = (i / 40) * Math.PI * 2;
+        const pt = proj({ x: Math.cos(a) * STEP * 0.72, y: 0, z: Math.sin(a) * STEP * 0.72 }, orig, W, H);
+        if (!pt) continue;
+        if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke();
+
+      // Smooth moon orbit ring around Saturn
+      ctx.strokeStyle = "rgba(234,222,198,0.22)";
+      ctx.setLineDash([3, 5]);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 0; i <= 40; i++) {
+        const a = (i / 40) * Math.PI * 2;
+        const pt = proj({ x: satPos.x + Math.cos(a) * MOON_ORBIT_R, y: satPos.y + Math.sin(a) * 0.24, z: satPos.z + Math.sin(a) * MOON_ORBIT_R }, orig, W, H);
+        if (!pt) continue;
+        if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // ONLY WHILE STAGING: small glowing circular markers (NO cubes, NO wireframe boxes!)
+      if (state.phase === "stage") {
+        const satG = getSaturnGrid();
+        for (let y = 0; y < NY; y++) {
+          const isDeck = state.activeDeck === -1 || state.activeDeck === y;
+          for (let z = 0; z < NZ; z++) {
+            for (let x = 0; x < NX; x++) {
+              if (x === satG.x && y === satG.y && z === satG.z) continue;
+              const leg = legal.find(m => m.x === x && m.y === y && m.z === z);
+              const isWell = isGravityWell(x, y, z);
+              const key = `${x},${y},${z}`;
+              const hasEcho = state.echoes.has(key) && !state.revealed.has(key);
+              const showMarker = leg || hasEcho || (state.tool === "ping" && isDeck) || (isWell && isDeck);
+              if (!showMarker) continue;
+
+              const world = slotToWorld(x, y, z);
+              const cp = proj(world, orig, W, H);
+              if (!cp) continue;
+
+              if (leg) {
+                const col = leg.slingshot ? PAL.eldritch : PAL.amber;
+                const glow = ctx.createRadialGradient(cp.x, cp.y, 1, cp.x, cp.y, Math.max(10, cp.s * 0.34));
+                glow.addColorStop(0, leg.slingshot ? "rgba(190,137,255,0.65)" : "rgba(229,170,86,0.58)");
+                glow.addColorStop(1, "rgba(0,0,0,0)");
+                ctx.fillStyle = glow;
+                ctx.beginPath(); ctx.arc(cp.x, cp.y, Math.max(10, cp.s * 0.34), 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = col;
+                ctx.beginPath(); ctx.arc(cp.x, cp.y, 3.6, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = col; ctx.lineWidth = 1.2;
+                ctx.beginPath(); ctx.arc(cp.x, cp.y, Math.max(7, cp.s * 0.2), 0, Math.PI * 2); ctx.stroke();
+                state.hitTargets.push({ kind: "slot", x, y, z, sx: cp.x, sy: cp.y, r: Math.max(15, cp.s * 0.35), prio: 3 });
+              } else if (state.tool === "ping" && isDeck) {
+                ctx.fillStyle = "rgba(99,180,174,0.45)";
+                ctx.beginPath(); ctx.arc(cp.x, cp.y, 3, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = "rgba(99,180,174,0.32)"; ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.arc(cp.x, cp.y, 8, 0, Math.PI * 2); ctx.stroke();
+                state.hitTargets.push({ kind: "slot", x, y, z, sx: cp.x, sy: cp.y, r: 16, prio: 2 });
+              } else if (isWell && isDeck) {
+                // Soft subtle gravity-pull dot pointing toward Saturn
+                const sp = proj(satPos, orig, W, H);
+                if (sp) {
+                  const vx = sp.x - cp.x, vy = sp.y - cp.y;
+                  const pulse = (t * 0.85) % 1;
+                  ctx.strokeStyle = "rgba(207,116,58,0.45)"; ctx.lineWidth = 1.2;
+                  ctx.beginPath(); ctx.moveTo(cp.x, cp.y); ctx.lineTo(cp.x + vx * (0.14 + pulse * 0.22), cp.y + vy * (0.14 + pulse * 0.22)); ctx.stroke();
+                }
+              }
+
+              if (hasEcho) {
+                const pulse = 0.55 + 0.45 * Math.sin(t * 3.2 + x + y);
+                ctx.strokeStyle = `rgba(212,82,82,${pulse})`; ctx.lineWidth = 1.4;
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath(); ctx.arc(cp.x, cp.y, Math.max(11, cp.s * 0.36), 0, Math.PI * 2); ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.font = "700 12px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillStyle = PAL.crimson;
+                ctx.fillText("?", cp.x, cp.y + 4);
+              }
+            }
+          }
+        }
+
+        // Smooth curved parabolic staging preview arcs for selected ship
+        if (selShip && state.tool === "move") {
+          for (const m of legal) {
+            const dst = slotToWorld(m.x, m.y, m.z);
+            ctx.strokeStyle = m.y !== selShip.gy ? "rgba(99,180,174,0.58)" : "rgba(229,170,86,0.44)";
+            ctx.lineWidth = m.y !== selShip.gy ? 1.4 : 1.0;
+            ctx.beginPath();
+            let started = false;
+            for (let i = 0; i <= 12; i++) {
+              const u = i / 12;
+              const pt = proj({
+                x: selShip.pos.x + (dst.x - selShip.pos.x) * u,
+                y: selShip.pos.y + (dst.y - selShip.pos.y) * u + Math.sin(u * Math.PI) * 0.55,
+                z: selShip.pos.z + (dst.z - selShip.pos.z) * u
+              }, orig, W, H);
+              if (!pt) continue;
+              if (!started) { ctx.moveTo(pt.x, pt.y); started = true; } else ctx.lineTo(pt.x, pt.y);
+            }
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Draw live OpticalLink command beams from Ark Flagship BEFORE depth-sorted bodies (and break on Moon!)
+      const flag = state.ships.find(s => s.def.moveArchetype === "King" && s.alive);
+      if (flag) {
+        const fp = proj(flag.pos, orig, W, H);
+        for (const s of state.ships) {
+          if (!s.alive || !s.def.needsLineOfSight) continue;
+          const sp = proj(s.pos, orig, W, H);
+          if (!fp || !sp) continue;
+          if (s.losOk) {
+            ctx.save();
+            ctx.strokeStyle = "rgba(99,180,174,0.72)";
+            ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.moveTo(fp.x, fp.y); ctx.lineTo(sp.x, sp.y); ctx.stroke();
+            ctx.strokeStyle = "rgba(229,170,86,0.4)";
+            ctx.lineWidth = 4.2;
+            ctx.beginPath(); ctx.moveTo(fp.x, fp.y); ctx.lineTo(sp.x, sp.y); ctx.stroke();
+            ctx.restore();
+          } else {
+            // Beam terminates at Moon/Saturn occlusion point, then broken warning dashed segment!
+            const hp = s.losHit ? proj(s.losHit, orig, W, H) : null;
+            ctx.save();
+            if (hp) {
+              ctx.strokeStyle = "rgba(229,170,86,0.78)";
+              ctx.lineWidth = 1.8;
+              ctx.beginPath(); ctx.moveTo(fp.x, fp.y); ctx.lineTo(hp.x, hp.y); ctx.stroke();
+              ctx.fillStyle = PAL.ochre;
+              ctx.beginPath(); ctx.arc(hp.x, hp.y, 4.5, 0, Math.PI * 2); ctx.fill();
+              ctx.strokeStyle = "rgba(207,116,58,0.68)";
+              ctx.setLineDash([4, 5]); ctx.lineWidth = 1.4;
+              ctx.beginPath(); ctx.moveTo(hp.x, hp.y); ctx.lineTo(sp.x, sp.y); ctx.stroke();
+            } else {
+              ctx.strokeStyle = "rgba(212,82,82,0.55)";
+              ctx.setLineDash([4, 5]); ctx.lineWidth = 1.4;
+              ctx.beginPath(); ctx.moveTo(fp.x, fp.y); ctx.lineTo(sp.x, sp.y); ctx.stroke();
+            }
+            ctx.restore();
+          }
+        }
+      }
+
+      // Depth-sort Saturn, Moon, Ships, and Parasites so occlusion reads smoothly in 3D!
+      const drawList = [];
+      const satD = toCam(satPos, orig).z;
+      if (satD > 0.4) drawList.push({ kind: "saturn", depth: satD, pos: satPos });
+      const moonD = toCam(moonPos, orig).z;
+      if (moonD > 0.4) drawList.push({ kind: "moon", depth: moonD, pos: moonPos });
+
+      for (const s of state.ships) {
+        if (!s.alive) continue;
+        const d = toCam(s.pos, orig).z;
+        if (d > 0.4) drawList.push({ kind: "ship", depth: d, obj: s });
+      }
+      for (const p of state.parasites) {
+        if (!p.alive || p.escaped || p.signalled) continue;
+        if (!p.revealed && state.phase === "stage") continue;
+        const d = toCam(p.pos, orig).z;
+        if (d > 0.4) drawList.push({ kind: "parasite", depth: d, obj: p });
+      }
+      drawList.sort((a, b) => b.depth - a.depth);
+
+      for (const item of drawList) {
+        if (item.kind === "saturn") {
+          const cp = proj(item.pos, orig, W, H);
+          if (cp) drawPaintedSaturn(cp, Math.max(18, cp.s * SATURN_RADIUS));
+        } else if (item.kind === "moon") {
+          const cp = proj(item.pos, orig, W, H);
+          if (cp) drawPaintedMoon(cp, Math.max(9, cp.s * MOON_RADIUS));
+        } else if (item.kind === "ship") {
+          const s = item.obj;
+          const cp = proj(s.pos, orig, W, H);
+          if (!cp) continue;
+          const sc = Math.max(0.65, Math.min(1.25, cp.s * 0.045));
+          const bob = state.phase === "stage" ? Math.sin(t * 2.2 + s.gx + s.gy) * 2.5 : 0;
+
+          // Subtle vertical altitude stem down to ecliptic plane (no box)
+          const ref = proj({ x: s.pos.x, y: 0, z: s.pos.z }, orig, W, H);
+          if (ref && Math.abs(s.pos.y) > 0.25) {
+            ctx.strokeStyle = s.pos.y > 0 ? "rgba(99,180,174,0.45)" : "rgba(190,137,255,0.45)";
+            ctx.setLineDash([2, 3]); ctx.lineWidth = 1.1;
+            ctx.beginPath(); ctx.moveTo(cp.x, cp.y + bob); ctx.lineTo(ref.x, ref.y); ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          drawShipGlyph(cp.x, cp.y + bob, s, sc, s.id === state.selectedId);
+
+          // HP bar during battle
+          if (state.phase === "battle") {
+            const bw = 28;
+            ctx.fillStyle = "rgba(18,14,23,0.8)";
+            ctx.fillRect(cp.x - bw / 2, cp.y - 18 * sc, bw, 3.5);
+            ctx.fillStyle = PAL.tealBright;
+            ctx.fillRect(cp.x - bw / 2, cp.y - 18 * sc, bw * (s.hp / s.maxHp), 3.5);
+          }
+
+          ctx.font = "700 9px ui-monospace, monospace"; ctx.textAlign = "center";
+          if (s.def.needsLineOfSight && !s.losOk) {
+            ctx.fillStyle = PAL.ochre;
+            ctx.fillText(`LOS LOST (${s.losBlocker})`, cp.x, cp.y + bob + 17 * sc + 8);
+          } else {
+            ctx.fillStyle = PAL.cream;
+            ctx.fillText(s.def.displayName.split(" ")[0].toUpperCase(), cp.x, cp.y + bob + 16 * sc + 8);
+          }
+
+          if (state.phase === "stage") {
+            state.hitTargets.push({ kind: "ship", id: s.id, sx: cp.x, sy: cp.y + bob, r: 22, prio: 4 });
+          }
+        } else if (item.kind === "parasite") {
+          const p = item.obj;
+          const cp = proj(p.pos, orig, W, H);
+          if (!cp) continue;
+          const sc = Math.max(0.65, Math.min(1.2, cp.s * 0.042));
+          if (!p.revealed) {
+            // Unrevealed echo drifting during battle
+            ctx.strokeStyle = "rgba(212,82,82,0.72)"; ctx.lineWidth = 1.4;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath(); ctx.arc(cp.x, cp.y, 11, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.font = "700 11px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillStyle = PAL.crimson;
+            ctx.fillText("?", cp.x, cp.y + 4);
+          } else {
+            drawParasiteGlyph(cp.x, cp.y, p, sc);
+            const bw = 26;
+            ctx.fillStyle = "rgba(18,14,23,0.8)";
+            ctx.fillRect(cp.x - bw / 2, cp.y - 17 * sc, bw, 3.5);
+            ctx.fillStyle = PAL.crimson;
+            ctx.fillRect(cp.x - bw / 2, cp.y - 17 * sc, bw * Math.max(0, p.hp / p.maxHp), 3.5);
+            ctx.font = "700 8.5px ui-monospace, monospace"; ctx.textAlign = "center";
+            ctx.fillStyle = p.defId === "PAR_LISTENER" ? PAL.crimson : PAL.eldritch;
+            const lbl = p.defId === "PAR_LISTENER"
+              ? `LISTENER ${Math.round((p.signalTimer / p.def.signalSeconds) * 100)}%`
+              : (p.fleeing ? "FLEEING!" : p.defId.replace("PAR_", ""));
+            ctx.fillText(lbl, cp.x, cp.y + 16 * sc + 8);
+          }
+        }
+      }
+
+      // Live weapon beams, projectiles, sparks, and ping waves
+      for (const b of state.beams) {
+        const pa = proj(b.a, orig, W, H), pb = proj(b.b, orig, W, H);
+        if (!pa || !pb) continue;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - b.age / b.maxAge);
+        ctx.strokeStyle = b.col; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+        ctx.restore();
+      }
+      for (const pr of state.projectiles) {
+        const pp = proj(pr.pos, orig, W, H);
+        if (!pp) continue;
+        ctx.fillStyle = PAL.cream;
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, 2.8, 0, Math.PI * 2); ctx.fill();
+      }
+      for (const sp of state.sparks) {
+        const pp = proj(sp.pos, orig, W, H);
+        if (!pp) continue;
+        const r = (sp.big ? 24 : 10) * sp.age;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - sp.age);
+        ctx.strokeStyle = sp.col; ctx.lineWidth = sp.big ? 2.6 : 1.5;
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      for (const pg of state.pings) {
+        const cp = proj(slotToWorld(pg.x, pg.y, pg.z), orig, W, H);
+        if (!cp) continue;
+        ctx.strokeStyle = `rgba(229,170,86,${Math.max(0, 1 - pg.age)})`;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.arc(cp.x, cp.y, cp.s * (0.4 + pg.age * 3.0), 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+
+    // ==================== 6. VIEW 2: SMOOTH ALTITUDE DECK SLICE (NO BOXY SQUARES) ====================
+    function renderDeckSlice(W, H) {
+      const deck = state.activeDeck === -1 ? 1 : state.activeDeck;
+      const selShip = state.ships.find(s => s.id === state.selectedId);
+      const legal = (state.phase === "stage" && state.tool === "move" && selShip) ? getLegal3DMoves(selShip) : [];
+      const satG = getSaturnGrid();
+
+      ctx.fillStyle = "rgba(18,14,24,0.78)";
+      ctx.fillRect(0, 0, W, H);
+
+      const boardSz = Math.min(W - 110, H - 180, 340);
+      const cell = boardSz / NX;
+      const bx = (W - boardSz) * 0.5 - (W > 560 ? 50 : 0);
+      const by = (H - boardSz) * 0.5 - 8;
+
+      // Concentric tactical radar rings behind staging nodes
+      const cx0 = bx + boardSz * 0.5, cy0 = by + boardSz * 0.5;
+      ctx.strokeStyle = "rgba(229,170,86,0.2)"; ctx.lineWidth = 1;
+      [0.34, 0.55, 0.72].forEach(f => {
+        ctx.beginPath(); ctx.arc(cx0, cy0, boardSz * f, 0, Math.PI * 2); ctx.stroke();
+      });
+
+      ctx.font = "700 11px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = PAL.amber;
+      ctx.fillText(`ORBITAL DECK SLICE: ${DECK_NAMES[deck]}`, cx0, by - 16);
+
+      // Draw optical link lines on slice
+      const flag = state.ships.find(s => s.def.moveArchetype === "King" && s.alive);
+      if (flag) {
+        const fx = bx + (flag.gx + 0.5) * cell, fy = by + (flag.gz + 0.5) * cell;
+        for (const s of state.ships) {
+          if (!s.alive || !s.def.needsLineOfSight) continue;
+          const sx = bx + (s.gx + 0.5) * cell, sy = by + (s.gz + 0.5) * cell;
+          ctx.save();
+          ctx.strokeStyle = s.losOk ? "rgba(99,180,174,0.58)" : "rgba(207,116,58,0.72)";
+          if (!s.losOk) ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(sx, sy); ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      for (let z = 0; z < NZ; z++) {
+        for (let x = 0; x < NX; x++) {
+          const sx = bx + (x + 0.5) * cell, sy = by + (z + 0.5) * cell;
+          const key = `${x},${deck},${z}`;
+          const isWell = isGravityWell(x, deck, z);
+          const leg = legal.find(m => m.x === x && m.y === deck && m.z === z);
+          const rad = cell * 0.36;
+
+          ctx.fillStyle = leg ? "rgba(229,170,86,0.22)"
+            : isWell ? "rgba(207,116,58,0.14)"
+            : state.revealed.has(key) ? "rgba(32,26,42,0.72)" : "rgba(148,67,110,0.22)";
+          ctx.strokeStyle = leg ? PAL.amber : (isWell ? "rgba(207,116,58,0.6)" : "rgba(99,180,174,0.3)");
+          ctx.lineWidth = leg ? 2 : 1;
+          ctx.beginPath(); ctx.arc(sx, sy, rad, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+          ctx.font = "500 8.5px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillStyle = "rgba(234,222,198,0.38)";
+          ctx.fillText(`${String.fromCharCode(65 + x)}${z + 1}`, sx, sy + rad + 10);
+
+          if (state.phase === "stage") {
+            state.hitTargets.push({ kind: "slot", x, y: deck, z, sx, sy, r: rad + 4, prio: leg ? 3 : 1 });
+          }
+
+          if (satG.x === x && satG.z === z) {
+            if (satG.y === deck) {
+              drawPaintedSaturn({ x: sx, y: sy }, cell * 0.24);
+            } else {
+              ctx.strokeStyle = "rgba(207,116,58,0.48)"; ctx.setLineDash([3, 3]);
+              ctx.beginPath(); ctx.arc(sx, sy, cell * 0.22, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+              ctx.fillStyle = PAL.ochre; ctx.font = "700 8.5px ui-monospace, monospace";
+              ctx.fillText(satG.y > deck ? "▲ WELL" : "▼ WELL", sx, sy + 3);
+            }
+          }
+
+          // Ghost ships on other decks
+          const other = state.ships.find(s => s.alive && s.gx === x && s.gz === z && s.gy !== deck);
+          if (other) {
+            ctx.font = "700 8.5px ui-monospace, monospace"; ctx.fillStyle = other.gy > deck ? PAL.tealBright : PAL.eldritch;
+            ctx.fillText(other.gy > deck ? "▲+1" : "▼-1", sx + rad * 0.65, sy - rad * 0.65);
+          }
+
+          if (state.echoes.has(key) && !state.revealed.has(key)) {
+            ctx.font = "700 15px ui-monospace, monospace"; ctx.fillStyle = PAL.crimson;
+            ctx.fillText("?", sx, sy + 5);
+          }
+
+          const par = state.parasites.find(p => p.alive && !p.escaped && p.revealed && p.gx === x && p.gy === deck && p.gz === z);
+          if (par) drawParasiteGlyph(sx, sy, par, 0.9);
+
+          const ship = state.ships.find(s => s.alive && s.gx === x && s.gy === deck && s.gz === z);
+          if (ship) {
+            drawShipGlyph(sx, sy, ship, 1.0, ship.id === state.selectedId);
+            if (state.phase === "stage") {
+              state.hitTargets.push({ kind: "ship", id: ship.id, sx, sy, r: 22, prio: 4 });
+            }
+          }
+        }
+      }
+
+      // Moon projected onto slice
+      const mPos = getMoonPos();
+      const mx = bx + (mPos.x / STEP + (NX - 1) / 2 + 0.5) * cell;
+      const mz = by + (mPos.z / STEP + (NZ - 1) / 2 + 0.5) * cell;
+      drawPaintedMoon({ x: mx, y: mz }, 10);
+
+      // Right-hand Altitude Stack Switcher on wide layout
+      if (W > 560) {
+        const rx = bx + boardSz + 36, ry = by + 26;
+        ctx.font = "700 10px ui-monospace, monospace"; ctx.textAlign = "left"; ctx.fillStyle = PAL.cream;
+        ctx.fillText("ALTITUDE DECKS", rx, ry);
+        [2, 1, 0].forEach((d, idx) => {
+          const y = ry + 18 + idx * 66;
+          const active = d === deck;
+          ctx.fillStyle = active ? "rgba(229,170,86,0.22)" : "rgba(26,21,34,0.86)";
+          ctx.strokeStyle = active ? PAL.amber : "rgba(234,222,198,0.26)";
+          ctx.lineWidth = active ? 1.8 : 1;
+          ctx.beginPath(); ctx.roundRect(rx, y, 134, 50, 10); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = active ? PAL.amber : PAL.cream;
+          ctx.fillText(DECK_NAMES[d], rx + 12, y + 21);
+          const count = state.ships.filter(s => s.alive && s.gy === d).length;
+          ctx.fillStyle = "rgba(234,222,198,0.68)";
+          ctx.fillText(`${count} HULL${count === 1 ? "" : "S"}${satG.y === d ? " · SATURN" : ""}`, rx + 12, y + 38);
+          state.hudBtns.push({ id: `deck_${d}`, x: rx, y, w: 134, h: 50 });
+        });
+      }
+    }
+
+    // ==================== 7. SHARED AMBER CRT HUD OVERLAY ====================
+    function renderHUD(W, H) {
+      ctx.fillStyle = "rgba(18,14,24,0.78)";
+      ctx.fillRect(0, 0, W, 34);
+      ctx.strokeStyle = "rgba(229,170,86,0.34)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, 34); ctx.lineTo(W, 34); ctx.stroke();
+
+      const sel = state.ships.find(s => s.id === state.selectedId);
+      ctx.font = "700 11px ui-monospace, monospace";
+      ctx.textAlign = "left";
+      ctx.fillStyle = PAL.amber;
+      const modeTxt = state.phase === "battle"
+        ? `LIVE ${state.battleTime.toFixed(1)}s / 90s`
+        : `CYC ${state.cycle} · STAGING`;
+      ctx.fillText(modeTxt, 12, 21);
+
+      if (sel && W > 340) {
+        ctx.fillStyle = PAL.cream;
+        const losTag = sel.def.needsLineOfSight ? (sel.losOk ? " · LOS OK" : ` · LOS BLOCKED`) : " · TAPE";
+        ctx.fillText(`${sel.def.displayName.toUpperCase()} (${sel.def.moveArchetype})${losTag}`, 168, 21);
+      }
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = PAL.tealBright;
+      ctx.fillText(state.activeDeck === -1 ? "ALL DECKS" : DECK_NAMES[state.activeDeck], W - 12, 21);
+
+      // Left-edge altitude deck pills
+      const pills = [
+        { id: "deck_2", label: "+1" },
+        { id: "deck_1", label: "0" },
+        { id: "deck_0", label: "-1" },
+        ...(viewMode === "3d" ? [{ id: "deck_-1", label: "ALL" }] : [])
+      ];
+      pills.forEach((p, idx) => {
+        const px = 10, py = 54 + idx * 36, pw = 36, ph = 28;
+        const val = parseInt(p.id.split("_")[1], 10);
+        const on = state.activeDeck === val;
+        ctx.fillStyle = on ? "rgba(229,170,86,0.28)" : "rgba(18,14,24,0.8)";
+        ctx.strokeStyle = on ? PAL.amber : "rgba(234,222,198,0.26)";
+        ctx.lineWidth = on ? 1.6 : 1;
+        ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 7); ctx.fill(); ctx.stroke();
+        ctx.font = "700 10px ui-monospace, monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = on ? PAL.amber : PAL.cream;
+        ctx.fillText(p.label, px + pw * 0.5, py + 18);
+        state.hudBtns.push({ id: p.id, x: px, y: py, w: pw, h: ph });
+      });
+
+      // Whisper banner
+      ctx.textAlign = "center";
+      ctx.font = "600 10px ui-monospace, monospace";
+      ctx.fillStyle = "rgba(229,170,86,0.92)";
+      ctx.fillText(state.banner, W * 0.5, H - 52);
+
+      // Bottom thumb bar: PING | STAGE | ORBIT | ENGAGE
+      const barW = Math.min(W - 20, 520);
+      const bx0 = (W - barW) * 0.5, by0 = H - 44, bh = 34;
+      const btns = state.phase === "stage" ? [
+        { id: "ping", label: "PING (+1 ATT)", active: state.tool === "ping" },
+        { id: "move", label: "STAGE MOVE", active: state.tool === "move" },
+        { id: "orbit", label: "ORBIT & MOON" },
+        { id: "engage", label: "ENGAGE ▸", primary: true }
+      ] : [
+        { id: "reset", label: "RESTAGE" },
+        { id: "engage", label: state.phase === "battle" ? `FIGHTING (${simSpeed}×)` : "DONE", primary: true }
+      ];
+      const gap = 6, bw = (barW - gap * (btns.length - 1)) / btns.length;
+      btns.forEach((b, i) => {
+        const x = bx0 + i * (bw + gap);
+        ctx.fillStyle = b.primary ? "rgba(207,116,58,0.94)" : (b.active ? "rgba(229,170,86,0.26)" : "rgba(20,16,28,0.86)");
+        ctx.strokeStyle = b.primary ? PAL.cream : (b.active ? PAL.amber : "rgba(234,222,198,0.3)");
+        ctx.lineWidth = b.primary || b.active ? 1.6 : 1;
+        ctx.beginPath(); ctx.roundRect(x, by0, bw, bh, 8); ctx.fill(); ctx.stroke();
+        ctx.font = `700 ${W < 420 ? 9 : 10.5}px ui-monospace, monospace`;
+        ctx.textAlign = "center";
+        ctx.fillStyle = b.primary ? PAL.ink : (b.active ? PAL.amber : PAL.cream);
+        ctx.fillText(b.label, x + bw * 0.5, by0 + 21);
+        state.hudBtns.push({ id: b.id, x, y: by0, w: bw, h: bh });
+      });
+    }
+
+    // ==================== 8. INPUT & LOOP ====================
+    const btnView3D = document.getElementById("btnView3D");
+    const btnViewSlice = document.getElementById("btnViewSlice");
+    const btnPhone = document.getElementById("btnPhone");
+    const btnSwarm = document.getElementById("btnSwarm");
+    const btnSpeed = document.getElementById("btnSpeed");
+
+    function syncTopButtons() {
+      btnView3D.classList.toggle("active", viewMode === "3d");
+      btnViewSlice.classList.toggle("active", viewMode === "slice");
+      btnPhone.classList.toggle("active", phoneMode);
+      btnSwarm.classList.toggle("loud-on", includeSwarm);
+    }
+
+    btnView3D.addEventListener("click", () => { viewMode = "3d"; syncTopButtons(); });
+    btnViewSlice.addEventListener("click", () => { viewMode = "slice"; if (state.activeDeck === -1) state.activeDeck = 1; syncTopButtons(); });
+    btnPhone.addEventListener("click", () => { phoneMode = !phoneMode; vpStage.classList.toggle("phone", phoneMode); syncTopButtons(); });
+    btnSwarm.addEventListener("click", () => { includeSwarm = !includeSwarm; syncTopButtons(); resetScenario(false); });
+    btnSpeed.addEventListener("click", () => {
+      simSpeed = simSpeed === 1 ? 2 : (simSpeed === 2 ? 4 : 1);
+      btnSpeed.textContent = `Sim ${simSpeed}×`;
+    });
+    document.getElementById("btnRestage").addEventListener("click", () => resetScenario(true));
+
+    let dragging = false, moved = 0, lx = 0, ly = 0;
+    hudCanvas.addEventListener("pointerdown", (e) => {
+      dragging = true; moved = 0; lx = e.clientX; ly = e.clientY;
+      hudCanvas.setPointerCapture(e.pointerId);
+    });
+    hudCanvas.addEventListener("pointermove", (e) => {
+      if (!dragging || viewMode !== "3d") return;
+      const dx = e.clientX - lx, dy = e.clientY - ly;
+      moved += Math.hypot(dx, dy); lx = e.clientX; ly = e.clientY;
+      cam.targetYaw += dx * 0.007;
+      cam.targetPitch = Math.max(-1.15, Math.min(0.85, cam.targetPitch + dy * 0.006));
+    });
+    hudCanvas.addEventListener("pointerup", (e) => {
+      dragging = false;
+      if (moved > 7) return;
+      const rect = hudCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+
+      for (let i = state.hudBtns.length - 1; i >= 0; i--) {
+        const b = state.hudBtns[i];
+        if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+          if (b.id.startsWith("deck_")) {
+            state.activeDeck = parseInt(b.id.split("_")[1], 10);
+            state.banner = state.activeDeck === -1 ? "ALL 3 ALTITUDE DECKS VISIBLE" : `FOCUS: ${DECK_NAMES[state.activeDeck]}`;
+          } else if (b.id === "ping") {
+            state.tool = "ping"; state.banner = "ACTIVE SONAR PING (ATT +1): TAP ANY MARKER";
+          } else if (b.id === "move") {
+            state.tool = "move"; state.banner = "STAGE MODE: TAP A GLOWING ORBITAL MARKER";
+          } else if (b.id === "orbit") {
+            advanceOrbitAndGravity();
+          } else if (b.id === "engage") {
+            startAutoBattle();
+          } else if (b.id === "reset") {
+            resetScenario(false);
+          }
+          return;
+        }
+      }
+
+      if (state.phase !== "stage") return;
+      let best = null, bestScore = -1;
+      for (const trg of state.hitTargets) {
+        const d = Math.hypot(x - trg.sx, y - trg.sy);
+        if (d <= trg.r) {
+          const score = trg.prio * 100 - d;
+          if (score > bestScore) { bestScore = score; best = trg; }
+        }
+      }
+      if (!best) return;
+
+      if (best.kind === "ship" && state.tool === "move") {
+        state.selectedId = best.id;
+        const s = state.ships.find(sh => sh.id === best.id);
+        state.activeDeck = s.gy;
+        state.banner = `${s.def.displayName.toUpperCase()} (${s.def.moveArchetype} · ${s.def.hull})`;
+        return;
+      }
+
+      if (best.kind === "slot") {
+        if (state.tool === "ping") {
+          state.pingCount += 1;
+          state.pings.push({ x: best.x, y: best.y, z: best.z, age: 0 });
+          state.revealed.add(`${best.x},${best.y},${best.z}`);
+          let hit = null;
+          for (const p of state.parasites) {
+            const dist = Math.abs(p.gx - best.x) + Math.abs(p.gy - best.y) + Math.abs(p.gz - best.z);
+            if (dist === 0) { p.revealed = true; hit = `CONTACT LOCKED: ${p.defId}! (ATT +1)`; }
+            else if (dist <= 2) { state.echoes.add(`${p.gx},${p.gy},${p.gz}`); if (!hit) hit = "PING ECHO DETECTED NEARBY (ATT +1)"; }
+          }
+          state.banner = hit || `SPOT CLEAR · PING LOGGED (ATT +1)`;
+        } else {
+          const sel = state.ships.find(s => s.id === state.selectedId);
+          if (sel && getLegal3DMoves(sel).some(m => m.x === best.x && m.y === best.y && m.z === best.z)) {
+            sel.gx = best.x; sel.gy = best.y; sel.gz = best.z;
+            sel.pos = slotToWorld(sel.gx, sel.gy, sel.gz);
+            state.revealed.add(`${sel.gx},${sel.gy},${sel.gz}`);
+            state.activeDeck = sel.gy;
+            updateStagingLOS();
+            const losWarn = (sel.def.needsLineOfSight && !sel.losOk) ? ` · WARNING: ${sel.losBlocker} BLOCKS OPTICAL BEAM!` : "";
+            state.banner = `${sel.def.displayName.toUpperCase()} STAGED AT ALT Y${sel.gy - 1 >= 0 ? "+" : ""}${sel.gy - 1}${losWarn}`;
+          }
+        }
+      }
+    });
+
+    hudCanvas.addEventListener("wheel", (e) => {
+      if (viewMode !== "3d") return;
+      e.preventDefault();
+      cam.targetDist = Math.max(10.5, Math.min(25.0, cam.targetDist + e.deltaY * 0.012));
+    }, { passive: false });
+
+    function resize() {
+      const r = vpStage.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+      if (hudCanvas.width !== w * dpr || hudCanvas.height !== h * dpr) {
+        hudCanvas.width = w * dpr; hudCanvas.height = h * dpr;
+        glCanvas.width = Math.round(w * Math.min(dpr, 1.5)); glCanvas.height = Math.round(h * Math.min(dpr, 1.5));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      return { w, h };
+    }
+
+    let lastTs = performance.now();
+    function loop(now) {
+      const realDt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      t += realDt;
+
+      cam.yaw += (cam.targetYaw - cam.yaw) * 0.14;
+      cam.pitch += (cam.targetPitch - cam.pitch) * 0.14;
+      cam.dist += (cam.targetDist - cam.dist) * 0.12;
+
+      if (state.phase === "battle") {
+        state.simAccum += realDt * simSpeed;
+        const FIXED = 0.05; // 20 Hz fixed-step sim matching ORBIT_Technical_Architecture.md
+        while (state.simAccum >= FIXED && state.phase === "battle") {
+          stepBattle(FIXED);
+          state.simAccum -= FIXED;
+        }
+      }
+
+      state.pings.forEach(p => { p.age += realDt * 0.9; });
+      state.pings = state.pings.filter(p => p.age < 1.15);
+      state.beams.forEach(b => { b.age += realDt; });
+      state.beams = state.beams.filter(b => b.age < b.maxAge);
+      state.sparks.forEach(s => { s.age += realDt * 2.1; });
+      state.sparks = state.sparks.filter(s => s.age < 1.0);
+
+      state.hitTargets.length = 0;
+      state.hudBtns.length = 0;
+
+      const { w: W, h: H } = resize();
+      if (webglOk && gl) {
+        gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+        gl.useProgram(glProg);
+        gl.uniform2f(glU.res, glCanvas.width, glCanvas.height);
+        gl.uniform1f(glU.time, t);
+        gl.uniform1f(glU.yaw, viewMode === "3d" ? cam.yaw : t * 0.04);
+        gl.uniform1f(glU.pitch, viewMode === "3d" ? cam.pitch : -0.1);
+        gl.uniform1f(glU.fov, cam.fov);
+        gl.uniform1f(glU.crt, crtToggle.checked ? 1.0 : 0.0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        ctx.clearRect(0, 0, W, H);
+      } else {
+        ctx.fillStyle = PAL.voidDark;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      if (viewMode === "3d") renderOpenSpace3D(W, H);
+      else renderDeckSlice(W, H);
+      renderHUD(W, H);
+
+      requestAnimationFrame(loop);
+    }
+
+    syncTopButtons();
+    resetScenario(false);
+    loadExternalData();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
