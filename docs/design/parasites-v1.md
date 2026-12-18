@@ -1,0 +1,23 @@
+# ORBIT Parasite Archetypes v1
+
+Six skeletal obsidian hunter-organisms shed from the Entity's outer membrane, defined in [parasites.json](../../data/parasites/parasites.json) and scheduled for Saturn in [waves.json](../../data/parasites/waves.json). Parasites never fight for territory: they come to confirm human civilisation and carry that signal home. Higher Cosmic Attention unlocks progressively deadlier archetypes (`minAttention`), making restraint its own armour.
+
+---
+
+### 1. Tick (`PAR_TICK` · `minAttention: 0` · `Rush`)
+A spindly, light-chasing splinter of obsidian carapace—mostly legs, entirely eyes—that arrives in packs right from the opening cycles. It darts inward at high speed (`5.8`) and, once it logs ten seconds of contact with any robotic hull inside its sensor cone, breaks flat-out for the outer edge to report Sol (`ATT +3` on escape). Beat it quietly by parking a cold `Ring Picket` (`Knight`) across the outer exit lane and tucking `Rail-Freighters` behind Saturn's moon before Engage so the Ticks fly blindly into overlapping tape-logic crossfire without ever completing their ten-second scan.
+
+### 2. Remora (`PAR_REMORA` · `minAttention: 10` · `Skulk`)
+A heavy, slow-moving obsidian limpet (`hp: 150`, `speed: 2.3`) that ignores gunfire to clamp directly onto the nearest hull and read its emission history. If an attached Remora survives to battle's end, it dissolves into a confirmation pulse back to the Host—spiking `ATT +5` from a chattering `OpticalLink` or `NeuralSwarm`, but only `ATT +1` from an air-gapped `TapeHull` whose mechanical drum holds nothing wireless to read. Beat it quietly by staging sacrificial `Rail-Freighters` forward as bait while a second `TapeHull` line focuses cold broadsides onto the latched carapace (which cannot evade while clamped), leaving optical ships safely in reserve.
+
+### 3. Listener (`PAR_LISTENER` · `minAttention: 20` · `Skulk`)
+An unhurried, cathedral-ribbed acoustic cavity (`hp: 88`, `speed: 1.5`, `damage: 0`) that never shoots back; the instant battle begins, it opens its throat and spends forty seconds compiling a long-wave broadcast to the Host (`ATT +8` on completion). Its transmission pauses whenever a planet or moon physically sits between the Listener and the outer-rim edge toward Neptune. Beat it quietly by reading passive buoy telemetry before staging, aligning two or three `Rail-Freighters` on a direct `Rook` axis through a Saturn gravity well for a silent slingshot arrival, and using Saturn's bulk or its moon to interrupt the throat while cold slugs finish the kill.
+
+### 4. Shade (`PAR_SHADE` · `minAttention: 35` · `Hide`)
+A sleek obsidian infiltrator tuned to the colour of nothing (`signature: 1.5`), visible to optical telescopes only as a brief line of missing stars. It enters battle cloaked and slips past unguarded flanks unless revealed within close hull sensor range, triangulated by two listening buoys in Saturn (or one with *Deep Listening II*), or exposed by an active ping; escaping unrevealed costs `ATT +6`. Beat it quietly by maintaining two passive buoys at Saturn before Attention crosses 35 and arranging `Ring Pickets` and `Rail-Freighters` in a spaced three-deck tape net so its low-altitude drift hits overlapping passive sensor spheres without firing a single noisy radar ping.
+
+### 5. Schism (`PAR_SCHISM` · `minAttention: 50` · `Split`)
+A mid-weight fractured spine (`hp: 110`, `speed: 3.8`) that punishes sloppy chip damage: if destroyed cleanly by an ordinary glancing shot, it splits into three frantic, fragile Ticklings that scatter simultaneously for the perimeter (`ATT +1.5` per escape, up to `+4.5`). Only a killing blow delivering substantial overkill damage shatters its core cleanly without splitting. Beat it quietly by firing synchronised `Rail-Freighter` broadsides from a rigid `TapeHull` wall so two or three heavy cold-coil slugs land in the same volley, while staging a `Ring Picket` high on the escape flank to sweep any stray Ticklings with rotary shrapnel.
+
+### 6. Brood (`PAR_BROOD` · `minAttention: 65` · `Spawn`)
+A moonlet-sized ribbed carrier (`hp: 240`, `speed: 1.4`) drifting like a dark bone lantern through Saturn's outer rings once loud play wakes the sky. Every fifteen seconds it sheds a fresh Tick, and if still intact at sixty seconds it launches a blistering Herald spore straight along the shortest vector to the map edge (`ATT +10` on escape). Beat it quietly by ambushing from moon-shadow at close range with massed `Rail-Freighters` and the `Ark Flagship` along its approach corridor, while stationing a `Ring Picket` dead-centre on the Brood's predictable shortest exit line to shred hatched Ticks and catch any last-second Herald before it clears the rings.

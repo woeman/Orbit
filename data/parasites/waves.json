@@ -1,0 +1,179 @@
+{
+  "sector": "Saturn",
+  "bands": [
+    {
+      "band": "0-20",
+      "minAttention": 0,
+      "maxAttention": 20,
+      "packs": [
+        {
+          "id": "SAT_QUIET_SCOUT",
+          "weight": 4,
+          "minBandAttention": 0,
+          "units": [
+            { "parasiteId": "PAR_TICK", "count": 2 }
+          ]
+        },
+        {
+          "id": "SAT_QUIET_SKIRMISH",
+          "weight": 3,
+          "minBandAttention": 0,
+          "units": [
+            { "parasiteId": "PAR_TICK", "count": 3 }
+          ]
+        },
+        {
+          "id": "SAT_LIMPET_PROBE",
+          "weight": 2,
+          "minBandAttention": 10,
+          "units": [
+            { "parasiteId": "PAR_TICK", "count": 2 },
+            { "parasiteId": "PAR_REMORA", "count": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "band": "20-40",
+      "minAttention": 20,
+      "maxAttention": 40,
+      "packs": [
+        {
+          "id": "SAT_EAR_IN_THE_RINGS",
+          "weight": 4,
+          "minBandAttention": 20,
+          "units": [
+            { "parasiteId": "PAR_TICK", "count": 2 },
+            { "parasiteId": "PAR_LISTENER", "count": 1 }
+          ]
+        },
+        {
+          "id": "SAT_HEAVY_RECON",
+          "weight": 3,
+          "minBandAttention": 20,
+          "units": [
+            { "parasiteId": "PAR_TICK", "count": 2 },
+            { "parasiteId": "PAR_REMORA", "count": 2 }
+          ]
+        },
+        {
+          "id": "SAT_MISSING_STAR",
+          "weight": 2,
+          "minBandAttention": 35,
+          "units": [
+            { "parasiteId": "PAR_TICK", "count": 2 },
+            { "parasiteId": "PAR_LISTENER", "count": 1 },
+            { "parasiteId": "PAR_SHADE", "count": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "band": "40-60",
+      "minAttention": 40,
+      "maxAttention": 60,
+      "packs": [
+        {
+          "id": "SAT_VEIL_PIERCER",
+          "weight": 3,
+          "minBandAttention": 40,
+          "units": [
+            { "parasiteId": "PAR_REMORA", "count": 2 },
+            { "parasiteId": "PAR_LISTENER", "count": 1 },
+            { "parasiteId": "PAR_SHADE", "count": 2 }
+          ]
+        },
+        {
+          "id": "SAT_FRACTURE_PACK",
+          "weight": 3,
+          "minBandAttention": 50,
+          "units": [
+            { "parasiteId": "PAR_TICK", "count": 2 },
+            { "parasiteId": "PAR_LISTENER", "count": 1 },
+            { "parasiteId": "PAR_SCHISM", "count": 2 }
+          ]
+        },
+        {
+          "id": "SAT_SILENT_CHOIR",
+          "weight": 2,
+          "minBandAttention": 50,
+          "units": [
+            { "parasiteId": "PAR_SHADE", "count": 2 },
+            { "parasiteId": "PAR_SCHISM", "count": 1 },
+            { "parasiteId": "PAR_LISTENER", "count": 2 }
+          ]
+        }
+      ]
+    },
+    {
+      "band": "60-80",
+      "minAttention": 60,
+      "maxAttention": 80,
+      "packs": [
+        {
+          "id": "SAT_SPLINTER_TIDE",
+          "weight": 3,
+          "minBandAttention": 60,
+          "units": [
+            { "parasiteId": "PAR_REMORA", "count": 2 },
+            { "parasiteId": "PAR_SHADE", "count": 2 },
+            { "parasiteId": "PAR_SCHISM", "count": 2 },
+            { "parasiteId": "PAR_LISTENER", "count": 1 }
+          ]
+        },
+        {
+          "id": "SAT_LANTERN_CARRIER",
+          "weight": 4,
+          "minBandAttention": 65,
+          "units": [
+            { "parasiteId": "PAR_BROOD", "count": 1 },
+            { "parasiteId": "PAR_TICK", "count": 3 },
+            { "parasiteId": "PAR_LISTENER", "count": 1 },
+            { "parasiteId": "PAR_REMORA", "count": 1 }
+          ]
+        },
+        {
+          "id": "SAT_DARK_ESCORT",
+          "weight": 2,
+          "minBandAttention": 65,
+          "units": [
+            { "parasiteId": "PAR_BROOD", "count": 1 },
+            { "parasiteId": "PAR_SHADE", "count": 2 },
+            { "parasiteId": "PAR_SCHISM", "count": 2 }
+          ]
+        }
+      ]
+    },
+    {
+      "band": "80-100",
+      "minAttention": 80,
+      "maxAttention": 100,
+      "packs": [
+        {
+          "id": "SAT_HERALD_VANGUARD",
+          "weight": 4,
+          "minBandAttention": 80,
+          "units": [
+            { "parasiteId": "PAR_BROOD", "count": 1 },
+            { "parasiteId": "PAR_LISTENER", "count": 2 },
+            { "parasiteId": "PAR_SCHISM", "count": 2 },
+            { "parasiteId": "PAR_SHADE", "count": 2 },
+            { "parasiteId": "PAR_TICK", "count": 2 }
+          ]
+        },
+        {
+          "id": "SAT_EYE_STIRRING",
+          "weight": 3,
+          "minBandAttention": 80,
+          "units": [
+            { "parasiteId": "PAR_BROOD", "count": 1 },
+            { "parasiteId": "PAR_REMORA", "count": 2 },
+            { "parasiteId": "PAR_SCHISM", "count": 3 },
+            { "parasiteId": "PAR_LISTENER", "count": 2 },
+            { "parasiteId": "PAR_SHADE", "count": 2 }
+          ]
+        }
+      ]
+    }
+  ]
+}

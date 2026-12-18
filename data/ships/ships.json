@@ -1,0 +1,277 @@
+[
+  {
+    "id": "HULL_TAPE_ARK_FLAGSHIP",
+    "displayName": "Ark Flagship",
+    "hull": "TapeHull",
+    "moveArchetype": "King",
+    "costCapital": 160,
+    "costMass": 35,
+    "upkeep": 10,
+    "hp": 260,
+    "armour": 16,
+    "shield": 0,
+    "speed": 2.1,
+    "turnRate": 0.9,
+    "thrust": 1.8,
+    "weapons": [
+      {
+        "name": "Twin Cold-Rail Broadside",
+        "range": 5.8,
+        "damage": 20.0,
+        "cooldown": 2.1,
+        "projectileSpeed": 13.0
+      }
+    ],
+    "sensorRange": 7.5,
+    "signature": 1.6,
+    "attentionPerBattle": 0.0,
+    "needsLineOfSight": false,
+    "improvises": false
+  },
+  {
+    "id": "HULL_TAPE_FREIGHTER",
+    "displayName": "Rail-Freighter",
+    "hull": "TapeHull",
+    "moveArchetype": "Rook",
+    "costCapital": 80,
+    "costMass": 20,
+    "upkeep": 6,
+    "hp": 150,
+    "armour": 12,
+    "shield": 0,
+    "speed": 2.4,
+    "turnRate": 1.0,
+    "thrust": 2.1,
+    "weapons": [
+      {
+        "name": "Spinal Cold-Coil Railgun",
+        "range": 6.6,
+        "damage": 24.0,
+        "cooldown": 2.5,
+        "projectileSpeed": 15.0
+      }
+    ],
+    "sensorRange": 5.5,
+    "signature": 1.0,
+    "attentionPerBattle": 0.0,
+    "needsLineOfSight": false,
+    "improvises": false
+  },
+  {
+    "id": "HULL_TAPE_PICKET",
+    "displayName": "Ring Picket",
+    "hull": "TapeHull",
+    "moveArchetype": "Knight",
+    "costCapital": 70,
+    "costMass": 16,
+    "upkeep": 5,
+    "hp": 115,
+    "armour": 9,
+    "shield": 0,
+    "speed": 3.0,
+    "turnRate": 1.5,
+    "thrust": 2.8,
+    "weapons": [
+      {
+        "name": "Rotary Shrapnel Drum",
+        "range": 4.2,
+        "damage": 11.0,
+        "cooldown": 1.1,
+        "projectileSpeed": 12.0
+      }
+    ],
+    "sensorRange": 6.8,
+    "signature": 1.2,
+    "attentionPerBattle": 0.0,
+    "needsLineOfSight": false,
+    "improvises": false
+  },
+  {
+    "id": "HULL_OPTICAL_INTERCEPTOR",
+    "displayName": "Laser Interceptor",
+    "hull": "OpticalLink",
+    "moveArchetype": "Knight",
+    "costCapital": 130,
+    "costMass": 15,
+    "upkeep": 10,
+    "hp": 90,
+    "armour": 5,
+    "shield": 15,
+    "speed": 5.4,
+    "turnRate": 2.8,
+    "thrust": 4.8,
+    "weapons": [
+      {
+        "name": "Focused Pulse Mirror",
+        "range": 5.2,
+        "damage": 15.0,
+        "cooldown": 1.2,
+        "projectileSpeed": 0.0
+      }
+    ],
+    "sensorRange": 6.5,
+    "signature": 3.0,
+    "attentionPerBattle": 1.0,
+    "needsLineOfSight": true,
+    "improvises": true
+  },
+  {
+    "id": "HULL_OPTICAL_PRISM_CARRIER",
+    "displayName": "Prism Relay Carrier",
+    "hull": "OpticalLink",
+    "moveArchetype": "Bishop",
+    "costCapital": 150,
+    "costMass": 18,
+    "upkeep": 11,
+    "hp": 120,
+    "armour": 6,
+    "shield": 25,
+    "speed": 4.2,
+    "turnRate": 2.0,
+    "thrust": 3.6,
+    "weapons": [
+      {
+        "name": "Long-Aperture Coherent Lance",
+        "range": 7.8,
+        "damage": 17.0,
+        "cooldown": 2.0,
+        "projectileSpeed": 0.0
+      },
+      {
+        "name": "Mirror Skiff Pod",
+        "range": 4.6,
+        "damage": 8.0,
+        "cooldown": 1.4,
+        "projectileSpeed": 11.5
+      }
+    ],
+    "sensorRange": 9.2,
+    "signature": 3.4,
+    "attentionPerBattle": 1.0,
+    "needsLineOfSight": true,
+    "improvises": true
+  },
+  {
+    "id": "HULL_OPTICAL_SLINGSHOTTER",
+    "displayName": "Grav-Sling Frigate",
+    "hull": "OpticalLink",
+    "moveArchetype": "Rook",
+    "costCapital": 140,
+    "costMass": 17,
+    "upkeep": 10,
+    "hp": 105,
+    "armour": 7,
+    "shield": 20,
+    "speed": 4.9,
+    "turnRate": 2.3,
+    "thrust": 4.4,
+    "weapons": [
+      {
+        "name": "Twin Slingshot Sabot",
+        "range": 6.2,
+        "damage": 26.0,
+        "cooldown": 2.2,
+        "projectileSpeed": 16.5
+      }
+    ],
+    "sensorRange": 7.0,
+    "signature": 3.2,
+    "attentionPerBattle": 1.0,
+    "needsLineOfSight": true,
+    "improvises": true
+  },
+  {
+    "id": "HULL_SWARM_CHOIR",
+    "displayName": "Synapse Choir",
+    "hull": "NeuralSwarm",
+    "moveArchetype": "Knight",
+    "costCapital": 240,
+    "costMass": 25,
+    "upkeep": 18,
+    "hp": 115,
+    "armour": 6,
+    "shield": 45,
+    "speed": 6.0,
+    "turnRate": 3.6,
+    "thrust": 5.5,
+    "weapons": [
+      {
+        "name": "Synchronised Micro-Beam Array",
+        "range": 5.8,
+        "damage": 21.0,
+        "cooldown": 0.9,
+        "projectileSpeed": 0.0
+      },
+      {
+        "name": "Hunter-Seeker Sub-Flock",
+        "range": 6.5,
+        "damage": 16.0,
+        "cooldown": 1.8,
+        "projectileSpeed": 15.5
+      }
+    ],
+    "sensorRange": 8.2,
+    "signature": 9.0,
+    "attentionPerBattle": 4.0,
+    "needsLineOfSight": false,
+    "improvises": true
+  },
+  {
+    "id": "HULL_SWARM_LANCE",
+    "displayName": "Overkill Spear",
+    "hull": "NeuralSwarm",
+    "moveArchetype": "Rook",
+    "costCapital": 260,
+    "costMass": 28,
+    "upkeep": 20,
+    "hp": 125,
+    "armour": 7,
+    "shield": 40,
+    "speed": 5.2,
+    "turnRate": 2.7,
+    "thrust": 4.9,
+    "weapons": [
+      {
+        "name": "Neural-Guided Heavy Rail Lance",
+        "range": 8.4,
+        "damage": 46.0,
+        "cooldown": 2.8,
+        "projectileSpeed": 19.0
+      }
+    ],
+    "sensorRange": 8.0,
+    "signature": 9.5,
+    "attentionPerBattle": 4.0,
+    "needsLineOfSight": false,
+    "improvises": true
+  },
+  {
+    "id": "HULL_SWARM_HARVESTER",
+    "displayName": "Aegis Weaver",
+    "hull": "NeuralSwarm",
+    "moveArchetype": "Bishop",
+    "costCapital": 250,
+    "costMass": 26,
+    "upkeep": 19,
+    "hp": 145,
+    "armour": 8,
+    "shield": 60,
+    "speed": 4.6,
+    "turnRate": 2.5,
+    "thrust": 4.2,
+    "weapons": [
+      {
+        "name": "Twin Adaptive Arc-Cutters",
+        "range": 5.6,
+        "damage": 28.0,
+        "cooldown": 1.25,
+        "projectileSpeed": 0.0
+      }
+    ],
+    "sensorRange": 8.8,
+    "signature": 8.8,
+    "attentionPerBattle": 4.0,
+    "needsLineOfSight": false,
+    "improvises": true
+  }
+]
