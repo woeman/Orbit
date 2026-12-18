@@ -3,461 +3,396 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ORBIT · two-cycle prototype</title>
-<meta name="claude:search" content="A phone-first strategy game prototype in two turns. First choose between building a shipyard at Saturn or sending a survey kit through a limited gate, then stage a small robotic fleet around an icy moon to hunt two hidden scouts and watch a seeded auto-battle replay. Dark retro sci-fi telemetry look with amber readouts.">
+<title>ORBIT · real-time prototype</title>
+<meta name="claude:search" content="A phone-first real-time-with-pause space strategy prototype. A rotatable 3D view of an icy moon where a small robotic fleet waits for two hidden alien scouts, while a shipyard, a wormhole gate and a distant mine run on the same clock. Pause, change speed, give orders and watch the fight resolve. Dark retro sci-fi telemetry look with amber readouts.">
 <style>
-  :root { --void:#16121b; --ink:#120e17; --teal:#2f7274; --teal2:#63b4ae; --ochre:#cf743a; --mag:#94436e; --violet:#6c4d94; --glow:#be89ff; --amber:#e5aa56; --cream:#eadec6; --red:#d45252; --dim:#7d6f62; }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; background: var(--ink); color: var(--cream); font: 14px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-  #app { max-width: 540px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; background: var(--void); }
-  header { padding: 10px 12px 6px; border-bottom: 1px solid #2a2230; position: sticky; top: 0; background: var(--void); z-index: 5; }
-  .title { color: var(--amber); letter-spacing: .12em; font-size: 12px; display: flex; justify-content: space-between; }
-  .gauges { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 6px; }
-  .g { background: #1e1824; border-radius: 6px; padding: 4px 6px; }
-  .g b { display: block; color: var(--amber); font-size: 15px; }
-  .g span { font-size: 10px; color: var(--dim); text-transform: uppercase; }
-  nav { display: flex; gap: 4px; padding: 6px 8px; overflow-x: auto; }
-  nav button { flex: 1; }
-  button { font: inherit; color: var(--cream); background: #241c2a; border: 1px solid #3a2f40; border-radius: 8px; padding: 9px 10px; min-height: 40px; cursor: pointer; }
+  :root { --void:#16121b; --ink:#100c14; --teal:#2f7274; --teal2:#63b4ae; --ochre:#cf743a; --violet:#6c4d94; --glow:#be89ff; --amber:#e5aa56; --cream:#eadec6; --red:#d45252; --dim:#8a7d70; }
+  * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--ink); color: var(--cream); font: 14px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-x: clip; }
+  #app { max-width: 720px; margin: 0 auto; background: var(--void); min-height: 100vh; padding-bottom: env(safe-area-inset-bottom); }
+  #view { position: relative; padding-top: env(safe-area-inset-top); }
+  canvas { width: 100%; height: 58vh; min-height: 300px; display: block; background: var(--ink); touch-action: none; }
+  .hud { position: absolute; left: 0; right: 0; top: env(safe-area-inset-top); padding: 8px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: none; }
+  .g { background: rgba(22,18,27,.82); border: 1px solid #2e2534; border-radius: 6px; padding: 3px 7px; }
+  .g b { color: var(--amber); } .g span { color: var(--dim); font-size: 11px; margin-left: 3px; }
+  .clock { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; align-items: center; }
+  .clock .t { background: rgba(22,18,27,.85); padding: 8px 10px; border-radius: 8px; color: var(--amber); border: 1px solid #3a2f40; }
+  .toasts { position: absolute; left: 8px; bottom: 8px; right: 230px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+  .toast { background: rgba(22,18,27,.85); border-left: 3px solid var(--amber); padding: 4px 7px; font-size: 11px; border-radius: 4px; }
+  .toast.kill { border-color: var(--teal2); } .toast.escape, .toast.loss, .toast.contact { border-color: var(--red); } .toast.refused { border-color: var(--dim); color: var(--dim); }
+  @media (max-width: 520px) { .toasts { right: 8px; bottom: 64px; } }
+  .frame { position: absolute; right: 8px; top: calc(env(safe-area-inset-top) + 48px); display: flex; flex-direction: column; gap: 4px; }
+  button { font: inherit; color: var(--cream); background: #241c2a; border: 1px solid #3a2f40; border-radius: 8px; padding: 8px 10px; min-height: 44px; cursor: pointer; }
   button.on { border-color: var(--amber); color: var(--amber); }
   button.primary { background: var(--teal); border-color: var(--teal2); color: #fff; font-weight: 600; }
   button.warn { border-color: var(--ochre); color: var(--ochre); }
+  button.pause { min-width: 76px; font-weight: 700; }
+  button.paused { background: var(--ochre); color: #16121b; border-color: var(--ochre); }
   button:disabled { opacity: .4; }
-  .alert { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); display: inline-block; margin-left: 4px; vertical-align: middle; }
-  main { flex: 1; padding: 0 10px 110px; }
+  nav { display: flex; gap: 4px; padding: 6px 8px; overflow-x: auto; position: sticky; top: 0; background: var(--void); z-index: 3; }
+  nav button { flex: 1 0 auto; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); display: inline-block; margin-left: 4px; vertical-align: middle; }
+  main { padding: 0 10px 24px; }
   .card { background: #1c1622; border: 1px solid #2e2534; border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
-  .card h3 { margin: 0 0 4px; font-size: 13px; color: var(--amber); letter-spacing: .06em; text-transform: uppercase; }
+  .card h3 { margin: 0 0 6px; font-size: 13px; color: var(--amber); }
   .card p { margin: 4px 0; }
-  .choice { display: block; width: 100%; text-align: left; margin: 6px 0; }
-  .choice small { display: block; color: var(--dim); margin-top: 2px; }
-  .log { color: #c9bca6; font-size: 12px; }
-  .log div { padding: 2px 0; border-bottom: 1px dotted #2e2534; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; } .row > * { flex: 1 1 0; }
   .muted { color: var(--dim); font-size: 12px; }
-  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-  .row > * { flex: 1; }
-  canvas { width: 100%; display: block; border-radius: 10px; background: #100c14; touch-action: none; }
-  .bar { height: 10px; background: #2a2230; border-radius: 5px; overflow: hidden; margin: 6px 0; }
-  .bar i { display: block; height: 100%; background: var(--ochre); }
-  .grid { display: grid; grid-template-columns: 34px repeat(8, 1fr); gap: 3px; font-size: 10px; }
-  .grid div.h { color: var(--dim); text-align: center; align-self: center; }
-  .grid button { min-height: 34px; padding: 0; font-size: 10px; border-radius: 6px; }
-  .grid button.occ { background: var(--teal); color: #fff; }
-  .grid button.sel { outline: 2px solid var(--amber); }
-  .grid button.ghost { color: var(--teal2); }
-  footer { position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
-  footer .inner { width: 100%; max-width: 540px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--void) 30%); pointer-events: auto; }
-  footer .err { color: var(--ochre); font-size: 12px; margin-bottom: 4px; }
-  footer button { width: 100%; }
-  .ev { font-size: 12px; padding: 2px 0; }
-  .ev.kill { color: var(--teal2); } .ev.escape, .ev.loss { color: var(--red); } .ev.link { color: var(--amber); } .ev.warn { color: var(--ochre); }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  td, th { border-bottom: 1px solid #2e2534; padding: 4px 3px; text-align: left; }
-  .memory { border-left: 3px solid var(--violet); padding-left: 8px; color: #cbb8e6; font-style: italic; }
-  .legend { font-size: 11px; color: var(--dim); margin-top: 4px; }
-  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 3px 0 8px; vertical-align: middle; }
+  .bar { height: 8px; background: #2a2230; border-radius: 4px; overflow: hidden; margin: 6px 0; } .bar i { display: block; height: 100%; background: var(--ochre); }
+  .grid { display: grid; grid-template-columns: 30px repeat(8, minmax(0, 1fr)); gap: 3px; font-size: 10px; margin-top: 6px; }
+  .grid .h { color: var(--dim); text-align: center; align-self: center; }
+  .grid button { min-height: 36px; padding: 0; font-size: 10px; border-radius: 6px; }
+  .grid button.occ { background: var(--teal); color: #fff; } .grid button.ghost { color: var(--teal2); } .grid button.sel { outline: 2px solid var(--amber); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; } td, th { border-bottom: 1px solid #2e2534; padding: 4px 3px; text-align: left; vertical-align: top; }
+  .log div { font-size: 12px; padding: 2px 0; border-bottom: 1px dotted #2e2534; }
+  .k-kill { color: var(--teal2); } .k-escape, .k-loss, .k-contact { color: var(--red); } .k-warn, .k-link { color: var(--ochre); }
 </style>
 </head>
 <body>
 <div id="app">
-  <header>
-    <div class="title"><span>ORBIT · CUSTODIAN COMMAND</span><span id="cyc"></span></div>
-    <div class="gauges" id="gauges"></div>
-  </header>
+  <div id="view">
+    <canvas id="cv"></canvas>
+    <div class="hud" id="hud"></div>
+    <div class="frame"><button id="fMoon">Moon</button><button id="fFar">Approach</button></div>
+    <div class="toasts" id="toasts"></div>
+    <div class="clock"><span class="t" id="clk"></span><button class="pause" id="pause"></button><button id="spd"></button></div>
+  </div>
   <nav id="tabs"></nav>
   <main id="main"></main>
 </div>
-<footer><div class="inner" id="foot"></div></footer>
 <script>/*@@SIM@@*/</script>
 <script>
+{
 'use strict';
-// The page only reads Orbit.publicView(), deduction/staging views and the
-// battle's public block. Hidden simulation values never reach this script.
+// The page reads only Orbit.publicView(). Hidden simulation values never reach this script.
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
-const hashSeed = /^#seed-(\d+)$/.exec(location.hash);
-const seed = (qs.get('seed') ? parseInt(qs.get('seed'), 10) : hashSeed ? parseInt(hashSeed[1], 10) : (Date.now() % 100000)) >>> 0;
+const hs = /^#seed-(\d+)$/.exec(location.hash);
+const seed = (qs.get('seed') ? +qs.get('seed') : hs ? +hs[1] : Date.now() % 100000) >>> 0;
 
 const ui = {
-  state: Orbit.newCampaign(seed),
-  tab: 'Sol',
-  c1: { opening: null, ignition: 'now', funding: 'quiet', escort: false },
-  phase: 'cycle1', // cycle1 | deduction | staging | replay | debrief | next | end
-  orders: null, undo: [], sel: null, deck: 'Ecliptic',
-  preBattle: null, result: null, runs: [], seen: {},
-  replay: { t: 0, playing: false, speed: 1, last: 0 },
-  cam: { yaw: 0.9, pitch: 0.45, dist: 190 },
+  world: Orbit.newWorld(seed), log: [], paused: true, speed: 1, autoPause: true,
+  acc: 0, last: 0, seenAlerts: 0, toasts: [], tab: 'Fleet', sel: 'TH-1', deck: 'Ecliptic',
+  cam: { yaw: 0.9, pitch: 0.45, dist: 150 }, prev: null, alpha: 1,
+  rewindTick: null, attempts: [], replay: null, nextChoice: null, dirty: true, frames: 0,
 };
-const V = () => Orbit.publicView(ui.state);
+let V = Orbit.publicView(ui.world);
+const SPEEDS = [1, 2, 4];
+const MS = Orbit.BAL.monthSeconds;
+const days = (s) => Math.round(s * 30 / MS);
+function fmtT(s) { return `M${Math.floor(s / MS) + 1} D${Math.floor((s % MS) * 30 / MS) + 1}`; }
 
-// ---------------------------------------------------------------- header
-function renderHeader() {
-  const s = V();
-  $('cyc').textContent = `CYCLE ${s.cycle} · SEED ${s.seed}`;
-  const g = [['₵', s.capital], ['Sol M', s.solMass], ['Front. M', s.frontierMass], ['Veil', s.veil], ['Sightings', s.sightings.length]];
-  $('gauges').innerHTML = g.map(([k, val]) => `<div class="g"><b>${val}</b><span>${k}</span></div>`).join('');
-  const tabs = ['Sol', 'Gate', 'Frontier', 'Earth'];
-  if (ui.phase !== 'cycle1') tabs.splice(1, 0, 'Battle');
-  $('tabs').innerHTML = tabs.map((t) => `<button class="${ui.tab === t ? 'on' : ''}" data-tab="${t}">${t}${alertFor(t) ? '<i class="alert"></i>' : ''}</button>`).join('');
-  $('tabs').querySelectorAll('button').forEach((b) => b.onclick = () => { ui.tab = b.dataset.tab; ui.seen[ui.tab + s.cycle] = 1; render(); });
+// ---------------------------------------------------------------- clock
+// A command is stamped with the current tick and applied at once. Applying it
+// now is identical to applying it at the start of this tick in a replay.
+function issue(c) {
+  const cmd = { t: ui.world.tick, ...c };
+  const err = Orbit.check(ui.world, cmd);
+  if (err) { toast({ text: err, kind: 'refused' }); return; }
+  ui.log.push(cmd);
+  Orbit.command(ui.world, cmd);
+  drainAlerts();
+  refresh();
 }
-function alertFor(t) {
-  const s = V();
-  if (ui.seen[t + s.cycle] || ui.tab === t) return false;
-  if (s.cycle === 2 && t === 'Frontier' && s.frontier.report) return true;
-  if (s.cycle === 2 && t === 'Sol' && s.sightings.length) return true;
-  if (t === 'Battle' && ui.phase !== 'cycle1') return true;
-  return false;
+function drainAlerts() {
+  const al = ui.world.alerts; let stop = false;
+  for (; ui.seenAlerts < al.length; ui.seenAlerts++) { const a = al[ui.seenAlerts]; if (a.kind !== 'refused') toast(a); if (a.pause && ui.autoPause) stop = true; }
+  return stop;
 }
-
-// ------------------------------------------------------------------ tabs
-function solTab() {
-  const s = V();
-  const fc = Orbit.forecast(ui.state);
-  let h = '';
-  if (ui.phase === 'cycle1') {
-    h += `<div class="card"><h3>Saturn · the first decision</h3><p>The ring gate is connecting. A beacon in another galaxy returns a navigation fix. Where does the next shipyard go?</p>
-      <button class="choice ${ui.c1.opening === 'yard' ? 'on' : ''}" data-op="yard">Build a Saturn yard · ₵${Orbit.BAL.yard.capital}, ${Orbit.BAL.yard.mass} M<small>Existing supply lines. A fourth TapeHull for the coming fight. Heat that someone might photograph.</small></button>
-      <button class="choice ${ui.c1.opening === 'survey' ? 'on' : ''}" data-op="survey">Ship a Frontier survey kit · ₵${Orbit.BAL.survey.capital}, ${Orbit.BAL.survey.mass} M through the gate<small>A mine beyond every human telescope. Takes ${Orbit.BAL.survey.mass} of the gate's ${s.gate.capacity} M this cycle. Saturn fights with what it has.</small></button></div>`;
-    if (ui.c1.opening === 'yard') {
-      h += `<div class="card"><h3>Ignition</h3><div class="row">
-        <button class="${ui.c1.ignition === 'now' ? 'on' : ''}" data-ig="now">Ignite now</button>
-        <button class="${ui.c1.ignition === 'shadow' ? 'on' : ''}" data-ig="shadow">Cold start in moon shadow</button></div>
-        <p class="muted">${ui.c1.ignition === 'now' ? 'TH-4 is ready for next cycle. The burn is hot.' : 'No visible heat, but TH-4 misses the next fight.'}</p></div>`;
+function stepOnce() {
+  ui.prev = snapPos();
+  Orbit.step(ui.world);
+  const stop = drainAlerts();
+  if (ui.world.alerted && ui.rewindTick === null) ui.rewindTick = ui.world.tick;
+  if (ui.world.outcome && !ui.recorded) recordAttempt();
+  return stop;
+}
+function frame(now) {
+  const dt = Math.min(0.25, Math.max(0, (now - (ui.last || now)) / 1000)); ui.last = now;
+  if (!ui.paused && !ui.replay) {
+    ui.acc += dt * ui.speed;
+    let n = 0;
+    while (ui.acc >= 1 / Orbit.HZ && n < 40) {
+      ui.acc -= 1 / Orbit.HZ; n++;
+      if (stepOnce()) { ui.paused = true; ui.acc = 0; break; }
     }
-    h += `<div class="card"><h3>Observation forecast</h3><p>${fc.observatory}: <b style="color:${fc.windowOpen ? 'var(--ochre)' : 'var(--teal2)'}">${fc.windowOpen ? 'WINDOW OPEN' : 'window closed'}</b></p><p class="muted">${fc.note}</p></div>`;
-  } else {
-    h += `<div class="card"><h3>Saturn · Enceladus dock</h3><p>Yard: ${s.yard ? 'online' : 'none'}. Fleet at Saturn: ${s.fleet.filter((f) => f.theatre === 'Sol' && !f.lost).map((f) => f.id + (f.ready ? '' : ' (building)')).join(', ')}.</p></div>`;
-    for (const m of s.memory) h += `<div class="card"><h3>Remembered future · ${m.dated}</h3><p class="memory">${m.text}</p></div>`;
+    ui.alpha = Math.min(1, ui.acc * Orbit.HZ);
+    if (n) { V = Orbit.publicView(ui.world); ui.dirty = true; }
   }
-  h += `<div class="card"><h3>Human sightings</h3>${s.sightings.length ? s.sightings.map((x) => `<p>Cycle ${x.cycle} · ${x.who}: “${x.what}” <span class="muted">(${x.status})</span></p>`).join('') : '<p class="muted">None on record. Nobody has looked in the wrong place yet.</p>'}</div>`;
-  h += logCard();
+  if (ui.replay) { ui.replay.t = Math.min(ui.replay.end, ui.replay.t + dt * ui.replay.speed); ui.dirty = true; }
+  draw();
+  if (ui.dirty) { renderChrome(); ui.frames++; if (ui.paused || ui.frames % 8 === 0) renderPanel(); ui.dirty = false; }
+  requestAnimationFrame(frame);
+}
+function snapPos() { const m = {}; for (const s of ui.world.ships) m[s.id] = s.pos.slice(); for (const k of ui.world.ticks) m['k' + k.id] = k.pos.slice(); return m; }
+function refresh() { V = Orbit.publicView(ui.world); ui.dirty = true; renderPanel(); }
+function toast(a) { ui.toasts.push({ ...a, at: performance.now() }); ui.toasts = ui.toasts.slice(-2); renderToasts(); }
+function renderToasts() { $('toasts').innerHTML = ui.toasts.map((a) => `<div class="toast ${a.kind}">${a.t !== undefined ? fmtT(a.t) + ' · ' : ''}${a.text}</div>`).join(''); }
+setInterval(() => { const n = performance.now(); const k = ui.toasts.filter((a) => n - a.at < 7000); if (k.length !== ui.toasts.length) { ui.toasts = k; renderToasts(); } }, 1000);
+
+$('pause').onclick = () => { if (ui.replay) { ui.replay = null; } else ui.paused = !ui.paused; ui.dirty = true; renderPanel(); };
+$('spd').onclick = () => { ui.speed = SPEEDS[(SPEEDS.indexOf(ui.speed) + 1) % SPEEDS.length]; ui.dirty = true; };
+$('fMoon').onclick = () => { ui.cam.dist = 150; };
+$('fFar').onclick = () => { ui.cam.dist = 1100; };
+document.addEventListener('keydown', (e) => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); $('pause').click(); } });
+
+function renderChrome() {
+  const g = [['₵', V.capital], ['Sol M', V.solMass], ['Frontier M', V.frontierMass], ['Veil', V.veil], ['Sightings', V.sightings.length]];
+  $('hud').innerHTML = g.map(([k, v]) => `<div class="g"><b>${v}</b><span>${k}</span></div>`).join('');
+  $('clk').textContent = ui.replay ? `REPLAY ${fmtT(ui.replay.t)}` : `M${V.month} D${V.day}`;
+  $('pause').textContent = ui.replay ? '■ Live' : ui.paused ? '▶ Run' : 'Ⅱ Pause';
+  $('pause').className = 'pause' + (ui.paused && !ui.replay ? ' paused' : '');
+  $('spd').textContent = ui.speed + '×';
+  const tabs = ['Fleet', 'Saturn', 'Gate', 'Frontier', 'Earth', 'Log'];
+  const news = { Frontier: V.frontier.kit === 'mine' && !ui.seenFront, Saturn: V.sightings.length > (ui.seenSight || 0) };
+  const html = tabs.map((t) => `<button class="${ui.tab === t ? 'on' : ''}" data-tab="${t}">${t}${news[t] ? '<i class="dot"></i>' : ''}</button>`).join('');
+  if ($('tabs').innerHTML !== html) {
+    $('tabs').innerHTML = html;
+    $('tabs').querySelectorAll('button').forEach((b) => b.onclick = () => { ui.tab = b.dataset.tab; if (ui.tab === 'Frontier') ui.seenFront = 1; if (ui.tab === 'Saturn') ui.seenSight = V.sightings.length; ui.dirty = true; renderPanel(); });
+  }
+}
+
+// ---------------------------------------------------------------- panels
+function renderPanel() {
+  const t = ui.tab;
+  const html = t === 'Fleet' ? fleetTab() : t === 'Saturn' ? saturnTab() : t === 'Gate' ? gateTab() : t === 'Frontier' ? frontierTab() : t === 'Earth' ? earthTab() : logTab();
+  if (html === ui.lastPanel) return;
+  ui.lastPanel = html; $('main').innerHTML = html; bind();
+}
+const can = (c) => !Orbit.check(ui.world, { t: ui.world.tick, ...c });
+function fleetTab() {
+  let h = '';
+  if (V.outcome) h += debrief();
+  const ships = V.ships.filter((s) => s.theatre === 'Sol' && !s.dead);
+  const sel = ships.find((s) => s.id === ui.sel) || ships[0];
+  if (sel) ui.sel = sel.id;
+  h += `<div class="card"><h3>Fleet at Enceladus${V.drumsCut ? ' · drums cut' : ''}</h3><div class="row">${ships.map((s) => `<button class="${s.id === ui.sel ? 'on' : ''}" data-ship="${s.id}">${s.id}${V.relay === s.id ? ' ⌁' : ''}${s.link === false ? ' ✕' : ''}</button>`).join('')}</div>`;
+  if (sel) {
+    const isOL = sel.cls === 'OpticalLink';
+    h += `<p class="muted">${sel.id} · ${isOL ? 'optical-link interceptor: improvises while its beam to the relay holds' : 'tape-logic hull: flies its drum exactly, fires only on what it sees'} · hull ${sel.hp}/${sel.max} · order: ${sel.order}</p>`;
+    h += `<div class="row">${['Sub', 'Ecliptic', 'High'].map((d) => `<button class="${ui.deck === d ? 'on' : ''}" data-deck="${d}">${d}</button>`).join('')}</div>`;
+    h += `<div class="grid"><div class="h"></div>${Orbit.W.lons.map((l) => `<div class="h">${l === 0 ? 'out' : l === 180 ? 'Sat' : l + '°'}</div>`).join('')}`;
+    for (const lat of Orbit.W.lats.slice().reverse()) {
+      h += `<div class="h">${lat > 0 ? 'N' + lat : lat < 0 ? 'S' + -lat : 'Eq'}</div>`;
+      for (const lon of Orbit.W.lons) {
+        const here = ships.filter((s) => s.station.lon === lon && s.station.lat === lat);
+        const on = here.filter((s) => s.station.deck === ui.deck);
+        const isSel = sel.station.lon === lon && sel.station.lat === lat && sel.station.deck === ui.deck;
+        h += `<button class="${on.length ? 'occ' : here.length ? 'ghost' : ''} ${isSel ? 'sel' : ''}" data-st="${lon},${lat}">${(on.length ? on : here).map((s) => s.id.replace('-', '')).join(' ')}</button>`;
+      }
+    }
+    h += `</div><div class="row" style="margin-top:6px">`;
+    const names = { hold: 'Hold', flankN: 'Flank over N pole', flankS: 'Flank under S pole', intercept: 'Intercept' };
+    for (const o of isOL ? ['hold', 'flankN', 'flankS', 'intercept'] : ['hold', 'flankN', 'flankS']) h += `<button class="${sel.order === o ? 'on' : ''}" data-ord="${o}" ${can({ type: 'order', ship: sel.id, order: o }) ? '' : 'disabled'}>${names[o]}</button>`;
+    h += `</div>`;
+    if (!isOL) h += `<div class="row" style="margin-top:6px"><button id="relay" class="${V.relay === sel.id ? 'on' : ''}" ${can({ type: 'relay', ship: sel.id }) ? '' : 'disabled'}>${V.relay === sel.id ? 'Optical relay ⌁' : 'Make optical relay'}</button></div>`;
+    const err = Orbit.check(ui.world, { type: 'order', ship: sel.id, order: 'hold' });
+    if (err) h += `<p style="color:var(--ochre)">${err}</p>`;
+  }
+  h += `</div><div class="card"><h3>Intel</h3><p>${V.ticks.map((k) => k.dead ? 'one Tick destroyed' : k.gone ? 'one Tick gone' : k.p ? `Tick ${k.id}: contact` : k.echo ? `echo ±${Math.round(k.r)}` : 'nothing heard yet').join(' · ')}</p>
+    <button class="warn" id="ping" ${can({ type: 'ping' }) ? '' : 'disabled'}>Active ping: resolve one Tick (the sky hears it)</button>
+    <p class="muted">Auto-pause on alerts <button id="ap" style="min-height:32px;padding:2px 10px">${ui.autoPause ? 'on' : 'off'}</button></p></div>`;
+  return h;
+}
+function debrief() {
+  const o = V.outcome;
+  let h = `<div class="card"><h3>Engagement over · ${fmtT(o.t)}</h3>
+    <p>${o.zeroTrace ? '<b style="color:var(--teal2)">Zero trace.</b> The signal stopped here. That does not prove nobody heard.' : `<b style="color:var(--red)">${o.escapes.length} Tick${o.escapes.length > 1 ? 's' : ''} left with what ${o.escapes.length > 1 ? 'they' : 'it'} saw.</b> Whether anything received it cannot be measured from here.`}</p>
+    <table><tr><th>Losses</th><td>${o.losses.length ? o.losses.map((x) => x.id).join(', ') : 'none'}${o.damaged.length ? ' · damaged ' + o.damaged.map((d) => `${d.id} ${d.hp}/${d.max}`).join(', ') : ''}</td></tr>
+    <tr><th>Salvage</th><td>+${o.salvage} M</td></tr><tr><th>Hive routes</th><td>${o.routes.map((r) => `Tick ${r.id}: ${r.route}`).join('; ')}</td></tr>
+    <tr><th>Link breaks</th><td>${o.linkBreaks}</td></tr><tr><th>Research</th><td><b>${o.research.branch} · ${o.research.name}</b>: ${o.research.effect}</td></tr></table>
+    <div class="row" style="margin-top:8px"><button id="replay">${ui.replay ? 'Stop replay' : 'Watch replay'}</button><button id="rewind">Rewind to before contact</button></div></div>`;
+  if (ui.attempts.length) h += `<div class="card"><h3>Same seed, different orders</h3><table><tr><th>#</th><th>Your orders near contact</th><th>Kills</th><th>Lost</th><th>Hash</th></tr>${ui.attempts.map((a, i) => `<tr><td>${i + 1}</td><td>${a.summary}</td><td>${a.kills}</td><td>${a.escapes}</td><td>${a.hash}${a.verified ? ' ✓' : ' ✗'}</td></tr>`).join('')}</table><p class="muted">✓ = re-running the seed and your command log from scratch gave the identical world.</p></div>`;
+  const cap = V.gate.capacity;
+  h += `<div class="card"><h3>Next decision</h3>${ui.nextChoice ? `<p>You chose <b>${ui.nextChoice}</b>. The prototype ends here. The clock keeps running if you want to watch the economy.</p>` :
+    `<p>The gate carries ${cap} M a month.</p><button class="primary" data-next="Reinforce Saturn" style="width:100%;margin:4px 0">Reinforce Saturn<br><small>${V.frontierMass > 0 ? 'Ship Frontier ore home to arm another TapeHull' : 'Build another TapeHull from Sol stock'}</small></button><button data-next="Expedition to the Reliquary" style="width:100%">Expedition to the Reliquary<br><small>A second kit and an escort, ${Orbit.BAL.survey.mass + Orbit.BAL.escortMass} of ${cap} M</small></button>`}</div>`;
+  return h;
+}
+function saturnTab() {
+  const y = V.yard, ob = V.observer;
+  let h = `<div class="card"><h3>Saturn yard</h3>`;
+  if (y.state === 'none') h += `<p>Existing supply lines. Builds TH-4 for the fight at Enceladus. Hot work is fast and visible. Cold work in the moon's shadow is ${Orbit.BAL.yard.coldFactor}× slower and invisible.</p>
+    <div class="row"><button class="primary" data-yard="hot" ${can({ type: 'buildYard' }) ? '' : 'disabled'}>Build hot · ₵${Orbit.BAL.yard.capital}, ${Orbit.BAL.yard.mass} M</button><button data-yard="cold" ${can({ type: 'buildYard' }) ? '' : 'disabled'}>Build cold</button></div>`;
+  else if (y.state === 'done') h += `<p>Yard online. TH-4 delivered.</p>`;
+  else h += `<p>${y.state === 'building' ? 'Building the yard' : 'Laying TH-4'} · ${y.mode} work</p><div class="bar"><i style="width:${Math.round((y.state === 'building' ? y.progress : y.hull) * 100)}%"></i></div>
+    <div class="row"><button class="${y.mode === 'hot' ? 'on' : ''}" data-mode="hot">Hot</button><button class="${y.mode === 'cold' ? 'on' : ''}" data-mode="cold">Cold in shadow</button></div>`;
+  h += `</div><div class="card"><h3>Observation forecast</h3><p>${ob.name}: ${ob.seen ? '<b style="color:var(--ochre)">has a plate of the yard</b>' : ob.open ? `<b style="color:var(--ochre)">WINDOW OPEN</b>, closes in ${days(ob.closesIn)} days` : ob.opensIn > 0 ? `window opens in ${days(ob.opensIn)} days` : 'window closed'}.</p>
+    <p class="muted">Hot work while her window is open ends up on her plate. Wait it out, or work cold.</p></div>`;
+  h += `<div class="card"><h3>Human sightings</h3>${V.sightings.length ? V.sightings.map((x) => `<p>${fmtT(x.t)} · ${x.who}: “${x.what}” <span class="muted">(${x.status})</span></p>`).join('') : '<p class="muted">None on record.</p>'}</div>`;
   return h;
 }
 function gateTab() {
-  const s = V();
-  const load = ui.phase === 'cycle1' ? Orbit.gateLoad(ui.c1) : s.gate.out.reduce((a, g) => a + g.mass, 0);
-  const cap = s.gate.capacity;
-  let h = `<div class="card"><h3>Saturn gate · manifest</h3><p>Shared limit: ${cap} M a cycle, outbound and returning together.</p>
-    <div class="bar"><i style="width:${Math.min(100, 100 * load / cap)}%;${load > cap ? 'background:var(--red)' : ''}"></i></div>
-    <p>${load} / ${cap} M committed.</p>`;
-  if (ui.phase === 'cycle1') {
-    h += `<p class="muted">Outbound: ${ui.c1.opening === 'survey' ? 'survey kit (' + Orbit.BAL.survey.mass + ' M)' : 'nothing yet'}${ui.c1.escort ? ', OL-1 escort (' + Orbit.BAL.escortGateMass + ' M)' : ''}. Returning: nothing scheduled.</p>
-      <button class="choice ${ui.c1.escort ? 'on' : ''}" id="escort">Send OL-1 through as escort (${Orbit.BAL.escortGateMass} M)<small>A ship committed to a crossing cannot also fight at Saturn.</small></button>`;
-  } else {
-    h += `<p class="muted">In transit: ${s.gate.out.length ? s.gate.out.map((g) => g.what).join(', ') : 'nothing'}.</p>`;
-  }
-  h += `<p class="muted">Each transit leaves a trace. Nothing has been seen following one. That is not the same as nothing following.</p></div>`;
-  return h + logCard();
+  const g = V.gate;
+  return `<div class="card"><h3>Saturn gate</h3><p>${g.used} / ${g.capacity} M used this month, outbound and returning together. A crossing takes ${days(Orbit.BAL.crossingSeconds)} days.</p>
+    <div class="bar"><i style="width:${100 * g.used / g.capacity}%"></i></div>
+    ${g.transits.map((x) => `<p>In the throat: ${x.what} (${x.mass} M), out in ${days(x.arrivesIn)} days.</p>`).join('')}
+    <button class="primary" id="kit" style="width:100%;margin:4px 0" ${can({ type: 'shipKit' }) ? '' : 'disabled'}>Ship a Frontier survey kit · ₵${Orbit.BAL.survey.capital}, ${Orbit.BAL.survey.mass} M</button>
+    <button id="escort" style="width:100%" ${can({ type: 'escort' }) ? '' : 'disabled'}>Send OL-1 through as escort (${Orbit.BAL.escortMass} M). It leaves the fight.</button>
+    <p class="muted">${Orbit.check(ui.world, { type: 'shipKit' }) || ''}</p>
+    <p class="muted">Each transit leaves a trace. Nothing has been seen following one. That is not the same as nothing following.</p></div>`;
 }
 function frontierTab() {
-  const s = V();
+  const f = V.frontier;
   let h = `<div class="card"><h3>Frontier · the Reliquary</h3>`;
-  if (s.frontier.kit === 'none') h += `<p>Cold, sparse and apparently safe. The beacon's last survey lists no living inhabitants. The survey is older than the human species.</p><p class="muted">No presence here yet.</p>`;
-  else if (s.frontier.kit === 'in transit') h += `<p>Survey kit in the throat of the gate. Arrives next cycle.</p>`;
-  else h += `<p>${s.frontier.report}</p><p>Frontier stock: <b>${s.frontierMass} M</b>. It cannot be spent at Saturn until a return shipment carries it.</p>`;
-  const ol = s.fleet.find((f) => f.id === 'OL-1');
-  if (ol && ol.theatre !== 'Sol') h += `<p>OL-1: ${ol.theatre === 'Gate' ? 'crossing' : 'on station at the Frontier'}.</p>`;
+  if (f.kit === 'none') h += `<p>Cold, sparse and apparently safe. The beacon's last survey lists no living inhabitants. The survey is older than the human species.</p>`;
+  else if (f.kit === 'in transit') h += `<p>A survey kit is in the gate.</p>`;
+  else h += `<p>${f.report}</p><p>Frontier stock: <b>${V.frontierMass} M</b>, +${Orbit.BAL.survey.minePerMonth} a month. It cannot be spent at Saturn until a return shipment carries it.</p>`;
   h += `</div>`;
-  if (s.research.length) h += `<div class="card"><h3>Research earned</h3>${s.research.map((r) => `<p><b>${r.branch} · ${r.name}</b>: ${r.effect}<br><span class="muted">Evidence: ${r.evidence}</span></p>`).join('')}</div>`;
-  return h + logCard();
+  if (V.research.length) h += `<div class="card"><h3>Research earned</h3>${V.research.map((r) => `<p><b>${r.branch} · ${r.name}</b>: ${r.effect}<br><span class="muted">${r.evidence}</span></p>`).join('')}</div>`;
+  return h;
 }
 function earthTab() {
-  const s = V();
-  let h = `<div class="card"><h3>Earth · how hard to pull on the markets</h3>`;
-  if (ui.phase === 'cycle1') {
-    h += `<button class="choice ${ui.c1.funding === 'quiet' ? 'on' : ''}" data-fund="quiet">Quiet skimming · +₵${Orbit.BAL.income.quiet} a cycle<small>Rounding errors in pension yields. Nobody reads rounding errors.</small></button>
-      <button class="choice ${ui.c1.funding === 'bold' ? 'on' : ''}" data-fund="bold">Ring Platinum Rush · +₵${Orbit.BAL.income.bold} a cycle<small>Faster money. Columnists start asking who is buying. VEIL ${Orbit.BAL.veilHit.bold}.</small></button>`;
-  } else h += `<p>Stance: ${s.funding === 'bold' ? 'Ring Platinum Rush' : 'quiet skimming'}. Upkeep this cycle: ₵${Orbit.upkeep(ui.state)}.</p>`;
-  h += `<p class="muted">Eight billion people pay for a war they cannot know about. VEIL ${s.veil}.</p></div>`;
-  return h + logCard();
+  return `<div class="card"><h3>Earth markets</h3><div class="row"><button class="${V.funding === 'quiet' ? 'on' : ''}" data-fund="quiet">Quiet skimming<br><small>+₵${Orbit.BAL.income.quiet} a month</small></button><button class="${V.funding === 'bold' ? 'on' : ''}" data-fund="bold">Ring Platinum Rush<br><small>+₵${Orbit.BAL.income.bold} a month, VEIL slips</small></button></div>
+    <p class="muted">Income and upkeep settle at the end of each month. Eight billion people pay for a war they cannot know about.</p></div>`;
 }
-function logCard() {
-  const s = V();
-  if (!s.log.length) return '';
-  return `<div class="card log"><h3>Custodian log</h3>${s.log.slice().reverse().map((e) => e.lines.map((l) => `<div>C${e.cycle} · ${l}</div>`).join('')).join('')}</div>`;
-}
-
-// ---------------------------------------------------------------- battle
-function battleTab() {
-  let h = `<canvas id="cv" height="420"></canvas><div class="legend"><i style="background:var(--teal2)"></i>fleet<i style="background:var(--red)"></i>contact<i style="background:var(--glow)"></i>echo<i style="background:var(--amber)"></i>optical link</div>`;
-  if (ui.phase === 'deduction') {
-    const d = Orbit.deductionView(ui.state);
-    h += `<div class="card"><h3>Deduction · Saturn buoy</h3><p>${d.note}</p><p>Echo cloud radius: ${d.echoes[0].radius} (moon radius is 10). Contacts resolved: ${d.contacts.length ? d.contacts.map((c) => 'Tick ' + c.id).join(', ') : 'none'}.</p>
-      <button class="warn" id="ping" ${d.contacts.length >= 2 ? 'disabled' : ''}>Active ping: resolve one Tick (the sky hears it)</button></div>`;
-  }
-  if (ui.phase === 'staging') h += stagingPanel();
-  if (ui.phase === 'replay' || ui.phase === 'debrief') h += replayPanel();
-  if (ui.phase === 'debrief') h += debriefPanel();
-  if (ui.phase === 'next' || ui.phase === 'end') h += nextPanel();
-  return h;
-}
-function shipCls(id) { return id.startsWith('OL') ? 'OpticalLink' : 'TapeHull'; }
-function stagingPanel() {
-  const o = ui.orders, ids = Object.keys(o.ships);
-  const sel = ui.sel && o.ships[ui.sel];
-  const sv = Orbit.stagingView(ui.state, o);
-  const ol = sv.find((x) => x.cls === 'OpticalLink');
-  let h = `<div class="card"><h3>Stage · Enceladus</h3><div class="row">${ids.map((id) => `<button class="${ui.sel === id ? 'on' : ''}" data-ship="${id}">${id}${o.relay === id ? ' ⌁' : ''}</button>`).join('')}</div>
-    <div class="row" style="margin-top:6px">${['Sub', 'Ecliptic', 'High'].map((d) => `<button class="${ui.deck === d ? 'on' : ''}" data-deck="${d}">${d}</button>`).join('')}</div>
-    <div class="grid" style="margin-top:6px"><div class="h"></div>${Orbit.BATTLE.lons.map((l) => `<div class="h">${l === 0 ? 'out' : l === 180 ? 'Sat' : l + '°'}</div>`).join('')}`;
-  for (const lat of Orbit.BATTLE.lats.slice().reverse()) {
-    h += `<div class="h">${lat > 0 ? 'N' : lat < 0 ? 'S' : 'Eq'}${lat ? Math.abs(lat) : ''}</div>`;
-    for (const lon of Orbit.BATTLE.lons) {
-      const here = ids.filter((id) => o.ships[id].lon === lon && o.ships[id].lat === lat);
-      const onDeck = here.filter((id) => o.ships[id].deck === ui.deck);
-      const cls = onDeck.length ? 'occ' : here.length ? 'ghost' : '';
-      const isSel = sel && sel.lon === lon && sel.lat === lat && sel.deck === ui.deck;
-      h += `<button class="${cls} ${isSel ? 'sel' : ''}" data-st="${lon},${lat}">${(onDeck.length ? onDeck : here).map((x) => x.replace('-', '')).join(' ')}</button>`;
-    }
-  }
-  h += `</div>`;
-  if (sel) {
-    const cls = shipCls(ui.sel);
-    const orders = cls === 'OpticalLink' ? ['hold', 'flankN', 'flankS', 'intercept'] : ['hold', 'flankN', 'flankS'];
-    const names = { hold: 'Hold', flankN: 'Flank over N pole', flankS: 'Flank under S pole', intercept: 'Intercept' };
-    h += `<p class="muted">${ui.sel}: ${cls === 'TapeHull' ? 'tape-logic hull. Follows its drum exactly, fires only on what it sees itself.' : 'optical-link interceptor. Improvises while its beam to the relay holds.'}</p>
-      <div class="row">${orders.map((x) => `<button class="${sel.order === x ? 'on' : ''}" data-ord="${x}">${names[x]}</button>`).join('')}</div>`;
-    if (cls === 'TapeHull') h += `<div class="row" style="margin-top:6px"><button class="${o.relay === ui.sel ? 'on' : ''}" id="relay">${o.relay === ui.sel ? 'Optical relay ⌁' : 'Make optical relay'}</button></div>`;
-  } else h += `<p class="muted">Tap a ship, then a station. Drag the view to orbit, pinch to zoom.</p>`;
-  if (ol) h += `<p style="color:${ol.link ? 'var(--teal2)' : 'var(--ochre)'}">OL-1 link to relay at start: ${ol.link ? 'clear' : 'BLOCKED by Enceladus. It will drift on its last heading.'}</p>`;
-  h += `<div class="row" style="margin-top:6px"><button id="undo" ${ui.undo.length ? '' : 'disabled'}>Undo</button><button id="reset">Default formation</button></div></div>`;
-  return h;
-}
-function replayPanel() {
-  const r = ui.result.public, t = ui.replay.t;
-  const evs = r.events.filter((e) => e.t <= t);
-  return `<div class="card"><div class="row"><button id="play">${ui.replay.playing ? 'Pause' : 'Play'}</button>${[1, 2, 4].map((x) => `<button class="${ui.replay.speed === x ? 'on' : ''}" data-spd="${x}">${x}×</button>`).join('')}</div>
-    <input type="range" id="scrub" min="0" max="${r.seconds}" step="0.05" value="${t}" style="width:100%;margin-top:8px">
-    <p class="muted" id="tlabel">t = ${t.toFixed(1)} s of ${r.seconds} s · orders locked</p>
-    <div id="evlist">${evs.slice(-6).map((e) => `<div class="ev ${e.kind}">${e.t.toFixed(1)}s · ${e.text}</div>`).join('')}</div></div>`;
-}
-function debriefPanel() {
-  const r = ui.result.public;
-  let h = `<div class="card"><h3>Debrief</h3>
-    <p>${r.zeroTrace ? '<b style="color:var(--teal2)">Zero trace.</b> No Tick left the volume. The signal stopped here. That does not prove nobody heard.' : `<b style="color:var(--red)">${r.escapes.length} Tick${r.escapes.length > 1 ? 's' : ''} left with what ${r.escapes.length > 1 ? 'they' : 'it'} saw.</b> Whether anything received it cannot be measured from here.`}</p>
-    <table><tr><th>Losses</th><td>${r.losses.length ? r.losses.map((x) => x.id).join(', ') : 'none'}${r.damaged.length ? ' · damaged: ' + r.damaged.map((d) => `${d.id} ${d.hp}/${d.max}`).join(', ') : ''}</td></tr>
-    <tr><th>Salvage</th><td>+${r.salvage} M (husks recovered: ${r.kills.length})</td></tr>
-    <tr><th>Hive routes</th><td>${r.tickRoutes.map((x) => `Tick ${x.id}: ${x.route}`).join('; ')}</td></tr>
-    <tr><th>Link breaks</th><td>${r.linkBreaks}</td></tr>
-    <tr><th>Research</th><td><b>${r.research.branch} · ${r.research.name}</b>: ${r.research.effect}<br><span class="muted">${r.research.evidence}</span></td></tr></table></div>`;
-  h += runsTable();
-  h += `<div class="card"><div class="row"><button id="restage">Restage on the same seed</button><button id="replay">Replay</button></div></div>`;
-  return h;
-}
-function runsTable() {
-  if (!ui.runs.length) return '';
-  return `<div class="card"><h3>Same seed, different orders</h3><table><tr><th>#</th><th>Orders</th><th>Kills</th><th>Lost at edge</th><th>Replay hash</th></tr>${ui.runs.map((x, i) => `<tr><td>${i + 1}</td><td>${x.summary}</td><td>${x.kills}</td><td>${x.escapes}</td><td>${x.hash.toString(16)}${x.verified ? ' ✓' : ''}</td></tr>`).join('')}</table><p class="muted">✓ = re-run from the seed and orders gave the identical replay.</p></div>`;
-}
-function nextPanel() {
-  const s = V(), nd = s.nextDecision;
-  let h = `<div class="card"><h3>Next decision</h3><p>Gate capacity next cycle: ${nd.gateCapacity} M.</p>`;
-  if (ui.phase === 'next') h += nd.options.map((o) => `<button class="choice" data-next="${o.id}">${o.label}<small>${o.detail}</small></button>`).join('');
-  else h += `<p>You chose: <b>${ui.nextChoice}</b>. The prototype ends here. Cycle 3 would carry that order.</p><button id="newgame">New campaign, new seed</button>`;
-  h += `</div>`;
-  h += `<div class="card"><h3>Two cycles, in sum</h3><table>
-    <tr><th>Shadow Capital</th><td>₵${s.capital}</td></tr><tr><th>Mass</th><td>Sol ${s.solMass} M · Frontier ${s.frontierMass} M</td></tr>
-    <tr><th>Veil</th><td>${s.veil}</td></tr><tr><th>Sightings</th><td>${s.sightings.length}</td></tr>
-    <tr><th>Fleet</th><td>${s.fleet.filter((f) => !f.lost).map((f) => f.id + '@' + f.theatre).join(', ')}</td></tr>
-    <tr><th>Research</th><td>${s.research.map((r) => r.name).join(', ') || 'none'}</td></tr></table></div>`;
-  return h + runsTable();
-}
-
-// --------------------------------------------------------------- 3D view
-const stars = (() => { const r = new Orbit.Rng(7, 'stars'); return Array.from({ length: 160 }, () => [r.range(-1, 1), r.range(-1, 1), r.range(-1, 1), r.next()]); })();
-function proj(p, W, H) {
-  const c = ui.cam, cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
-  const x1 = p[0] * cy - p[2] * sy, z1 = p[0] * sy + p[2] * cy;
-  const y2 = p[1] * cp - z1 * sp, z2 = p[1] * sp + z1 * cp;
-  const depth = c.dist + z2, f = H * 1.05;
-  return { x: W / 2 + x1 * f / depth, y: H / 2 - y2 * f / depth, d: depth, s: f / depth };
-}
-function camPos() { // inverse of proj for the eye point
-  const c = ui.cam; const z2 = -c.dist, y2 = 0;
-  const cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), cy = Math.cos(c.yaw), sy = Math.sin(c.yaw);
-  const y = y2 * cp + z2 * sp, z1 = -y2 * sp + z2 * cp;
-  return [z1 * sy, y, z1 * cy];
-}
-function arcPts(route) {
-  const pts = [];
-  for (let i = 0; i < route.length - 1; i++) {
-    const a = route[i], b = route[i + 1], ra = Math.hypot(...a), rb = Math.hypot(...b);
-    for (let k = 0; k <= 16; k++) { const t = k / 16; const p = a.map((x, j) => x + (b[j] - x) * t); const r = ra + (rb - ra) * t, l = Math.hypot(...p) || 1; pts.push(p.map((x) => x * r / l)); }
-  }
-  return pts;
-}
-function draw() {
-  const cv = $('cv'); if (!cv) return;
-  const W = cv.width = cv.clientWidth * devicePixelRatio, H = cv.height = Math.round(W * 0.85);
-  const g = cv.getContext('2d'), dpr = devicePixelRatio;
-  g.fillStyle = '#100c14'; g.fillRect(0, 0, W, H);
-  for (const s of stars) { const p = proj(s.slice(0, 3).map((x) => x * 900), W, H); if (p.d > 0) { g.fillStyle = `rgba(234,222,198,${0.2 + s[3] * 0.5})`; g.fillRect(p.x, p.y, dpr, dpr); } }
-  const sat = proj([-420, 0, 0], W, H);
-  if (sat.d > 0) { g.fillStyle = 'rgba(207,116,58,0.25)'; g.beginPath(); g.arc(sat.x, sat.y, 120 * sat.s, 0, 7); g.fill(); g.strokeStyle = 'rgba(229,170,86,0.25)'; g.lineWidth = 3 * dpr; g.beginPath(); g.ellipse(sat.x, sat.y, 260 * sat.s, 40 * sat.s, 0, 0, 7); g.stroke(); }
-
-  const items = []; // {p, draw(g,q)}
-  const eye = camPos();
-  const behindMoon = (p) => Orbit.segHitsSphere(eye, p, [0, 0, 0], 10);
-  const lines = [];
-  let ships = [], ticks = [], echoes = [];
-  if (ui.phase === 'staging' || ui.phase === 'deduction') {
-    const d = Orbit.deductionView(ui.state);
-    echoes = d.echoes.map((e) => ({ p: e.center, r: e.radius, label: e.label }));
-    ticks = d.contacts.map((c) => ({ p: c.pos, label: 'Tick ' + c.id }));
-    if (ui.orders) {
-      const sv = Orbit.stagingView(ui.state, ui.orders);
-      const relay = sv.find((x) => x.id === ui.orders.relay);
-      for (const s of sv) {
-        ships.push({ p: s.pos, id: s.id, cls: s.cls, sel: s.id === ui.sel });
-        if (s.route.length > 1) lines.push({ pts: arcPts(s.route), color: 'rgba(207,116,58,0.8)', dash: [3, 4] });
-        if (s.cls === 'OpticalLink' && relay) lines.push({ pts: [s.pos, relay.pos], color: s.link ? 'rgba(229,170,86,0.9)' : 'rgba(212,82,82,0.9)', dash: s.link ? [] : [5, 5] });
-      }
-      if (ui.phase === 'staging') {
-        const r = Orbit.BATTLE.decks[ui.deck];
-        for (const lon of Orbit.BATTLE.lons) for (const lat of Orbit.BATTLE.lats) items.push({ p: Orbit.sph(lon, lat, r), lattice: true });
-      }
-    }
-  } else if (ui.result) {
-    const kf = ui.result.public.keyframes, t = ui.replay.t;
-    let i = Math.max(0, Math.min(kf.length - 1, Math.floor(t / 0.25))); const a = kf[i], b = kf[Math.min(kf.length - 1, i + 1)];
-    const u = Math.min(1, Math.max(0, (t - a.t) / 0.25));
-    const lerp = (p, q) => p.map((x, j) => x + (q[j] - x) * u);
-    const relayId = ui.orders.relay; let relayP = null;
-    a.ships.forEach((s, j) => { const p = lerp(s.p, b.ships[j].p); ships.push({ p, id: s.id, cls: shipCls(s.id), dead: s.dead, link: s.link }); if (s.id === relayId && !s.dead) relayP = p; });
-    for (const s of ships) if (s.cls === 'OpticalLink' && !s.dead && relayP) lines.push({ pts: [s.p, relayP], color: s.link ? 'rgba(229,170,86,0.9)' : 'rgba(212,82,82,0.9)', dash: s.link ? [] : [5, 5] });
-    a.ticks.forEach((k, j) => { const kb = b.ticks[j];
-      if (k.p) ticks.push({ p: kb.p ? lerp(k.p, kb.p) : k.p, label: 'Tick ' + k.id + (k.fleeing ? ' ⇢' : '') });
-      else if (k.echo) echoes.push({ p: k.echo, r: k.r, label: 'Tick ' + k.id + '?' });
-      else if (k.dead) {} });
-  }
-  for (const e of echoes) items.push({ p: e.p, echo: e });
-  for (const t of ticks) items.push({ p: t.p, tick: t });
-  for (const s of ships) items.push({ p: s.p, ship: s });
-  items.push({ p: [0, -10.5, 0], dock: true });
-  const moon = proj([0, 0, 0], W, H);
-  const proj2 = items.map((it) => ({ it, q: proj(it.p, W, H), hid: behindMoon(it.p) }));
-  const drawItem = ({ it, q, hid }) => {
-    if (q.d <= 1) return;
-    g.globalAlpha = hid ? 0.25 : 1;
-    if (it.lattice) { g.fillStyle = 'rgba(229,170,86,0.35)'; g.fillRect(q.x - dpr, q.y - dpr, 2 * dpr, 2 * dpr); }
-    else if (it.echo) { g.fillStyle = 'rgba(190,137,255,0.10)'; g.strokeStyle = 'rgba(190,137,255,0.6)'; g.setLineDash([4, 4]); g.beginPath(); g.arc(q.x, q.y, it.echo.r * q.s, 0, 7); g.fill(); g.stroke(); g.setLineDash([]); g.fillStyle = '#be89ff'; g.font = `${10 * dpr}px monospace`; g.fillText(it.echo.label, q.x + 4, q.y - it.echo.r * q.s - 4); }
-    else if (it.tick) { g.fillStyle = '#d45252'; g.beginPath(); g.arc(q.x, q.y, 4 * dpr, 0, 7); g.fill(); g.font = `${10 * dpr}px monospace`; g.fillText(it.tick.label, q.x + 6, q.y - 6); }
-    else if (it.ship) { const s = it.ship; g.fillStyle = s.dead ? '#555' : s.cls === 'OpticalLink' ? '#63b4ae' : '#2f7274'; g.strokeStyle = s.sel ? '#e5aa56' : '#eadec6'; g.lineWidth = dpr; g.beginPath(); const r = (s.cls === 'OpticalLink' ? 5 : 6) * dpr; g.moveTo(q.x, q.y - r); g.lineTo(q.x + r, q.y); g.lineTo(q.x, q.y + r); g.lineTo(q.x - r, q.y); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#eadec6'; g.font = `${10 * dpr}px monospace`; g.fillText(s.id + (s.dead ? ' ✕' : ''), q.x + 7, q.y + 3); }
-    else if (it.dock) { g.fillStyle = '#e5aa56'; g.fillRect(q.x - 2 * dpr, q.y - 2 * dpr, 4 * dpr, 4 * dpr); }
-    g.globalAlpha = 1;
-  };
-  proj2.filter((x) => x.q.d > moon.d).forEach(drawItem);
-  // moon, lit from the Sun (roughly +z)
-  const mr = 10 * moon.s, sunQ = proj([0, 0, 1000], W, H);
-  const lx = Math.max(-0.6, Math.min(0.6, (sunQ.x - moon.x) / W)) * mr;
-  const grad = g.createRadialGradient(moon.x + lx, moon.y - mr * 0.3, mr * 0.1, moon.x, moon.y, mr);
-  grad.addColorStop(0, '#eadec6'); grad.addColorStop(0.7, '#9a8f86'); grad.addColorStop(1, '#3a3238');
-  g.fillStyle = grad; g.beginPath(); g.arc(moon.x, moon.y, mr, 0, 7); g.fill();
-  for (const l of lines) { g.strokeStyle = l.color; g.lineWidth = 1.5 * dpr; g.setLineDash(l.dash.map((x) => x * dpr)); g.beginPath(); l.pts.forEach((p, i) => { const q = proj(p, W, H); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); }); g.stroke(); g.setLineDash([]); }
-  proj2.filter((x) => x.q.d <= moon.d).forEach(drawItem);
-}
-// camera gestures
-const ptrs = new Map(); let pinch0 = 0;
-document.addEventListener('pointerdown', (e) => { if (e.target.id !== 'cv') return; ptrs.set(e.pointerId, [e.clientX, e.clientY]); e.target.setPointerCapture(e.pointerId); });
-document.addEventListener('pointermove', (e) => {
-  if (!ptrs.has(e.pointerId)) return;
-  const prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-  if (ptrs.size === 1) { ui.cam.yaw += (e.clientX - prev[0]) * 0.01; ui.cam.pitch = Math.max(-1.4, Math.min(1.4, ui.cam.pitch + (e.clientY - prev[1]) * 0.01)); }
-  else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0) ui.cam.dist = Math.max(60, Math.min(400, ui.cam.dist * pinch0 / d)); pinch0 = d; }
-  draw();
-});
-const up = (e) => { ptrs.delete(e.pointerId); pinch0 = 0; };
-document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
-document.addEventListener('wheel', (e) => { if (e.target.id !== 'cv') return; e.preventDefault(); ui.cam.dist = Math.max(60, Math.min(400, ui.cam.dist * (1 + e.deltaY * 0.001))); draw(); }, { passive: false });
-
-// ---------------------------------------------------------------- footer
-function renderFoot() {
-  let h = '';
-  if (ui.phase === 'cycle1') {
-    const errs = ui.c1.opening ? Orbit.validateCycle1(ui.state, ui.c1) : ['Choose an opening on the Sol tab.'];
-    h = `${errs.length ? `<div class="err">${errs[0]}</div>` : ''}<button class="primary" id="end1" ${errs.length ? 'disabled' : ''}>End cycle 1</button>`;
-  } else if (ui.phase === 'deduction') h = `<button class="primary" id="tostage">Stage the fleet</button>`;
-  else if (ui.phase === 'staging') {
-    const errs = Orbit.validateOrders(ui.state, ui.orders);
-    h = `${errs.length ? `<div class="err">${errs[0]}</div>` : ''}<button class="primary" id="engage" ${errs.length ? 'disabled' : ''}>ENGAGE · lock orders</button>`;
-  } else if (ui.phase === 'replay') h = `<button id="skip">Skip to debrief</button>`;
-  else if (ui.phase === 'debrief') h = `<button class="primary" id="accept">Accept result</button>`;
-  $('foot').innerHTML = h;
-}
-
-// ---------------------------------------------------------------- render
-function render() {
-  if (ui.phase !== 'cycle1' && ui.tab === 'Battle') {}
-  renderHeader();
-  const t = ui.tab;
-  $('main').innerHTML = t === 'Sol' ? solTab() : t === 'Gate' ? gateTab() : t === 'Frontier' ? frontierTab() : t === 'Earth' ? earthTab() : battleTab();
-  renderFoot();
-  bind();
-  draw();
+function logTab() {
+  const items = V.alerts.filter((a) => a.kind !== 'refused').concat(V.log.map((l) => ({ t: l.t, text: l.text, kind: 'info' }))).sort((a, b) => b.t - a.t);
+  return `<div class="card log"><h3>Custodian log · seed ${V.seed}</h3>${items.map((a) => `<div class="k-${a.kind}">${fmtT(a.t)} · ${a.text}</div>`).join('') || '<p class="muted">Nothing yet.</p>'}</div>`;
 }
 function bind() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((b) => b.onclick = () => fn(b));
-  on('[data-op]', (b) => { ui.c1.opening = b.dataset.op; if (ui.c1.opening === 'survey') ui.c1.escort = false; render(); });
-  on('[data-ig]', (b) => { ui.c1.ignition = b.dataset.ig; render(); });
-  on('[data-fund]', (b) => { ui.c1.funding = b.dataset.fund; render(); });
-  on('#escort', () => { ui.c1.escort = !ui.c1.escort; render(); });
-  on('#end1', () => { ui.state = Orbit.runCycle1(ui.state, ui.c1); ui.phase = 'deduction'; ui.tab = 'Battle'; window.scrollTo(0, 0); render(); });
-  on('#ping', () => { ui.state = Orbit.ping(ui.state); render(); });
-  on('#tostage', () => { ui.orders = Orbit.defaultOrders(ui.state); ui.phase = 'staging'; ui.sel = Object.keys(ui.orders.ships)[0]; render(); });
-  on('[data-ship]', (b) => { ui.sel = b.dataset.ship; ui.deck = ui.orders.ships[ui.sel].deck; render(); });
-  on('[data-deck]', (b) => { ui.deck = b.dataset.deck; render(); });
-  const push = () => ui.undo.push(JSON.stringify(ui.orders));
-  on('[data-st]', (b) => {
-    if (!ui.sel) return;
-    const [lon, lat] = b.dataset.st.split(',').map(Number);
-    const taken = Object.entries(ui.orders.ships).find(([id, s]) => id !== ui.sel && s.lon === lon && s.lat === lat && s.deck === ui.deck);
-    push();
-    const me = ui.orders.ships[ui.sel];
-    if (taken) { taken[1].lon = me.lon; taken[1].lat = me.lat; taken[1].deck = me.deck; } // swap
-    Object.assign(me, { lon, lat, deck: ui.deck });
-    render();
+  on('[data-ship]', (b) => { ui.sel = b.dataset.ship; const s = V.ships.find((x) => x.id === ui.sel); ui.deck = s.station.deck; renderPanel(); });
+  on('[data-deck]', (b) => { ui.deck = b.dataset.deck; renderPanel(); });
+  on('[data-st]', (b) => { const [lon, lat] = b.dataset.st.split(',').map(Number); issue({ type: 'order', ship: ui.sel, order: 'move', station: { lon, lat, deck: ui.deck } }); });
+  on('[data-ord]', (b) => issue({ type: 'order', ship: ui.sel, order: b.dataset.ord }));
+  on('#relay', () => issue({ type: 'relay', ship: ui.sel }));
+  on('#ping', () => issue({ type: 'ping' }));
+  on('#ap', () => { ui.autoPause = !ui.autoPause; renderPanel(); });
+  on('[data-yard]', (b) => issue({ type: 'buildYard', mode: b.dataset.yard }));
+  on('[data-mode]', (b) => issue({ type: 'yardMode', mode: b.dataset.mode }));
+  on('#kit', () => issue({ type: 'shipKit' }));
+  on('#escort', () => issue({ type: 'escort' }));
+  on('[data-fund]', (b) => issue({ type: 'funding', mode: b.dataset.fund }));
+  on('[data-next]', (b) => { ui.nextChoice = b.dataset.next; renderPanel(); });
+  on('#replay', () => {
+    if (ui.replay) ui.replay = null;
+    else { const kf = V.keyframes; ui.replay = { t: kf[0].t, end: kf[kf.length - 1].t, speed: 2 }; ui.paused = true; }
+    ui.dirty = true; renderPanel();
   });
-  on('[data-ord]', (b) => { push(); ui.orders.ships[ui.sel].order = b.dataset.ord; render(); });
-  on('#relay', () => { push(); ui.orders.relay = ui.sel; render(); });
-  on('#undo', () => { ui.orders = JSON.parse(ui.undo.pop()); render(); });
-  on('#reset', () => { push(); ui.orders = Orbit.defaultOrders(ui.state); render(); });
-  on('#engage', () => {
-    ui.preBattle = ui.state;
-    ui.result = Orbit.runBattle(ui.state, ui.orders);
-    const again = Orbit.runBattle(ui.state, JSON.parse(JSON.stringify(ui.orders))); // seeded replay check
-    const p = ui.result.public;
-    const summary = Object.entries(ui.orders.ships).map(([id, s]) => `${id}:${s.lon}/${s.lat}/${s.deck[0]}${s.order === 'hold' ? '' : ' ' + s.order}`).join(' ');
-    ui.runs.push({ summary, kills: p.kills.length, escapes: p.escapes.length, hash: p.hash, verified: again.public.hash === p.hash });
-    ui.phase = 'replay'; ui.replay = { t: 0, playing: true, speed: 1, last: performance.now() };
-    render(); startLoop();
-  });
-  on('#play', () => { ui.replay.playing = !ui.replay.playing; ui.replay.last = performance.now(); if (ui.replay.t >= ui.result.public.seconds) ui.replay.t = 0; render(); if (ui.replay.playing) startLoop(); });
-  on('[data-spd]', (b) => { ui.replay.speed = +b.dataset.spd; render(); if (ui.replay.playing) startLoop(); });
-  const sc = $('scrub'); if (sc) sc.oninput = () => { ui.replay.t = +sc.value; ui.replay.playing = false; draw(); updateEvents(); };
-  on('#skip', () => { ui.replay.t = ui.result.public.seconds; ui.replay.playing = false; ui.phase = 'debrief'; render(); });
-  on('#replay', () => { ui.replay = { t: 0, playing: true, speed: ui.replay.speed, last: performance.now() }; render(); startLoop(); });
-  on('#restage', () => { ui.state = ui.preBattle; ui.phase = 'staging'; ui.result = null; render(); });
-  on('#accept', () => { ui.state = Orbit.applyBattle(ui.preBattle, ui.result, ui.orders); ui.phase = 'next'; render(); });
-  on('[data-next]', (b) => { ui.nextChoice = b.querySelector('small') ? b.firstChild.textContent.trim() : b.dataset.next; ui.phase = 'end'; render(); });
-  on('#newgame', () => { location.hash = 'seed-' + ((seed * 7 + 13) % 100000); location.reload(); });
+  on('#rewind', rewind);
 }
-function updateEvents() {
-  const r = ui.result.public, t = ui.replay.t, el = $('evlist'); if (!el) return;
-  el.innerHTML = r.events.filter((e) => e.t <= t).slice(-6).map((e) => `<div class="ev ${e.kind}">${e.t.toFixed(1)}s · ${e.text}</div>`).join('');
-  const sc = $('scrub'); if (sc) sc.value = t;
-  const tl = $('tlabel'); if (tl) tl.textContent = `t = ${t.toFixed(1)} s of ${r.seconds} s · orders locked`;
+
+// --------------------------------------------------- rewind and attempts
+function recordAttempt() {
+  ui.recorded = true;
+  const o = ui.world.outcome, from = Math.max(0, (ui.rewindTick || 0) - Orbit.sec(30));
+  const near = ui.log.filter((c) => c.t >= from && (c.type === 'order' || c.type === 'ping')).map((c) => `${fmtT(c.t / Orbit.HZ)} ${c.type === 'ping' ? 'ping' : c.ship + ' ' + c.order + (c.station ? ' ' + c.station.lon + '/' + c.station.lat + '/' + c.station.deck[0] : '')}`);
+  const again = Orbit.runLog(ui.world.seed, ui.log, ui.world.tick);
+  ui.attempts.push({ summary: near.join('; ') || 'no orders', kills: o.kills.length, escapes: o.escapes.length, hash: Orbit.hashWorld(ui.world).toString(16), verified: Orbit.hashWorld(again) === Orbit.hashWorld(ui.world) });
 }
-let looping = false;
-function startLoop() { if (looping) return; looping = true; ui.replay.last = performance.now(); requestAnimationFrame(tick); }
-function tick(now) {
-  if (!ui.replay.playing || !ui.result) { looping = false; return; }
-  const dt = Math.max(0, (now - ui.replay.last) / 1000); ui.replay.last = Math.max(now, ui.replay.last);
-  ui.replay.t = Math.min(ui.result.public.seconds, ui.replay.t + dt * ui.replay.speed);
-  if (ui.tab === 'Battle') { draw(); updateEvents(); }
-  if (ui.replay.t >= ui.result.public.seconds) { ui.replay.playing = false; looping = false; if (ui.phase === 'replay') ui.phase = 'debrief'; render(); return; }
-  requestAnimationFrame(tick);
+function rewind() {
+  const T = Math.max(0, ui.rewindTick - Orbit.sec(30));
+  ui.log = ui.log.filter((c) => c.t < T);
+  ui.world = Orbit.runLog(seed, ui.log, T);
+  ui.seenAlerts = ui.world.alerts.length; ui.recorded = false; ui.replay = null; ui.paused = true; ui.nextChoice = null; ui.prev = null;
+  toast({ text: `Rewound to ${fmtT(T / Orbit.HZ)}. Same seed, same hive. Change your orders.`, kind: 'info' });
+  ui.tab = 'Fleet'; refresh();
 }
-window.addEventListener('resize', draw);
-render();
+
+// --------------------------------------------------------------- 3D view
+const cv = $('cv'); let CW = 0, CH = 0, dpr = 1;
+function resize() { dpr = Math.min(2, devicePixelRatio || 1); CW = cv.width = Math.round(cv.clientWidth * dpr); CH = cv.height = Math.round(cv.clientHeight * dpr); }
+new ResizeObserver(resize).observe(cv);
+const stars = (() => { const r = new Orbit.Rng(7, 'stars'); return Array.from({ length: 240 }, () => { const p = [r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)]; const l = Math.hypot(...p) || 1; return [p[0] / l, p[1] / l, p[2] / l, r.next()]; }); })();
+let B = {};
+function camBasis() { const c = ui.cam; B = { cy: Math.cos(c.yaw), sy: Math.sin(c.yaw), cp: Math.cos(c.pitch), sp: Math.sin(c.pitch), f: Math.min(CW, CH) * 1.1 }; }
+function proj(p, sky) {
+  const x1 = p[0] * B.cy - p[2] * B.sy, z1 = p[0] * B.sy + p[2] * B.cy;
+  const y2 = p[1] * B.cp - z1 * B.sp, z2 = p[1] * B.sp + z1 * B.cp;
+  const d = sky ? z2 + 1.4 : ui.cam.dist + z2;
+  return { x: CW / 2 + x1 * B.f / d, y: CH / 2 - y2 * B.f / d, d, s: B.f / d };
+}
+function eye() { const z = -ui.cam.dist; return [z * B.cp * B.sy, z * B.sp, z * B.cp * B.cy]; }
+const lerp = (cur, prev, a) => prev ? cur.map((x, i) => prev[i] + (x - prev[i]) * a) : cur;
+function arc(a, b) { const ra = Math.hypot(...a), rb = Math.hypot(...b), out = []; for (let k = 1; k <= 14; k++) { const t = k / 14, p = a.map((x, i) => x + (b[i] - x) * t), r = ra + (rb - ra) * t, l = Math.hypot(...p) || 1; out.push(p.map((x) => x * r / l)); } return out; }
+
+function scene() {
+  if (ui.replay) {
+    const kf = V.keyframes; let i = kf.findIndex((f) => f.t > ui.replay.t); if (i < 0) i = kf.length - 1; const b = kf[i], a = kf[Math.max(0, i - 1)];
+    const u = b.t > a.t ? Math.min(1, Math.max(0, (ui.replay.t - a.t) / (b.t - a.t))) : 1;
+    return {
+      ships: a.ships.map((s, j) => ({ ...s, cls: s.id.startsWith('OL') ? 'OpticalLink' : 'TapeHull', p: b.ships[j] ? lerp(b.ships[j].p, s.p, u) : s.p, path: [] })),
+      ticks: a.ticks.map((k, j) => ({ ...k, p: k.p && b.ticks[j] && b.ticks[j].p ? lerp(b.ticks[j].p, k.p, u) : k.p })),
+    };
+  }
+  const al = ui.paused ? 1 : ui.alpha, pv = ui.prev;
+  return {
+    ships: V.ships.filter((s) => s.theatre === 'Sol').map((s) => ({ ...s, p: pv ? lerp(s.p, pv[s.id], al) : s.p })),
+    ticks: V.ticks.map((k) => ({ ...k, p: k.p && !k.pinged && pv ? lerp(k.p, pv['k' + k.id], al) : k.p })),
+  };
+}
+function draw() {
+  if (!CW) return;
+  camBasis();
+  const g = cv.getContext('2d');
+  g.fillStyle = '#100c14'; g.fillRect(0, 0, CW, CH);
+  for (const s of stars) { const q = proj(s, true); if (q.d > 0.5) { g.fillStyle = `rgba(234,222,198,${0.15 + s[3] * 0.5})`; g.fillRect(q.x, q.y, dpr, dpr); } }
+  const sat = proj([-1500, 60, 0]);
+  if (sat.d > 1) { g.fillStyle = 'rgba(207,116,58,0.28)'; g.beginPath(); g.arc(sat.x, sat.y, 420 * sat.s, 0, 7); g.fill(); g.strokeStyle = 'rgba(229,170,86,0.22)'; g.lineWidth = 4 * dpr; g.beginPath(); g.ellipse(sat.x, sat.y, 900 * sat.s, 120 * sat.s, -0.1, 0, 7); g.stroke(); }
+  const { ships, ticks } = scene();
+  const E = eye(), behind = (p) => Orbit.segHitsSphere(E, p, [0, 0, 0], 10);
+  const moon = proj([0, 0, 0]);
+  g.strokeStyle = 'rgba(207,116,58,0.2)'; g.setLineDash([4 * dpr, 6 * dpr]); g.lineWidth = dpr; g.beginPath();
+  for (let i = 0; i <= 72; i++) { const q = proj(Orbit.sph(i * 5, 0, Orbit.W.escapeR)); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); } g.stroke(); g.setLineDash([]);
+  const items = [];
+  if (!ui.replay && ui.tab === 'Fleet' && !V.drumsCut) for (const lon of Orbit.W.lons) for (const lat of Orbit.W.lats) items.push({ p: Orbit.sph(lon, lat, Orbit.W.decks[ui.deck]), kind: 'lat' });
+  for (const k of ticks) { if (k.p) items.push({ p: k.p, kind: 'tick', k }); else if (k.echo) items.push({ p: k.echo, kind: 'echo', k }); }
+  for (const s of ships) items.push({ p: s.p, kind: 'ship', s });
+  items.push({ p: [0, -10.5, 0], kind: 'dock' });
+  const lines = [];
+  const relay = ships.find((s) => s.id === V.relay && !s.dead);
+  for (const s of ships) {
+    if (s.dead) continue;
+    if (s.cls === 'OpticalLink' && relay) lines.push({ pts: [s.p, relay.p], c: s.link ? 'rgba(229,170,86,0.85)' : 'rgba(212,82,82,0.85)', dash: s.link ? [] : [5, 5] });
+    if (s.path && s.path.length) { const pts = [s.p]; for (const p of s.path) pts.push(...arc(pts[pts.length - 1], p)); lines.push({ pts, c: 'rgba(207,116,58,0.6)', dash: [3, 4] }); }
+  }
+  const P = items.map((it) => ({ it, q: proj(it.p), h: behind(it.p) }));
+  const fs = 10 * dpr;
+  const drawIt = ({ it, q, h }) => {
+    if (q.d <= 1) return;
+    g.globalAlpha = h ? 0.25 : 1; g.font = `${fs}px ui-monospace, monospace`;
+    if (it.kind === 'lat') { g.fillStyle = 'rgba(229,170,86,0.4)'; g.fillRect(q.x - dpr, q.y - dpr, 2 * dpr, 2 * dpr); }
+    else if (it.kind === 'echo') { const r = Math.max(5 * dpr, it.k.r * q.s); g.fillStyle = 'rgba(190,137,255,0.10)'; g.strokeStyle = 'rgba(190,137,255,0.7)'; g.setLineDash([4 * dpr, 4 * dpr]); g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.fill(); g.stroke(); g.setLineDash([]); g.fillStyle = '#be89ff'; g.fillText(it.k.id === '?' ? 'echo' : 'Tick ' + it.k.id + '?', q.x + r + 3 * dpr, q.y); }
+    else if (it.kind === 'tick') { g.fillStyle = '#d45252'; g.beginPath(); g.arc(q.x, q.y, 4 * dpr, 0, 7); g.fill(); g.fillText(`Tick ${it.k.id}${it.k.fleeing ? ' ⇢' : ''}${it.k.pinged ? ' (ping)' : ''}`, q.x + 6 * dpr, q.y - 5 * dpr); }
+    else if (it.kind === 'ship') { const s = it.s, r = (s.cls === 'OpticalLink' ? 5 : 6) * dpr; g.fillStyle = s.dead ? '#555' : s.cls === 'OpticalLink' ? '#63b4ae' : '#2f7274'; g.strokeStyle = s.id === ui.sel ? '#e5aa56' : '#eadec6'; g.lineWidth = (s.id === ui.sel ? 2 : 1) * dpr; g.beginPath(); g.moveTo(q.x, q.y - r); g.lineTo(q.x + r, q.y); g.lineTo(q.x, q.y + r); g.lineTo(q.x - r, q.y); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#eadec6'; g.fillText(s.id + (s.dead ? ' ✕' : ''), q.x + 8 * dpr, q.y + 3 * dpr); }
+    else { g.fillStyle = '#e5aa56'; g.fillRect(q.x - 2 * dpr, q.y - 2 * dpr, 4 * dpr, 4 * dpr); }
+    g.globalAlpha = 1;
+  };
+  P.filter((x) => x.q.d > moon.d).forEach(drawIt);
+  const mr = 10 * moon.s, sun = proj([0, 300, 1500]);
+  const lx = Math.max(-0.5, Math.min(0.5, (sun.x - moon.x) / CW)) * mr, ly = Math.max(-0.5, Math.min(0.5, (sun.y - moon.y) / CH)) * mr;
+  const gr = g.createRadialGradient(moon.x + lx, moon.y + ly, mr * 0.1, moon.x, moon.y, mr);
+  gr.addColorStop(0, '#f0e6d2'); gr.addColorStop(0.65, '#9a8f86'); gr.addColorStop(1, '#2e282f');
+  g.fillStyle = gr; g.beginPath(); g.arc(moon.x, moon.y, mr, 0, 7); g.fill();
+  for (const l of lines) { g.strokeStyle = l.c; g.lineWidth = 1.5 * dpr; g.setLineDash(l.dash.map((x) => x * dpr)); g.beginPath(); l.pts.forEach((p, i) => { const q = proj(p); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); }); g.stroke(); } g.setLineDash([]);
+  P.filter((x) => x.q.d <= moon.d).forEach(drawIt);
+  if (ui.replay) { g.fillStyle = 'rgba(229,170,86,0.9)'; g.font = `${12 * dpr}px ui-monospace, monospace`; g.fillText('REPLAY · what the fleet knew', 10 * dpr, 70 * dpr); }
+}
+// gestures: drag to orbit, pinch to zoom, tap a ship to select it
+const ptrs = new Map(); let pinch0 = 0, moved = 0;
+cv.addEventListener('pointerdown', (e) => { ptrs.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId); if (ptrs.size === 1) moved = 0; });
+cv.addEventListener('pointermove', (e) => {
+  if (!ptrs.has(e.pointerId)) return;
+  const p = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 1) { const dx = e.clientX - p[0], dy = e.clientY - p[1]; moved += Math.abs(dx) + Math.abs(dy); ui.cam.yaw += dx * 0.008; ui.cam.pitch = Math.max(-1.45, Math.min(1.45, ui.cam.pitch + dy * 0.008)); }
+  else if (ptrs.size === 2) { moved = 99; const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0) ui.cam.dist = Math.max(70, Math.min(1600, ui.cam.dist * pinch0 / d)); pinch0 = d; }
+});
+cv.addEventListener('pointerup', (e) => {
+  if (ptrs.size === 1 && moved < 8) {
+    const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * dpr, y = (e.clientY - r.top) * dpr;
+    let best = null, bd = 30 * dpr;
+    for (const s of V.ships) if (s.theatre === 'Sol' && !s.dead) { const q = proj(s.p); const d = Math.hypot(q.x - x, q.y - y); if (d < bd) { bd = d; best = s; } }
+    if (best) { ui.sel = best.id; ui.deck = best.station.deck; ui.tab = 'Fleet'; ui.dirty = true; renderPanel(); }
+  }
+  ptrs.delete(e.pointerId); pinch0 = 0;
+});
+cv.addEventListener('pointercancel', (e) => { ptrs.delete(e.pointerId); pinch0 = 0; });
+cv.addEventListener('wheel', (e) => { e.preventDefault(); ui.cam.dist = Math.max(70, Math.min(1600, ui.cam.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
+
+resize(); renderChrome(); renderPanel();
+toast({ text: 'Paused. Look around, give orders, then press Run. Space also pauses.', kind: 'info' });
+requestAnimationFrame(frame);
+}
 </script>
 </body>
 </html>

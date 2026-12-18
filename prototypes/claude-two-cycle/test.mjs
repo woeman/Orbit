@@ -1,4 +1,5 @@
-// Headless checks for the two-cycle prototype. Run: node prototypes/claude-two-cycle/test.mjs
+// Headless checks for the real-time-with-pause prototype.
+// Run: node prototypes/claude-two-cycle/test.mjs
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -7,126 +8,124 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const O = createRequire(import.meta.url)(join(here, 'sim.js'));
-const SEED = 19; // forecast window open, and the Ticks split over both poles
+const SEED = Number(process.env.SEED || 19);
 let pass = 0; const out = [];
 const check = (name, fn) => { fn(); pass++; out.push(`ok  ${name}`); };
 const log = (s) => out.push('    ' + s);
+const ledger = (w) => { const p = O.publicView(w); return `${p.month > 1 ? 'M' + p.month + ' ' : ''}₵${p.capital} SolM ${p.solMass} FrontierM ${p.frontierMass} VEIL ${p.veil} sightings ${p.sightings.length} fleet@Sol ${p.ships.filter((s) => s.theatre === 'Sol' && !s.dead).map((s) => s.id).join(',')} research ${p.research.map((r) => r.name).join(',') || '-'}`; };
+const brief = (o) => `kills ${o.kills.map((k) => `${k.id}@${k.t}s by ${k.by}`).join(', ') || 'none'} | lost at edge ${o.escapes.map((e) => `${e.id}@${e.t}s`).join(', ') || 'none'} | hulls lost ${o.losses.length} | link breaks ${o.linkBreaks} | hive ${o.routes.map((r) => r.id + ' ' + r.route).join(', ')} | over at ${o.t}s | unlock ${o.research.name}`;
+const alertTick = (seed, logIn) => { const w = O.newWorld(seed); const m = new Map(); for (const c of logIn) { if (!m.has(c.t)) m.set(c.t, []); m.get(c.t).push(c); } while (!w.alerted) O.step(w, m.get(w.tick)); return w.tick; };
+const openings = { yardHot: [{ t: 0, type: 'buildYard', mode: 'hot' }], yardCold: [{ t: 0, type: 'buildYard', mode: 'cold' }], survey: [{ t: 0, type: 'shipKit' }] };
 
-const campaign = (seed, c1) => O.runCycle1(O.newCampaign(seed), { ignition: 'now', funding: 'quiet', escort: false, ...c1 });
-const ledger = (s) => { const p = O.publicView(s); return `₵${p.capital} SolM ${p.solMass} FrontierM ${p.frontierMass} VEIL ${p.veil} sightings ${p.sightings.length} fleet@Sol ${O.availableShips(s).map((f) => f.id).join(',')} research ${p.research.map((r) => r.name).join(',') || '-'}`; };
-const flank = (state, order) => { const o = O.defaultOrders(state); o.ships['OL-1'] = { lon: 90, lat: 0, deck: 'High', order }; return o; };
-const brief = (p) => `kills ${p.kills.map((k) => `${k.id}@${k.t}s by ${k.by}`).join(', ') || 'none'} | lost at edge ${p.escapes.map((e) => `${e.id}@${e.t}s`).join(', ') || 'none'} | hulls lost ${p.losses.length} | link breaks ${p.linkBreaks} | hive ${p.tickRoutes.map((t) => t.id + ' ' + t.route).join(', ')} | ${p.seconds}s | unlock ${p.research.name} | hash ${p.hash.toString(16)}`;
-
-// 1. Both openings
-check('opening A: Saturn yard (ignite now)', () => {
-  const s = campaign(SEED, { opening: 'yard' });
-  log('after cycle 1 + cycle 2 income: ' + ledger(s));
-  assert.equal(O.availableShips(s).length, 5);
-  assert.equal(s.frontierMass, 0);
-  const r = O.runBattle(s, O.defaultOrders(s)); log('default battle: ' + brief(r.public));
-  const end = O.applyBattle(s, r, O.defaultOrders(s)); log('end of cycle 2: ' + ledger(end));
+// 1. Openings on one clock
+for (const [name, l] of Object.entries(openings)) check(`opening ${name}`, () => {
+  const w = O.runUntilOutcome(SEED, l);
+  log(`${name}: ${ledger(w)}`);
+  log(`  fight: ${brief(w.outcome)}`);
+  if (name === 'survey') { assert.ok(w.frontierMass > 0); assert.ok(w.research.some((r) => r.name === 'Ballast Survey')); assert.equal(w.sightings.length, 0); }
+  if (name === 'yardHot') assert.ok(w.ships.some((s) => s.id === 'TH-4'));
 });
-check('opening A2: Saturn yard (cold start in shadow)', () => {
-  const s = campaign(SEED, { opening: 'yard', ignition: 'shadow' });
-  log(ledger(s));
-  assert.equal(s.sightings.length, 0);
-  assert.equal(O.availableShips(s).length, 4, 'TH-4 not ready for the fight');
-});
-check('opening B: Frontier survey kit', () => {
-  const s = campaign(SEED, { opening: 'survey' });
-  log('after cycle 1 + cycle 2 income: ' + ledger(s));
-  assert.equal(s.frontierMass, O.BAL.survey.frontierYield);
-  assert.ok(s.research.some((r) => r.name === 'Ballast Survey'));
-  assert.equal(s.sightings.length, 0, 'nothing civilian sees the Frontier');
-  const r = O.runBattle(s, O.defaultOrders(s)); log('default battle: ' + brief(r.public));
-  const end = O.applyBattle(s, r, O.defaultOrders(s)); log('end of cycle 2: ' + ledger(end) + ' | next gate capacity ' + end.nextDecision.gateCapacity);
-});
-check('gate is a shared limit: survey kit + escort is refused', () => {
-  const errs = O.validateCycle1(O.newCampaign(SEED), { opening: 'survey', escort: true, funding: 'quiet' });
-  assert.ok(errs.some((e) => e.includes('gate')));
-  const s = campaign(SEED, { opening: 'yard', escort: true });
-  assert.ok(!O.availableShips(s).some((f) => f.id === 'OL-1'), 'escort cannot also fight at Saturn');
-});
-
-// 2. Determinism
-check('identical commands twice give identical results (in-process)', () => {
-  const a = campaign(SEED, { opening: 'yard' }), b = campaign(SEED, { opening: 'yard' });
-  assert.deepEqual(a, b);
-  const ra = O.runBattle(a, O.defaultOrders(a)), rb = O.runBattle(b, O.defaultOrders(b));
-  assert.equal(ra.public.hash, rb.public.hash);
-  assert.deepEqual(ra.public, rb.public);
-  log('hash both runs: ' + ra.public.hash.toString(16));
-});
-check('identical commands in a separate process give the same hash', () => {
-  const code = `const O=require(${JSON.stringify(join(here, 'sim.js'))});const s=O.runCycle1(O.newCampaign(${SEED}),{opening:'yard',ignition:'now',funding:'quiet'});process.stdout.write(String(O.runBattle(s,O.defaultOrders(s)).public.hash))`;
-  const other = execFileSync(process.execPath, ['-e', code]).toString();
-  const s = campaign(SEED, { opening: 'yard' });
-  assert.equal(other, String(O.runBattle(s, O.defaultOrders(s)).public.hash));
-});
-
-// 3. Flank comparison on one seed
-check('two flank orders on the same seed', () => {
-  const s = campaign(SEED, { opening: 'yard' });
-  const n = O.runBattle(s, flank(s, 'flankN')).public, so = O.runBattle(s, flank(s, 'flankS')).public;
-  log('OL-1 over the north pole: ' + brief(n));
-  log('OL-1 under the south pole: ' + brief(so));
-  assert.notEqual(n.hash, so.hash);
-  // across many seeds: aggregate effect of each order
-  const agg = {};
-  for (const order of ['hold', 'flankN', 'flankS', 'intercept']) for (const opening of ['yard', 'survey']) {
-    let k = 0, e = 0, z = 0, N = 300;
-    for (let sd = 1; sd <= N; sd++) { const st = campaign(sd, { opening }); const p = O.runBattle(st, flank(st, order)).public; k += p.kills.length; e += p.escapes.length; z += p.zeroTrace ? 1 : 0; }
-    agg[`${opening}/${order}`] = `kills ${(k / N).toFixed(2)} lost-at-edge ${(e / N).toFixed(2)} zero-trace ${Math.round(100 * z / N)}%`;
+check('hot work during the observer window makes a sighting; waiting it out does not', () => {
+  let seen = 0, dodged = 0;
+  for (let s = 1; s <= 100; s++) {
+    const w0 = O.newWorld(s);
+    if (O.runUntilOutcome(s, [{ t: 0, type: 'buildYard', mode: 'hot' }]).sightings.length) seen++;
+    if (!O.runUntilOutcome(s, [{ t: w0.observer.to, type: 'buildYard', mode: 'hot' }]).sightings.length) dodged++;
   }
-  for (const [k, v2] of Object.entries(agg)) log(`300 seeds, OL-1 at 90°/Eq/High, ${k.padEnd(17)} ${v2}`);
+  log(`100 seeds: hot at once seen ${seen} times; starting after the window closes avoided it ${dodged} times`);
+  assert.equal(dodged, 100);
 });
-check('the hive flanks too: Tick routes change with the player formation', () => {
-  const s = campaign(SEED, { opening: 'yard' });
+check('gate is a shared monthly limit', () => {
+  const w = O.runLog(SEED, [{ t: 0, type: 'shipKit' }], 1);
+  assert.match(O.check(w, { type: 'escort' }), /gate/);
+  const w2 = O.runLog(SEED, [{ t: 0, type: 'shipKit' }], O.sec(O.BAL.monthSeconds) + 1);
+  assert.equal(O.check(w2, { type: 'escort' }), '', 'capacity resets next month');
+});
+
+// 2. Determinism of the command log
+const L1 = [{ t: 0, type: 'buildYard', mode: 'hot' }, { t: 40, type: 'order', ship: 'OL-1', order: 'move', station: { lon: 90, lat: 0, deck: 'High' } }, { t: 41, type: 'order', ship: 'OL-1', order: 'intercept' }];
+check('identical command logs give identical worlds (in-process)', () => {
+  const a = O.runUntilOutcome(SEED, L1), b = O.runUntilOutcome(SEED, L1);
+  assert.equal(O.hashWorld(a), O.hashWorld(b)); assert.deepEqual(a, b);
+  log('hash both runs: ' + O.hashWorld(a).toString(16));
+});
+check('identical command logs give the same hash in a separate process', () => {
+  const code = `const O=require(${JSON.stringify(join(here, 'sim.js'))});process.stdout.write(String(O.hashWorld(O.runUntilOutcome(${SEED},${JSON.stringify(L1)}))))`;
+  assert.equal(execFileSync(process.execPath, ['-e', code]).toString(), String(O.hashWorld(O.runUntilOutcome(SEED, L1))));
+});
+check('pausing changes nothing: an order given live while paused equals the logged replay', () => {
+  const T = alertTick(SEED, []);
+  const live = O.newWorld(SEED);
+  while (live.tick < T) O.step(live);           // run, then "pause" at T
+  const cmd = { t: T, type: 'order', ship: 'OL-1', order: 'flankS' };
+  O.command(live, cmd);                           // what the page does on a tap
+  while (!live.outcome) O.step(live);
+  assert.equal(O.hashWorld(live), O.hashWorld(O.runUntilOutcome(SEED, [cmd])));
+});
+check('rewind is exact: replaying a log prefix then continuing equals one straight run', () => {
+  const T = 1234, a = O.runLog(SEED, L1, T); while (!a.outcome) O.step(a);
+  assert.equal(O.hashWorld(a), O.hashWorld(O.runUntilOutcome(SEED, L1)));
+});
+
+// 3. Flanking on one seed
+check('two flank orders at the same moment on the same seed', () => {
+  const stage = [{ t: 0, type: 'order', ship: 'OL-1', order: 'move', station: { lon: 90, lat: 0, deck: 'High' } }];
+  const T = alertTick(SEED, stage);
+  const n = O.runUntilOutcome(SEED, [...stage, { t: T, type: 'order', ship: 'OL-1', order: 'flankN' }]);
+  const s = O.runUntilOutcome(SEED, [...stage, { t: T, type: 'order', ship: 'OL-1', order: 'flankS' }]);
+  log(`OL-1 ordered at ${T / O.HZ}s (the "Ticks closing" alert)`);
+  log('  over the north pole: ' + brief(n.outcome));
+  log('  under the south pole: ' + brief(s.outcome));
+  assert.notEqual(O.hashWorld(n), O.hashWorld(s));
+  const agg = {};
+  for (const order of ['hold', 'flankN', 'flankS', 'intercept']) {
+    let z = 0, k = 0; const N = 200;
+    for (let sd = 1; sd <= N; sd++) { const t = alertTick(sd, stage); const w = O.runUntilOutcome(sd, [...stage, { t, type: 'order', ship: 'OL-1', order }]); z += w.outcome.zeroTrace ? 1 : 0; k += w.outcome.kills.length; }
+    agg[order] = `kills ${(k / N).toFixed(2)} zero-trace ${Math.round(100 * z / N)}%`;
+  }
+  for (const [k, v] of Object.entries(agg)) log(`  200 seeds, OL-1 at 90°/Eq/High, ${k.padEnd(9)} at the alert: ${v}`);
+});
+check('the hive flanks too: its routes change with the formation', () => {
   const routes = new Set();
-  for (const lon of [0, 90, 180, 270]) { const o = O.defaultOrders(s); for (const id of Object.keys(o.ships)) o.ships[id].lon = (o.ships[id].lon + lon) % 360; routes.add(O.runBattle(s, o).public.tickRoutes.map((t) => t.route).join('/')); }
+  for (const rot of [0, 90, 180, 270]) {
+    const l = [['TH-1', 0, 0, 'Ecliptic'], ['TH-2', 45, -30, 'Sub'], ['TH-3', 315, -30, 'Sub'], ['OL-1', 0, 30, 'High']].map(([ship, lon, lat, deck], i) => ({ t: i, type: 'order', ship, order: 'move', station: { lon: (lon + rot) % 360, lat, deck } }));
+    routes.add(O.runUntilOutcome(SEED, l).outcome.routes.map((r) => r.route).join(' / '));
+  }
   log('distinct hive routes across 4 rotated formations: ' + [...routes].join(' | '));
   assert.ok(routes.size > 1);
 });
-check('moon breaks optical links: OL on the far side of the relay starts blind', () => {
-  const s = campaign(SEED, { opening: 'yard' });
-  const o = O.defaultOrders(s); o.ships['OL-1'] = { lon: 180, lat: 0, deck: 'Ecliptic', order: 'intercept' };
-  assert.equal(O.stagingView(s, o).find((x) => x.id === 'OL-1').link, false);
-  assert.ok(O.runBattle(s, o).public.linkBreaks >= 1);
+check('drums and beams: TapeHulls lock when the Ticks arrive; a blind OpticalLink cannot be ordered', () => {
+  const T = alertTick(SEED, []);
+  const w = O.newWorld(SEED); while (!w.drumsCut) O.step(w);
+  assert.match(O.check(w, { type: 'order', ship: 'TH-1', order: 'hold' }), /drum is cut/);
+  const b = O.newWorld(SEED); O.command(b, { t: 0, type: 'order', ship: 'OL-1', order: 'move', station: { lon: 180, lat: 0, deck: 'Ecliptic' } });
+  while (b.ships.find((s) => s.id === 'OL-1').linked && b.tick < O.sec(120)) O.step(b);
+  assert.equal(b.ships.find((s) => s.id === 'OL-1').linked, false);
+  assert.match(O.check(b, { type: 'order', ship: 'OL-1', order: 'intercept' }), /no beam/);
+  void T;
 });
 
-// 4. Hidden values
-const findKeys = (obj, re, path = '') => { const hits = []; if (obj && typeof obj === 'object') for (const [k, val] of Object.entries(obj)) { if (re.test(k)) hits.push(path + k); hits.push(...findKeys(val, re, path + k + '.')); } return hits; };
+// 4. Hidden values and fair information
+const findKeys = (obj, re, path = '') => { const hits = []; if (obj && typeof obj === 'object') for (const [k, v] of Object.entries(obj)) { if (re.test(k)) hits.push(path + k); hits.push(...findKeys(v, re, path + k + '.')); } return hits; };
 check('no Cosmic Attention or pressure value in anything the page reads', () => {
-  const re = /^(att|attention|pressure|hidden|atl)$/i;
-  for (const opening of ['yard', 'survey']) {
-    let s = campaign(SEED, { opening });
-    s = O.ping(s);
-    const r = O.runBattle(s, O.defaultOrders(s));
-    const end = O.applyBattle(s, r, O.defaultOrders(s));
-    for (const view of [O.publicView(s), O.publicView(end), O.deductionView(s), O.stagingView(s, O.defaultOrders(s)), r.public]) assert.deepEqual(findKeys(view, re), []);
-    assert.ok(end.hidden.att > 0, 'sim still tracks it internally');
-  }
-  const page = readFileSync(join(here, 'index.src.html'), 'utf8').split('/*@@SIM@@*/')[1];
-  assert.ok(!/\.hidden\b|\.att\b|attention/i.test(page.replace(/Hidden simulation values never reach this script\./, '')), 'page script must not read hidden state');
+  const w = O.runUntilOutcome(SEED, [...openings.survey, { t: 100, type: 'ping' }]);
+  assert.deepEqual(findKeys(O.publicView(w), /^(att|attention|pressure|hidden)$/i), []);
+  assert.ok(w.hidden.att > 0);
+  const page = readFileSync(join(here, 'index.src.html'), 'utf8').split('/*@@SIM@@*/')[1].replace('Hidden simulation values never reach this script.', '');
+  assert.ok(!/\.hidden\b|\.att\b|attention/i.test(page));
 });
-check('replay frames carry no Tick position without a contact', () => {
-  const s = campaign(SEED, { opening: 'survey' });
-  const p = O.runBattle(s, O.defaultOrders(s)).public;
-  let hiddenFrames = 0;
-  for (const f of p.keyframes) for (const k of f.ticks) if (!k.p) { hiddenFrames++; assert.ok(!('pos' in k)); }
-  log(`${p.keyframes.length} keyframes, ${hiddenFrames} Tick entries shown only as echoes`);
+check('no Tick position reaches the page without a contact or a ping', () => {
+  const w = O.newWorld(SEED); let hiddenViews = 0;
+  while (!w.outcome) { O.step(w); for (const [i, k] of O.publicView(w).ticks.entries()) { const real = w.ticks[i]; if (k.p && !real.contact && !k.pinged) assert.fail('leak'); if (!k.p && !k.dead && !k.gone) hiddenViews++; } }
+  log(`${hiddenViews} Tick-ticks shown only as echoes or nothing; ${w.keyframes.length} replay keyframes`);
 });
 check('legal stations never depend on where the enemy is', () => {
-  const a = campaign(1, { opening: 'yard' }), b = campaign(99, { opening: 'yard' });
-  assert.notDeepEqual(a.setup.ticks, b.setup.ticks);
-  assert.deepEqual(O.stagingView(a, O.defaultOrders(a)), O.stagingView(b, O.defaultOrders(b)));
-});
-check('20 Hz, 90 s cap', () => {
-  let maxSteps = 0;
-  for (let sd = 1; sd <= 100; sd++) { const s = campaign(sd, { opening: 'yard' }); const o = O.defaultOrders(s); for (const id of Object.keys(o.ships)) o.ships[id].lon = 180; o.ships['TH-1'].lat = 0; o.ships['TH-2'].lat = -30; o.ships['TH-3'].lat = 30; o.ships['TH-4'].lat = 60; o.ships['OL-1'].lat = -60; maxSteps = Math.max(maxSteps, O.runBattle(s, o).public.steps); }
-  assert.ok(maxSteps <= 1800); log('longest of 100 battles: ' + maxSteps + ' steps');
+  const a = O.newWorld(1), b = O.newWorld(99);
+  assert.notDeepEqual(a.ticks.map((k) => k.pos), b.ticks.map((k) => k.pos));
+  for (const lon of O.W.lons) for (const lat of O.W.lats) for (const deck of Object.keys(O.W.decks)) { const c = { type: 'order', ship: 'TH-2', order: 'move', station: { lon, lat, deck } }; assert.equal(O.check(a, c), O.check(b, c)); }
 });
 check('deterministic trig matches Math within 1e-12', () => { for (let d = -720; d <= 720; d += 7.3) assert.ok(Math.abs(O.sinD(d) - Math.sin(d * Math.PI / 180)) < 1e-12); });
+check('speed: one game second costs under 2 ms', () => { const w = O.newWorld(SEED); const t0 = performance.now(); while (!w.outcome) O.step(w); const ms = performance.now() - t0; log(`${(ms / (w.tick / O.HZ)).toFixed(3)} ms per game second (${w.tick} ticks)`); assert.ok(ms / (w.tick / O.HZ) < 2); });
 
 console.log(out.join('\n'));
 console.log(`\n${pass} checks passed`);
