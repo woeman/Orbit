@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORBIT — Real-Time Passive Deduction Scope (390×844)</title>
+  <style>
+    :root {
+      --bg-ink: #120e17;
+      --bg-void: #16121b;
+      --teal: #2f7274;
+      --teal-hi: #63b4ae;
+      --ochre: #cf743a;
+      --magenta: #94436e;
+      --violet: #6c4d94;
+      --eldritch: #be89ff;
+      --amber: #e5aa56;
+      --cream: #eadec6;
+      --crimson: #d45252;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 25% 18%, rgba(108, 77, 148, 0.24), transparent 52%),
+        radial-gradient(ellipse at 80% 80%, rgba(207, 116, 58, 0.16), transparent 50%),
+        var(--bg-ink);
+      color: var(--cream);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 10px 20px;
+      gap: 10px;
+    }
+
+    .top-nav {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      font-size: 10px;
+    }
+    .top-nav a {
+      color: rgba(234, 222, 198, 0.78);
+      text-decoration: none;
+      padding: 4px 9px;
+      border-radius: 7px;
+      background: rgba(18, 14, 23, 0.85);
+      border: 1px solid rgba(234, 222, 198, 0.18);
+    }
+    .top-nav a:hover, .top-nav a.here {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: rgba(229, 170, 86, 0.14);
+    }
+
+    .phone-frame {
+      position: relative;
+      width: 390px;
+      height: 844px;
+      border-radius: 34px;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(229, 170, 86, 0.08), transparent 62%),
+        linear-gradient(180deg, #17121e 0%, var(--bg-void) 55%, #120e17 100%);
+      border: 2px solid rgba(229, 170, 86, 0.36);
+      box-shadow:
+        0 26px 70px rgba(0, 0, 0, 0.74),
+        0 0 0 6px rgba(18, 14, 23, 0.92),
+        0 0 0 7px rgba(234, 222, 198, 0.11),
+        inset 0 0 42px rgba(18, 14, 23, 0.88);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .phone-frame.paused {
+      border-color: var(--amber);
+      box-shadow:
+        0 26px 70px rgba(0, 0, 0, 0.74),
+        0 0 0 6px rgba(18, 14, 23, 0.92),
+        0 0 0 8px rgba(229, 170, 86, 0.3),
+        inset 0 0 36px rgba(207, 116, 58, 0.16);
+    }
+
+    .grain-overlay {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      opacity: 0.2;
+      mix-blend-mode: overlay;
+    }
+    .scanlines {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 21;
+      background: repeating-linear-gradient(
+        180deg,
+        rgba(18, 14, 23, 0) 0px,
+        rgba(18, 14, 23, 0) 2px,
+        rgba(18, 14, 23, 0.19) 3px
+      );
+    }
+
+    /* Top CRT Header with Live Months Clock */
+    .scope-header {
+      position: relative;
+      z-index: 5;
+      padding: 12px 13px 9px;
+      background: rgba(18, 14, 23, 0.94);
+      border-bottom: 1px solid rgba(229, 170, 86, 0.32);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+    }
+    .cal-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(229, 170, 86, 0.55);
+      background: rgba(229, 170, 86, 0.16);
+      color: var(--amber);
+      font-weight: 700;
+    }
+    .noise-readout {
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(207, 116, 58, 0.52);
+      background: rgba(207, 116, 58, 0.14);
+      color: var(--cream);
+      font-weight: 700;
+      font-size: 8.5px;
+    }
+    .clock-bar-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .m-prog-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 8px;
+      color: rgba(234, 222, 198, 0.72);
+    }
+    .m-prog-track {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(234, 222, 198, 0.14);
+      overflow: hidden;
+    }
+    .m-prog-fill {
+      height: 100%;
+      width: 20%;
+      background: linear-gradient(90deg, var(--teal-hi), var(--amber));
+    }
+    .mini-btn {
+      font-family: inherit;
+      font-size: 8.5px;
+      font-weight: 700;
+      padding: 4px 7px;
+      border-radius: 7px;
+      border: 1px solid rgba(234, 222, 198, 0.24);
+      background: rgba(22, 18, 29, 0.9);
+      color: var(--cream);
+      cursor: pointer;
+    }
+    .mini-btn.active {
+      border-color: var(--amber);
+      background: rgba(229, 170, 86, 0.22);
+      color: var(--amber);
+    }
+
+    /* Radar Scope Canvas */
+    .scope-stage {
+      position: relative;
+      flex: 1;
+      min-height: 420px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .scope-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .clickable { cursor: pointer; }
+    .echo-ring {
+      animation: pulseEcho 3.2s ease-in-out infinite;
+      transform-origin: center;
+      transform-box: fill-box;
+    }
+    @keyframes pulseEcho {
+      0%, 100% { opacity: 0.45; transform: scale(0.95); }
+      50% { opacity: 0.9; transform: scale(1.06); }
+    }
+    .sweep-arc {
+      transform-origin: 195px 440px;
+      animation: passiveSweep 11s linear infinite;
+    }
+    .phone-frame.paused .sweep-arc { animation-play-state: paused; }
+    @keyframes passiveSweep {
+      0% { transform: rotate(-36deg); }
+      50% { transform: rotate(36deg); }
+      100% { transform: rotate(-36deg); }
+    }
+    .ping-wave {
+      opacity: 0;
+      transform-origin: 195px 440px;
+    }
+    .ping-wave.fire {
+      animation: activePingExpand 1.4s ease-out forwards;
+    }
+    @keyframes activePingExpand {
+      0% { opacity: 0.9; transform: scale(0.08); }
+      100% { opacity: 0; transform: scale(1.15); }
+    }
+
+    /* Bottom Telemetry & Paused Order Controls */
+    .intel-panel {
+      position: relative;
+      z-index: 6;
+      padding: 10px 13px 13px;
+      background: linear-gradient(180deg, rgba(24, 19, 31, 0.95) 0%, rgba(16, 12, 21, 0.99) 100%);
+      border-top: 1px solid rgba(229, 170, 86, 0.34);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .intel-card {
+      background: rgba(18, 14, 23, 0.86);
+      border: 1px solid rgba(229, 170, 86, 0.28);
+      border-left: 3px solid var(--amber);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .intel-card.danger { border-left-color: var(--crimson); }
+    .intel-card.buoy { border-left-color: var(--teal-hi); }
+
+    .intel-tag {
+      font-size: 8.5px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--amber);
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 3px;
+    }
+    .intel-card.danger .intel-tag { color: var(--crimson); }
+    .intel-card.buoy .intel-tag { color: var(--teal-hi); }
+
+    .intel-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--cream);
+      margin-bottom: 3px;
+    }
+    .intel-desc {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 10.8px;
+      line-height: 1.4;
+      color: rgba(234, 222, 198, 0.84);
+    }
+
+    .lens-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .lens-btn {
+      font-family: inherit;
+      font-size: 8.5px;
+      font-weight: 700;
+      padding: 7px 4px;
+      border-radius: 8px;
+      border: 1px solid rgba(234, 222, 198, 0.22);
+      background: rgba(18, 14, 23, 0.84);
+      color: var(--cream);
+      cursor: pointer;
+    }
+    .lens-btn.active {
+      border-color: var(--amber);
+      background: rgba(229, 170, 86, 0.2);
+      color: var(--amber);
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.1fr;
+      gap: 6px;
+    }
+    .btn {
+      font-family: inherit;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 10px 5px;
+      border-radius: 10px;
+      cursor: pointer;
+      border: 1px solid rgba(229, 170, 86, 0.42);
+      background: rgba(229, 170, 86, 0.14);
+      color: var(--amber);
+      text-align: center;
+      text-decoration: none;
+    }
+    .btn.loud {
+      border-color: rgba(207, 116, 58, 0.72);
+      background: rgba(207, 116, 58, 0.22);
+      color: var(--cream);
+    }
+    .btn.primary {
+      background: linear-gradient(180deg, #cf743a, #a65424);
+      border-color: var(--cream);
+      color: var(--bg-ink);
+    }
+    .btn.primary.running {
+      background: linear-gradient(180deg, #3c8b8e, #2f7274);
+      border-color: var(--teal-hi);
+      color: var(--cream);
+    }
+  </style>
+</head>
+<body>
+  <nav class="top-nav" aria-label="ORBIT Real-Time Screens">
+    <a href="index.html">Hub</a>
+    <a href="battle-arena.html">3D Battle Arena</a>
+    <a href="battle-hud.html">Battle HUD (Phone)</a>
+    <a href="deduction-map.html" class="here">Deduction Scope</a>
+    <a href="shadow-market.html">Shadow Market</a>
+  </nav>
+
+  <div id="phoneFrame" class="phone-frame paused" role="application" aria-label="ORBIT Real-Time Passive Deduction Scope">
+    <svg class="grain-overlay" viewBox="0 0 390 844" preserveAspectRatio="none" aria-hidden="true">
+      <filter id="scopeGrain">
+        <feTurbulence type="fractalNoise" baseFrequency="0.86" numOctaves="3" stitchTiles="stitch" />
+        <feColorMatrix type="saturate" values="0" />
+      </filter>
+      <rect width="390" height="844" filter="url(#scopeGrain)" />
+    </svg>
+    <div class="scanlines" aria-hidden="true"></div>
+
+    <!-- TOP LIVE MONTHS CLOCK & OWN EMISSIONS BAR -->
+    <header class="scope-header">
+      <div class="header-top">
+        <span class="cal-badge" id="calBadge">❚❚ FEB 2126 · M02</span>
+        <span class="noise-readout" id="noiseBadge">OUR NOISE: SILENT</span>
+      </div>
+      <div class="clock-bar-row">
+        <div class="m-prog-wrap">
+          <span id="clockSub">DAY 06 · 5 COLD DISHES LISTENING</span>
+          <div class="m-prog-track"><div class="m-prog-fill" id="monthFill"></div></div>
+        </div>
+        <button class="mini-btn active" data-spd="1" type="button">1×</button>
+        <button class="mini-btn" data-spd="2" type="button">2×</button>
+        <button class="mini-btn" data-spd="4" type="button">4×</button>
+      </div>
+    </header>
+
+    <!-- MARS TO NEPTUNE LIVE PASSIVE SCOPE -->
+    <main class="scope-stage">
+      <svg class="scope-svg" viewBox="0 0 390 470" id="radarSvg" aria-label="Solar System Mars to Neptune live listening scope">
+        <defs>
+          <radialGradient id="phosphorGlow" cx="50%" cy="94%" r="96%">
+            <stop offset="0%" stop-color="#e5aa56" stop-opacity="0.14" />
+            <stop offset="48%" stop-color="#2f7274" stop-opacity="0.06" />
+            <stop offset="84%" stop-color="#6c4d94" stop-opacity="0.12" />
+            <stop offset="100%" stop-color="#94436e" stop-opacity="0.26" />
+          </radialGradient>
+          <linearGradient id="sweepGrad" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stop-color="#e5aa56" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="#e5aa56" stop-opacity="0" />
+          </linearGradient>
+          <radialGradient id="saturnOrb" cx="35%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#eadec6" />
+            <stop offset="55%" stop-color="#cf743a" />
+            <stop offset="100%" stop-color="#582936" />
+          </radialGradient>
+          <radialGradient id="entityMembrane" cx="50%" cy="0%" r="75%">
+            <stop offset="0%" stop-color="#be89ff" stop-opacity="0.34" />
+            <stop offset="45%" stop-color="#94436e" stop-opacity="0.24" />
+            <stop offset="100%" stop-color="#16121b" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+
+        <rect width="390" height="470" fill="url(#phosphorGlow)" />
+        <path d="M0,0 L390,0 L390,56 Q290,86 195,64 T0,76 Z" fill="url(#entityMembrane)" />
+        <path d="M-8,62 Q92,34 195,52 T398,38" fill="none" stroke="#be89ff" stroke-width="1.2" opacity="0.45" />
+        <text x="195" y="21" text-anchor="middle" fill="#be89ff" font-size="8" letter-spacing="2" opacity="0.78">OORT MEMBRANE // PASSIVE DRIFT</text>
+
+        <g stroke="#e5aa56" stroke-opacity="0.14" stroke-width="0.8">
+          <line x1="195" y1="440" x2="26" y2="64" />
+          <line x1="195" y1="440" x2="112" y2="44" />
+          <line x1="195" y1="440" x2="195" y2="38" />
+          <line x1="195" y1="440" x2="278" y2="44" />
+          <line x1="195" y1="440" x2="364" y2="64" />
+        </g>
+
+        <path class="sweep-arc" d="M195,440 L138,40 A400,400 0 0 1 252,40 Z" fill="url(#sweepGrad)" opacity="0.52" />
+        <circle id="pingRing" class="ping-wave" cx="195" cy="440" r="370" fill="none" stroke="#e5aa56" stroke-width="2.5" />
+
+        <!-- Orbital Rings -->
+        <g fill="none">
+          <circle cx="195" cy="440" r="360" stroke="#e5aa56" stroke-opacity="0.28" stroke-width="1" />
+          <circle cx="195" cy="440" r="298" stroke="#e5aa56" stroke-opacity="0.26" stroke-width="1" />
+          <circle cx="195" cy="440" r="230" stroke="#cf743a" stroke-opacity="0.62" stroke-width="1.5" />
+          <circle cx="195" cy="440" r="164" stroke="#e5aa56" stroke-opacity="0.3" stroke-width="1" />
+          <circle cx="195" cy="440" r="112" stroke="#eadec6" stroke-opacity="0.22" stroke-width="6" stroke-dasharray="2 7" />
+          <circle cx="195" cy="440" r="68" stroke="#e5aa56" stroke-opacity="0.42" stroke-width="1.1" />
+        </g>
+
+        <g fill="#e5aa56" font-size="8" opacity="0.72" letter-spacing="1">
+          <text x="14" y="122">NEPTUNE</text>
+          <text x="14" y="188">URANUS</text>
+          <text x="14" y="254" fill="#cf743a" font-weight="700">SATURN</text>
+          <text x="14" y="324">JUPITER</text>
+          <text x="14" y="372" fill="#eadec6" opacity="0.65">BELT</text>
+          <text x="14" y="420">MARS</text>
+        </g>
+
+        <!-- Dated Memory Overlay (2240 Remembered Future — Cream Dashed, Never Phosphor Amber!) -->
+        <g id="memoryOverlay" style="display:none;">
+          <path d="M128,96 Q164,158 198,208" fill="none" stroke="#eadec6" stroke-width="1.6" stroke-dasharray="6 4" opacity="0.82" />
+          <circle cx="198" cy="208" r="7" fill="none" stroke="#eadec6" stroke-dasharray="3 2" />
+          <text x="116" y="88" fill="#eadec6" font-size="8" font-weight="700">MEMORY · 2240 (POLAR ARC)</text>
+        </g>
+
+        <!-- Planets -->
+        <circle cx="282" cy="90" r="6" fill="#2f7274" stroke="#63b4ae" stroke-width="1" />
+        <circle cx="98" cy="158" r="5.5" fill="#63b4ae" opacity="0.82" stroke="#eadec6" stroke-width="0.8" />
+        <g transform="translate(212, 212)">
+          <ellipse cx="0" cy="0" rx="28" ry="6.8" transform="rotate(-16)" fill="none" stroke="#eadec6" stroke-width="2.6" opacity="0.45" />
+          <circle cx="0" cy="0" r="12" fill="url(#saturnOrb)" />
+          <path d="M-27,7.5 A28,6.8 -16 0 0 27,-7.5" fill="none" stroke="#e5aa56" stroke-width="1.8" opacity="0.72" />
+          <circle cx="18" cy="-8" r="2.2" fill="#eadec6" opacity="0.85" />
+        </g>
+        <circle cx="128" cy="292" r="9.5" fill="#cf743a" opacity="0.88" stroke="#eadec6" stroke-width="0.9" />
+        <circle cx="232" cy="382" r="4.8" fill="#d45252" stroke="#eadec6" stroke-width="0.8" />
+        <circle cx="195" cy="440" r="12" fill="#e5aa56" opacity="0.22" />
+        <circle cx="195" cy="440" r="4.5" fill="#e5aa56" />
+        <text x="195" y="460" text-anchor="middle" fill="#e5aa56" font-size="7.5" opacity="0.8">FAR-SIDE VAULT · AUTOMATED ARRAY</text>
+
+        <!-- Passive Listening Dishes -->
+        <g class="clickable" data-info="buoy-neptune" transform="translate(256, 102)">
+          <circle cx="0" cy="0" r="32" fill="#63b4ae" fill-opacity="0.06" stroke="#63b4ae" stroke-opacity="0.34" stroke-dasharray="3 4" />
+          <path d="M-7,4 Q0,-6 7,4" fill="none" stroke="#63b4ae" stroke-width="1.8" />
+          <circle cx="0" cy="-2" r="2.2" fill="#e5aa56" />
+          <text x="10" y="3" fill="#63b4ae" font-size="8">LP-01</text>
+        </g>
+        <g class="clickable" data-info="buoy-saturn" transform="translate(174, 222)">
+          <circle cx="0" cy="0" r="42" fill="#63b4ae" fill-opacity="0.07" stroke="#63b4ae" stroke-opacity="0.46" stroke-dasharray="3 4" />
+          <path d="M-7,4 Q0,-6 7,4" fill="none" stroke="#63b4ae" stroke-width="1.8" />
+          <circle cx="0" cy="-2" r="2.2" fill="#e5aa56" />
+          <text x="-30" y="4" fill="#63b4ae" font-size="8">LP-02</text>
+        </g>
+        <g class="clickable" data-info="buoy-saturn" transform="translate(258, 226)">
+          <circle cx="0" cy="0" r="38" fill="#63b4ae" fill-opacity="0.07" stroke="#63b4ae" stroke-opacity="0.46" stroke-dasharray="3 4" />
+          <path d="M-7,4 Q0,-6 7,4" fill="none" stroke="#63b4ae" stroke-width="1.8" />
+          <circle cx="0" cy="-2" r="2.2" fill="#e5aa56" />
+          <text x="10" y="4" fill="#63b4ae" font-size="8">LP-03</text>
+        </g>
+        <g class="clickable" data-info="buoy-jupiter" transform="translate(154, 284)">
+          <circle cx="0" cy="0" r="30" fill="#63b4ae" fill-opacity="0.05" stroke="#63b4ae" stroke-opacity="0.34" stroke-dasharray="3 4" />
+          <path d="M-6,4 Q0,-5 6,4" fill="none" stroke="#63b4ae" stroke-width="1.6" />
+          <circle cx="0" cy="-2" r="2" fill="#e5aa56" />
+          <text x="9" y="4" fill="#63b4ae" font-size="8">LP-04</text>
+        </g>
+
+        <!-- Pinned Approach Vector (when player queues PIN LANE while paused) -->
+        <path id="pinnedLane" d="M270,136 Q248,166 226,198" fill="none" stroke="#e5aa56" stroke-width="2.6" stroke-opacity="0.88" style="display:none;" />
+
+        <!-- Live Drifting Echoes -->
+        <g class="clickable" data-info="echo-uranus" id="echoUranus" transform="translate(152, 138)">
+          <circle class="echo-ring" cx="0" cy="0" r="20" fill="#94436e" fill-opacity="0.16" stroke="#be89ff" stroke-width="1.2" stroke-dasharray="4 3" />
+          <text id="lblUranus" x="0" y="4" text-anchor="middle" fill="#be89ff" font-size="11" font-weight="700">?</text>
+          <text id="etaUranus" x="22" y="4" fill="#be89ff" font-size="7.5">ETA 2.4 MTH</text>
+        </g>
+
+        <!-- Inbound Saturn Pack (drifts live toward Saturn as months pass!) -->
+        <g class="clickable" data-info="pack-saturn" id="saturnPack">
+          <path d="M270,136 Q248,166 226,198" fill="none" stroke="#d45252" stroke-width="1.4" stroke-dasharray="4 3" />
+          <g id="packNode" transform="translate(248, 166)">
+            <circle class="echo-ring" cx="0" cy="0" r="22" fill="#d45252" fill-opacity="0.18" stroke="#d45252" stroke-width="1.5" />
+            <circle cx="-6" cy="-4" r="3" fill="#d45252" />
+            <circle cx="6" cy="-1" r="3" fill="#d45252" />
+            <circle cx="-1" cy="7" r="3.5" fill="#be89ff" stroke="#eadec6" stroke-width="0.8" />
+            <text id="lblSaturn" x="25" y="-5" fill="#d45252" font-size="8.5" font-weight="700">PACK · 4 ?</text>
+            <text id="etaSaturn" x="25" y="6" fill="#e5aa56" font-size="8">ETA 1.2 MTH</text>
+          </g>
+        </g>
+      </svg>
+    </main>
+
+    <!-- PASSIVE LISTENING EXPLAINER & PAUSED ORDER PANEL -->
+    <section class="intel-panel">
+      <div class="intel-card danger" id="intelCard">
+        <div class="intel-tag">
+          <span id="intelTagLeft">SATURN INTERCEPT // LIVE DRIFT</span>
+          <span id="intelTagRight">LP-02 + LP-03</span>
+        </div>
+        <h2 class="intel-title" id="intelTitle">Inbound Pack Closing on Saturn (4 Contacts)</h2>
+        <p class="intel-desc" id="intelDesc">
+          Time advances continuously in months. Pause to pin a candidate approach lane, compare against your 2240 memory, or risk a loud active ping before the pack reaches Saturn's B-Ring.
+        </p>
+      </div>
+
+      <div class="lens-row">
+        <button class="lens-btn" id="btnPinLane" type="button">PIN APPROACH</button>
+        <button class="lens-btn" id="btnMemory" type="button">MEMORY · 2240</button>
+        <a class="lens-btn" href="battle-arena.html" style="text-align:center;text-decoration:none;">3D ARENA ▸</a>
+      </div>
+
+      <div class="action-row">
+        <button class="btn loud" id="btnPing" type="button">PING (LOUD)</button>
+        <button class="btn" id="btnReset" type="button">RESET CLOCK</button>
+        <button class="btn primary" id="btnPause" type="button">▸ RESUME</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    const INFO = {
+      "pack-saturn": {
+        cls: "danger",
+        left: "SATURN INTERCEPT // TRIANGULATED",
+        right: "LP-02 + LP-03",
+        title: "Inbound Pack Closing on Saturn (4 Contacts)",
+        desc: "Dual cold dishes hear faint gravitational wakes and ring-ice displacement without broadcasting. Pin this lane while paused to focus our unmanned fleet before the pack enters Saturn's B-Ring."
+      },
+      "buoy-saturn": {
+        cls: "buoy",
+        left: "PASSIVE DISH // SATURN SECTOR",
+        right: "UPKEEP ₵ 3/MTH",
+        title: "Automated Cold Listening Dish",
+        desc: "Never transmits unless commanded to ping. Measures background star occultations and displaced ring ice continuously across the calendar."
+      },
+      "buoy-neptune": {
+        cls: "buoy",
+        left: "OUTER RIM DISH // NEPTUNE",
+        right: "PASSIVE · SILENT",
+        title: "LP-01 Early-Warning Rim Dish",
+        desc: "Anchored in Kuiper dark to detect detachments months before they reach Saturn. Renders faint '?' uncertainty rings until inner dishes cross-bear."
+      },
+      "buoy-jupiter": {
+        cls: "buoy",
+        left: "INNER LANE DISH // JUPITER",
+        right: "PASSIVE · SILENT",
+        title: "Freighter-Lane Acoustic Fence",
+        desc: "Separates noisy automated ore haulers from obsidian parasite wakes so Saturn escorts can intercept before inner planets notice."
+      },
+      "echo-uranus": {
+        cls: "warn",
+        left: "UNCONFIRMED ECHO // URANUS LANE",
+        right: "UNCERTAINTY ±180k KM",
+        title: "Drifting '?' Contact — Bearing Only",
+        desc: "Weak cross-bearing ripple drifting sunward. Could be a lone Tick or a cloaked Shade. Fire a targeted ping only if worth adding to our signal trail."
+      }
+    };
+
+    let paused = true;
+    let speed = 1;
+    let months = 1.2; // Starts FEB 2126 Day 06
+    let packEta = 1.2; // Months until Saturn intercept
+    let uranusEta = 2.4;
+    let pings = 0;
+    let pinned = false;
+    let showMemory = false;
+
+    function setPanel(key) {
+      const d = INFO[key];
+      const card = document.getElementById("intelCard");
+      card.className = "intel-card" + (d.cls === "danger" ? " danger" : (d.cls === "buoy" ? " buoy" : ""));
+      document.getElementById("intelTagLeft").textContent = d.left;
+      document.getElementById("intelTagRight").textContent = d.right;
+      document.getElementById("intelTitle").textContent = d.title;
+      document.getElementById("intelDesc").textContent = d.desc;
+    }
+
+    function renderClockAndContacts() {
+      const whole = Math.floor(months);
+      const frac = months - whole;
+      const day = Math.min(30, Math.floor(frac * 30) + 1);
+      const yr = 2126 + Math.floor(whole / 12);
+      const mStr = MONTHS[whole % 12];
+
+      document.getElementById("calBadge").textContent = `${paused ? "❚❚" : "▸"} ${mStr} ${yr} · M${String(whole + 1).padStart(2, "0")}`;
+      document.getElementById("clockSub").textContent = `DAY ${String(day).padStart(2, "0")} · 5 COLD DISHES LISTENING`;
+      document.getElementById("monthFill").style.width = `${Math.max(4, Math.round(frac * 100))}%`;
+
+      const prog = Math.max(0, Math.min(1, 1 - packEta / 1.2));
+      const px = 262 - prog * 36;
+      const py = 148 + prog * 50;
+      document.getElementById("packNode").setAttribute("transform", `translate(${px.toFixed(1)}, ${py.toFixed(1)})`);
+      document.getElementById("etaSaturn").textContent = packEta <= 0.02 ? "IN B-RING NOW" : `ETA ${packEta.toFixed(1)} MTH`;
+
+      const uProg = Math.max(0, Math.min(1, 1 - uranusEta / 2.4));
+      document.getElementById("echoUranus").setAttribute("transform", `translate(${(152 + uProg * 28).toFixed(1)}, ${(138 + uProg * 48).toFixed(1)})`);
+      document.getElementById("etaUranus").textContent = `ETA ${uranusEta.toFixed(1)} MTH`;
+    }
+
+    document.querySelectorAll(".clickable").forEach(el => {
+      el.addEventListener("click", () => setPanel(el.dataset.info));
+    });
+
+    document.querySelectorAll("[data-spd]").forEach(b => {
+      b.addEventListener("click", () => {
+        speed = Number(b.dataset.spd);
+        document.querySelectorAll("[data-spd]").forEach(x => x.classList.toggle("active", Number(x.dataset.spd) === speed));
+      });
+    });
+
+    document.getElementById("btnPinLane").addEventListener("click", (e) => {
+      pinned = !pinned;
+      e.currentTarget.classList.toggle("active", pinned);
+      document.getElementById("pinnedLane").style.display = pinned ? "inline" : "none";
+      const card = document.getElementById("intelCard");
+      card.className = "intel-card buoy";
+      document.getElementById("intelTagLeft").textContent = pinned ? "PAUSED ORDER // LANE PINNED" : "LANE UNPINNED";
+      document.getElementById("intelTagRight").textContent = "ZERO EMISSIONS";
+      document.getElementById("intelTitle").textContent = pinned ? "Saturn Intercept Corridor Pinned" : "Approach Pin Cleared";
+      document.getElementById("intelDesc").textContent = pinned
+        ? "AI fleet picket orders queued silently along the Saturn outer arc. Ready for real-time engagement in the 3D Battle Arena."
+        : "Approach pin cleared. Select any contact or dish to inspect passive bearings.";
+    });
+
+    document.getElementById("btnMemory").addEventListener("click", (e) => {
+      showMemory = !showMemory;
+      e.currentTarget.classList.toggle("active", showMemory);
+      document.getElementById("memoryOverlay").style.display = showMemory ? "inline" : "none";
+      if (showMemory) {
+        const card = document.getElementById("intelCard");
+        card.className = "intel-card";
+        document.getElementById("intelTagLeft").textContent = "DATED MEMORY // NOT A SENSOR REPORT";
+        document.getElementById("intelTagRight").textContent = "RECALLED 2240";
+        document.getElementById("intelTitle").textContent = "Remembered Polar Bypass (2240)";
+        document.getElementById("intelDesc").textContent = "Cream dashed vectors mark a remembered future, never current radar telemetry. Once an intervention changes Saturn's posture, this memory retires cleanly.";
+      }
+    });
+
+    document.getElementById("btnPing").addEventListener("click", () => {
+      const ring = document.getElementById("pingRing");
+      ring.classList.remove("fire");
+      void ring.getBoundingClientRect();
+      ring.classList.add("fire");
+      pings += 1;
+      document.getElementById("noiseBadge").textContent = `OUR NOISE: ${pings} PING${pings > 1 ? "S" : ""}`;
+      document.getElementById("lblSaturn").textContent = "2 TICK · REMORA · LISTENER";
+      document.getElementById("lblUranus").textContent = "1 SHADE";
+      const card = document.getElementById("intelCard");
+      card.className = "intel-card danger";
+      document.getElementById("intelTagLeft").textContent = "ACTIVE PING FIRED // LOGGED ON SIGNAL TRAIL";
+      document.getElementById("intelTagRight").textContent = `${pings} PULSE${pings > 1 ? "S" : ""}`;
+      document.getElementById("intelTitle").textContent = "Contacts Classified — Pulse Travelling Outward";
+      document.getElementById("intelDesc").textContent = "Saturn pack confirmed: 2 Ticks, 1 Remora, 1 Listener. Uranus echo resolved as 1 cloaked Shade. Our pulse is recorded permanently in our own emissions trail; what hears it is never shown.";
+    });
+
+    function togglePause() {
+      paused = !paused;
+      document.getElementById("phoneFrame").classList.toggle("paused", paused);
+      const b = document.getElementById("btnPause");
+      b.textContent = paused ? "▸ RESUME" : "❚❚ PAUSE";
+      b.classList.toggle("running", !paused);
+      renderClockAndContacts();
+    }
+    document.getElementById("btnPause").addEventListener("click", togglePause);
+    window.addEventListener("keydown", (e) => { if (e.code === "Space") { e.preventDefault(); togglePause(); } });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      paused = true; months = 1.2; packEta = 1.2; uranusEta = 2.4; pings = 0;
+      document.getElementById("phoneFrame").classList.add("paused");
+      document.getElementById("btnPause").textContent = "▸ RESUME";
+      document.getElementById("btnPause").classList.remove("running");
+      document.getElementById("noiseBadge").textContent = "OUR NOISE: SILENT";
+      document.getElementById("lblSaturn").textContent = "PACK · 4 ?";
+      document.getElementById("lblUranus").textContent = "?";
+      setPanel("pack-saturn");
+      renderClockAndContacts();
+    });
+
+    setInterval(() => {
+      if (paused) return;
+      const dm = 0.015 * speed; // ~1 month every ~16s at 1x on the strategic scope
+      months += dm;
+      packEta = Math.max(0, packEta - dm);
+      uranusEta = Math.max(0.1, uranusEta - dm * 0.7);
+      if (packEta <= 0.01) {
+        paused = true;
+        document.getElementById("phoneFrame").classList.add("paused");
+        document.getElementById("btnPause").textContent = "▸ RESUME";
+        document.getElementById("btnPause").classList.remove("running");
+        const card = document.getElementById("intelCard");
+        card.className = "intel-card danger";
+        document.getElementById("intelTagLeft").textContent = "AUTO-PAUSED // SATURN B-RING CONTACT";
+        document.getElementById("intelTagRight").textContent = "INTERCEPT WINDOW";
+        document.getElementById("intelTitle").textContent = "Pack Entered Saturn's B-Ring";
+        document.getElementById("intelDesc").textContent = "Clock auto-paused on contact. Open 3D Battle Arena to command your unmanned fleet in real time with pause.";
+      }
+      renderClockAndContacts();
+    }, 250);
+
+    renderClockAndContacts();
+  </script>
+</body>
+</html>

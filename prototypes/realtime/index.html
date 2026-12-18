@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORBIT — Real-Time With Pause Prototypes</title>
+  <style>
+    :root {
+      --bg-ink: #120e17;
+      --bg-void: #16121b;
+      --panel: #1d1725;
+      --teal: #2f7274;
+      --teal-hi: #63b4ae;
+      --ochre: #cf743a;
+      --magenta: #94436e;
+      --eldritch: #be89ff;
+      --amber: #e5aa56;
+      --cream: #eadec6;
+      --crimson: #d45252;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 18% 14%, rgba(148, 67, 110, 0.24), transparent 50%),
+        radial-gradient(ellipse at 82% 84%, rgba(47, 114, 116, 0.22), transparent 52%),
+        var(--bg-ink);
+      color: var(--cream);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      display: flex;
+      justify-content: center;
+      padding: 24px 14px 36px;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .hero {
+      padding: 20px 22px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(31, 25, 40, 0.94), rgba(18, 14, 23, 0.96));
+      border: 1.5px solid rgba(229, 170, 86, 0.42);
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.62);
+    }
+    .kicker {
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      color: var(--amber);
+      margin-bottom: 6px;
+    }
+    h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 28px;
+      color: var(--cream);
+      margin-bottom: 8px;
+    }
+    .lead {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 14px;
+      line-height: 1.52;
+      color: rgba(234, 222, 198, 0.86);
+      max-width: 740px;
+      margin-bottom: 12px;
+    }
+    .pillars {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pill {
+      font-size: 10px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(99, 180, 174, 0.36);
+      background: rgba(47, 114, 116, 0.18);
+      color: var(--teal-hi);
+    }
+    .pill.warn {
+      border-color: rgba(207, 116, 58, 0.5);
+      background: rgba(207, 116, 58, 0.16);
+      color: var(--amber);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 16px;
+      border-radius: 14px;
+      background: rgba(25, 20, 33, 0.92);
+      border: 1px solid rgba(229, 170, 86, 0.28);
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.15s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: var(--amber);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+    .card.primary {
+      grid-column: 1 / -1;
+      border-color: rgba(229, 170, 86, 0.56);
+      background:
+        radial-gradient(ellipse at 92% 18%, rgba(207, 116, 58, 0.18), transparent 52%),
+        rgba(28, 22, 37, 0.95);
+    }
+
+    .card-tag {
+      font-size: 9.5px;
+      letter-spacing: 0.12em;
+      color: var(--amber);
+      margin-bottom: 5px;
+    }
+    .card h2 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 19px;
+      color: var(--cream);
+      margin-bottom: 6px;
+    }
+    .card p {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 12.5px;
+      line-height: 1.48;
+      color: rgba(234, 222, 198, 0.82);
+    }
+    .card-cta {
+      display: inline-block;
+      margin-top: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--teal-hi);
+    }
+    .card.primary .card-cta { color: var(--amber); }
+
+    .rules-box {
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: rgba(18, 14, 23, 0.88);
+      border: 1px solid rgba(234, 222, 198, 0.16);
+      font-size: 11px;
+      line-height: 1.6;
+      color: rgba(234, 222, 198, 0.78);
+    }
+    .rules-box strong { color: var(--amber); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="kicker">FAR-SIDE LUNAR VAULT // REAL-TIME WITH PAUSE REBUILD</div>
+      <h1>ORBIT · Real-Time Orbital Command</h1>
+      <p class="lead">
+        All four battle and strategic screens rebuilt from turn-based cycles onto a single continuous clock running in months (starting JAN 2126), with full tactical pause, mid-engagement paused orders, and 2–3 minute Saturn fights where losing an automated hull is a genuine risk.
+      </p>
+      <div class="pillars">
+        <span class="pill">Live Calendar Clock in Months</span>
+        <span class="pill">Pause [Space] + Orders While Paused</span>
+        <span class="pill warn">2–3 Minute Lethal 4v4 Fights</span>
+        <span class="pill">100% AI Armada (Zero Crew / Cockpits)</span>
+        <span class="pill warn">Our Noise Only · Zero Hidden Scores</span>
+      </div>
+    </header>
+
+    <main class="grid">
+      <a class="card primary" href="battle-arena.html">
+        <div>
+          <div class="card-tag">PRIMARY PROTOTYPE // 3D OPEN SPACE + POLAR DECK SLICE</div>
+          <h2>1. Real-Time With Pause 3D Battle Arena</h2>
+          <p>
+            Command 4 unmanned AI hulls (Ark Flagship, Rail-Freighter, Laser Interceptor, Prism Relay Carrier) against lethal 4-parasite incursions across 3 Saturn scenarios (B-Ring Incursion, Missing Star, Fracture Choir). Pause anytime with Space to plot 3D waypoints, shift altitude decks, focus targets, trigger active pings, manage Enceladus optical laser occlusion, or scuttle a Remora-latched hull.
+          </p>
+        </div>
+        <span class="card-cta">LAUNCH 3D BATTLE ARENA ▸</span>
+      </a>
+
+      <a class="card" href="battle-hud.html">
+        <div>
+          <div class="card-tag">PHONE MOCKUP // 390×844</div>
+          <h2>2. Real-Time Battle HUD</h2>
+          <p>
+            Mobile portrait tactical HUD with live monthly clock, 1×/2×/4× speed controls, optical relay break toggle, clickable AI hull cards, and thumb-zone paused orders that save a pressured Laser Interceptor from Tick focus fire.
+          </p>
+        </div>
+        <span class="card-cta">OPEN BATTLE HUD ▸</span>
+      </a>
+
+      <a class="card" href="deduction-map.html">
+        <div>
+          <div class="card-tag">PHONE MOCKUP // 390×844</div>
+          <h2>3. Passive Deduction Scope</h2>
+          <p>
+            Live Mars–Neptune cold listening scope where inbound parasite packs drift continuously across months, auto-pausing on Saturn B-Ring entry. Pin approach corridors, toggle dated 2240 memories, or fire a logged active ping.
+          </p>
+        </div>
+        <span class="card-cta">OPEN DEDUCTION SCOPE ▸</span>
+      </a>
+
+      <a class="card" href="shadow-market.html">
+        <div>
+          <div class="card-tag">PHONE MOCKUP // 390×844</div>
+          <h2>4. Shadow Market &amp; Vault Ledger</h2>
+          <p>
+            Continuous monthly ledger pulses (Capital, Mass, Veil) with a live fabrication &amp; covert-directive queue you can populate while paused, plus Custodian dispatches (EVT_001–009) showing only factual emissions tags.
+          </p>
+        </div>
+        <span class="card-cta">OPEN SHADOW MARKET ▸</span>
+      </a>
+    </main>
+
+    <section class="rules-box">
+      <strong>Canon &amp; Design Rules Enforced Across All Screens:</strong><br/>
+      • <strong>Unmanned AI Armada:</strong> Every hull is automated — sealed welded armour, cold ferric-tape drums, dorsal optical prisms; zero cockpits, windows, or human crew.<br/>
+      • <strong>Our Noise Only:</strong> Players see strictly their own emissions (active pings, active laser links, optical drum re-cuts, neural mesh broadcasts) and factual battle outcomes — never an internal hidden score or danger meter.<br/>
+      • <strong>No Cubes or Blocky Grids:</strong> Smooth painted 1970s paperback orbital space, WebGL nebula skybox, Saturn rings, Enceladus shadow occlusion, and curved polar deck slices.
+    </section>
+  </div>
+</body>
+</html>

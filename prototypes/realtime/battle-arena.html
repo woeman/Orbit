@@ -1,0 +1,2788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORBIT — Real-Time With Pause Battle Arena (Saturn B-Ring)</title>
+  <style>
+    :root {
+      --bg-ink: #120e17;
+      --bg-void: #16121b;
+      --panel: #1c1624;
+      --panel-hi: #241d2f;
+      --teal: #2f7274;
+      --teal-hi: #63b4ae;
+      --ochre: #cf743a;
+      --magenta: #94436e;
+      --violet: #6c4d94;
+      --eldritch: #be89ff;
+      --amber: #e5aa56;
+      --cream: #eadec6;
+      --crimson: #d45252;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 16% 12%, rgba(148, 67, 110, 0.22), transparent 50%),
+        radial-gradient(ellipse at 86% 88%, rgba(47, 114, 116, 0.2), transparent 52%),
+        var(--bg-ink);
+      color: var(--cream);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 10px 18px;
+      gap: 8px;
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 1040px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Screen Nav Strip */
+    .nav-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: rgba(18, 14, 23, 0.88);
+      border: 1px solid rgba(229, 170, 86, 0.22);
+      font-size: 10px;
+    }
+    .nav-brand {
+      letter-spacing: 0.14em;
+      color: var(--amber);
+      font-weight: 700;
+    }
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .nav-links a {
+      color: rgba(234, 222, 198, 0.78);
+      text-decoration: none;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(234, 222, 198, 0.16);
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+    .nav-links a:hover { border-color: var(--amber); color: var(--amber); }
+    .nav-links a.here {
+      border-color: var(--amber);
+      background: rgba(229, 170, 86, 0.16);
+      color: var(--amber);
+      font-weight: 700;
+    }
+
+    /* Main Toolbar + Live Months Clock */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(25, 20, 33, 0.92);
+      border: 1px solid rgba(229, 170, 86, 0.28);
+      font-size: 11px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tbtn, .tsel {
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 6px 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(234, 222, 198, 0.24);
+      background: rgba(18, 14, 23, 0.86);
+      color: var(--cream);
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease;
+    }
+    .tbtn:hover, .tsel:hover { border-color: var(--amber); }
+    .tbtn.active {
+      background: rgba(229, 170, 86, 0.22);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+    .tbtn.loud-on {
+      background: rgba(207, 116, 58, 0.28);
+      border-color: var(--ochre);
+      color: var(--cream);
+    }
+    .tbtn.pause-primary {
+      min-width: 116px;
+      border-color: var(--amber);
+      background: linear-gradient(180deg, rgba(229, 170, 86, 0.26), rgba(207, 116, 58, 0.24));
+      color: var(--amber);
+      letter-spacing: 0.06em;
+    }
+    .tbtn.pause-primary.running {
+      border-color: var(--teal-hi);
+      background: rgba(47, 114, 116, 0.3);
+      color: var(--teal-hi);
+    }
+
+    .clock-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px;
+      border-radius: 9px;
+      background: rgba(18, 14, 23, 0.9);
+      border: 1px solid rgba(229, 170, 86, 0.42);
+    }
+    .clock-date {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--amber);
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+    .clock-sub {
+      font-size: 9.5px;
+      color: rgba(234, 222, 198, 0.72);
+      white-space: nowrap;
+    }
+    .month-track {
+      width: 58px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(234, 222, 198, 0.14);
+      overflow: hidden;
+    }
+    .month-fill {
+      height: 100%;
+      width: 4%;
+      background: linear-gradient(90deg, var(--teal-hi), var(--amber));
+      transition: width 0.1s linear;
+    }
+
+    .chk-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      color: rgba(234, 222, 198, 0.82);
+      cursor: pointer;
+      user-select: none;
+    }
+    .chk-label input { accent-color: var(--amber); }
+
+    /* Viewport */
+    .vp-wrap {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+
+    .vp-stage {
+      position: relative;
+      width: 100%;
+      height: 540px;
+      border-radius: 16px;
+      overflow: hidden;
+      background: var(--bg-void);
+      border: 1.5px solid rgba(229, 170, 86, 0.34);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.62), inset 0 0 32px rgba(18, 14, 23, 0.82);
+      transition: width 0.25s ease, height 0.25s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .vp-stage.paused {
+      border-color: var(--amber);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.62), 0 0 0 2px rgba(229, 170, 86, 0.24), inset 0 0 28px rgba(207, 116, 58, 0.18);
+    }
+    .vp-stage.phone {
+      width: 390px;
+      height: 560px;
+      border-radius: 26px;
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      user-select: none;
+      touch-action: none;
+    }
+    #hudCanvas { cursor: crosshair; }
+    #hudCanvas.dragging { cursor: grabbing; }
+
+    /* Docked RTWP Command & Fleet Console */
+    .cmd-console {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 8px;
+      width: 100%;
+    }
+    .cmd-console.phone {
+      max-width: 390px;
+      margin: 0 auto;
+      grid-template-columns: 1fr;
+    }
+
+    .console-card {
+      background: rgba(25, 20, 33, 0.92);
+      border: 1px solid rgba(229, 170, 86, 0.26);
+      border-radius: 12px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9.5px;
+      letter-spacing: 0.09em;
+      color: var(--amber);
+      text-transform: uppercase;
+    }
+    .card-head span:last-child { color: rgba(234, 222, 198, 0.68); }
+
+    /* Fleet Cards */
+    .fleet-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .ship-card {
+      text-align: left;
+      font-family: inherit;
+      background: rgba(18, 14, 23, 0.85);
+      border: 1px solid rgba(99, 180, 174, 0.28);
+      border-radius: 10px;
+      padding: 6px 8px;
+      color: var(--cream);
+      cursor: pointer;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .ship-card:hover { border-color: var(--amber); }
+    .ship-card.selected {
+      border-color: var(--amber);
+      background: rgba(229, 170, 86, 0.14);
+      box-shadow: inset 0 0 0 1px rgba(229, 170, 86, 0.35);
+    }
+    .ship-card.optical { border-color: rgba(229, 170, 86, 0.34); }
+    .ship-card.occluded { border-color: rgba(207, 116, 58, 0.78); }
+    .ship-card.latched { border-color: var(--crimson); background: rgba(212, 82, 82, 0.16); }
+    .ship-card.dead { opacity: 0.42; border-color: rgba(212, 82, 82, 0.32); cursor: default; }
+
+    .sc-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      gap: 4px;
+    }
+    .sc-tag {
+      font-size: 8px;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: rgba(47, 114, 116, 0.34);
+      color: var(--teal-hi);
+      white-space: nowrap;
+    }
+    .ship-card.optical .sc-tag { background: rgba(229, 170, 86, 0.2); color: var(--amber); }
+    .ship-card.occluded .sc-tag { background: rgba(207, 116, 58, 0.3); color: var(--ochre); }
+    .ship-card.latched .sc-tag { background: rgba(212, 82, 82, 0.3); color: var(--crimson); }
+    .ship-card.swarm .sc-tag { background: rgba(148, 67, 110, 0.36); color: var(--eldritch); }
+
+    .bars-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin-bottom: 4px;
+    }
+    .bar-track {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(234, 222, 198, 0.14);
+      overflow: hidden;
+    }
+    .bar-hp { height: 100%; background: var(--teal-hi); transition: width 0.12s linear; }
+    .bar-hp.warn { background: var(--amber); }
+    .bar-hp.crit { background: var(--crimson); }
+    .bar-sh { height: 100%; background: var(--eldritch); transition: width 0.12s linear; }
+
+    .sc-sub {
+      display: flex;
+      justify-content: space-between;
+      font-size: 8.5px;
+      color: rgba(234, 222, 198, 0.72);
+    }
+
+    /* Order Buttons Panel */
+    .order-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .obtn {
+      flex: 1 1 auto;
+      font-family: inherit;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 6px 7px;
+      border-radius: 8px;
+      border: 1px solid rgba(234, 222, 198, 0.22);
+      background: rgba(18, 14, 23, 0.84);
+      color: var(--cream);
+      cursor: pointer;
+      letter-spacing: 0.04em;
+    }
+    .obtn:hover:not(:disabled) { border-color: var(--amber); }
+    .obtn.active {
+      border-color: var(--amber);
+      background: rgba(229, 170, 86, 0.24);
+      color: var(--amber);
+    }
+    .obtn.danger {
+      border-color: rgba(212, 82, 82, 0.65);
+      background: rgba(212, 82, 82, 0.18);
+      color: var(--crimson);
+    }
+    .obtn:disabled { opacity: 0.35; cursor: default; }
+
+    .order-hint {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 11px;
+      line-height: 1.38;
+      color: rgba(234, 222, 198, 0.82);
+      padding: 5px 8px;
+      border-left: 2px solid var(--teal-hi);
+      background: rgba(18, 14, 23, 0.56);
+      border-radius: 0 7px 7px 0;
+    }
+
+    /* Own Noise Ledger (Strictly Our Emissions Only — No Attention Number) */
+    .noise-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: rgba(22, 17, 29, 0.9);
+      border: 1px solid rgba(207, 116, 58, 0.34);
+      font-size: 10px;
+    }
+    .noise-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .npill {
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(18, 14, 23, 0.85);
+      border: 1px solid rgba(234, 222, 198, 0.2);
+      color: rgba(234, 222, 198, 0.84);
+      font-size: 9.5px;
+    }
+    .npill.lit {
+      border-color: rgba(207, 116, 58, 0.72);
+      background: rgba(207, 116, 58, 0.2);
+      color: var(--amber);
+      font-weight: 700;
+    }
+    .noise-log {
+      font-size: 9.5px;
+      color: rgba(234, 222, 198, 0.72);
+      max-width: 460px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* After-Action Amber CRT Modal */
+    .aar-modal {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      background: rgba(18, 14, 23, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .aar-modal.show { display: flex; }
+    .aar-card {
+      width: 100%;
+      max-width: 380px;
+      border-radius: 16px;
+      padding: 16px 16px 14px;
+      background: linear-gradient(180deg, #231c2c 0%, #16121b 100%);
+      border: 1.5px solid var(--amber);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.78);
+    }
+    .aar-kicker {
+      font-size: 9.5px;
+      letter-spacing: 0.12em;
+      color: var(--amber);
+      margin-bottom: 4px;
+    }
+    .aar-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 19px;
+      color: var(--cream);
+      margin-bottom: 10px;
+    }
+    .aar-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+    .aar-stat {
+      background: rgba(18, 14, 23, 0.84);
+      border: 1px solid rgba(234, 222, 198, 0.18);
+      border-radius: 10px;
+      padding: 7px 9px;
+    }
+    .aar-stat span {
+      display: block;
+      font-size: 8.5px;
+      color: rgba(234, 222, 198, 0.66);
+      margin-bottom: 2px;
+    }
+    .aar-stat strong {
+      font-size: 13.5px;
+      color: var(--amber);
+    }
+    .aar-stat.bad strong { color: var(--crimson); }
+    .aar-stat.good strong { color: var(--teal-hi); }
+    .aar-note {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 11.5px;
+      line-height: 1.42;
+      color: rgba(234, 222, 198, 0.86);
+      margin-bottom: 12px;
+      padding: 8px 10px;
+      border-left: 2px solid var(--ochre);
+      background: rgba(18, 14, 23, 0.58);
+      border-radius: 0 8px 8px 0;
+    }
+    .aar-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .aar-btn {
+      padding: 10px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--cream);
+      background: linear-gradient(180deg, #cf743a, #a65424);
+      color: var(--bg-ink);
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+    .aar-btn.secondary {
+      background: rgba(26, 20, 35, 0.9);
+      border-color: rgba(234, 222, 198, 0.34);
+      color: var(--cream);
+    }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 9.5px;
+      color: rgba(234, 222, 198, 0.64);
+      padding: 0 4px;
+    }
+    .meta-strip strong { color: var(--teal-hi); }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Top Screen Switcher -->
+    <nav class="nav-strip" aria-label="ORBIT Real-Time Prototype Screens">
+      <span class="nav-brand">ORBIT // REAL-TIME WITH PAUSE</span>
+      <div class="nav-links">
+        <a href="index.html">Hub</a>
+        <a href="battle-arena.html" class="here">3D Battle Arena</a>
+        <a href="battle-hud.html">Battle HUD (Phone)</a>
+        <a href="deduction-map.html">Deduction Scope</a>
+        <a href="shadow-market.html">Shadow Market</a>
+      </div>
+    </nav>
+
+    <!-- Main RTWP Toolbar & Live Calendar Clock -->
+    <div class="toolbar">
+      <div class="btn-group">
+        <button id="btnPause" class="tbtn pause-primary" type="button">▸ RESUME [SPACE]</button>
+        <button id="btnSpd1" class="tbtn active" type="button">1×</button>
+        <button id="btnSpd2" class="tbtn" type="button">2×</button>
+        <button id="btnSpd4" class="tbtn" type="button">4×</button>
+        <div class="clock-box" aria-label="Live campaign calendar clock in months">
+          <div>
+            <div class="clock-date" id="clockDate">JAN 2126 · M01</div>
+            <div class="clock-sub" id="clockSub">DAY 01 · 00:00</div>
+          </div>
+          <div class="month-track" title="Progress to next monthly pulse"><div class="month-fill" id="monthFill"></div></div>
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <select id="selScenario" class="tsel" aria-label="Saturn encounter scenario">
+          <option value="b-ring">4v4 · B-Ring Incursion</option>
+          <option value="missing-star">4v4 · Missing Star (Shade)</option>
+          <option value="fracture-choir">4v4 · Fracture Choir (Schism)</option>
+        </select>
+        <button id="btnView3D" class="tbtn active" type="button">3D Space</button>
+        <button id="btnViewSlice" class="tbtn" type="button">Deck Slice</button>
+        <button id="btnPhone" class="tbtn" type="button">Phone 9:16</button>
+        <button id="btnSwarm" class="tbtn" type="button">+ Synapse Choir</button>
+        <button id="btnReset" class="tbtn" type="button">Reset</button>
+        <label class="chk-label" title="Auto-pause on critical hull (<35%), moon LOS break, Remora latch, or Listener 75%">
+          <input id="autoPauseToggle" type="checkbox" checked />
+          <span>Auto-Pause</span>
+        </label>
+        <label class="chk-label">
+          <input id="crtToggle" type="checkbox" checked />
+          <span>70s Dust</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- 3D / Altitude Deck Viewport -->
+    <div class="vp-wrap">
+      <div id="vpStage" class="vp-stage paused">
+        <canvas id="glCanvas"></canvas>
+        <canvas id="hudCanvas"></canvas>
+
+        <!-- After-Action Telemetry Report -->
+        <div id="aarModal" class="aar-modal" role="dialog" aria-modal="true" aria-label="Engagement telemetry report">
+          <div class="aar-card">
+            <div class="aar-kicker" id="aarKicker">SATURN ORBITAL ENGAGEMENT // CONCLUDED</div>
+            <h2 class="aar-title" id="aarTitle">Zero-Trace Interception</h2>
+            <div class="aar-grid">
+              <div class="aar-stat good"><span>PARASITES DESTROYED</span><strong id="aarKills">0</strong></div>
+              <div class="aar-stat" id="aarLossCard"><span>AI HULLS LOST</span><strong id="aarLosses">0 / 4</strong></div>
+              <div class="aar-stat bad"><span>ESCAPES / SIGNALS</span><strong id="aarEscapes">0</strong></div>
+              <div class="aar-stat"><span>DURATION (MONTHS)</span><strong id="aarDur">0.0 MTH</strong></div>
+              <div class="aar-stat" style="grid-column: span 2;"><span>OUR NOISE LOGGED</span><strong id="aarNoise">Cold drums only</strong></div>
+            </div>
+            <div class="aar-note" id="aarNote"></div>
+            <div class="aar-actions">
+              <button id="btnRestage" class="aar-btn" type="button">REPLAY ENCOUNTER</button>
+              <button id="btnNextScen" class="aar-btn secondary" type="button">NEXT SCENARIO ▸</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Own Emissions / Noise Strip (Strictly Player's Own Noise — Zero Attention Number) -->
+    <div class="noise-strip" aria-label="Our emissions and noise ledger">
+      <div class="noise-pills">
+        <span style="color:var(--amber);font-weight:700;letter-spacing:0.08em;">OUR NOISE:</span>
+        <span class="npill" id="npLaser">LASER LINKS: 2 ACTIVE</span>
+        <span class="npill" id="npPing">PINGS: 0</span>
+        <span class="npill" id="npRecut">DRUM RE-CUTS: 0</span>
+        <span class="npill" id="npMesh">NEURAL MESH: OFF</span>
+      </div>
+      <div class="noise-log" id="noiseLogLatest">JAN 2126 · Passive listening only. No active pulses fired.</div>
+    </div>
+
+    <!-- Docked Fleet Roster & Paused-Order Command Console -->
+    <section id="cmdConsole" class="cmd-console" aria-label="Automated fleet command console">
+      <div class="console-card">
+        <div class="card-head">
+          <span>100% AI ARMADA · SATURN GARRISON</span>
+          <span id="fleetSummary">4/4 CORES ONLINE</span>
+        </div>
+        <div class="fleet-grid" id="fleetGrid"></div>
+      </div>
+
+      <div class="console-card">
+        <div class="card-head">
+          <span id="selTitle">ORDERS · LASER INTERCEPTOR</span>
+          <span id="selModeTag">PAUSED QUEUE READY</span>
+        </div>
+
+        <!-- Click Tool Row -->
+        <div class="order-row">
+          <button class="obtn active" id="toolWaypoint" type="button">PLOT WAYPOINT</button>
+          <button class="obtn" id="toolFocus" type="button">FOCUS TARGET</button>
+          <button class="obtn danger" id="toolPing" type="button">ACTIVE PING (LOUD)</button>
+        </div>
+
+        <!-- Tactical Stance Row -->
+        <div class="order-row">
+          <button class="obtn" data-stance="INTERCEPT" type="button">INTERCEPT</button>
+          <button class="obtn" data-stance="ORBIT" type="button">ORBIT / FLANK</button>
+          <button class="obtn" data-stance="HOLD" type="button">HOLD RELAY</button>
+          <button class="obtn" data-stance="EVADE" type="button">EVADE / KITE</button>
+          <button class="obtn danger" id="btnScuttle" type="button" disabled title="Only available if a Remora is latched to this hull">SCUTTLE</button>
+        </div>
+
+        <!-- Target Altitude Deck Row -->
+        <div class="order-row">
+          <button class="obtn" data-alt="2" type="button">DECK +1 HIGH</button>
+          <button class="obtn" data-alt="1" type="button">DECK 0 ECLIPTIC</button>
+          <button class="obtn" data-alt="0" type="button">DECK -1 SUB</button>
+          <button class="obtn" id="btnClearWp" type="button">CLEAR COURSE</button>
+        </div>
+
+        <div class="order-hint" id="orderHint">
+          Paused at JAN 2126. Click any AI hull, set a stance or tap open 3D space to plot an orbital waypoint, then press SPACE or RESUME.
+        </div>
+      </div>
+    </section>
+
+    <div class="meta-strip">
+      <span>DATA: <strong id="dataSrc">Loading canonical JSON + RTWP combat tuning</strong></span>
+      <span>CONTROLS: Drag 360° orbit · Scroll zoom · Space pause/resume · Click 3D space or Deck Slice to plot paused orders · 100% unmanned AI hulls</span>
+    </div>
+  </div>
+
+  <script>
+    // ==================== 0. PALETTE, CALENDAR & RTWP DATA ====================
+    const PAL = {
+      voidDark: "#16121b",
+      ink: "#120e17",
+      teal: "#2f7274",
+      tealBright: "#63b4ae",
+      ochre: "#cf743a",
+      magenta: "#94436e",
+      violet: "#6c4d94",
+      eldritch: "#be89ff",
+      amber: "#e5aa56",
+      cream: "#eadec6",
+      crimson: "#d45252"
+    };
+
+    const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    const SEC_PER_MONTH = 30.0; // At 1x speed: 1 real second = 1 orbital day, 30s = 1 month -> 2.5 min fight spans ~5 months
+    const START_YEAR = 2126;
+
+    const DECK_Y = [-2.6, 0.0, 2.6];
+    const DECK_NAMES = ["ALT -1 SUB", "ALT 0 ECLIPTIC", "ALT +1 HIGH"];
+    const SATURN_RADIUS = 2.0;
+    const MOON_RADIUS = 0.88;
+    const MOON_ORBIT_R = 5.4;
+    const ESCAPE_RADIUS = 17.5;
+    const ARENA_CLAMP = 14.5;
+    const MAX_BATTLE_SEC = 260;
+
+    // Canonical metadata merged with mathematically verified 2-3 minute RTWP combat tuning
+    // (100% AI-run robotic hulls: zero cockpits, zero windows, zero crew)
+    const RTWP_SHIP_TUNING = {
+      HULL_TAPE_ARK_FLAGSHIP: {
+        displayName: "Ark Flagship", shortCode: "ARK-01", hull: "TapeHull", moveArchetype: "King",
+        hp: 470, armour: 12, shield: 0, shieldRegen: 0,
+        speed: 0.60, thrust: 1.05,
+        weapon: { name: "Twin Cold-Rail Broadside", range: 10.2, damage: 18, cooldown: 3.6, projSpeed: 8.8, pierce: 6 },
+        sensorRange: 12.0, needsLOS: false, isRelay: true, improvises: false,
+        note: "Air-gapped ferric-tape flagship carrying the optical relay mirror mast. Heavy cold-rail broadsides; zero wireless chatter."
+      },
+      HULL_TAPE_FREIGHTER: {
+        displayName: "Rail-Freighter", shortCode: "TH-02", hull: "TapeHull", moveArchetype: "Rook",
+        hp: 355, armour: 10, shield: 0, shieldRegen: 0,
+        speed: 0.68, thrust: 1.15,
+        weapon: { name: "Spinal Cold-Coil Railgun", range: 11.0, damage: 27, cooldown: 4.6, projSpeed: 9.6, pierce: 10 },
+        sensorRange: 10.0, needsLOS: false, isRelay: false, improvises: false,
+        note: "Hijacked automated ore hauler on cold instruction drums. Cracks Remora shells & overkills Schisms; mid-fight re-cuts take 6s via tight-beam."
+      },
+      HULL_OPTICAL_INTERCEPTOR: {
+        displayName: "Laser Interceptor", shortCode: "OL-01", hull: "OpticalLink", moveArchetype: "Knight",
+        hp: 215, armour: 4, shield: 75, shieldRegen: 7.5,
+        speed: 1.42, thrust: 2.60,
+        weapon: { name: "Focused Pulse Mirror", range: 8.6, damage: 13.0, cooldown: 2.3, projSpeed: 0, pierce: 4 },
+        sensorRange: 10.8, needsLOS: true, isRelay: false, improvises: true,
+        note: "Agile unmanned mirror-pulse hunter. Obeys paused orders instantly while laser-linked to Ark or Prism; drifts mute if Enceladus cuts the beam."
+      },
+      HULL_OPTICAL_PRISM_CARRIER: {
+        displayName: "Prism Relay Carrier", shortCode: "PR-03", hull: "OpticalLink", moveArchetype: "Bishop",
+        hp: 255, armour: 5, shield: 85, shieldRegen: 6.5,
+        speed: 1.02, thrust: 1.85,
+        weapon: { name: "Long-Aperture Coherent Lance", range: 11.6, damage: 15.5, cooldown: 3.1, projSpeed: 0, pierce: 6 },
+        sensorRange: 13.0, needsLOS: true, isRelay: true, improvises: true,
+        note: "Long-range optical sniper & secondary relay bounce node. Angle it off-axis to route laser commands around Enceladus's shadow."
+      },
+      HULL_SWARM_CHOIR: {
+        displayName: "Synapse Choir", shortCode: "NS-01", hull: "NeuralSwarm", moveArchetype: "Knight",
+        hp: 245, armour: 5, shield: 110, shieldRegen: 8.0,
+        speed: 1.55, thrust: 3.00,
+        weapon: { name: "Synchronised Micro-Beam Array", range: 9.2, damage: 16.5, cooldown: 1.9, projSpeed: 0, pierce: 5 },
+        sensorRange: 12.0, needsLOS: false, isRelay: false, improvises: true,
+        note: "Stolen corporate adaptive drone flock. Needs no laser line of sight, but broadcasts continuous 40 GHz mesh traffic into the outer dark."
+      }
+    };
+
+    const RTWP_PARASITE_TUNING = {
+      PAR_TICK: {
+        id: "PAR_TICK", name: "Tick", role: "Fast Hunter-Scout",
+        hp: 380, carapace: 3, speed: 1.22, evasion: 0.18,
+        damage: 7.8, fireCd: 2.8, range: 6.4,
+        signalSeconds: 115, salvageMass: 2
+      },
+      PAR_REMORA: {
+        id: "PAR_REMORA", name: "Remora", role: "Armoured Hull-Borer",
+        hp: 820, carapace: 6, speed: 0.66, evasion: 0.04,
+        damage: 7.4, fireCd: 3.4, range: 5.2,
+        latchDamage: 8.4, latchCd: 2.2, latchReadSec: 115,
+        salvageMass: 3
+      },
+      PAR_LISTENER: {
+        id: "PAR_LISTENER", name: "Listener", role: "Cathedral Resonator",
+        hp: 720, carapace: 5, speed: 0.34, evasion: 0.0,
+        pulseDamage: 12.0, pulseCd: 6.4, pulseRange: 6.6,
+        signalSeconds: 175, salvageMass: 3
+      },
+      PAR_SHADE: {
+        id: "PAR_SHADE", name: "Shade", role: "Cloaked Infiltrator",
+        hp: 320, carapace: 3, speed: 1.08, evasion: 0.22,
+        damage: 8.6, fireCd: 2.9, range: 5.8,
+        revealRange: 5.6, signalSeconds: 150, salvageMass: 3
+      },
+      PAR_SCHISM: {
+        id: "PAR_SCHISM", name: "Schism", role: "Fracture Splitter",
+        hp: 460, carapace: 4, speed: 0.84, evasion: 0.08,
+        damage: 8.2, fireCd: 2.8, range: 6.2,
+        overkillThreshold: 14, signalSeconds: 130, salvageMass: 3
+      },
+      PAR_TICKLING: {
+        id: "PAR_TICKLING", name: "Tickling", role: "Fleeing Splinter",
+        hp: 65, carapace: 0, speed: 1.50, evasion: 0.18,
+        damage: 4.2, fireCd: 2.6, range: 4.2,
+        signalSeconds: 5, salvageMass: 0
+      }
+    };
+
+    async function loadExternalData() {
+      const el = document.getElementById("dataSrc");
+      try {
+        const [sRes, pRes] = await Promise.all([
+          fetch("../../data/ships/ships.json"),
+          fetch("../../data/parasites/parasites.json")
+        ]);
+        if (sRes.ok && pRes.ok) {
+          const [sArr, pArr] = await Promise.all([sRes.json(), pRes.json()]);
+          for (const s of sArr) {
+            if (RTWP_SHIP_TUNING[s.id]) {
+              RTWP_SHIP_TUNING[s.id].displayName = s.displayName;
+              if (s.weapons && s.weapons[0]) RTWP_SHIP_TUNING[s.id].weapon.name = s.weapons[0].name;
+            }
+          }
+          el.textContent = `Canonical JSON (${sArr.length} hulls, ${pArr.length} parasites) + RTWP 2–3 min combat tuning`;
+          renderFleetCards();
+          return;
+        }
+      } catch (_) {}
+      el.textContent = `Self-contained RTWP defaults (5 hulls, 6 parasite types · 2–3 min balance)`;
+    }
+
+    // ==================== 1. WEBGL 360° PAINTED 1970s NEBULA SKYBOX ====================
+    const vpStage = document.getElementById("vpStage");
+    const cmdConsole = document.getElementById("cmdConsole");
+    const glCanvas = document.getElementById("glCanvas");
+    const hudCanvas = document.getElementById("hudCanvas");
+    const ctx = hudCanvas.getContext("2d");
+    const crtToggle = document.getElementById("crtToggle");
+    const autoPauseToggle = document.getElementById("autoPauseToggle");
+
+    let gl = null, glProg = null, glU = {};
+    function initWebGL() {
+      try {
+        gl = glCanvas.getContext("webgl", { antialias: false, alpha: false });
+        if (!gl) return false;
+        const vs = `attribute vec2 a_pos; varying vec2 v_uv; void main(){ v_uv=a_pos; gl_Position=vec4(a_pos,0.0,1.0); }`;
+        const fs = `
+          precision mediump float;
+          varying vec2 v_uv;
+          uniform vec2 u_res;
+          uniform float u_time, u_yaw, u_pitch, u_fov, u_crt;
+          float h3(vec3 p){ p=fract(p*0.3183099+vec3(0.1,0.2,0.3)); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+          float n3(vec3 x){
+            vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
+            return mix(mix(mix(h3(i+vec3(0,0,0)),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+                       mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);
+          }
+          float fbm(vec3 p){ float v=0.0, a=0.5; for(int i=0;i<4;i++){ v+=a*n3(p); p=p*2.02+vec3(1.7,9.2,4.1); a*=0.5; } return v; }
+          void main(){
+            vec2 p = v_uv; p.x *= u_res.x / max(u_res.y, 1.0);
+            vec3 ray = normalize(vec3(p.x, p.y, u_fov));
+            float cp=cos(u_pitch), sp=sin(u_pitch);
+            vec3 r1 = vec3(ray.x, ray.y*cp - ray.z*sp, ray.y*sp + ray.z*cp);
+            float cy=cos(u_yaw), sy=sin(u_yaw);
+            vec3 dir = normalize(vec3(r1.x*cy + r1.z*sy, r1.y, -r1.x*sy + r1.z*cy));
+
+            vec3 q = dir*2.0 + vec3(u_time*0.008, -u_time*0.005, u_time*0.006);
+            float n1 = fbm(q);
+            float n2 = fbm(q*1.6 + vec3(n1*1.9, -n1*1.2, u_time*0.006));
+            float band = exp(-abs(dir.y*1.4 + dir.x*0.38 + (n1-0.5)*0.55)*2.9);
+
+            vec3 col = vec3(0.086, 0.071, 0.106);
+            col = mix(col, vec3(0.184, 0.447, 0.455), smoothstep(0.38, 0.80, n1)*0.46);
+            col = mix(col, vec3(0.580, 0.263, 0.431), smoothstep(0.44, 0.82, n2)*0.46);
+            col += vec3(0.812, 0.455, 0.227) * band * smoothstep(0.34, 0.80, n2) * 0.44;
+            col += vec3(0.424, 0.302, 0.580) * smoothstep(0.55, 0.92, n1*n2*1.85) * 0.42;
+
+            vec3 sg = dir * 145.0;
+            float s1 = h3(floor(sg));
+            if(s1 > 0.9915){
+              float d = length(fract(sg)-0.5);
+              float tw = 0.72 + 0.28*sin(u_time*2.0 + s1*290.0);
+              col += mix(vec3(0.92,0.87,0.78), vec3(0.90,0.67,0.34), fract(s1*67.1)) * smoothstep(0.34,0.04,d) * tw;
+            }
+            if(u_crt > 0.5){
+              col = mix(col, vec3(0.12,0.095,0.13), 0.11);
+              col += (h3(vec3(gl_FragCoord.xy*0.65, fract(u_time)*23.0))-0.5)*0.034;
+              col -= sin(gl_FragCoord.y*1.7)*0.013;
+            }
+            col *= clamp(1.0 - dot(v_uv*0.64, v_uv*0.64), 0.42, 1.03);
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `;
+        const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return gl.getShaderParameter(sh, gl.COMPILE_STATUS) ? sh : null; };
+        const v = mk(gl.VERTEX_SHADER, vs), f = mk(gl.FRAGMENT_SHADER, fs);
+        if (!v || !f) return false;
+        glProg = gl.createProgram(); gl.attachShader(glProg, v); gl.attachShader(glProg, f); gl.linkProgram(glProg);
+        if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) return false;
+        const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+        const l = gl.getAttribLocation(glProg, "a_pos"); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
+        glU = { res: gl.getUniformLocation(glProg, "u_res"), time: gl.getUniformLocation(glProg, "u_time"), yaw: gl.getUniformLocation(glProg, "u_yaw"), pitch: gl.getUniformLocation(glProg, "u_pitch"), fov: gl.getUniformLocation(glProg, "u_fov"), crt: gl.getUniformLocation(glProg, "u_crt") };
+        return true;
+      } catch { return false; }
+    }
+    const webglOk = initWebGL();
+
+    // ==================== 2. RTWP SIMULATION STATE ====================
+    let viewMode = "3d";
+    let phoneMode = false;
+    let includeSwarm = false;
+    let scenarioId = "b-ring";
+    let simSpeed = 1;
+    let animT = 0;
+
+    const cam = {
+      yaw: 0.52, pitch: -0.36, targetYaw: 0.52, targetPitch: -0.36,
+      dist: 18.8, targetDist: 18.8, fov: 1.25
+    };
+
+    const state = {
+      paused: true,
+      hasStarted: false,
+      done: false,
+      battleTime: 0,
+      simAccum: 0,
+      moonAngle: 1.45, // Positioned to immediately cut Ark -> Laser Interceptor optical beam at JAN 2126!
+      activeDeck: 1,   // 0=SUB, 1=ECLIPTIC, 2=HIGH
+      tool: "waypoint", // "waypoint" | "focus" | "ping"
+      selectedId: "interc",
+      banner: "PAUSED · ISSUE INITIAL ORDERS, CHECK MOON LASER SHADOW, THEN PRESS SPACE TO RESUME",
+      pingCount: 0,
+      recutCount: 0,
+      linkBreaks: 0,
+      noiseLog: [],
+      pings: [],
+      beams: [],
+      projectiles: [],
+      sparks: [],
+      pulses: [],
+      ships: [],
+      parasites: [],
+      hitTargets: [],
+      hudBtns: [],
+      autoPauseFlags: { listener75: false, latchedIds: new Set(), critIds: new Set(), losBrokenIds: new Set() },
+      rngState: 101
+    };
+
+    function nextRng() {
+      state.rngState = (Math.imul(state.rngState, 1664525) + 1013904223) >>> 0;
+      return state.rngState / 4294967296;
+    }
+
+    function formatCalendar(sec) {
+      const totalMonthsFloat = sec / SEC_PER_MONTH;
+      const wholeMonths = Math.floor(totalMonthsFloat);
+      const frac = totalMonthsFloat - wholeMonths;
+      const day = Math.min(30, Math.floor(frac * 30) + 1);
+      const year = START_YEAR + Math.floor(wholeMonths / 12);
+      const mIdx = wholeMonths % 12;
+      const mNum = wholeMonths + 1;
+      const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+      const ss = String(Math.floor(sec % 60)).padStart(2, "0");
+      return {
+        monthLabel: `${MONTHS[mIdx]} ${year}`,
+        mNum,
+        day,
+        frac,
+        stopwatch: `${mm}:${ss}`,
+        monthsFloat: totalMonthsFloat
+      };
+    }
+
+    function logNoise(entry) {
+      const cal = formatCalendar(state.battleTime);
+      const line = `${cal.monthLabel} D${String(cal.day).padStart(2, "0")} · ${entry}`;
+      state.noiseLog.unshift(line);
+      if (state.noiseLog.length > 24) state.noiseLog.pop();
+      document.getElementById("noiseLogLatest").textContent = line;
+      updateNoiseStrip();
+    }
+
+    function getSaturnPos() { return { x: 0, y: 0, z: 0 }; }
+    function getMoonPos() {
+      return {
+        x: Math.cos(state.moonAngle) * MOON_ORBIT_R,
+        y: Math.sin(state.moonAngle * 1.3) * 0.75,
+        z: Math.sin(state.moonAngle) * MOON_ORBIT_R
+      };
+    }
+
+    function dist3(a, b) { return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); }
+
+    function segmentHitsSphere(a, b, center, radius) {
+      const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+      const len2 = dx * dx + dy * dy + dz * dz;
+      if (len2 < 1e-6) return null;
+      const fx = a.x - center.x, fy = a.y - center.y, fz = a.z - center.z;
+      const B = 2 * (fx * dx + fy * dy + fz * dz);
+      const C = fx * fx + fy * fy + fz * fz - radius * radius;
+      const disc = B * B - 4 * len2 * C;
+      if (disc < 0) return null;
+      const sq = Math.sqrt(disc);
+      const t1 = (-B - sq) / (2 * len2), t2 = (-B + sq) / (2 * len2);
+      const hitT = (t1 >= 0.02 && t1 <= 0.98) ? t1 : ((t2 >= 0.02 && t2 <= 0.98) ? t2 : -1);
+      if (hitT < 0) return null;
+      return { t: hitT, point: { x: a.x + dx * hitT, y: a.y + dy * hitT, z: a.z + dz * hitT } };
+    }
+
+    function lineClearOfBodies(a, b, moonPos) {
+      const sat = getSaturnPos();
+      const mh = segmentHitsSphere(a, b, moonPos, MOON_RADIUS * 1.1);
+      const sh = segmentHitsSphere(a, b, sat, SATURN_RADIUS * 1.04);
+      if (mh && (!sh || mh.t < sh.t)) return { ok: false, blocker: "ENCELADUS", hit: mh.point };
+      if (sh) return { ok: false, blocker: "SATURN", hit: sh.point };
+      return { ok: true, blocker: null, hit: null };
+    }
+
+    function updateAllOpticalLinks(recordBreak = false) {
+      const moonPos = getMoonPos();
+      const flag = state.ships.find(s => s.def.moveArchetype === "King" && s.alive);
+      const prism = state.ships.find(s => s.defId === "HULL_OPTICAL_PRISM_CARRIER" && s.alive);
+      const relays = [];
+      if (flag) relays.push(flag);
+
+      if (prism) {
+        if (!flag) {
+          prism.losOk = false; prism.losBlocker = "NO FLAGSHIP"; prism.losHit = null; prism.relaySourceId = null;
+        } else {
+          const chk = lineClearOfBodies(flag.pos, prism.pos, moonPos);
+          prism.losOk = chk.ok; prism.losBlocker = chk.blocker; prism.losHit = chk.hit;
+          prism.relaySourceId = flag.id;
+          if (chk.ok) relays.push(prism);
+        }
+      }
+
+      for (const s of state.ships) {
+        if (!s.alive) continue;
+        if (!s.def.needsLOS) {
+          s.losOk = true; s.losBlocker = null; s.losHit = null; s.relaySourceId = null;
+          continue;
+        }
+        if (s === prism) continue;
+        const prevOk = s.losOk;
+        let linked = false, bestFail = { blocker: "NO FLAGSHIP", hit: null, src: flag };
+        for (const r of relays) {
+          const chk = lineClearOfBodies(r.pos, s.pos, moonPos);
+          if (chk.ok) {
+            s.losOk = true; s.losBlocker = null; s.losHit = null; s.relaySourceId = r.id;
+            linked = true; break;
+          } else if (r === flag) {
+            bestFail = { blocker: chk.blocker, hit: chk.hit, src: r };
+          }
+        }
+        if (!linked) {
+          s.losOk = false; s.losBlocker = bestFail.blocker; s.losHit = bestFail.hit; s.relaySourceId = bestFail.src ? bestFail.src.id : null;
+          if (recordBreak && prevOk) {
+            state.linkBreaks += 1;
+            logNoise(`Laser link severed to ${s.def.shortCode} (${s.losBlocker})`);
+            if (autoPauseToggle.checked && !state.autoPauseFlags.losBrokenIds.has(s.id)) {
+              state.autoPauseFlags.losBrokenIds.add(s.id);
+              triggerAutoPause(`${s.losBlocker} SEVERED ${s.def.displayName.toUpperCase()} LASER LINK · REPOSITION RELAY OR HULL`);
+            }
+          }
+        } else if (recordBreak && !prevOk) {
+          state.autoPauseFlags.losBrokenIds.delete(s.id);
+        }
+      }
+    }
+
+    function makeShip(id, defId, x, y, z, stance = "INTERCEPT") {
+      const def = RTWP_SHIP_TUNING[defId];
+      return {
+        id, defId, def,
+        pos: { x, y, z },
+        vel: { x: 0, y: 0, z: 0 },
+        hp: def.hp, maxHp: def.hp,
+        shield: def.shield, maxShield: def.shield,
+        lastHitTime: -99,
+        cd: 0.5 + nextRng() * 0.7,
+        alive: true,
+        losOk: true, losBlocker: null, losHit: null, relaySourceId: null,
+        stance, // INTERCEPT | ORBIT | HOLD | EVADE
+        targetAltY: y,
+        waypoint: null,
+        focusId: null,
+        pendingOrder: null, // For OpticalLink awaiting LOS or TapeHull 6s drum re-cut spool
+        drumSpool: 0,
+        trail: []
+      };
+    }
+
+    function makeParasite(id, defId, x, y, z, revealed = false) {
+      const def = RTWP_PARASITE_TUNING[defId];
+      return {
+        id, defId, def,
+        pos: { x, y, z },
+        vel: { x: 0, y: 0, z: 0 },
+        hp: def.hp, maxHp: def.hp,
+        alive: true, escaped: false, signalled: false,
+        revealed: revealed && defId !== "PAR_SHADE",
+        sightTimer: 0,
+        signalTimer: 0,
+        latchReadTimer: 0,
+        latchedId: null,
+        fleeing: defId === "PAR_TICKLING",
+        cd: 1.4 + nextRng() * 0.9,
+        pulseCd: 3.5,
+        listenerBlocked: false,
+        trail: []
+      };
+    }
+
+    function resetScenario() {
+      state.paused = true;
+      state.hasStarted = false;
+      state.done = false;
+      state.battleTime = 0;
+      state.simAccum = 0;
+      state.rngState = scenarioId === "b-ring" ? 101 : (scenarioId === "missing-star" ? 207 : 313);
+      state.moonAngle = 1.45; // Enceladus sits cleanly along Ark -> Interceptor sightline at start!
+      state.pingCount = 0;
+      state.recutCount = 0;
+      state.linkBreaks = 0;
+      state.noiseLog = [];
+      state.pings = [];
+      state.beams = [];
+      state.projectiles = [];
+      state.sparks = [];
+      state.pulses = [];
+      state.autoPauseFlags = { listener75: false, latchedIds: new Set(), critIds: new Set(), losBrokenIds: new Set() };
+      document.getElementById("aarModal").classList.remove("show");
+
+      const fleet = [
+        makeShip("ark", "HULL_TAPE_ARK_FLAGSHIP", -6.4, 0.0, 5.2, "INTERCEPT"),
+        makeShip("freighter", "HULL_TAPE_FREIGHTER", -1.2, -2.6, 8.0, "INTERCEPT"),
+        makeShip("interc", "HULL_OPTICAL_INTERCEPTOR", 6.4, 2.6, 4.4, "INTERCEPT"),
+        makeShip("prism", "HULL_OPTICAL_PRISM_CARRIER", -5.4, -2.6, 0.8, "ORBIT")
+      ];
+      fleet[0].waypoint = { x: -3.6, y: 0.0, z: 0.4 };
+      fleet[1].waypoint = { x: 0.6, y: -1.8, z: -3.2 };
+
+      if (includeSwarm) {
+        fleet.push(makeShip("swarm", "HULL_SWARM_CHOIR", 3.6, 2.6, 7.2, "INTERCEPT"));
+      }
+      state.ships = fleet;
+      if (!state.ships.some(s => s.id === state.selectedId)) state.selectedId = "interc";
+
+      if (scenarioId === "b-ring") {
+        state.parasites = [
+          makeParasite("p1", "PAR_TICK", 7.8, 2.6, -8.5, false),
+          makeParasite("p2", "PAR_TICK", -6.5, 2.6, -9.2, false),
+          makeParasite("p3", "PAR_REMORA", 1.8, -2.6, -8.8, false),
+          makeParasite("p4", "PAR_LISTENER", 5.2, 0.0, -11.4, false)
+        ];
+      } else if (scenarioId === "missing-star") {
+        state.parasites = [
+          makeParasite("p1", "PAR_TICK", 7.4, 2.6, -8.6, false),
+          makeParasite("p2", "PAR_SHADE", -6.4, -1.8, -7.8, false),
+          makeParasite("p3", "PAR_REMORA", 1.2, -2.6, -8.6, false),
+          makeParasite("p4", "PAR_LISTENER", 5.2, 0.0, -11.2, false)
+        ];
+      } else {
+        state.parasites = [
+          makeParasite("p1", "PAR_TICK", 7.4, 2.6, -8.6, false),
+          makeParasite("p2", "PAR_SCHISM", -5.6, 2.0, -8.8, false),
+          makeParasite("p3", "PAR_REMORA", 1.4, -2.6, -8.6, false),
+          makeParasite("p4", "PAR_LISTENER", 5.2, 0.0, -11.2, false)
+        ];
+      }
+
+      updateAllOpticalLinks(false);
+      state.banner = "PAUSED AT JAN 2126 · ISSUE ORDERS WHILE PAUSED, THEN PRESS SPACE TO RESUME";
+      logNoise(includeSwarm
+        ? "Initial posture: 2 optical links + continuous 40 GHz Neural Mesh active."
+        : "Initial posture: 2 optical links active · Cold tape drums silent.");
+      syncControlsUI();
+      renderFleetCards();
+      updateSelectedPanel();
+    }
+
+    function triggerAutoPause(reason) {
+      if (state.paused || state.done) return;
+      state.paused = true;
+      state.banner = `AUTO-PAUSED // ${reason}`;
+      syncControlsUI();
+    }
+
+    // ==================== 3. ORDER SYSTEM (WORKS PAUSED & LIVE!) ====================
+    function applyOrQueueOrder(ship, patch, summaryLabel) {
+      if (!ship || !ship.alive || state.done) return;
+
+      // Before first unpause: all ships accept silent initial orders immediately!
+      if (!state.hasStarted) {
+        commitOrderPatch(ship, patch);
+        state.banner = `${ship.def.shortCode} INITIAL ORDER SET: ${summaryLabel}`;
+        renderFleetCards();
+        updateSelectedPanel();
+        return;
+      }
+
+      // Mid-battle: respect lore rules for each hull family!
+      if (ship.def.hull === "TapeHull" && ship.def.moveArchetype !== "King") {
+        // Air-gapped TapeHull requires a 6-second tight-beam optical drum re-cut from the Flagship!
+        const flag = state.ships.find(s => s.def.moveArchetype === "King" && s.alive);
+        if (!flag) {
+          state.banner = `${ship.def.shortCode} AIR-GAPPED DRUM LOCKED (ARK FLAGSHIP LOST)`;
+          return;
+        }
+        ship.pendingOrder = { patch, label: summaryLabel, kind: "recut" };
+        ship.drumSpool = 6.0;
+        state.recutCount += 1;
+        logNoise(`Optical drum re-cut queued -> ${ship.def.shortCode} (${summaryLabel})`);
+        state.banner = `${ship.def.shortCode} TIGHT-BEAM DRUM RE-CUT QUEUED (6s SPOOL · EMITS PULSE)`;
+      } else if (ship.def.needsLOS && !ship.losOk) {
+        // OpticalLink occluded by Enceladus or Saturn: order queues cleanly until laser LOS clears!
+        ship.pendingOrder = { patch, label: summaryLabel, kind: "await_los" };
+        state.banner = `${ship.def.shortCode} ORDER QUEUED (${summaryLabel}) · AWAITING LASER LOS PAST ${ship.losBlocker}`;
+      } else {
+        commitOrderPatch(ship, patch);
+        state.banner = `${state.paused ? "PAUSED ORDER" : "LIVE ORDER"} // ${ship.def.shortCode}: ${summaryLabel}`;
+      }
+      renderFleetCards();
+      updateSelectedPanel();
+      updateNoiseStrip();
+    }
+
+    function commitOrderPatch(ship, patch) {
+      if (patch.waypoint !== undefined) ship.waypoint = patch.waypoint;
+      if (patch.stance !== undefined) ship.stance = patch.stance;
+      if (patch.focusId !== undefined) ship.focusId = patch.focusId;
+      if (patch.targetAltY !== undefined) {
+        ship.targetAltY = patch.targetAltY;
+        if (ship.waypoint) ship.waypoint.y = patch.targetAltY;
+      }
+    }
+
+    function fireActivePing(worldPt) {
+      if (state.done) return;
+      state.pingCount += 1;
+      state.pings.push({ pos: { ...worldPt }, age: 0 });
+      let found = [];
+      for (const p of state.parasites) {
+        if (!p.alive || p.escaped || p.signalled) continue;
+        if (dist3(p.pos, worldPt) <= 10.5) {
+          p.revealed = true;
+          found.push(p.def.name);
+        }
+      }
+      logNoise(`Active Sonar Ping fired (${found.length ? found.join(", ") + " resolved" : "sector sweep"})`);
+      state.banner = found.length
+        ? `ACTIVE PING RESOLVED: ${found.join(" · ").toUpperCase()} (EMISSION LOGGED)`
+        : "ACTIVE PING SWEPT VOLUME · NO HIDDEN CONTACTS INSIDE RING";
+      updateNoiseStrip();
+    }
+
+    function scuttleSelectedHull() {
+      const s = state.ships.find(sh => sh.id === state.selectedId && sh.alive);
+      if (!s) return;
+      const latched = state.parasites.find(p => p.alive && p.latchedId === s.id);
+      if (!latched) return;
+      s.hp = 0; s.shield = 0; s.alive = false;
+      latched.latchedId = null;
+      latched.latchReadTimer = 0;
+      latched.hp = Math.max(10, latched.hp - 120); // Scuttle shock blasts the Remora off!
+      state.sparks.push({ pos: { ...s.pos }, col: PAL.ochre, age: 0, big: true });
+      logNoise(`Automated hull ${s.def.shortCode} scuttled to deny Remora emission read`);
+      state.banner = `${s.def.shortCode} SCUTTLED · REMORA DISLODGED & DENIED TELEMETRY READ`;
+      updateAllOpticalLinks(false);
+      renderFleetCards();
+      updateSelectedPanel();
+    }
+
+    // ==================== 4. FIXED-STEP 20 Hz RTWP COMBAT ENGINE ====================
+    function damageShip(ship, dmg, bypassArmour = false) {
+      if (!ship.alive) return;
+      const eff = bypassArmour ? dmg : Math.max(2.5, dmg - ship.def.armour * 0.45);
+      ship.lastHitTime = state.battleTime;
+      let rem = eff;
+      if (ship.shield > 0) {
+        const ab = Math.min(ship.shield, rem);
+        ship.shield -= ab;
+        rem -= ab;
+      }
+      ship.hp -= rem;
+      if (ship.hp <= 0) {
+        ship.hp = 0;
+        ship.alive = false;
+        state.sparks.push({ pos: { ...ship.pos }, col: PAL.ochre, age: 0, big: true });
+        logNoise(`AI hull lost: ${ship.def.displayName} (${ship.def.shortCode}) core silent`);
+        if (autoPauseToggle.checked) {
+          triggerAutoPause(`AI HULL LOST: ${ship.def.displayName.toUpperCase()} DESTROYED`);
+        }
+      } else if (ship.hp < ship.maxHp * 0.35 && autoPauseToggle.checked && !state.autoPauseFlags.critIds.has(ship.id)) {
+        state.autoPauseFlags.critIds.add(ship.id);
+        triggerAutoPause(`${ship.def.displayName.toUpperCase()} CRITICAL (${Math.round((ship.hp / ship.maxHp) * 100)}% HULL) · ORDER EVADE`);
+      }
+    }
+
+    function damageParasite(p, dmg, pierce = 0, isProjectile = false) {
+      if (!p.alive) return;
+      if (isProjectile && p.def.evasion > 0 && !p.latchedId) {
+        if (nextRng() < p.def.evasion) {
+          state.sparks.push({ pos: { x: p.pos.x + 0.4, y: p.pos.y, z: p.pos.z }, col: "rgba(234,222,198,0.5)", age: 0 });
+          return;
+        }
+      }
+      const effCarapace = Math.max(0, p.def.carapace - pierce);
+      let mult = 1.0;
+      if (p.defId === "PAR_REMORA" && p.latchedId) mult *= 1.65;
+      if (p.defId === "PAR_LISTENER") {
+        const others = state.parasites.filter(o => o !== p && o.alive && !o.escaped && !o.signalled).length;
+        if (others >= 2) mult *= 0.75;
+      }
+      const finalDmg = Math.max(2.0, (dmg - effCarapace * 0.65) * mult);
+      const prevHp = p.hp;
+      p.hp -= finalDmg;
+      state.sparks.push({ pos: { ...p.pos }, col: PAL.amber, age: 0 });
+      if (p.hp <= 0) {
+        p.hp = 0;
+        p.alive = false;
+        state.sparks.push({ pos: { ...p.pos }, col: PAL.crimson, age: 0, big: true });
+        // Schism fracture split unless overkilled cleanly
+        if (p.defId === "PAR_SCHISM" && (finalDmg - prevHp) < p.def.overkillThreshold) {
+          for (let i = 0; i < 3; i++) {
+            const ang = (i / 3) * Math.PI * 2;
+            const tk = makeParasite(
+              `tk_${p.id}_${i}`, "PAR_TICKLING",
+              p.pos.x + Math.cos(ang) * 0.9, p.pos.y + (i - 1) * 0.6, p.pos.z + Math.sin(ang) * 0.9, true
+            );
+            tk.revealed = true;
+            state.parasites.push(tk);
+          }
+          state.banner = "SCHISM FRACTURED INTO 3 FLEEING TICKLINGS — INTERCEPT EXIT VECTORS!";
+        }
+      }
+    }
+
+    function stepBattle(dt) {
+      state.battleTime += dt;
+      state.moonAngle += 0.068 * dt;
+      const moonPos = getMoonPos();
+      const satPos = getSaturnPos();
+
+      const liveShips = state.ships.filter(s => s.alive);
+      const livePars = state.parasites.filter(p => p.alive && !p.escaped && !p.signalled);
+      if (!liveShips.length || !livePars.length || state.battleTime >= MAX_BATTLE_SEC) {
+        finishBattle();
+        return;
+      }
+
+      // 1. Passive Hull Sensors reveal nearby parasites (Shades require close pass or Active Ping!)
+      for (const p of livePars) {
+        if (!p.revealed) {
+          const revealR = p.defId === "PAR_SHADE" ? p.def.revealRange : null;
+          if (liveShips.some(s => dist3(s.pos, p.pos) <= (revealR || s.def.sensorRange))) {
+            p.revealed = true;
+            if (p.defId === "PAR_SHADE") state.banner = "CLOAKED SHADE FLUSHED BY CLOSE PASSIVE SENSORS!";
+          }
+        }
+      }
+
+      // 2. Optical Relay Line-of-Sight Check (Ark Flagship + Prism Relay bounce!)
+      updateAllOpticalLinks(true);
+
+      // 3. Process Pending Paused Orders (Optical awaiting LOS / TapeHull 6s drum spool)
+      const flag = liveShips.find(s => s.def.moveArchetype === "King");
+      for (const s of liveShips) {
+        if (!s.pendingOrder) continue;
+        if (s.pendingOrder.kind === "await_los" && s.losOk) {
+          commitOrderPatch(s, s.pendingOrder.patch);
+          state.banner = `${s.def.shortCode} LASER LINK RESTORED · EXECUTING ${s.pendingOrder.label}`;
+          s.pendingOrder = null;
+        } else if (s.pendingOrder.kind === "recut") {
+          const beamOk = flag && lineClearOfBodies(flag.pos, s.pos, moonPos).ok;
+          if (beamOk) {
+            s.drumSpool -= dt;
+            if (s.drumSpool <= 0) {
+              commitOrderPatch(s, s.pendingOrder.patch);
+              state.banner = `${s.def.shortCode} DRUM RE-CUT COMPLETE · EXECUTING ${s.pendingOrder.label}`;
+              s.pendingOrder = null;
+            }
+          }
+        }
+      }
+
+      // 4. Ships Physics, Gravity, Orders & Weapons
+      const visPars = livePars.filter(p => p.revealed);
+      for (const s of liveShips) {
+        // Shield recharge after 7s out of fire
+        if (s.maxShield > 0 && (state.battleTime - s.lastHitTime) > 7.0) {
+          s.shield = Math.min(s.maxShield, s.shield + s.def.shieldRegen * dt);
+        }
+
+        // Saturn gravity well pull + soft cloud-top slingshot boundary
+        const gdx = satPos.x - s.pos.x, gdy = satPos.y - s.pos.y, gdz = satPos.z - s.pos.z;
+        const gr2 = Math.max(5.0, gdx * gdx + gdy * gdy + gdz * gdz);
+        const gr = Math.sqrt(gr2);
+        const gpull = Math.min(0.45, 3.2 / gr2);
+        s.vel.x += (gdx / gr) * gpull * dt;
+        s.vel.y += (gdy / gr) * gpull * dt;
+        s.vel.z += (gdz / gr) * gpull * dt;
+        if (gr < SATURN_RADIUS + 0.72) {
+          const k = (SATURN_RADIUS + 0.74) / gr;
+          s.pos.x *= k; s.pos.y *= k; s.pos.z *= k;
+        }
+
+        const latchedBy = livePars.some(p => p.latchedId === s.id);
+        let target = visPars.find(p => p.id === s.focusId) || null;
+        if (!target && visPars.length) {
+          let best = 999;
+          for (const p of visPars) {
+            const prio = (p.latchedId ? -5 : 0) + (p.fleeing ? -3 : 0) + (p.defId === "PAR_LISTENER" ? -1.2 : 0);
+            const d = dist3(s.pos, p.pos) + prio;
+            if (d < best) { best = d; target = p; }
+          }
+        }
+
+        const canSteer = !s.def.needsLOS || s.losOk;
+        const thrust = s.def.thrust * (latchedBy ? 0.45 : 1.0);
+
+        if (canSteer) {
+          if (s.waypoint) {
+            const dx = s.waypoint.x - s.pos.x, dy = s.waypoint.y - s.pos.y, dz = s.waypoint.z - s.pos.z;
+            const d = Math.hypot(dx, dy, dz);
+            if (d < 0.75) {
+              s.waypoint = null;
+            } else {
+              s.vel.x += (dx / d) * thrust * dt;
+              s.vel.y += (dy / d) * thrust * dt;
+              s.vel.z += (dz / d) * thrust * dt;
+            }
+          } else {
+            // Smooth altitude maintenance toward targetAltY
+            const altErr = s.targetAltY - s.pos.y;
+            if (Math.abs(altErr) > 0.15) {
+              s.vel.y += Math.sign(altErr) * Math.min(1.0, Math.abs(altErr)) * thrust * 0.55 * dt;
+            }
+            if (s.stance === "EVADE" && target) {
+              const dx = s.pos.x - target.pos.x, dy = s.pos.y - target.pos.y, dz = s.pos.z - target.pos.z;
+              const d = Math.hypot(dx, dy, dz) || 1;
+              if (d < 8.4) {
+                s.vel.x += (dx / d) * thrust * dt;
+                s.vel.y += (dy / d) * thrust * 0.4 * dt;
+                s.vel.z += (dz / d) * thrust * dt;
+              } else {
+                s.vel.x += (-dz / d) * thrust * 0.65 * dt;
+                s.vel.z += (dx / d) * thrust * 0.65 * dt;
+              }
+            } else if (s.stance === "HOLD") {
+              const damp = Math.pow(0.4, dt);
+              s.vel.x *= damp; s.vel.y *= damp; s.vel.z *= damp;
+            } else if (target && (s.def.improvises || s.stance === "INTERCEPT")) {
+              const dx = target.pos.x - s.pos.x, dy = target.pos.y - s.pos.y, dz = target.pos.z - s.pos.z;
+              const d = Math.hypot(dx, dy, dz) || 1;
+              const pref = s.stance === "ORBIT" ? s.def.weapon.range * 0.85 : s.def.weapon.range * 0.62;
+              if (d > pref) {
+                s.vel.x += (dx / d) * thrust * dt;
+                s.vel.y += (dy / d) * thrust * 0.6 * dt;
+                s.vel.z += (dz / d) * thrust * dt;
+              } else {
+                s.vel.x += (-dz / d) * thrust * 0.72 * dt;
+                s.vel.z += (dx / d) * thrust * 0.72 * dt;
+              }
+            }
+          }
+        }
+
+        const spd = Math.hypot(s.vel.x, s.vel.y, s.vel.z);
+        const maxSpd = s.def.speed * (latchedBy ? 0.52 : 1.0);
+        if (spd > maxSpd) {
+          const k = maxSpd / spd;
+          s.vel.x *= k; s.vel.y *= k; s.vel.z *= k;
+        }
+        s.pos.x += s.vel.x * dt;
+        s.pos.y += s.vel.y * dt;
+        s.pos.z += s.vel.z * dt;
+
+        const rad = Math.hypot(s.pos.x, s.pos.y, s.pos.z);
+        if (rad > ARENA_CLAMP) {
+          s.vel.x -= (s.pos.x / rad) * 0.9 * dt;
+          s.vel.y -= (s.pos.y / rad) * 0.9 * dt;
+          s.vel.z -= (s.pos.z / rad) * 0.9 * dt;
+        }
+
+        // Trail ribbon
+        if (Math.floor(state.battleTime * 20) % 6 === 0) {
+          s.trail.push({ ...s.pos });
+          if (s.trail.length > 26) s.trail.shift();
+        }
+
+        // Fire Weapons (OpticalLinks hold fire while laser beam is occluded)
+        s.cd -= dt;
+        const canFire = !s.def.needsLOS || s.losOk;
+        if (canFire && s.cd <= 0 && target) {
+          const d = dist3(s.pos, target.pos);
+          if (d <= s.def.weapon.range && lineClearOfBodies(s.pos, target.pos, moonPos).ok) {
+            s.cd = s.def.weapon.cooldown;
+            if (s.def.weapon.projSpeed <= 0) {
+              damageParasite(target, s.def.weapon.damage, s.def.weapon.pierce, false);
+              state.beams.push({
+                a: { ...s.pos }, b: { ...target.pos },
+                col: s.def.hull === "NeuralSwarm" ? PAL.eldritch : PAL.tealBright,
+                age: 0, maxAge: 0.28
+              });
+            } else {
+              const dx = target.pos.x - s.pos.x, dy = target.pos.y - s.pos.y, dz = target.pos.z - s.pos.z;
+              const ln = Math.hypot(dx, dy, dz) || 1;
+              const ps = s.def.weapon.projSpeed;
+              state.projectiles.push({
+                pos: { ...s.pos },
+                vel: { x: (dx / ln) * ps, y: (dy / ln) * ps, z: (dz / ln) * ps },
+                damage: s.def.weapon.damage,
+                pierce: s.def.weapon.pierce,
+                age: 0
+              });
+            }
+          }
+        }
+      }
+
+      // 5. Kinetic Railgun Projectiles
+      for (const pr of state.projectiles) {
+        pr.age += dt;
+        pr.pos.x += pr.vel.x * dt;
+        pr.pos.y += pr.vel.y * dt;
+        pr.pos.z += pr.vel.z * dt;
+        for (const p of livePars) {
+          if (!p.alive) continue;
+          if (dist3(pr.pos, p.pos) < 0.85) {
+            damageParasite(p, pr.damage, pr.pierce, true);
+            pr.age = 99;
+            break;
+          }
+        }
+      }
+      state.projectiles = state.projectiles.filter(pr => pr.age < 3.5);
+
+      // 6. Predatory Parasite AI
+      const fragileShip = [...liveShips].sort((a, b) => (a.hp + a.shield) - (b.hp + b.shield))[0];
+      for (const p of livePars) {
+        if (!p.alive) continue;
+        let nearShip = null, nearD = 999;
+        for (const s of liveShips) {
+          const d = dist3(p.pos, s.pos);
+          if (d < nearD) { nearD = d; nearShip = s; }
+        }
+
+        if (p.defId === "PAR_LISTENER") {
+          const outerEdge = { x: p.pos.x, y: p.pos.y, z: -28 };
+          const blocked = !lineClearOfBodies(p.pos, outerEdge, moonPos).ok;
+          p.listenerBlocked = blocked;
+          if (!blocked) {
+            p.signalTimer += dt;
+            if (p.signalTimer / p.def.signalSeconds >= 0.75 && autoPauseToggle.checked && !state.autoPauseFlags.listener75) {
+              state.autoPauseFlags.listener75 = true;
+              triggerAutoPause("LISTENER TRANSMISSION AT 75% · FOCUS FIRE OR INTERPOSE ENCELADUS");
+            }
+            if (p.signalTimer >= p.def.signalSeconds) { p.signalled = true; continue; }
+          }
+          p.pos.x += Math.cos(state.battleTime * 0.09) * p.def.speed * dt;
+          p.pos.z += Math.sin(state.battleTime * 0.06) * p.def.speed * 0.35 * dt;
+
+          p.pulseCd -= dt;
+          if (p.pulseCd <= 0 && nearShip && nearD <= p.def.pulseRange) {
+            p.pulseCd = p.def.pulseCd;
+            state.pulses.push({ pos: { ...p.pos }, maxR: p.def.pulseRange, age: 0 });
+            for (const s of liveShips) {
+              const d = dist3(p.pos, s.pos);
+              if (d <= p.def.pulseRange) {
+                damageShip(s, p.def.pulseDamage, false);
+                const nx = (s.pos.x - p.pos.x) / (d || 1), nz = (s.pos.z - p.pos.z) / (d || 1);
+                s.vel.x += nx * 0.65; s.vel.z += nz * 0.65;
+              }
+            }
+          }
+        } else if (p.defId === "PAR_REMORA") {
+          if (p.latchedId) {
+            const host = state.ships.find(s => s.id === p.latchedId && s.alive);
+            if (host) {
+              p.pos.x = host.pos.x + 0.45; p.pos.y = host.pos.y + 0.22; p.pos.z = host.pos.z;
+              p.latchReadTimer += dt;
+              if (p.latchReadTimer >= p.def.latchReadSec) { p.signalled = true; continue; }
+              p.cd -= dt;
+              if (p.cd <= 0) {
+                p.cd = p.def.latchCd;
+                damageShip(host, p.def.latchDamage, true);
+                state.sparks.push({ pos: { ...host.pos }, col: PAL.crimson, age: 0 });
+              }
+            } else {
+              p.latchedId = null;
+            }
+          } else if (nearShip) {
+            const dx = nearShip.pos.x - p.pos.x, dy = nearShip.pos.y - p.pos.y, dz = nearShip.pos.z - p.pos.z;
+            const d = Math.hypot(dx, dy, dz) || 1;
+            p.pos.x += (dx / d) * p.def.speed * dt;
+            p.pos.y += (dy / d) * p.def.speed * dt;
+            p.pos.z += (dz / d) * p.def.speed * dt;
+            if (d < 0.92) {
+              p.latchedId = nearShip.id;
+              p.cd = 0.8;
+              if (autoPauseToggle.checked && !state.autoPauseFlags.latchedIds.has(p.id)) {
+                state.autoPauseFlags.latchedIds.add(p.id);
+                triggerAutoPause(`REMORA LATCHED TO ${nearShip.def.shortCode} · FOCUS FIRE (1.65× DMG) OR SCUTTLE`);
+              }
+            }
+            p.cd -= dt;
+            if (p.cd <= 0 && d <= p.def.range) {
+              p.cd = p.def.fireCd;
+              damageShip(nearShip, p.def.damage, false);
+              state.beams.push({ a: { ...p.pos }, b: { ...nearShip.pos }, col: PAL.magenta, age: 0, maxAge: 0.22 });
+            }
+          }
+        } else if (p.defId === "PAR_TICKLING") {
+          const ln = Math.hypot(p.pos.x, p.pos.y, p.pos.z) || 1;
+          p.pos.x += (p.pos.x / ln) * p.def.speed * dt;
+          p.pos.y += (p.pos.y / ln) * p.def.speed * dt;
+          p.pos.z += (p.pos.z / ln - 0.3) * p.def.speed * dt;
+        } else {
+          // Tick / Shade / Schism: coordinate pressure on vulnerable hull, scan, then break outward
+          const prey = (fragileShip && dist3(p.pos, fragileShip.pos) < 13.5) ? fragileShip : nearShip;
+          if (!p.fleeing && prey) {
+            if (nearD < 8.8) p.sightTimer += dt;
+            if (p.sightTimer >= p.def.signalSeconds) {
+              p.fleeing = true;
+              state.banner = `${p.def.name.toUpperCase()} SCAN COMPLETE — BREAKING FOR PERIMETER!`;
+            } else {
+              const dx = prey.pos.x - p.pos.x, dy = prey.pos.y - p.pos.y, dz = prey.pos.z - p.pos.z;
+              const d = Math.hypot(dx, dy, dz) || 1;
+              if (d > 4.2) {
+                p.pos.x += (dx / d) * p.def.speed * dt;
+                p.pos.y += (dy / d) * p.def.speed * dt;
+                p.pos.z += (dz / d) * p.def.speed * dt;
+              } else {
+                p.pos.x += (-dz / d) * p.def.speed * dt;
+                p.pos.z += (dx / d) * p.def.speed * dt;
+              }
+              p.cd -= dt;
+              if (p.cd <= 0 && d <= p.def.range) {
+                p.cd = p.def.fireCd;
+                damageShip(prey, p.def.damage, false);
+                state.beams.push({ a: { ...p.pos }, b: { ...prey.pos }, col: PAL.crimson, age: 0, maxAge: 0.20 });
+              }
+            }
+          } else {
+            const ln = Math.hypot(p.pos.x, p.pos.y, p.pos.z) || 1;
+            p.pos.x += (p.pos.x / ln) * p.def.speed * 1.15 * dt;
+            p.pos.y += (p.pos.y / ln) * p.def.speed * 1.15 * dt;
+            p.pos.z += (p.pos.z / ln - 0.35) * p.def.speed * 1.15 * dt;
+          }
+        }
+
+        if (Math.floor(state.battleTime * 20) % 8 === 0) {
+          p.trail.push({ ...p.pos });
+          if (p.trail.length > 20) p.trail.shift();
+        }
+        if (Math.hypot(p.pos.x, p.pos.y, p.pos.z) >= ESCAPE_RADIUS) p.escaped = true;
+      }
+    }
+
+    function finishBattle() {
+      state.done = true;
+      state.paused = true;
+      for (const p of state.parasites) {
+        if (p.alive && !p.escaped && !p.signalled) p.escaped = true;
+      }
+      const kills = state.parasites.filter(p => !p.alive).length;
+      const losses = state.ships.filter(s => !s.alive).length;
+      const escapes = state.parasites.filter(p => p.escaped || p.signalled).length;
+      const salvageMass = state.parasites.filter(p => !p.alive).reduce((a, p) => a + (p.def.salvageMass || 0), 0);
+      const cal = formatCalendar(state.battleTime);
+
+      // Strictly factual record of OUR own emissions only (never an Attention number!)
+      const optLinks = state.ships.filter(s => s.def.hull === "OpticalLink").length;
+      const swarmCount = state.ships.filter(s => s.def.hull === "NeuralSwarm").length;
+      const noiseParts = [];
+      if (state.pingCount > 0) noiseParts.push(`${state.pingCount} ping${state.pingCount > 1 ? "s" : ""}`);
+      if (optLinks > 0) noiseParts.push(`${optLinks} laser link${optLinks > 1 ? "s" : ""}${state.linkBreaks ? ` (${state.linkBreaks} break${state.linkBreaks > 1 ? "s" : ""})` : ""}`);
+      if (state.recutCount > 0) noiseParts.push(`${state.recutCount} drum re-cut${state.recutCount > 1 ? "s" : ""}`);
+      if (swarmCount > 0) noiseParts.push("40 GHz Neural Mesh");
+
+      const allLost = losses === state.ships.length;
+      document.getElementById("aarKicker").textContent = `JAN ${START_YEAR} – ${cal.monthLabel} · ${cal.stopwatch} REAL TIME`;
+      document.getElementById("aarTitle").textContent = allLost
+        ? "Garrison Lost — Cores Silent"
+        : (escapes === 0
+          ? (losses === 0 ? "Zero-Trace Interception" : "Contained — With Hull Losses")
+          : "Perimeter Breached — Unresolved Wake");
+      document.getElementById("aarKills").textContent = `${kills}/${state.parasites.length} (+${salvageMass} M)`;
+      document.getElementById("aarLosses").textContent = `${losses} / ${state.ships.length}`;
+      document.getElementById("aarLossCard").className = "aar-stat" + (losses > 0 ? " bad" : " good");
+      document.getElementById("aarEscapes").textContent = `${escapes}`;
+      document.getElementById("aarDur").textContent = `${cal.monthsFloat.toFixed(1)} MTH (${cal.stopwatch})`;
+      document.getElementById("aarNoise").textContent = noiseParts.length ? noiseParts.join(" · ") : "Silent — cold tape drums only";
+
+      const listener = state.parasites.find(p => p.defId === "PAR_LISTENER");
+      const lPct = listener ? Math.round((listener.signalTimer / listener.def.signalSeconds) * 100) : 0;
+      document.getElementById("aarNote").textContent = allLost
+        ? "All automated hulls ceased telemetry. Saturn's B-Ring stands unguarded; surviving parasites drifted outward."
+        : (escapes === 0
+          ? `No parasite cleared the perimeter or completed transmission (Listener halted at ${lPct}%). Whether anything beyond Neptune heard our own laser traffic cannot be established.`
+          : `${escapes} contact${escapes > 1 ? "s" : ""} cleared the perimeter or finished signalling (Listener reached ${lPct}%). The Custodian logged our own emissions; what the sky made of them remains unknown.`);
+
+      document.getElementById("aarModal").classList.add("show");
+      syncControlsUI();
+      renderFleetCards();
+    }
+
+    // ==================== 5. 3D PROJECTION & EXACT RAY-PLANE PICKING ====================
+    function getOrigin() {
+      const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
+      return { x: -sy * cp * cam.dist, y: -sp * cam.dist, z: -cy * cp * cam.dist };
+    }
+    function toCam(pt, orig) {
+      const dx = pt.x - orig.x, dy = pt.y - orig.y, dz = pt.z - orig.z;
+      const cy = Math.cos(-cam.yaw), sy = Math.sin(-cam.yaw);
+      const x1 = dx * cy + dz * sy, z1 = -dx * sy + dz * cy;
+      const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      return { x: x1, y: dy * cp - z1 * sp, z: dy * sp + z1 * cp };
+    }
+    function proj(pt, orig, W, H) {
+      const c = toCam(pt, orig);
+      if (c.z <= 0.35) return null;
+      const s = (H * 0.5 * cam.fov) / c.z;
+      return { x: W * 0.5 + c.x * s, y: H * 0.5 - c.y * s, z: c.z, s };
+    }
+    function screenToDeckWorld(sx, sy, deckY, W, H) {
+      const orig = getOrigin();
+      const f = H * 0.5 * cam.fov;
+      const rcx = (sx - W * 0.5) / f;
+      const rcy = (H * 0.5 - sy) / f;
+      const rcz = 1.0;
+      const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      const dy = rcy * cp + rcz * sp;
+      const z1 = -rcy * sp + rcz * cp;
+      const cy = Math.cos(cam.yaw), syaw = Math.sin(cam.yaw);
+      const dx = rcx * cy + z1 * syaw;
+      const dz = -rcx * syaw + z1 * cy;
+      if (Math.abs(dy) < 1e-4) return null;
+      const tHit = (deckY - orig.y) / dy;
+      if (tHit < 0.5 || tHit > 120) return null;
+      let wx = orig.x + dx * tHit, wz = orig.z + dz * tHit;
+      const r = Math.hypot(wx, wz);
+      if (r > ARENA_CLAMP - 0.5) {
+        const k = (ARENA_CLAMP - 0.5) / r;
+        wx *= k; wz *= k;
+      }
+      return { x: wx, y: deckY, z: wz };
+    }
+
+    // ==================== 6. PAINTED 1970s SILHOUETTES (ZERO CUBES, ZERO COCKPITS) ====================
+    function drawShipGlyph(cx, cy, ship, sc, selected) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(sc, sc);
+
+      if (selected) {
+        ctx.strokeStyle = PAL.amber;
+        ctx.lineWidth = 2.0 / sc;
+        ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      const hull = ship.def.hull;
+      const arch = ship.def.moveArchetype;
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = 1.4;
+
+      if (arch === "King") {
+        // Ark Flagship: sealed welded teal cylinder + ochre band + solid brass mirror dish (NO cockpit/window)
+        ctx.fillStyle = PAL.teal;
+        ctx.beginPath(); ctx.ellipse(0, 0, 16, 7.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = PAL.ochre; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(-11, 0); ctx.quadraticCurveTo(0, -4, 11, 0); ctx.stroke();
+        ctx.strokeStyle = PAL.amber; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(6, 0, 3.6, -1.1, 1.1); ctx.stroke();
+      } else if (hull === "TapeHull") {
+        // Rail-Freighter: blind unmanned lozenge ore barge + spinal cold-rail barrel
+        ctx.fillStyle = PAL.teal;
+        ctx.beginPath();
+        ctx.moveTo(-13, 0); ctx.quadraticCurveTo(-7, -8, 10, -4.5);
+        ctx.quadraticCurveTo(15, 0, 10, 4.5); ctx.quadraticCurveTo(-7, 8, -13, 0);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = PAL.cream; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(16, 0); ctx.stroke();
+      } else if (hull === "OpticalLink" && arch === "Bishop") {
+        // Prism Relay Carrier: unmanned spindle + concentric optical relay rings
+        ctx.fillStyle = PAL.tealBright;
+        ctx.beginPath(); ctx.ellipse(0, 0, 13, 5.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = PAL.cream; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.arc(0, 0, 7.8, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = ship.losOk ? PAL.amber : PAL.ochre;
+        ctx.beginPath(); ctx.arc(0, 0, 2.7, 0, Math.PI * 2); ctx.fill();
+      } else if (hull === "OpticalLink") {
+        // Laser Interceptor: sleek unmanned dart + dorsal prism emitter (no canopy)
+        ctx.fillStyle = PAL.tealBright;
+        ctx.beginPath();
+        ctx.moveTo(-13, 0); ctx.quadraticCurveTo(0, -8.5, 15, 0); ctx.quadraticCurveTo(0, 8.5, -13, 0);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = ship.losOk ? PAL.amber : PAL.crimson;
+        ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(3, -3.5); ctx.lineTo(6, 0); ctx.lineTo(3, 3.5); ctx.closePath(); ctx.fill();
+      } else {
+        // Synapse Choir: autonomous corporate teardrop swarm + violet mesh ring
+        ctx.strokeStyle = "rgba(190,137,255,0.78)"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(0, 0, 13.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = PAL.cream; ctx.strokeStyle = PAL.magenta; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-11, 0); ctx.quadraticCurveTo(2, -9.5, 13, 0); ctx.quadraticCurveTo(2, 9.5, -11, 0);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawParasiteGlyph(cx, cy, p, sc) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(sc, sc);
+
+      if (p.defId === "PAR_LISTENER") {
+        const prog = Math.min(1, p.signalTimer / p.def.signalSeconds);
+        ctx.strokeStyle = p.listenerBlocked ? "rgba(99,180,174,0.8)" : "rgba(212,82,82,0.88)";
+        ctx.lineWidth = 2.2 / sc;
+        ctx.beginPath();
+        ctx.arc(0, 0, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
+        ctx.stroke();
+      } else if (p.defId === "PAR_REMORA" && p.latchedId) {
+        const prog = Math.min(1, p.latchReadTimer / p.def.latchReadSec);
+        ctx.strokeStyle = "rgba(212,82,82,0.9)";
+        ctx.lineWidth = 2.0 / sc;
+        ctx.beginPath();
+        ctx.arc(0, 0, 15, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#191221";
+      ctx.strokeStyle = p.defId === "PAR_SHADE" ? "rgba(190,137,255,0.7)" : PAL.eldritch;
+      ctx.lineWidth = 1.5;
+
+      if (p.defId === "PAR_LISTENER") {
+        ctx.beginPath();
+        ctx.moveTo(0, -13); ctx.quadraticCurveTo(12, -4, 9, 9);
+        ctx.quadraticCurveTo(0, 14, -9, 9); ctx.quadraticCurveTo(-12, -4, 0, -13);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = p.listenerBlocked ? PAL.tealBright : PAL.crimson;
+        ctx.beginPath(); ctx.arc(0, 0, 4.2, 0, Math.PI * 2); ctx.fill();
+      } else if (p.defId === "PAR_REMORA") {
+        ctx.beginPath(); ctx.ellipse(0, 0, 12.5, 8.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = p.latchedId ? PAL.crimson : PAL.magenta;
+        ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+      } else if (p.defId === "PAR_SCHISM") {
+        ctx.beginPath();
+        ctx.moveTo(0, -12); ctx.lineTo(10, -2); ctx.lineTo(7, 11); ctx.lineTo(0, 5); ctx.lineTo(-7, 11); ctx.lineTo(-10, -2);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = PAL.ochre;
+        ctx.beginPath(); ctx.arc(0, -1, 3.6, 0, Math.PI * 2); ctx.fill();
+      } else if (p.defId === "PAR_TICKLING") {
+        ctx.beginPath();
+        ctx.moveTo(0, -6); ctx.lineTo(6, 5); ctx.lineTo(-6, 5); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      } else {
+        // Tick / Shade: spindly skeletal obsidian hunter
+        ctx.beginPath();
+        ctx.moveTo(0, -11); ctx.quadraticCurveTo(7, -1, 10, 8);
+        ctx.quadraticCurveTo(0, 3, -10, 8); ctx.quadraticCurveTo(-7, -1, 0, -11);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = p.fleeing ? PAL.amber : (p.defId === "PAR_SHADE" ? PAL.eldritch : PAL.crimson);
+        ctx.beginPath(); ctx.arc(0, -2, 3, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawPaintedSaturn(cp, rad) {
+      ctx.save();
+      ctx.translate(cp.x, cp.y);
+      ctx.rotate(-0.26);
+      ctx.strokeStyle = "rgba(234,222,198,0.18)"; ctx.lineWidth = Math.max(3, rad * 0.22);
+      ctx.beginPath(); ctx.ellipse(0, 0, rad * 2.25, rad * 0.48, 0, Math.PI, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = "rgba(229,170,86,0.34)"; ctx.lineWidth = Math.max(2, rad * 0.12);
+      ctx.beginPath(); ctx.ellipse(0, 0, rad * 1.82, rad * 0.38, 0, Math.PI, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      const pg = ctx.createRadialGradient(cp.x - rad * 0.34, cp.y - rad * 0.32, rad * 0.08, cp.x, cp.y, rad);
+      pg.addColorStop(0, "#eadec6");
+      pg.addColorStop(0.32, "#e5aa56");
+      pg.addColorStop(0.66, "#cf743a");
+      pg.addColorStop(0.92, "#582a35");
+      pg.addColorStop(1, "#18121f");
+      ctx.fillStyle = pg;
+      ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, 0, Math.PI * 2); ctx.fill();
+
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, 0, Math.PI * 2); ctx.clip();
+      ctx.strokeStyle = "rgba(234,222,198,0.22)"; ctx.lineWidth = rad * 0.14;
+      ctx.beginPath(); ctx.moveTo(cp.x - rad, cp.y - rad * 0.16); ctx.quadraticCurveTo(cp.x, cp.y + rad * 0.04, cp.x + rad, cp.y - rad * 0.2); ctx.stroke();
+      ctx.strokeStyle = "rgba(108,77,148,0.24)"; ctx.lineWidth = rad * 0.16;
+      ctx.beginPath(); ctx.moveTo(cp.x - rad, cp.y + rad * 0.24); ctx.quadraticCurveTo(cp.x, cp.y + rad * 0.42, cp.x + rad, cp.y + rad * 0.18); ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(cp.x, cp.y);
+      ctx.rotate(-0.26);
+      ctx.strokeStyle = "rgba(234,222,198,0.3)"; ctx.lineWidth = Math.max(3, rad * 0.20);
+      ctx.beginPath(); ctx.ellipse(0, 0, rad * 2.25, rad * 0.48, 0, 0, Math.PI); ctx.stroke();
+      ctx.strokeStyle = "rgba(229,170,86,0.52)"; ctx.lineWidth = Math.max(2, rad * 0.11);
+      ctx.beginPath(); ctx.ellipse(0, 0, rad * 1.82, rad * 0.38, 0, 0, Math.PI); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawPaintedMoon(cp, rad) {
+      const mg = ctx.createRadialGradient(cp.x - rad * 0.32, cp.y - rad * 0.32, rad * 0.08, cp.x, cp.y, rad);
+      mg.addColorStop(0, "#eadec6");
+      mg.addColorStop(0.62, "#877f8e");
+      mg.addColorStop(1, "#221b2c");
+      ctx.fillStyle = mg;
+      ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(234,222,198,0.32)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, 0, Math.PI * 2); ctx.stroke();
+      ctx.font = "700 8.5px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(234,222,198,0.82)";
+      ctx.fillText("ENCELADUS", cp.x, cp.y + rad + 11);
+    }
+
+    function drawFallbackNebula(W, H) {
+      ctx.fillStyle = PAL.voidDark;
+      ctx.fillRect(0, 0, W, H);
+      const g1 = ctx.createRadialGradient(W * 0.24, H * 0.22, 20, W * 0.24, H * 0.22, W * 0.56);
+      g1.addColorStop(0, "rgba(148,67,110,0.32)");
+      g1.addColorStop(0.55, "rgba(108,77,148,0.16)");
+      g1.addColorStop(1, "rgba(22,18,27,0)");
+      ctx.fillStyle = g1; ctx.fillRect(0, 0, W, H);
+
+      const g2 = ctx.createRadialGradient(W * 0.78, H * 0.72, 20, W * 0.78, H * 0.72, W * 0.52);
+      g2.addColorStop(0, "rgba(47,114,116,0.28)");
+      g2.addColorStop(0.55, "rgba(207,116,58,0.12)");
+      g2.addColorStop(1, "rgba(22,18,27,0)");
+      ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
+
+      ctx.save();
+      ctx.strokeStyle = "rgba(190,137,255,0.14)"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, H * 0.24);
+      ctx.bezierCurveTo(W * 0.3, H * 0.08, W * 0.68, H * 0.3, W, H * 0.14);
+      ctx.stroke();
+      for (let i = 0; i < 64; i++) {
+        const sx = ((i * 197.3) % 1) * W;
+        const sy = ((i * 311.7) % 1) * H;
+        const sr = (i % 5 === 0) ? 1.4 : 0.9;
+        ctx.fillStyle = (i % 3 === 0) ? "rgba(229,170,86,0.62)" : "rgba(234,222,198,0.58)";
+        ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // ==================== 7. VIEW 1: OPEN-SPACE 3D RTWP ARENA ====================
+    function renderOpenSpace3D(W, H) {
+      const orig = getOrigin();
+      const satPos = getSaturnPos();
+      const moonPos = getMoonPos();
+
+      // Distant bruised Entity ridge glow along Neptune horizon
+      const entP = proj({ x: -12, y: 12, z: -34 }, orig, W, H);
+      if (entP && entP.z > 2) {
+        const g = ctx.createRadialGradient(entP.x, entP.y, entP.s * 0.4, entP.x, entP.y, entP.s * 8.0);
+        g.addColorStop(0, "rgba(190,137,255,0.24)");
+        g.addColorStop(0.5, "rgba(148,67,110,0.12)");
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(entP.x, entP.y, entP.s * 8.0, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Smooth orbital reference rings on active altitude deck + perimeter escape ring
+      ctx.save();
+      const drawRing3D = (radius, yVal, col, dash, lw) => {
+        ctx.strokeStyle = col;
+        ctx.setLineDash(dash);
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i <= 56; i++) {
+          const a = (i / 56) * Math.PI * 2;
+          const pt = proj({ x: Math.cos(a) * radius, y: yVal, z: Math.sin(a) * radius }, orig, W, H);
+          if (!pt) continue;
+          if (!started) { ctx.moveTo(pt.x, pt.y); started = true; } else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.stroke();
+      };
+      drawRing3D(MOON_ORBIT_R, 0, "rgba(234,222,198,0.22)", [3, 5], 1.0);
+      drawRing3D(10.5, DECK_Y[state.activeDeck], state.paused ? "rgba(229,170,86,0.34)" : "rgba(99,180,174,0.18)", [5, 7], 1.1);
+      drawRing3D(ESCAPE_RADIUS, 0, "rgba(212,82,82,0.22)", [6, 8], 1.0);
+      ctx.restore();
+
+      // Ship & Parasite trails
+      for (const s of state.ships) {
+        if (!s.alive || s.trail.length < 2) continue;
+        ctx.save();
+        ctx.strokeStyle = s.def.hull === "TapeHull" ? "rgba(99,180,174,0.26)" : (s.def.hull === "NeuralSwarm" ? "rgba(190,137,255,0.34)" : "rgba(229,170,86,0.28)");
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        let started = false;
+        for (const pt3 of s.trail) {
+          const p2 = proj(pt3, orig, W, H);
+          if (!p2) continue;
+          if (!started) { ctx.moveTo(p2.x, p2.y); started = true; } else ctx.lineTo(p2.x, p2.y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      for (const p of state.parasites) {
+        if (!p.alive || !p.revealed || p.escaped || p.signalled || p.trail.length < 2) continue;
+        ctx.save();
+        ctx.strokeStyle = "rgba(212,82,82,0.22)";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        let started = false;
+        for (const pt3 of p.trail) {
+          const p2 = proj(pt3, orig, W, H);
+          if (!p2) continue;
+          if (!started) { ctx.moveTo(p2.x, p2.y); started = true; } else ctx.lineTo(p2.x, p2.y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Queued / Active Waypoints & Focus Target Lines (super clear while paused!)
+      for (const s of state.ships) {
+        if (!s.alive) continue;
+        const sp = proj(s.pos, orig, W, H);
+        if (!sp) continue;
+
+        const activeWp = s.pendingOrder && s.pendingOrder.patch.waypoint ? s.pendingOrder.patch.waypoint : s.waypoint;
+        if (activeWp) {
+          const wp2 = proj(activeWp, orig, W, H);
+          if (wp2) {
+            ctx.save();
+            const isPending = !!(s.pendingOrder && s.pendingOrder.patch.waypoint);
+            ctx.strokeStyle = isPending ? PAL.ochre : (s.id === state.selectedId ? PAL.amber : "rgba(99,180,174,0.52)");
+            ctx.setLineDash(isPending ? [3, 4] : [6, 5]);
+            ctx.lineWidth = s.id === state.selectedId ? 1.8 : 1.2;
+            ctx.beginPath(); ctx.moveTo(sp.x, sp.y); ctx.lineTo(wp2.x, wp2.y); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.beginPath(); ctx.arc(wp2.x, wp2.y, 5.5, 0, Math.PI * 2); ctx.stroke();
+            // Vertical stem to ecliptic
+            const wpRef = proj({ x: activeWp.x, y: 0, z: activeWp.z }, orig, W, H);
+            if (wpRef && Math.abs(activeWp.y) > 0.25) {
+              ctx.strokeStyle = "rgba(229,170,86,0.34)";
+              ctx.setLineDash([2, 3]);
+              ctx.beginPath(); ctx.moveTo(wp2.x, wp2.y); ctx.lineTo(wpRef.x, wpRef.y); ctx.stroke();
+            }
+            ctx.restore();
+          }
+        }
+
+        const focusId = (s.pendingOrder && s.pendingOrder.patch.focusId !== undefined) ? s.pendingOrder.patch.focusId : s.focusId;
+        if (focusId) {
+          const fpTarget = state.parasites.find(p => p.id === focusId && p.alive && !p.escaped && !p.signalled);
+          if (fpTarget) {
+            const tp = proj(fpTarget.pos, orig, W, H);
+            if (tp) {
+              ctx.save();
+              ctx.strokeStyle = "rgba(212,82,82,0.58)";
+              ctx.setLineDash([4, 4]);
+              ctx.lineWidth = s.id === state.selectedId ? 1.6 : 1.0;
+              ctx.beginPath(); ctx.moveTo(sp.x, sp.y); ctx.lineTo(tp.x, tp.y); ctx.stroke();
+              ctx.restore();
+            }
+          }
+        }
+      }
+
+      // Live Optical Relay Laser Beams (Ark -> Prism -> Interceptor; visibly break on Enceladus / Saturn!)
+      for (const s of state.ships) {
+        if (!s.alive || !s.def.needsLOS) continue;
+        const src = state.ships.find(r => r.id === s.relaySourceId && r.alive);
+        if (!src) continue;
+        const fp = proj(src.pos, orig, W, H), sp = proj(s.pos, orig, W, H);
+        if (!fp || !sp) continue;
+        ctx.save();
+        if (s.losOk) {
+          ctx.strokeStyle = "rgba(99,180,174,0.72)"; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(fp.x, fp.y); ctx.lineTo(sp.x, sp.y); ctx.stroke();
+          ctx.strokeStyle = "rgba(229,170,86,0.30)"; ctx.lineWidth = 4.0;
+          ctx.beginPath(); ctx.moveTo(fp.x, fp.y); ctx.lineTo(sp.x, sp.y); ctx.stroke();
+        } else {
+          const hp = s.losHit ? proj(s.losHit, orig, W, H) : null;
+          if (hp) {
+            ctx.strokeStyle = "rgba(229,170,86,0.75)"; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(fp.x, fp.y); ctx.lineTo(hp.x, hp.y); ctx.stroke();
+            ctx.fillStyle = PAL.ochre;
+            ctx.beginPath(); ctx.arc(hp.x, hp.y, 4.2, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = "rgba(207,116,58,0.72)"; ctx.setLineDash([4, 5]); ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.moveTo(hp.x, hp.y); ctx.lineTo(sp.x, sp.y); ctx.stroke();
+          } else {
+            ctx.strokeStyle = "rgba(212,82,82,0.55)"; ctx.setLineDash([4, 5]); ctx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.moveTo(fp.x, fp.y); ctx.lineTo(sp.x, sp.y); ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      // Active Tight-Beam Drum Re-Cut visual flash
+      const flag = state.ships.find(s => s.def.moveArchetype === "King" && s.alive);
+      if (flag) {
+        const fp = proj(flag.pos, orig, W, H);
+        for (const s of state.ships) {
+          if (s.alive && s.pendingOrder && s.pendingOrder.kind === "recut" && fp) {
+            const sp = proj(s.pos, orig, W, H);
+            if (sp) {
+              ctx.save();
+              ctx.strokeStyle = PAL.amber; ctx.setLineDash([2, 3]); ctx.lineWidth = 2.0;
+              ctx.beginPath(); ctx.moveTo(fp.x, fp.y); ctx.lineTo(sp.x, sp.y); ctx.stroke();
+              ctx.restore();
+            }
+          }
+        }
+      }
+
+      // Depth-sorted bodies (Saturn, Enceladus, Ships, Parasites)
+      const drawList = [];
+      const satD = toCam(satPos, orig).z;
+      if (satD > 0.4) drawList.push({ kind: "saturn", depth: satD, pos: satPos });
+      const moonD = toCam(moonPos, orig).z;
+      if (moonD > 0.4) drawList.push({ kind: "moon", depth: moonD, pos: moonPos });
+      for (const s of state.ships) {
+        if (!s.alive) continue;
+        const d = toCam(s.pos, orig).z;
+        if (d > 0.4) drawList.push({ kind: "ship", depth: d, obj: s });
+      }
+      for (const p of state.parasites) {
+        if (!p.alive || p.escaped || p.signalled) continue;
+        const d = toCam(p.pos, orig).z;
+        if (d > 0.4) drawList.push({ kind: "parasite", depth: d, obj: p });
+      }
+      drawList.sort((a, b) => b.depth - a.depth);
+
+      for (const item of drawList) {
+        if (item.kind === "saturn") {
+          const cp = proj(item.pos, orig, W, H);
+          if (cp) drawPaintedSaturn(cp, Math.max(18, cp.s * SATURN_RADIUS));
+        } else if (item.kind === "moon") {
+          const cp = proj(item.pos, orig, W, H);
+          if (cp) drawPaintedMoon(cp, Math.max(9, cp.s * MOON_RADIUS));
+        } else if (item.kind === "ship") {
+          const s = item.obj;
+          const cp = proj(s.pos, orig, W, H);
+          if (!cp) continue;
+          const sc = Math.max(0.68, Math.min(1.22, cp.s * 0.055));
+
+          const ref = proj({ x: s.pos.x, y: 0, z: s.pos.z }, orig, W, H);
+          if (ref && Math.abs(s.pos.y) > 0.25) {
+            ctx.strokeStyle = s.pos.y > 0 ? "rgba(99,180,174,0.42)" : "rgba(190,137,255,0.42)";
+            ctx.setLineDash([2, 3]); ctx.lineWidth = 1.1;
+            ctx.beginPath(); ctx.moveTo(cp.x, cp.y); ctx.lineTo(ref.x, ref.y); ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          drawShipGlyph(cp.x, cp.y, s, sc, s.id === state.selectedId);
+
+          // HP & Shield bars
+          const bw = 30;
+          ctx.fillStyle = "rgba(18,14,23,0.85)";
+          ctx.fillRect(cp.x - bw / 2, cp.y - 19 * sc, bw, 3.8);
+          const hpFrac = s.hp / s.maxHp;
+          ctx.fillStyle = hpFrac < 0.35 ? PAL.crimson : (hpFrac < 0.65 ? PAL.amber : PAL.tealBright);
+          ctx.fillRect(cp.x - bw / 2, cp.y - 19 * sc, bw * hpFrac, 3.8);
+          if (s.maxShield > 0) {
+            ctx.fillStyle = PAL.eldritch;
+            ctx.fillRect(cp.x - bw / 2, cp.y - 23 * sc, bw * (s.shield / s.maxShield), 2.3);
+          }
+
+          ctx.font = "700 8.5px ui-monospace, monospace"; ctx.textAlign = "center";
+          if (s.pendingOrder && s.pendingOrder.kind === "recut") {
+            ctx.fillStyle = PAL.amber;
+            ctx.fillText(`RE-CUT ${s.drumSpool.toFixed(0)}s`, cp.x, cp.y + 17 * sc + 8);
+          } else if (s.def.needsLOS && !s.losOk) {
+            ctx.fillStyle = PAL.ochre;
+            ctx.fillText(`LOS CUT (${s.losBlocker})`, cp.x, cp.y + 17 * sc + 8);
+          } else {
+            ctx.fillStyle = PAL.cream;
+            ctx.fillText(`${s.def.shortCode} · ${s.stance}`, cp.x, cp.y + 16 * sc + 8);
+          }
+
+          state.hitTargets.push({ kind: "ship", id: s.id, sx: cp.x, sy: cp.y, r: 24, prio: 5 });
+        } else if (item.kind === "parasite") {
+          const p = item.obj;
+          const cp = proj(p.pos, orig, W, H);
+          if (!cp) continue;
+          const sc = Math.max(0.68, Math.min(1.2, cp.s * 0.052));
+          if (!p.revealed) {
+            if (p.defId === "PAR_SHADE") {
+              // Cloaked Shade: subtle missing-star cream ring only!
+              ctx.strokeStyle = "rgba(234,222,198,0.34)"; ctx.setLineDash([2, 4]); ctx.lineWidth = 1.0;
+              ctx.beginPath(); ctx.arc(cp.x, cp.y, 9, 0, Math.PI * 2); ctx.stroke();
+              ctx.setLineDash([]);
+              continue;
+            }
+            const pulse = 0.55 + 0.45 * Math.sin(animT * 3.0 + p.pos.x);
+            ctx.strokeStyle = `rgba(212,82,82,${pulse})`; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
+            ctx.beginPath(); ctx.arc(cp.x, cp.y, 13, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+            ctx.font = "700 11px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillStyle = PAL.crimson;
+            ctx.fillText("?", cp.x, cp.y + 4);
+          } else {
+            drawParasiteGlyph(cp.x, cp.y, p, sc);
+            const bw = 28;
+            ctx.fillStyle = "rgba(18,14,23,0.85)";
+            ctx.fillRect(cp.x - bw / 2, cp.y - 18 * sc, bw, 3.6);
+            ctx.fillStyle = PAL.crimson;
+            ctx.fillRect(cp.x - bw / 2, cp.y - 18 * sc, bw * Math.max(0, p.hp / p.maxHp), 3.6);
+            ctx.font = "700 8.5px ui-monospace, monospace"; ctx.textAlign = "center";
+            ctx.fillStyle = p.defId === "PAR_LISTENER" ? (p.listenerBlocked ? PAL.tealBright : PAL.crimson) : PAL.eldritch;
+            let lbl = p.def.name.toUpperCase();
+            if (p.defId === "PAR_LISTENER") lbl = `LISTENER ${Math.round((p.signalTimer / p.def.signalSeconds) * 100)}%${p.listenerBlocked ? " STALLED" : ""}`;
+            else if (p.defId === "PAR_REMORA" && p.latchedId) lbl = `LATCHED ${Math.round((p.latchReadTimer / p.def.latchReadSec) * 100)}%`;
+            else if (p.fleeing) lbl = `${lbl} FLEEING!`;
+            ctx.fillText(lbl, cp.x, cp.y + 16 * sc + 8);
+            state.hitTargets.push({ kind: "parasite", id: p.id, sx: cp.x, sy: cp.y, r: 22, prio: 4 });
+          }
+        }
+      }
+
+      // Beams, Projectiles, Listener Shear Pulses, Sparks, Pings
+      for (const b of state.beams) {
+        const pa = proj(b.a, orig, W, H), pb = proj(b.b, orig, W, H);
+        if (!pa || !pb) continue;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - b.age / b.maxAge);
+        ctx.strokeStyle = b.col; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+        ctx.restore();
+      }
+      for (const pr of state.projectiles) {
+        const pp = proj(pr.pos, orig, W, H);
+        if (!pp) continue;
+        ctx.fillStyle = PAL.cream;
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, 2.8, 0, Math.PI * 2); ctx.fill();
+      }
+      for (const pl of state.pulses) {
+        const pp = proj(pl.pos, orig, W, H);
+        if (!pp) continue;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - pl.age);
+        ctx.strokeStyle = PAL.eldritch; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, pp.s * pl.maxR * pl.age, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      for (const sp of state.sparks) {
+        const pp = proj(sp.pos, orig, W, H);
+        if (!pp) continue;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - sp.age);
+        ctx.strokeStyle = sp.col; ctx.lineWidth = sp.big ? 2.6 : 1.5;
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, (sp.big ? 26 : 11) * sp.age, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      for (const pg of state.pings) {
+        const pp = proj(pg.pos, orig, W, H);
+        if (!pp) continue;
+        ctx.save();
+        ctx.strokeStyle = `rgba(229,170,86,${Math.max(0, 1 - pg.age)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, pp.s * (0.6 + pg.age * 9.5), 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // ==================== 8. VIEW 2: POLAR ALTITUDE DECK SLICE (ZERO CUBES) ====================
+    function renderDeckSlice(W, H) {
+      ctx.fillStyle = "rgba(18,14,24,0.82)";
+      ctx.fillRect(0, 0, W, H);
+
+      const cx = W * 0.5, cy = H * 0.5 + 4;
+      const radPx = Math.min(W - 92, H - 126) * 0.48;
+      const worldToSlice = (pt) => ({ x: cx + (pt.x / ESCAPE_RADIUS) * radPx, y: cy + (pt.z / ESCAPE_RADIUS) * radPx });
+
+      // Concentric polar tactical rings
+      ctx.save();
+      [0.31, 0.62, 0.85, 1.0].forEach((f, idx) => {
+        ctx.strokeStyle = idx === 3 ? "rgba(212,82,82,0.42)" : "rgba(229,170,86,0.22)";
+        ctx.setLineDash(idx === 3 ? [5, 5] : []);
+        ctx.lineWidth = idx === 3 ? 1.3 : 1;
+        ctx.beginPath(); ctx.arc(cx, cy, radPx * f, 0, Math.PI * 2); ctx.stroke();
+      });
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(229,170,86,0.14)";
+      ctx.beginPath(); ctx.moveTo(cx - radPx, cy); ctx.lineTo(cx + radPx, cy); ctx.moveTo(cx, cy - radPx); ctx.lineTo(cx, cy + radPx); ctx.stroke();
+      ctx.restore();
+
+      ctx.font = "700 10px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillStyle = PAL.amber;
+      ctx.fillText(`POLAR DECK SLICE · ${DECK_NAMES[state.activeDeck]} · TAP ANYWHERE TO PLOT COURSE`, cx, 50);
+
+      // Saturn & Enceladus
+      drawPaintedSaturn({ x: cx, y: cy }, (SATURN_RADIUS / ESCAPE_RADIUS) * radPx);
+      const mp = worldToSlice(getMoonPos());
+      drawPaintedMoon(mp, Math.max(8, (MOON_RADIUS / ESCAPE_RADIUS) * radPx));
+
+      // Optical beams
+      for (const s of state.ships) {
+        if (!s.alive || !s.def.needsLOS) continue;
+        const src = state.ships.find(r => r.id === s.relaySourceId && r.alive);
+        if (!src) continue;
+        const a = worldToSlice(src.pos), b = worldToSlice(s.pos);
+        ctx.save();
+        ctx.strokeStyle = s.losOk ? "rgba(99,180,174,0.68)" : "rgba(207,116,58,0.78)";
+        if (!s.losOk) ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        ctx.restore();
+      }
+
+      // Ships & waypoints
+      for (const s of state.ships) {
+        if (!s.alive) continue;
+        const p = worldToSlice(s.pos);
+        const onDeck = Math.abs(s.pos.y - DECK_Y[state.activeDeck]) < 1.35;
+        const wp = s.pendingOrder && s.pendingOrder.patch.waypoint ? s.pendingOrder.patch.waypoint : s.waypoint;
+        if (wp) {
+          const w = worldToSlice(wp);
+          ctx.save();
+          ctx.strokeStyle = s.id === state.selectedId ? PAL.amber : "rgba(99,180,174,0.5)";
+          ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(w.x, w.y); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath(); ctx.arc(w.x, w.y, 4.5, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+        ctx.save();
+        ctx.globalAlpha = onDeck ? 1.0 : 0.45;
+        drawShipGlyph(p.x, p.y, s, 0.92, s.id === state.selectedId);
+        ctx.font = "700 8.5px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillStyle = PAL.cream;
+        const altTag = s.pos.y > 1.2 ? "+1" : (s.pos.y < -1.2 ? "-1" : "0");
+        ctx.fillText(`${s.def.shortCode} [${altTag}]`, p.x, p.y + 18);
+        ctx.restore();
+        state.hitTargets.push({ kind: "ship", id: s.id, sx: p.x, sy: p.y, r: 22, prio: 5 });
+      }
+
+      // Parasites
+      for (const p of state.parasites) {
+        if (!p.alive || p.escaped || p.signalled) continue;
+        const pt = worldToSlice(p.pos);
+        if (!p.revealed) {
+          if (p.defId === "PAR_SHADE") continue;
+          ctx.strokeStyle = "rgba(212,82,82,0.75)"; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 11, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+          ctx.font = "700 10px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillStyle = PAL.crimson;
+          ctx.fillText("?", pt.x, pt.y + 4);
+        } else {
+          drawParasiteGlyph(pt.x, pt.y, p, 0.88);
+          ctx.font = "700 8px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillStyle = PAL.crimson;
+          ctx.fillText(p.def.name.toUpperCase(), pt.x, pt.y + 17);
+          state.hitTargets.push({ kind: "parasite", id: p.id, sx: pt.x, sy: pt.y, r: 20, prio: 4 });
+        }
+      }
+
+      // Pings on slice
+      for (const pg of state.pings) {
+        const pt = worldToSlice(pg.pos);
+        ctx.strokeStyle = `rgba(229,170,86,${Math.max(0, 1 - pg.age)})`; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, (0.6 + pg.age * 9.5) / ESCAPE_RADIUS * radPx, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+
+    // ==================== 9. CANVAS OVERLAY HUD ====================
+    function renderCanvasHUD(W, H) {
+      // Top translucent telemetry bar
+      ctx.fillStyle = "rgba(18,14,24,0.76)";
+      ctx.fillRect(0, 0, W, 32);
+      ctx.strokeStyle = state.paused ? PAL.amber : "rgba(229,170,86,0.3)";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, 32); ctx.lineTo(W, 32); ctx.stroke();
+
+      ctx.font = "700 10.5px ui-monospace, monospace";
+      ctx.textAlign = "left";
+      ctx.fillStyle = state.paused ? PAL.amber : PAL.tealBright;
+      ctx.fillText(state.paused ? "❚❚ PAUSED · COMMAND QUEUE ACTIVE" : `▸ LIVE ORBITAL ENGAGEMENT (${simSpeed}×)`, 12, 20);
+
+      // Listener threat bar in top-right if alive & revealed (or transmitting)
+      const listener = state.parasites.find(p => p.defId === "PAR_LISTENER" && p.alive && !p.escaped && !p.signalled);
+      if (listener) {
+        const pct = Math.round((listener.signalTimer / listener.def.signalSeconds) * 100);
+        ctx.textAlign = "right";
+        ctx.fillStyle = listener.listenerBlocked ? PAL.tealBright : (pct >= 70 ? PAL.crimson : PAL.amber);
+        ctx.fillText(
+          `LISTENER THROAT: ${pct}%${listener.listenerBlocked ? " (OCCLUDED)" : ""}`,
+          W - 12, 20
+        );
+      }
+
+      // Left altitude deck pills
+      const pills = [
+        { d: 2, label: "+1" },
+        { d: 1, label: "0" },
+        { d: 0, label: "-1" }
+      ];
+      pills.forEach((pl, idx) => {
+        const px = 10, py = 46 + idx * 34, pw = 34, ph = 26;
+        const on = state.activeDeck === pl.d;
+        ctx.fillStyle = on ? "rgba(229,170,86,0.28)" : "rgba(18,14,24,0.82)";
+        ctx.strokeStyle = on ? PAL.amber : "rgba(234,222,198,0.26)";
+        ctx.lineWidth = on ? 1.6 : 1;
+        ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 7); ctx.fill(); ctx.stroke();
+        ctx.font = "700 10px ui-monospace, monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = on ? PAL.amber : PAL.cream;
+        ctx.fillText(pl.label, px + pw * 0.5, py + 17);
+        state.hudBtns.push({ id: `deck_${pl.d}`, x: px, y: py, w: pw, h: ph });
+      });
+
+      // Bottom tactical whisper banner
+      ctx.fillStyle = "rgba(18,14,24,0.82)";
+      ctx.fillRect(0, H - 28, W, 28);
+      ctx.strokeStyle = "rgba(229,170,86,0.26)";
+      ctx.beginPath(); ctx.moveTo(0, H - 28); ctx.lineTo(W, H - 28); ctx.stroke();
+      ctx.font = "600 10px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = PAL.amber;
+      ctx.fillText(state.banner, W * 0.5, H - 10);
+    }
+
+    // ==================== 10. DOM UI SYNC ====================
+    function updateClockUI() {
+      const cal = formatCalendar(state.battleTime);
+      document.getElementById("clockDate").textContent = `${cal.monthLabel} · M${String(cal.mNum).padStart(2, "0")}`;
+      document.getElementById("clockSub").textContent = `DAY ${String(cal.day).padStart(2, "0")} · ${cal.stopwatch}`;
+      document.getElementById("monthFill").style.width = `${Math.max(4, Math.round(cal.frac * 100))}%`;
+    }
+
+    function updateNoiseStrip() {
+      const optAlive = state.ships.filter(s => s.alive && s.def.hull === "OpticalLink").length;
+      const swarmAlive = state.ships.filter(s => s.alive && s.def.hull === "NeuralSwarm").length;
+      const npLaser = document.getElementById("npLaser");
+      const npPing = document.getElementById("npPing");
+      const npRecut = document.getElementById("npRecut");
+      const npMesh = document.getElementById("npMesh");
+      npLaser.textContent = `LASER LINKS: ${optAlive} ACTIVE`;
+      npLaser.classList.toggle("lit", optAlive > 0);
+      npPing.textContent = `PINGS: ${state.pingCount}`;
+      npPing.classList.toggle("lit", state.pingCount > 0);
+      npRecut.textContent = `DRUM RE-CUTS: ${state.recutCount}`;
+      npRecut.classList.toggle("lit", state.recutCount > 0);
+      npMesh.textContent = swarmAlive > 0 ? "NEURAL MESH: 40 GHz ON" : "NEURAL MESH: OFF";
+      npMesh.classList.toggle("lit", swarmAlive > 0);
+    }
+
+    function syncControlsUI() {
+      const btnPause = document.getElementById("btnPause");
+      btnPause.textContent = state.paused
+        ? (state.hasStarted ? "▸ RESUME [SPACE]" : "▸ BEGIN [SPACE]")
+        : "❚❚ PAUSE [SPACE]";
+      btnPause.classList.toggle("running", !state.paused);
+      vpStage.classList.toggle("paused", state.paused);
+
+      document.getElementById("btnSpd1").classList.toggle("active", simSpeed === 1);
+      document.getElementById("btnSpd2").classList.toggle("active", simSpeed === 2);
+      document.getElementById("btnSpd4").classList.toggle("active", simSpeed === 4);
+      document.getElementById("btnView3D").classList.toggle("active", viewMode === "3d");
+      document.getElementById("btnViewSlice").classList.toggle("active", viewMode === "slice");
+      document.getElementById("btnPhone").classList.toggle("active", phoneMode);
+      document.getElementById("btnSwarm").classList.toggle("loud-on", includeSwarm);
+
+      document.getElementById("toolWaypoint").classList.toggle("active", state.tool === "waypoint");
+      document.getElementById("toolFocus").classList.toggle("active", state.tool === "focus");
+      document.getElementById("toolPing").classList.toggle("active", state.tool === "ping");
+    }
+
+    function renderFleetCards() {
+      const grid = document.getElementById("fleetGrid");
+      const aliveCount = state.ships.filter(s => s.alive).length;
+      document.getElementById("fleetSummary").textContent = `${aliveCount}/${state.ships.length} AI CORES ONLINE`;
+
+      grid.innerHTML = "";
+      for (const s of state.ships) {
+        const latched = state.parasites.some(p => p.alive && p.latchedId === s.id);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        let cls = "ship-card";
+        if (s.id === state.selectedId) cls += " selected";
+        if (s.def.hull === "OpticalLink") cls += " optical";
+        if (s.def.hull === "NeuralSwarm") cls += " swarm";
+        if (s.def.needsLOS && !s.losOk && s.alive) cls += " occluded";
+        if (latched) cls += " latched";
+        if (!s.alive) cls += " dead";
+        btn.className = cls;
+
+        let badge = "COLD DRUM";
+        if (!s.alive) badge = "CORE SILENT";
+        else if (latched) badge = "REMORA LATCH!";
+        else if (s.pendingOrder && s.pendingOrder.kind === "recut") badge = `RE-CUT ${s.drumSpool.toFixed(0)}s`;
+        else if (s.def.hull === "NeuralSwarm") badge = "40 GHz MESH";
+        else if (s.def.needsLOS) {
+          if (!s.losOk) badge = `LOS CUT`;
+          else badge = s.relaySourceId === "prism" ? "VIA PRISM" : "LASER OK";
+        }
+
+        const hpPct = Math.max(0, Math.round((s.hp / s.maxHp) * 100));
+        const hpCls = hpPct < 35 ? "bar-hp crit" : (hpPct < 65 ? "bar-hp warn" : "bar-hp");
+        const shHtml = s.maxShield > 0
+          ? `<div class="bar-track"><div class="bar-sh" style="width:${Math.round((s.shield / s.maxShield) * 100)}%"></div></div>`
+          : "";
+        const altLabel = s.pos.y > 1.2 ? "+1" : (s.pos.y < -1.2 ? "-1" : "0");
+
+        btn.innerHTML = `
+          <div class="sc-top">
+            <span>${s.def.displayName}</span>
+            <span class="sc-tag">${badge}</span>
+          </div>
+          <div class="bars-stack">
+            ${shHtml}
+            <div class="bar-track"><div class="${hpCls}" style="width:${hpPct}%"></div></div>
+          </div>
+          <div class="sc-sub">
+            <span>HULL ${Math.round(s.hp)}/${s.maxHp}${s.maxShield ? ` · SH ${Math.round(s.shield)}` : ""}</span>
+            <span>ALT ${altLabel} · ${s.stance}</span>
+          </div>
+        `;
+        btn.addEventListener("click", () => {
+          state.selectedId = s.id;
+          renderFleetCards();
+          updateSelectedPanel();
+        });
+        grid.appendChild(btn);
+      }
+    }
+
+    function updateSelectedPanel() {
+      const s = state.ships.find(sh => sh.id === state.selectedId);
+      if (!s) return;
+      document.getElementById("selTitle").textContent = `ORDERS · ${s.def.displayName.toUpperCase()} (${s.def.shortCode})`;
+      document.getElementById("selModeTag").textContent = state.paused ? "PAUSED QUEUE ACTIVE" : "LIVE COMMAND";
+
+      const latched = state.parasites.some(p => p.alive && p.latchedId === s.id);
+      document.getElementById("btnScuttle").disabled = !(s.alive && latched);
+
+      document.querySelectorAll("[data-stance]").forEach(b => {
+        const effStance = (s.pendingOrder && s.pendingOrder.patch.stance) || s.stance;
+        b.classList.toggle("active", s.alive && effStance === b.dataset.stance);
+        b.disabled = !s.alive;
+      });
+      const deckIdx = s.targetAltY > 1.2 ? 2 : (s.targetAltY < -1.2 ? 0 : 1);
+      document.querySelectorAll("[data-alt]").forEach(b => {
+        b.classList.toggle("active", s.alive && Number(b.dataset.alt) === deckIdx);
+        b.disabled = !s.alive;
+      });
+
+      const hint = document.getElementById("orderHint");
+      if (!s.alive) {
+        hint.textContent = `${s.def.displayName} hull destroyed. Automated core silent; select another active vessel.`;
+      } else if (latched) {
+        hint.textContent = `REMORA LATCHED! Focus allied hulls onto it (1.65× exposed damage) — or press SCUTTLE to destroy this AI hull and deny its emission read.`;
+      } else if (s.def.needsLOS && !s.losOk) {
+        hint.textContent = `${s.losBlocker} blocks the laser command link to ${s.def.shortCode}. You can queue orders while paused — move Ark Flagship or Prism Carrier to restore line of sight.`;
+      } else {
+        hint.textContent = s.def.note;
+      }
+    }
+
+    // ==================== 11. INPUT HANDLERS ====================
+    function togglePause() {
+      if (state.done) return;
+      state.paused = !state.paused;
+      if (!state.paused) {
+        state.hasStarted = true;
+        state.banner = "LIVE ENGAGEMENT · PRESS SPACE ANYTIME TO PAUSE & RE-ORDER HULLS";
+      } else {
+        state.banner = "PAUSED · SELECT ANY HULL TO PLOT WAYPOINTS, CHANGE ALTITUDE, OR FOCUS TARGETS";
+      }
+      syncControlsUI();
+      updateSelectedPanel();
+    }
+
+    document.getElementById("btnPause").addEventListener("click", togglePause);
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" && e.target.tagName !== "SELECT" && e.target.tagName !== "BUTTON") {
+        e.preventDefault();
+        togglePause();
+      } else if (e.key === "1") { simSpeed = 1; syncControlsUI(); }
+      else if (e.key === "2") { simSpeed = 2; syncControlsUI(); }
+      else if (e.key === "3") { simSpeed = 4; syncControlsUI(); }
+    });
+
+    document.getElementById("btnSpd1").addEventListener("click", () => { simSpeed = 1; syncControlsUI(); });
+    document.getElementById("btnSpd2").addEventListener("click", () => { simSpeed = 2; syncControlsUI(); });
+    document.getElementById("btnSpd4").addEventListener("click", () => { simSpeed = 4; syncControlsUI(); });
+    document.getElementById("btnView3D").addEventListener("click", () => { viewMode = "3d"; syncControlsUI(); });
+    document.getElementById("btnViewSlice").addEventListener("click", () => { viewMode = "slice"; syncControlsUI(); });
+    document.getElementById("btnPhone").addEventListener("click", () => {
+      phoneMode = !phoneMode;
+      vpStage.classList.toggle("phone", phoneMode);
+      cmdConsole.classList.toggle("phone", phoneMode);
+      syncControlsUI();
+    });
+    document.getElementById("btnSwarm").addEventListener("click", () => { includeSwarm = !includeSwarm; resetScenario(); });
+    document.getElementById("btnReset").addEventListener("click", resetScenario);
+    document.getElementById("selScenario").addEventListener("change", (e) => { scenarioId = e.target.value; resetScenario(); });
+    document.getElementById("btnRestage").addEventListener("click", resetScenario);
+    document.getElementById("btnNextScen").addEventListener("click", () => {
+      const order = ["b-ring", "missing-star", "fracture-choir"];
+      scenarioId = order[(order.indexOf(scenarioId) + 1) % order.length];
+      document.getElementById("selScenario").value = scenarioId;
+      resetScenario();
+    });
+
+    document.getElementById("toolWaypoint").addEventListener("click", () => { state.tool = "waypoint"; syncControlsUI(); });
+    document.getElementById("toolFocus").addEventListener("click", () => { state.tool = "focus"; syncControlsUI(); });
+    document.getElementById("toolPing").addEventListener("click", () => {
+      state.tool = "ping";
+      state.banner = "ACTIVE PING ARMED (LOUD) · TAP ANY POINT IN 3D SPACE OR DECK SLICE";
+      syncControlsUI();
+    });
+
+    document.querySelectorAll("[data-stance]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const s = state.ships.find(sh => sh.id === state.selectedId);
+        applyOrQueueOrder(s, { stance: btn.dataset.stance }, `STANCE -> ${btn.dataset.stance}`);
+      });
+    });
+
+    document.querySelectorAll("[data-alt]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const dIdx = Number(btn.dataset.alt);
+        state.activeDeck = dIdx;
+        const s = state.ships.find(sh => sh.id === state.selectedId);
+        applyOrQueueOrder(s, { targetAltY: DECK_Y[dIdx] }, `SHIFT TO ${DECK_NAMES[dIdx]}`);
+      });
+    });
+
+    document.getElementById("btnClearWp").addEventListener("click", () => {
+      const s = state.ships.find(sh => sh.id === state.selectedId);
+      applyOrQueueOrder(s, { waypoint: null, focusId: null }, "CLEAR WAYPOINT & FOCUS");
+    });
+    document.getElementById("btnScuttle").addEventListener("click", scuttleSelectedHull);
+
+    // Canvas Pointer Controls (360° Drag Orbit + Click-to-Order while Paused or Live)
+    let dragging = false, moved = 0, lx = 0, ly = 0;
+    hudCanvas.addEventListener("pointerdown", (e) => {
+      dragging = true; moved = 0; lx = e.clientX; ly = e.clientY;
+      hudCanvas.classList.add("dragging");
+      hudCanvas.setPointerCapture(e.pointerId);
+    });
+    hudCanvas.addEventListener("pointermove", (e) => {
+      if (!dragging || viewMode !== "3d") return;
+      const dx = e.clientX - lx, dy = e.clientY - ly;
+      moved += Math.hypot(dx, dy); lx = e.clientX; ly = e.clientY;
+      cam.targetYaw += dx * 0.007;
+      cam.targetPitch = Math.max(-1.22, Math.min(0.65, cam.targetPitch + dy * 0.006));
+    });
+    hudCanvas.addEventListener("pointerup", (e) => {
+      dragging = false;
+      hudCanvas.classList.remove("dragging");
+      if (moved > 8) return;
+      const rect = hudCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+      const W = rect.width, H = rect.height;
+
+      // Check left altitude deck pills
+      for (const b of state.hudBtns) {
+        if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h && b.id.startsWith("deck_")) {
+          state.activeDeck = parseInt(b.id.split("_")[1], 10);
+          state.banner = `ACTIVE PLANE: ${DECK_NAMES[state.activeDeck]}`;
+          return;
+        }
+      }
+
+      // Check ship / parasite hits
+      let best = null, bestScore = -1;
+      for (const trg of state.hitTargets) {
+        const d = Math.hypot(x - trg.sx, y - trg.sy);
+        if (d <= trg.r) {
+          const score = trg.prio * 100 - d;
+          if (score > bestScore) { bestScore = score; best = trg; }
+        }
+      }
+
+      const sel = state.ships.find(sh => sh.id === state.selectedId);
+
+      if (state.tool === "ping") {
+        let wp = null;
+        if (viewMode === "3d") {
+          wp = screenToDeckWorld(x, y, DECK_Y[state.activeDeck], W, H);
+        } else {
+          const cx = W * 0.5, cy = H * 0.5 + 4;
+          const radPx = Math.min(W - 92, H - 126) * 0.48;
+          wp = { x: ((x - cx) / radPx) * ESCAPE_RADIUS, y: DECK_Y[state.activeDeck], z: ((y - cy) / radPx) * ESCAPE_RADIUS };
+        }
+        if (wp) {
+          fireActivePing(wp);
+          state.tool = "waypoint";
+          syncControlsUI();
+        }
+        return;
+      }
+
+      if (best && best.kind === "ship") {
+        state.selectedId = best.id;
+        renderFleetCards();
+        updateSelectedPanel();
+        return;
+      }
+
+      if (best && best.kind === "parasite" && sel && sel.alive) {
+        const p = state.parasites.find(pr => pr.id === best.id);
+        if (p) applyOrQueueOrder(sel, { focusId: p.id }, `FOCUS ${p.def.name.toUpperCase()}`);
+        return;
+      }
+
+      // Plot 3D Waypoint on active Altitude Deck (works paused & live!)
+      if (sel && sel.alive && state.tool === "waypoint") {
+        let wp = null;
+        if (viewMode === "3d") {
+          wp = screenToDeckWorld(x, y, DECK_Y[state.activeDeck], W, H);
+        } else {
+          const cx = W * 0.5, cy = H * 0.5 + 4;
+          const radPx = Math.min(W - 92, H - 126) * 0.48;
+          let wx = ((x - cx) / radPx) * ESCAPE_RADIUS;
+          let wz = ((y - cy) / radPx) * ESCAPE_RADIUS;
+          const r = Math.hypot(wx, wz);
+          if (r > ARENA_CLAMP - 0.5) { wx *= (ARENA_CLAMP - 0.5) / r; wz *= (ARENA_CLAMP - 0.5) / r; }
+          wp = { x: wx, y: DECK_Y[state.activeDeck], z: wz };
+        }
+        if (wp) {
+          applyOrQueueOrder(sel, { waypoint: wp, targetAltY: DECK_Y[state.activeDeck] }, `COURSE -> (${wp.x.toFixed(1)}, ${wp.z.toFixed(1)}) ${DECK_NAMES[state.activeDeck]}`);
+        }
+      }
+    });
+
+    hudCanvas.addEventListener("wheel", (e) => {
+      if (viewMode !== "3d") return;
+      e.preventDefault();
+      cam.targetDist = Math.max(13.5, Math.min(34.0, cam.targetDist + e.deltaY * 0.015));
+    }, { passive: false });
+
+    // ==================== 12. RENDER & FIXED-STEP LOOP ====================
+    function resize() {
+      const r = vpStage.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+      if (hudCanvas.width !== w * dpr || hudCanvas.height !== h * dpr) {
+        hudCanvas.width = w * dpr; hudCanvas.height = h * dpr;
+        glCanvas.width = Math.round(w * Math.min(dpr, 1.5)); glCanvas.height = Math.round(h * Math.min(dpr, 1.5));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      return { w, h };
+    }
+
+    let lastTs = performance.now(), uiRefreshAcc = 0;
+    function loop(now) {
+      const realDt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      animT += realDt;
+
+      cam.yaw += (cam.targetYaw - cam.yaw) * 0.14;
+      cam.pitch += (cam.targetPitch - cam.pitch) * 0.14;
+      cam.dist += (cam.targetDist - cam.dist) * 0.12;
+
+      if (!state.paused && !state.done) {
+        state.simAccum += realDt * simSpeed;
+        const FIXED = 0.05; // 20 Hz deterministic tick
+        while (state.simAccum >= FIXED && !state.paused && !state.done) {
+          stepBattle(FIXED);
+          state.simAccum -= FIXED;
+        }
+      }
+
+      const vfxDt = state.paused ? realDt * 0.25 : realDt * Math.min(2, simSpeed);
+      state.pings.forEach(p => { p.age += realDt * 0.75; });
+      state.pings = state.pings.filter(p => p.age < 1.15);
+      state.beams.forEach(b => { b.age += vfxDt; });
+      state.beams = state.beams.filter(b => b.age < b.maxAge);
+      state.sparks.forEach(s => { s.age += vfxDt * 1.9; });
+      state.sparks = state.sparks.filter(s => s.age < 1.0);
+      state.pulses.forEach(pl => { pl.age += vfxDt * 1.1; });
+      state.pulses = state.pulses.filter(pl => pl.age < 1.0);
+
+      uiRefreshAcc += realDt;
+      if (uiRefreshAcc >= 0.18) {
+        uiRefreshAcc = 0;
+        updateClockUI();
+        if (!state.paused) {
+          renderFleetCards();
+          updateSelectedPanel();
+        }
+      }
+
+      state.hitTargets.length = 0;
+      state.hudBtns.length = 0;
+
+      const { w: W, h: H } = resize();
+      if (webglOk && gl) {
+        gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+        gl.useProgram(glProg);
+        gl.uniform2f(glU.res, glCanvas.width, glCanvas.height);
+        gl.uniform1f(glU.time, animT);
+        gl.uniform1f(glU.yaw, viewMode === "3d" ? cam.yaw : animT * 0.03);
+        gl.uniform1f(glU.pitch, viewMode === "3d" ? cam.pitch : -0.1);
+        gl.uniform1f(glU.fov, cam.fov);
+        gl.uniform1f(glU.crt, crtToggle.checked ? 1.0 : 0.0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        ctx.clearRect(0, 0, W, H);
+      } else {
+        drawFallbackNebula(W, H);
+      }
+
+      if (viewMode === "3d") renderOpenSpace3D(W, H);
+      else renderDeckSlice(W, H);
+      renderCanvasHUD(W, H);
+
+      requestAnimationFrame(loop);
+    }
+
+    resetScenario();
+    loadExternalData();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
