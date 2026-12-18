@@ -38,7 +38,7 @@
   button:disabled { opacity: .4; }
   button small { color: var(--dim); }
   nav { display: flex; gap: 4px; padding: 6px 8px; overflow-x: auto; position: sticky; top: 0; background: var(--void); z-index: 3; }
-  nav button { flex: 1 0 auto; padding: 8px; }
+  nav button { flex: 1 0 auto; padding: 8px 6px; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); display: inline-block; margin-left: 4px; vertical-align: middle; }
   main { padding: 0 10px 24px; }
   .card { background: #1c1622; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
@@ -62,6 +62,52 @@
   .modal .box { background: #1c1622; border: 1px solid #4a3b55; border-radius: 12px; padding: 14px; max-width: 520px; width: 100%; max-height: 92vh; overflow-y: auto; }
   .modal h2 { margin: 2px 0 6px; color: var(--amber); font-size: 17px; }
   .modal .opt { width: 100%; margin: 4px 0; text-align: left; }
+  #coach.at-top, #coach.at-bottom { position: fixed; left: 8px; right: 8px; z-index: 9; display: flex; justify-content: center; pointer-events: none; }
+  #coach.at-top { top: calc(env(safe-area-inset-top) + 8px); } #coach.at-bottom { bottom: calc(env(safe-area-inset-bottom) + 8px); }
+  #coach .cbox { pointer-events: auto; background: #1f1826; border: 2px solid var(--glow); border-radius: 12px; padding: 10px 12px; max-width: 520px; width: 100%; max-height: 58vh; overflow-y: auto; box-shadow: 0 6px 30px rgba(0,0,0,.6); }
+  #coach .cbox > .row:last-child { position: sticky; bottom: -10px; background: #1f1826; padding: 6px 0 2px; margin-bottom: -2px; }
+  #coach h2 { margin: 2px 0 4px; font-size: 15px; color: var(--amber); } #coach p { margin: 4px 0; font-size: 13px; }
+  @media (min-width: 900px) and (orientation: landscape) { #coach.at-top, #coach.at-bottom { top: auto; bottom: 16px; left: 16px; right: 456px; } #coach .cbox { max-height: 60vh; } }
+  .hl { outline: 3px solid var(--glow) !important; outline-offset: 2px; box-shadow: 0 0 18px rgba(190,137,255,.6); }
+  details { border-bottom: 1px solid var(--line); padding: 6px 0; } summary { cursor: pointer; padding: 4px 0; } details p { font-size: 13px; }
+  .illo { margin: 6px 0 8px; } .illo .illo-svg { width: 100%; height: auto; display: block; border-radius: 10px; border: 1px solid #3a2f40; max-height: 150px; }
+  .illo.big .illo-svg { max-height: 220px; }
+  .illo .photo { position: relative; border-radius: 10px; overflow: hidden; margin-bottom: 6px; height: 120px; border: 1px solid #3a2f40; }
+  .illo.big .photo { height: 190px; }
+  .illo .photo img { width: 100%; height: 100%; object-fit: cover; display: block; animation: kb 18s ease-in-out infinite alternate; }
+  .illo .photo span { position: absolute; left: 8px; bottom: 6px; font-size: 10px; color: var(--cream); background: rgba(16,12,20,.7); padding: 1px 6px; border-radius: 4px; }
+  .illo-svg text { font-family: ui-monospace, "SF Mono", Menlo, monospace; fill: #eadec6; }
+  .illo-svg .cap { font-size: 9.5px; fill: #b8ab9a; } .illo-svg .lb { font-size: 8.5px; fill: #eadec6; } .illo-svg .big { font-size: 15px; font-weight: 700; }
+  .illo-svg .am { fill: #e5aa56; } .illo-svg .ok { fill: #63b4ae; } .illo-svg .vi { fill: #be89ff; } .illo-svg .bad { fill: #d45252; } .illo-svg .hot { fill: #ff9a4a; } .illo-svg .dk { fill: #16121b; }
+  .illo-svg .tw { animation: tw 3s ease-in-out infinite alternate; }
+  .illo-svg .pulse { animation: pulse 1.8s ease-in-out infinite; }
+  .illo-svg .orbit-slow { animation: spin 24s linear infinite; } .illo-svg .spin { animation: spin 14s linear infinite; }
+  .illo-svg .grow { transform-box: fill-box; transform-origin: left; animation: grow 8s ease-in-out infinite; }
+  .illo-svg .echo { transform-box: fill-box; transform-origin: center; animation: breathe 2.6s ease-in-out infinite; }
+  .illo-svg .peek { animation: peek 2.6s ease-in-out infinite; } .illo-svg .reveal { animation: peek 2.1s ease-in-out infinite; }
+  .illo-svg .dash { stroke-dasharray: 6 4; animation: dash 1.2s linear infinite; } .illo-svg .beam { stroke-dasharray: 4 3; animation: dash .8s linear infinite; }
+  .illo-svg .ring { transform-box: fill-box; transform-origin: center; animation: breathe 1.6s ease-in-out infinite; }
+  .illo-svg .ripple { transform-box: fill-box; transform-origin: center; animation: ripple 2.1s ease-out infinite; }
+  .illo-svg .fill { stroke-dashoffset: 100; animation: fillring 5s linear infinite; }
+  .illo-svg .stamp { animation: stamp 3s ease-out infinite; } .illo-svg .hot { animation: flicker 1.1s steps(2) infinite; }
+  .illo-svg .blink { transform-box: fill-box; transform-origin: center; animation: blink 4s ease-in-out infinite; }
+  .illo-svg .bubble { animation: bubble 1.6s ease-in infinite; } .illo-svg .stepin { animation: stepin 4.5s ease-out infinite; }
+  .illo-svg .coin { font-size: 14px; fill: #e5aa56; animation: coin 2.4s linear infinite; opacity: 0; }
+  .illo-svg .bob { animation: bob 3s ease-in-out infinite; } .illo-svg .flip { animation: sway 6s ease-in-out infinite; }
+  @keyframes tw { to { opacity: .15; } } @keyframes pulse { 50% { opacity: .45; } } @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes grow { 0% { transform: scaleX(.02); } 80%, 100% { transform: scaleX(1); } } @keyframes breathe { 50% { transform: scale(1.12); opacity: .7; } }
+  @keyframes peek { 0%, 40% { opacity: 0; } 55%, 75% { opacity: 1; } 100% { opacity: 0; } } @keyframes dash { to { stroke-dashoffset: -20; } }
+  @keyframes ripple { from { transform: scale(.5); opacity: 1; } to { transform: scale(7); opacity: 0; } } @keyframes fillring { to { stroke-dashoffset: 0; } }
+  @keyframes stamp { 0% { opacity: 0; transform: translate(85px, 72px) rotate(-8deg) scale(1.6); } 15%, 85% { opacity: 1; transform: translate(85px, 72px) rotate(-8deg) scale(1); } 100% { opacity: 0; transform: translate(85px, 72px) rotate(-8deg) scale(1); } }
+  @keyframes flicker { 50% { opacity: .55; } } @keyframes blink { 0%, 44%, 52%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.1); } }
+  @keyframes bubble { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-22px); opacity: 0; } }
+  @keyframes stepin { 0% { opacity: 0; } 15%, 90% { opacity: 1; } 100% { opacity: .3; } } @keyframes coin { from { transform: translateX(0); opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } to { transform: translateX(56px); opacity: 0; } }
+  @keyframes bob { 50% { transform: translateY(-3px); } } @keyframes sway { 50% { transform: rotate(-3deg); } } @keyframes kb { from { transform: scale(1); } to { transform: scale(1.12) translateY(-3%); } }
+  @media (prefers-reduced-motion: reduce) { .illo-svg *, .illo .photo img { animation: none !important; } }
+  .guide-card { background: #1c1622; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+  .guide-card h4 { margin: 0 0 4px; color: var(--amber); font-size: 14px; } .guide-card p { font-size: 13px; margin: 4px 0; }
+  .guide-part { color: var(--glow); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin: 16px 2px 0; }
+  .toc { display: flex; flex-wrap: wrap; gap: 4px; } .toc button { min-height: 32px; padding: 2px 8px; font-size: 11px; flex: 0 0 auto; }
   .tag { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 10px; border: 1px solid var(--line); color: var(--dim); margin-left: 4px; }
 </style>
 </head>
@@ -70,7 +116,7 @@
   <div id="view">
     <canvas id="cv"></canvas>
     <div class="hud" id="hud"></div>
-    <div class="frame"><button id="fMoon">Moon</button><button id="fFar">Approach</button></div>
+    <div class="frame"><button id="fHelp" title="How to play">? Guide</button><button id="fMoon">Moon</button><button id="fFar">Approach</button></div>
     <div class="toasts" id="toasts"></div>
     <div class="clock"><span class="t" id="clk"></span><button class="pause" id="pause"></button><button id="spd"></button></div>
   </div>
@@ -80,6 +126,7 @@
   </div>
 </div>
 <div id="modal"></div>
+<div id="coach"></div>
 <script>/*@@SIM@@*/</script>
 <script>
 {
@@ -95,7 +142,7 @@ const ui = {
   acc: 0, last: 0, seenAlerts: 0, toasts: [], tab: 'Fleet', sel: 'TH-1', deck: 'Ecliptic',
   cam: { yaw: 0.9, pitch: 0.45, dist: 170 }, prevV: null, alpha: 1,
   attempts: [], replay: null, dirty: true, frames: 0, briefed: false, eventLater: {},
-  pins: {}, notes: {}, pingTarget: null, // the player's notebook: never sent to the sim
+  pins: {}, notes: {}, pingTarget: null, coached: {}, noTips: false, openLesson: null, // the player's notebook: never sent to the sim
 };
 let V = Orbit.publicView(ui.world);
 const SPEEDS = [1, 2, 4];
@@ -137,7 +184,7 @@ function stepOnce() {
 }
 function frame(now) {
   const dt = Math.min(0.25, Math.max(0, (now - (ui.last || now)) / 1000)); ui.last = now;
-  if (!ui.paused && !ui.replay && !ui.world.end && !modalOpen()) {
+  if (!ui.paused && !ui.replay && !ui.world.end && !modalOpen() && !coachOpen()) {
     ui.acc += dt * ui.speed;
     let n = 0; const before = V;
     while (ui.acc >= 1 / Orbit.HZ && n < 40) {
@@ -149,7 +196,7 @@ function frame(now) {
   }
   if (ui.replay) { ui.replay.t = Math.min(ui.replay.end, ui.replay.t + dt * ui.replay.speed); ui.dirty = true; }
   draw();
-  if (ui.dirty) { renderChrome(); ui.frames++; if (ui.paused || ui.frames % 10 === 0) renderPanel(); renderModal(); ui.dirty = false; }
+  if (ui.dirty) { renderChrome(); ui.frames++; if (ui.paused || ui.frames % 10 === 0) renderPanel(); renderModal(); if (!modalOpen()) checkCoach(); ui.dirty = false; }
   requestAnimationFrame(frame);
 }
 function refresh() { V = Orbit.publicView(ui.world); ui.dirty = true; renderPanel(); renderModal(); }
@@ -159,6 +206,7 @@ setInterval(() => { const n = performance.now(); const k = ui.toasts.filter((a) 
 
 $('pause').onclick = () => { if (ui.replay) ui.replay = null; else if (!ui.world.end) ui.paused = !ui.paused; ui.dirty = true; renderPanel(); };
 $('spd').onclick = () => { ui.speed = SPEEDS[(SPEEDS.indexOf(ui.speed) + 1) % SPEEDS.length]; ui.dirty = true; };
+$('fHelp').onclick = () => { ui.tab = 'Guide'; ui.paused = true; ui.dirty = true; renderChrome(); renderPanel(); $('side').scrollTop = 0; $('main').scrollIntoView({ block: 'start' }); };
 $('fMoon').onclick = () => { ui.cam.dist = 170; };
 $('fFar').onclick = () => { ui.cam.dist = 900; };
 document.addEventListener('keydown', (e) => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); $('pause').click(); } });
@@ -171,7 +219,7 @@ function renderChrome() {
   $('pause').textContent = ui.replay ? '■ Live' : ui.paused || V.end ? '▶ Run' : 'Ⅱ Pause';
   $('pause').className = 'pause' + (ui.paused && !ui.replay ? ' paused' : '');
   $('spd').textContent = ui.speed + '×';
-  const tabs = ['Fleet', 'Intel', 'Yard', 'Lab', 'Gate', 'Earth', 'Log'];
+  const tabs = ['Fleet', 'Intel', 'Yard', 'Lab', 'Gate', 'Earth', 'Log', 'Guide'];
   const labReady = Orbit.RESEARCH.some((r) => V.research.evidence[r.needs] && !V.research.owned.includes(r.id) && !V.research.active);
   const news = { Fleet: ui.newDebrief, Intel: V.groups.length > 0 && ui.tab !== 'Intel', Lab: labReady, Earth: V.capital < 0, Yard: V.windows.some((w) => w.open) };
   const html = tabs.map((t) => `<button class="${ui.tab === t ? 'on' : ''}" data-tab="${t}">${t}${news[t] ? '<i class="dot"></i>' : ''}</button>`).join('');
@@ -186,7 +234,7 @@ function modalOpen() { return !!$('modal').innerHTML; }
 function renderModal() {
   let h = '';
   if (!ui.briefed) {
-    h = `<div class="modal"><div class="box">${art('ART-BRIEFING', 'Custodian briefing: Saturn, Enceladus, the hidden dock under the south pole', 'wide')}
+    h = `<div class="modal"><div class="box"><div class="illo big"><div class="photo"><img src="art/control-room.jpg" alt="The Custodian control room" onerror="this.parentNode.remove()"><span>The Custodian control room · concept art</span></div></div>
       <h2>CUSTODIAN · standing orders</h2>
       <p>Something is coming past the Sun. It does not know we are here. Keep it that way for <b>30 months</b> and Earth never learns how close it came. That is <b>HUSH</b>.</p>
       <p>• Parasites scout Enceladus in packs. Each one that <b>gets away</b> tells something out there what it saw. Kill every one and the fight leaves <b>zero trace</b>.</p>
@@ -194,7 +242,8 @@ function renderModal() {
       <p>• Buoys give rough echoes. The <b>Intel</b> tab turns them into likely lanes. A ping shows exactly what is at one point, and costs you a deaf buoy and a mark on your signal trail.</p>
       <p>• Earth pays in secret. Bold money and hot yard work go faster but get noticed. Run out of money for three months, or let the public panic, and the war is lost.</p>
       <p class="muted">The game pauses itself on contact and on every decision. Drag to look around, pinch or scroll to zoom, tap a hull to select it.</p>
-      <button class="primary opt" id="brief">Begin · month 1</button></div></div>`;
+      <button class="primary opt" id="briefTour">Show me how to play (recommended, 2 minutes)</button><button class="opt" id="brief">I know how to play · begin month 1</button>
+      <p class="muted">You can reopen the guide any time with <b>? Guide</b> or the Guide tab.</p></div></div>`;
   } else if (V.end) {
     const e = V.end, win = e.result === 'win';
     h = `<div class="modal"><div class="box">${art('ART-END-' + e.title.toUpperCase().replace(/\s+/g, '-'), win ? 'HUSH: Earth goes on not knowing' : 'Ending: ' + e.title, 'wide')}
@@ -214,6 +263,7 @@ function renderModal() {
   $('modal').innerHTML = h;
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((b) => b.onclick = () => fn(b));
   on('#brief', () => { ui.briefed = true; ui.paused = false; renderModal(); });
+  on('#briefTour', () => { ui.briefed = true; renderModal(); startTour(0); });
   on('[data-opt]', (b) => { issue({ type: 'event', id: V.pendingEvent.id, option: +b.dataset.opt }); });
   on('#later', () => { ui.eventLater[V.pendingEvent.id] = 1; renderModal(); });
   on('#again', () => restart(seed));
@@ -234,10 +284,158 @@ function restart(s) {
   refresh();
 }
 
+// ---------------------------------------------------------------- guide pictures
+// Hand-drawn SVG panels with gentle CSS animation, one per lesson. Photos are ChatGPT concept art from docs/art/concepts.
+const PHOTO = { goal: ['art/enceladus.jpg', 'Enceladus and the fleet'], gate: ['art/gate.jpg', 'The Saturn gate'], winlose: ['art/entity.jpg', 'The Entity'], plan: ['art/control-room.jpg', 'The Custodian control room'], research: ['art/reliquary.jpg', 'The Reliquary'] };
+const svgOpen = (extra) => `<svg class="illo-svg" viewBox="0 0 320 150" role="img" aria-hidden="true"><defs><radialGradient id="mg" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#f3ead8"/><stop offset=".6" stop-color="#9a8f86"/><stop offset="1" stop-color="#2b252e"/></radialGradient><radialGradient id="eg"><stop offset="0" stop-color="#be89ff" stop-opacity=".35"/><stop offset="1" stop-color="#be89ff" stop-opacity="0"/></radialGradient></defs><rect width="320" height="150" fill="#110d16"/>${STARS}${extra || ''}`;
+const STARS = Array.from({ length: 40 }, (_, i) => { const r = new Orbit.Rng(11, 'illo' + i); return `<circle cx="${(r.next() * 320).toFixed(0)}" cy="${(r.next() * 150).toFixed(0)}" r="${(0.4 + r.next() * 0.8).toFixed(1)}" fill="#eadec6" opacity="${(0.2 + r.next() * 0.5).toFixed(2)}" class="${i % 5 ? '' : 'tw'}"/>`; }).join('');
+const moonG = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#mg)"/><rect x="${x - 2.5}" y="${y + r - 1}" width="5" height="5" fill="#e5aa56" class="pulse"/>`;
+const ship = (x, y, c, lbl, cls) => `<g class="${cls || ''}" transform="translate(${x} ${y})"><path d="M0-6L6 0 0 6-6 0Z" fill="${c || '#2f7274'}" stroke="#eadec6" stroke-width="1"/>${lbl ? `<text x="9" y="3" class="lb">${lbl}</text>` : ''}</g>`;
+const hexS = (x, y) => `<g transform="translate(${x} ${y})"><path d="M6 0L3 5.2-3 5.2-6 0-3-5.2 3-5.2Z" fill="#9ad0a0" stroke="#eadec6"/></g>`;
+const dot = (x, y, c, lbl, cls) => `<g class="${cls || ''}"><circle cx="${x}" cy="${y}" r="4" fill="${c}"/>${lbl ? `<text x="${x + 7}" y="${y - 5}" class="lb" fill="${c}">${lbl}</text>` : ''}</g>`;
+const echo = (x, y, r, d) => `<g class="echo" style="animation-delay:${d || 0}s"><circle cx="${x}" cy="${y}" r="${r * 1.6}" fill="url(#eg)"/><circle cx="${x}" cy="${y}" r="${r}" fill="rgba(190,137,255,.08)" stroke="#be89ff" stroke-dasharray="4 4"/></g>`;
+const T = (x, y, s, c, a) => `<text x="${x}" y="${y}" class="${c || 'cap'}" ${a ? `text-anchor="${a}"` : ''}>${s}</text>`;
+const ILLO = {
+  goal: () => svgOpen(`${moonG(160, 72, 34)}${T(160, 128, 'your hidden dock', 'cap am', 'middle')}<line x1="160" y1="110" x2="160" y2="118" stroke="#e5aa56" stroke-width=".8"/>
+    <g class="orbit-slow" style="transform-origin:160px 72px">${ship(215, 60, 0, 'TH')}${ship(108, 92, 0, 'TH')}${ship(160, 20, '#63b4ae', 'OL')}</g>
+    <g>${dot(0, 0, '#d45252', 'parasite')}<animateMotion dur="9s" repeatCount="indefinite" path="M262 26 C 250 32, 236 22, 228 36 S 250 42, 262 26"/></g>${T(10, 16, 'ENCELADUS · moon of Saturn', 'cap')}`),
+  months: () => svgOpen(`${Array.from({ length: 30 }, (_, i) => `<circle cx="${22 + i * 9.4}" cy="78" r="3.2" fill="${[0, 4, 8, 12, 16, 20, 24].includes(i) ? '#d45252' : '#3a2f40'}" class="${[0, 4, 8, 12, 16, 20, 24].includes(i) ? 'pulse' : ''}" style="animation-delay:${i * 0.05}s"/>`).join('')}
+    <rect x="18" y="74" width="282" height="8" rx="4" fill="#e5aa56" opacity=".55" class="grow"/>${T(22, 60, 'month 1', 'cap')}${T(298, 60, 'month 30', 'cap', 'end')}${T(160, 108, 'red = a pack arrives (each one bigger)', 'cap', 'middle')}${T(298, 132, 'HUSH ✓', 'big ok', 'end')}${T(22, 132, '1 month = 15 s at 1×', 'cap')}`),
+  clock: () => svgOpen(`<g transform="translate(70 75)"><rect x="-46" y="-22" width="92" height="44" rx="10" fill="#cf743a" class="pulse"/><text x="0" y="6" class="big dk" text-anchor="middle">▶ Run</text></g>
+    <g transform="translate(180 75)"><rect x="-40" y="-22" width="80" height="44" rx="10" fill="#241c2a" stroke="#3a2f40"/><text x="0" y="6" class="big" text-anchor="middle">Ⅱ</text></g>
+    <g transform="translate(265 75)"><rect x="-30" y="-22" width="60" height="44" rx="10" fill="#241c2a" stroke="#3a2f40"/><text x="0" y="6" class="big" text-anchor="middle">1×<animate attributeName="opacity" values="1;.4;1" dur="2s" repeatCount="indefinite"/></text></g>
+    ${T(160, 128, 'orders work while paused · the game pauses itself when it matters', 'cap', 'middle')}`),
+  look: () => svgOpen(`${moonG(160, 75, 26)}<ellipse cx="160" cy="75" rx="70" ry="22" fill="none" stroke="#e5aa56" stroke-dasharray="3 5" opacity=".5" class="spin" style="transform-origin:160px 75px"/>
+    <g opacity=".85"><circle r="9" fill="none" stroke="#eadec6" stroke-width="1.5"/><circle r="3" fill="#eadec6"/><animateMotion dur="3s" repeatCount="indefinite" path="M110 112 C 140 124, 200 124, 228 104"/></g>${T(160, 135, 'drag to turn · pinch to zoom · tap a ship', 'cap', 'middle')}`),
+  money: () => svgOpen(`<g transform="translate(48 70)"><circle r="22" fill="#2f5c7a"/><path d="M-12-6q8 6 16-2M-6 10q6-4 14 2" stroke="#63b4ae" fill="none"/>${T(0, 40, 'Earth markets', 'cap', 'middle')}</g>
+    <g class="flow">${[0, 1, 2].map((i) => `<text class="coin" style="animation-delay:${i * 0.8}s" x="80" y="74">₵</text>`).join('')}</g>
+    <g transform="translate(160 70)"><circle r="20" fill="#241c2a" stroke="#e5aa56"/><text y="7" class="big am" text-anchor="middle">₵</text>${T(0, 40, 'secret money', 'cap', 'middle')}</g>
+    <g transform="translate(230 70)"><rect x="-14" y="-14" width="28" height="28" rx="3" fill="#5a4636" stroke="#cf743a" transform="rotate(12)"/>${T(0, 40, 'M = mass', 'cap', 'middle')}</g>
+    <g transform="translate(290 70)">${ship(0, 0)}${T(0, 40, 'ships', 'cap', 'middle')}</g>${T(195, 74, '+', 'big', 'middle')}${T(262, 74, '→', 'big', 'middle')}`),
+  fleet: () => svgOpen(`<g transform="translate(55 62)">${ship(0, 0)}${T(0, 30, 'TapeHull', 'cap am', 'middle')}${T(0, 44, 'quiet · locks', 'cap', 'middle')}${T(0, 56, 'in a fight', 'cap', 'middle')}</g>
+    <g transform="translate(160 62)">${ship(-24, 8)}${ship(24, -10, '#63b4ae')}<line x1="-24" y1="8" x2="24" y2="-10" stroke="#e5aa56" class="beam"/>${T(0, 30, 'OpticalLink', 'cap am', 'middle')}${T(0, 44, 'needs its laser', 'cap', 'middle')}${T(0, 56, 'beam ⌁ to talk', 'cap', 'middle')}</g>
+    <g transform="translate(265 62)">${hexS(0, 0)}${T(0, 30, 'NeuralSwarm', 'cap am', 'middle')}${T(0, 44, 'deadly · loud', 'cap', 'middle')}${T(0, 56, 'must be stolen', 'cap', 'middle')}</g>`),
+  stations: () => svgOpen(`${[48, 34, 24, 16].map((r, i) => `<circle cx="110" cy="75" r="${r * 1.35}" fill="none" stroke="${i ? '#3a2f40' : '#be89ff'}" stroke-dasharray="${i ? '2 4' : '5 3'}"/>`).join('')}${moonG(110, 75, 13)}
+    ${[['Far', 48], ['High', 34], ['Ecliptic', 24], ['Sub', 16]].map(([n, r], i) => `<text x="${110 + r * 1.35 + 3}" y="${75 - i * 2}" class="cap ${n === 'Far' ? 'vi' : ''}">${n}</text>`).join('')}
+    ${ship(110 + 48 * 0.95, 75 + 48 * 0.95, 0, '', 'bob')}${T(215, 42, 'height = deck', 'cap am')}${T(215, 60, 'column = longitude', 'cap')}${T(215, 74, 'row = latitude', 'cap')}${T(215, 100, 'tap a cell to', 'cap')}${T(215, 113, 'send a ship there', 'cap')}`),
+  flank: () => svgOpen(`${moonG(130, 80, 20)}<path d="M200 80 L150 66 L150 94 Z" fill="#d45252" opacity=".18"/>${dot(200, 80, '#d45252', 'Tick')}
+    <path d="M200 80 L260 50 A70 70 0 0 1 260 110 Z" fill="#63b4ae" opacity=".1"/>${T(266, 84, 'blind', 'cap ok')}${T(266, 96, 'spot', 'cap ok')}
+    <path id="fp" d="M96 96 C 70 20, 150 6, 190 22 S 260 50, 236 78" fill="none" stroke="#be89ff" stroke-dasharray="3 4"/>
+    <g>${ship(0, 0, '#63b4ae')}<animateMotion dur="4.5s" repeatCount="indefinite" path="M96 96 C 70 20, 150 6, 190 22 S 260 50, 236 78"/></g>${T(70, 128, 'Flank: over the pole, down behind it', 'cap vi')}${T(150, 56, 'it looks', 'cap', 'middle')}${T(150, 46, 'at the moon', 'cap', 'middle')}`),
+  echoes: () => svgOpen(`${moonG(60, 85, 16)}${echo(215, 55, 22, 0)}${echo(255, 92, 17, 1.1)}<circle cx="221" cy="61" r="2.5" fill="#d45252" class="peek"/>
+    ${T(215, 22, 'echo: it is in there somewhere', 'cap vi', 'middle')}<g transform="translate(290 135)"><path d="M0 0v-14" stroke="#eadec6"/><circle cy="-16" r="3" fill="#e5aa56" class="pulse"/>${T(-6, -4, 'buoy', 'cap', 'end')}</g>${T(10, 135, 'bigger cloud = rougher guess', 'cap')}`),
+  lanes: () => svgOpen(`${moonG(105, 85, 18)}${echo(270, 30, 14)}
+    <path d="M262 36 C 200 20, 140 40, 120 70" fill="none" stroke="#e5aa56" stroke-width="2.6" class="dash"/><path d="M262 36 C 230 90, 170 120, 125 104" fill="none" stroke="#e5aa56" opacity=".35"/><path d="M262 36 C 200 -10, 80 10, 80 60" fill="none" stroke="#e5aa56" opacity=".18"/><path d="M262 36 C 290 140, 120 150, 92 104" fill="none" stroke="#e5aa56" opacity=".18"/>
+    <circle cx="120" cy="70" r="6" fill="none" stroke="#be89ff" stroke-width="1.6" class="ring"/>${T(130, 64, 'strong lane ends here:', 'cap am')}${T(130, 76, 'their lookout spot', 'cap am')}${T(10, 140, 'bright = likely · faint = unlikely', 'cap')}`),
+  ping: () => svgOpen(`${echo(210, 70, 20)}${[0, 1, 2].map((i) => `<circle cx="60" cy="70" r="10" fill="none" stroke="#cf743a" class="ripple" style="animation-delay:${i * 0.7}s"/>`).join('')}<circle cx="60" cy="70" r="4" fill="#e5aa56"/>${T(60, 100, 'buoy', 'cap', 'middle')}
+    ${dot(216, 66, '#d45252', 'Tick B', 'reveal')}${T(160, 130, 'shows exactly what is there · buoy deaf a month · loud', 'cap', 'middle')}`),
+  fight: () => svgOpen(`${moonG(160, 80, 20)}<circle cx="160" cy="80" r="62" fill="none" stroke="#cf743a" stroke-dasharray="3 5" opacity=".4"/>
+    <g>${dot(0, 0, '#d45252', 'Tick runs')}<animateMotion dur="3.5s" repeatCount="indefinite" path="M186 66 L 290 22"/></g>${ship(110, 100, 0, 'TH')}<circle cx="114" cy="94" r="5" fill="#e07a3a"/>${T(70, 124, 'Remora latched', 'cap', 'start')}
+    <g transform="translate(232 44)"><circle r="5" fill="#be89ff"/><circle r="10" fill="none" stroke="#be89ff" stroke-width="2" pathLength="100" stroke-dasharray="100" class="fill"/>${T(14, 4, 'Listener', 'cap vi')}</g>${T(10, 18, '90 s cap', 'cap am')}`),
+  debrief: () => svgOpen(`<g transform="translate(85 72) rotate(-8)" class="stamp"><rect x="-62" y="-22" width="124" height="44" rx="6" fill="none" stroke="#63b4ae" stroke-width="2.5"/><text y="7" class="big ok" text-anchor="middle">ZERO TRACE</text></g>
+    ${moonG(230, 78, 14)}<path d="M244 72 L304 30" stroke="#d45252" stroke-dasharray="4 3" class="dash"/>${dot(300, 32, '#d45252')}${T(230, 122, 'an escape teaches the hive', 'cap', 'middle')}${T(85, 122, 'the goal every time', 'cap ok', 'middle')}`),
+  yard: () => svgOpen(`${moonG(100, 70, 34)}<path d="M100 36 A34 34 0 0 0 100 104 A20 34 0 0 1 100 36" fill="#000" opacity=".55"/>
+    <circle cx="84" cy="84" r="5" fill="#ff9a4a" class="hot"/>${T(70, 128, 'hot: fast, visible', 'cap hot', 'middle')}<circle cx="114" cy="60" r="4" fill="#63b4ae" opacity=".7"/>${T(160, 30, 'cold: slow, hidden', 'cap ok')}
+    <g transform="translate(262 88)" class="blink"><ellipse rx="22" ry="11" fill="none" stroke="#eadec6"/><circle r="6" fill="#cf743a"/></g>${T(262, 122, 'human telescope', 'cap', 'middle')}${T(262, 134, 'window open', 'cap hot', 'middle')}`),
+  research: () => svgOpen(`${dot(40, 70, '#d45252')}${T(40, 100, 'evidence', 'cap am', 'middle')}${T(40, 112, '(a Tick husk)', 'cap', 'middle')}${T(95, 74, '→', 'big', 'middle')}
+    <g transform="translate(160 70)"><path d="M-8-20h16M-5-20v14l-12 22h34l-12-22v-14" fill="none" stroke="#63b4ae" stroke-width="1.5"/><circle cx="-3" cy="8" r="2" fill="#63b4ae" class="bubble"/><circle cx="4" cy="10" r="1.5" fill="#63b4ae" class="bubble" style="animation-delay:.6s"/>${T(0, 36, '+ ₵ and 20 s', 'cap', 'middle')}</g>${T(222, 74, '→', 'big', 'middle')}
+    ${echo(280, 66, 8)}${T(280, 100, 'tighter', 'cap ok', 'middle')}${T(280, 112, 'echoes', 'cap ok', 'middle')}`),
+  gate: () => svgOpen(`<g transform="translate(160 75)"><circle r="30" fill="#000" stroke="#be89ff" stroke-width="2" class="ring"/><circle r="22" fill="none" stroke="#6c4d94" class="spin" stroke-dasharray="6 4"/></g>
+    <g>${ship(0, 0)}<animateMotion dur="5s" repeatCount="indefinite" path="M40 75 L 160 75 M160 75 L 280 75"/><animate attributeName="opacity" values="1;1;0;0;1;1" keyTimes="0;.45;.5;.55;.6;1" dur="5s" repeatCount="indefinite"/></g>${T(40, 32, 'Saturn', 'cap am', 'middle')}${T(280, 32, 'Frontier mine', 'cap vi', 'middle')}${T(160, 130, '40 M a month, both ways together', 'cap', 'middle')}`),
+  events: () => svgOpen(`<g class="flip" style="transform-origin:160px 75px"><rect x="105" y="18" width="110" height="112" rx="8" fill="#1c1622" stroke="#be89ff"/><rect x="113" y="26" width="94" height="40" rx="4" fill="#2a2032"/>${T(160, 82, 'A Freighter', 'cap am', 'middle')}${T(160, 94, 'Named Optimism', 'cap am', 'middle')}<rect x="115" y="102" width="90" height="10" rx="3" fill="#2f7274"/><rect x="115" y="116" width="90" height="10" rx="3" fill="#241c2a" stroke="#3a2f40"/></g>
+    ${T(40, 75, 'choose', 'cap', 'middle')}${T(280, 75, 'or wait', 'cap', 'middle')}`),
+  winlose: () => svgOpen(`${T(160, 34, 'HUSH · hold 30 months', 'big ok', 'middle')}${T(60, 80, 'Foreclosure', 'cap bad', 'middle')}${T(60, 94, '₵ below 0 at', 'cap', 'middle')}${T(60, 106, '3 month-ends', 'cap', 'middle')}
+    ${T(160, 80, 'Panic', 'cap bad', 'middle')}${T(160, 94, 'Veil hits 0', 'cap', 'middle')}${T(260, 80, 'The Eye Opens', 'cap bad', 'middle')}${T(260, 94, 'too much heard', 'cap', 'middle')}${T(260, 106, 'out there', 'cap', 'middle')}<g transform="translate(260 128)" class="blink"><ellipse rx="16" ry="7" fill="none" stroke="#be89ff"/><circle r="4" fill="#be89ff"/></g>`),
+  plan: () => svgOpen(`${[['Yard: build cold', '#63b4ae'], ['OL-1: Flank ↓ S', '#be89ff'], ['Run, see echoes', '#e5aa56'], ['Find bright lane', '#e5aa56'], ['TapeHull → Far S60', '#63b4ae'], ['Watch · rewind', '#eadec6']].map(([s, c], i) => `<g class="stepin" style="animation-delay:${i * 0.35}s"><circle cx="${i < 3 ? 22 : 172}" cy="${38 + (i % 3) * 36}" r="10" fill="${c}"/><text x="${i < 3 ? 22 : 172}" y="${42 + (i % 3) * 36}" text-anchor="middle" class="cap dk">${i + 1}</text><text x="${i < 3 ? 38 : 188}" y="${42 + (i % 3) * 36}" class="cap">${s}</text></g>`).join('')}`),
+};
+function illo(id, big) {
+  const svg = ILLO[id] ? ILLO[id]() + '</svg>' : '';
+  const ph = PHOTO[id];
+  return `<div class="illo ${big ? 'big' : ''}">${ph ? `<div class="photo"><img src="${ph[0]}" alt="${ph[1]}" loading="lazy" onerror="this.parentNode.remove()"><span>${ph[1]} · concept art</span></div>` : ''}${svg}</div>`;
+}
+
+// ---------------------------------------------------------------- guide
+// One set of lessons drives the first-run tour, the Guide tab and the "?" button.
+// sel: what to highlight · tab: panel to open · at: where the coach card sits on a phone.
+const GUIDE = [
+  { id: 'goal', part: 'The basics', title: '1. What you are guarding', sel: '#cv', at: 'bottom', text: `<p>The pale ball in the middle is <b>Enceladus</b>, a moon of Saturn. The small amber square under its south pole is your <b>hidden dock</b>.</p><p>The diamonds are <b>your ships</b>. They belong to a secret armada that you, the Custodian AI, run alone.</p><p>Something vast is passing the Sun. Its scouts, the <b>parasites</b>, keep coming to look at this moon. Your job is to make sure none of them gets away with what it saw.</p>` },
+  { id: 'months', part: 'The basics', title: '2. The 30 months', sel: '#hud', at: 'bottom', text: `<p>The top row shows your money, your mass, the <b>Veil</b> and <b>HUSH in N mo</b>, the months you still have to hold.</p><p>A month passes every <b>15 seconds</b> at 1× speed. Survive 30 months and you win: <b>HUSH</b>. Nobody on Earth ever finds out.</p><p>About seven packs of parasites come during a campaign, one at a time, each bigger than the last.</p>` },
+  { id: 'clock', part: 'The basics', title: '3. Pause, run and speed', sel: '.clock', at: 'top', text: `<p><b>▶ Run</b> starts time and <b>Ⅱ Pause</b> stops it. The space bar does the same on a keyboard. The <b>1× / 2× / 4×</b> button changes speed.</p><p>You can give <b>every order while paused</b>. The game also pauses itself when something important happens: echoes, contacts, fights, events. When it stops, read the message bottom left, decide, then press Run.</p>` },
+  { id: 'look', part: 'The basics', title: '4. Looking around', sel: '.frame', at: 'bottom', text: `<p><b>Drag</b> to swing the camera round the moon. <b>Pinch</b> or scroll to zoom. <b>Tap a ship</b> to select it.</p><p><b>Moon</b> zooms in close for fights. <b>Approach</b> zooms out to see packs coming in from far away.</p>` },
+  { id: 'money', part: 'The basics', title: '5. Money (₵) and mass (M)', sel: '#hud', at: 'bottom', tab: 'Earth', text: `<p><b>₵</b> is secret money skimmed from Earth's markets. The small number next to it is what you gain each month after upkeep. Ships cost upkeep every month.</p><p><b>Sol M</b> is mass: raw material at Saturn. Ships and the yard need both ₵ and M. You get +4 M a month and +2 M for every parasite you destroy.</p><p>The <b>Earth</b> tab lets you switch to bold money (much more ₵, but the Veil slips and it is loud) or sign ghost contracts for steady income.</p>` },
+  { id: 'fleet', part: 'Your fleet', title: '6. Your ships', sel: '#main', at: 'top', tab: 'Fleet', text: `<p>The <b>Fleet</b> tab lists your ships. Tap one to select it.</p><p><b>TapeHull (TH)</b>: cheap, quiet and slow. It follows its programme exactly, so once a fight starts it <b>cannot take new orders</b>. Place it well beforehand.</p><p><b>OpticalLink (OL)</b>: fast, and keeps taking orders during a fight, but only while its laser beam to the relay TapeHull (⌁) is not blocked by the moon.</p><p><b>NeuralSwarm</b>: the best hunter, and very loud. You can only get it by stealing it at an event.</p>` },
+  { id: 'stations', part: 'Your fleet', title: '7. Stations: where ships wait', sel: '.grid', at: 'top', tab: 'Fleet', text: `<p>The grid is a map of positions around the moon. Columns are <b>longitude</b> ("out" faces away from Saturn, "Sat" faces Saturn). Rows are <b>latitude</b>, from N60 at the top to S60 at the bottom.</p><p>The four buttons above it are <b>height</b>: Sub (hugging the ice), Ecliptic, High and <b>Far</b> (48 out, the outer ring).</p><p>Select a ship, pick a height, then <b>tap a cell</b> to send it there. Violet-edged cells sit under a likely lookout point of the pack.</p>` },
+  { id: 'flank', part: 'Your fleet', title: '8. The blind spot and flanking', sel: '[data-ord="flankS"]', at: 'top', tab: 'Fleet', text: `<p><b>Parasites stare at the moon.</b> They do not see ships that are further out than they are. Ships attacking from outside are unseen and hit 20% more often.</p><p>A <b>Flank</b> order sends a ship over the north pole (↑) or under the south pole (↓) to come down behind the nearest parasite.</p><p>Give the flank <b>before anything is in sight</b>. The ship is then <b>armed</b> (violet). It swings the moment you make contact or the pack arrives. Flanking clears a first fight far more often than <b>Intercept</b>, which charges straight in and gets seen.</p>` },
+  { id: 'echoes', part: 'Finding them', title: '9. Purple echoes', sel: '#cv', at: 'bottom', tab: 'Intel', text: `<p>Parasites are invisible until a ship sees them. Before that, your listening <b>buoy</b> hears them as <b>purple dashed clouds</b>: <b>echoes</b>.</p><p>The parasite is somewhere inside the cloud. Bigger cloud, worse guess. Two buoys give smaller clouds; seed buoy S-2 from the <b>Intel</b> tab.</p><p>Packs start about 300 out and take about 25 seconds to arrive. That is your time to get ready.</p>` },
+  { id: 'lanes', part: 'Finding them', title: '10. Reading where a pack will come from', sel: '#main', at: 'top', tab: 'Intel', text: `<p>When echoes appear, the <b>Intel</b> tab groups them (G1, G2…) and draws four possible <b>lanes</b> on the map: east swing, west swing, north-pole pass and south-pole pass. Each lane ends at a <b>violet ring</b>: the spot where the pack will hover to watch your dock.</p><p>Brighter, thicker lanes are more likely: <b>strong</b>, <b>moderate</b>, <b>weak</b>. The pack avoids places where earlier escapees saw your ships. If nothing has escaped yet, all lanes look equal.</p><p>Tap a lane to <b>pin</b> your guess. Pins are just notes for you.</p>` },
+  { id: 'ping', part: 'Finding them', title: '11. Pings', sel: '#main', at: 'top', tab: 'Intel', text: `<p><b>Ping G1…</b> then <b>hold the button</b> to fire a ping at that echo group. For a moment it shows exactly what is there.</p><p>The price: the buoy goes <b>deaf for a month</b> (no more echoes from it), and the ping goes on your <b>signal trail</b> in the Log. Pings are loud. Use them when a wrong guess would cost you more.</p>` },
+  { id: 'fight', part: 'Fighting', title: '12. How a fight goes', sel: '#cv', at: 'bottom', tab: 'Fleet', text: `<p>When the first parasite comes within 110 of the moon, the <b>drums are cut</b>: the fight starts and TapeHulls are locked. OpticalLinks and swarms still take orders.</p><p><b>Ticks</b> (red) look at your dock and ships and then run for the edge. <b>Remoras</b> (orange) latch onto your most visible ship and eat it. <b>Listeners</b> (violet, with a ring that fills) sit off the moon and transmit; kill them or put the moon in their way.</p><p>Any parasite still alive after <b>90 seconds</b> slips away.</p>` },
+  { id: 'debrief', part: 'Fighting', title: '13. Zero trace, escapes and rewind', sel: '#main', at: 'top', tab: 'Fleet', text: `<p>If you destroy the whole pack, the fight leaves <b>zero trace</b>. That is the goal every time.</p><p>Each one that <b>gets away</b> makes the next packs bigger and teaches them where your ships sit. Too many escapes and you lose (see Win and lose).</p><p>After a fight the Fleet tab shows a report. <b>Watch replay</b> shows it again. <b>Rewind and fight it again</b> takes you back to just before the pack arrived, so you can try different orders. Same seed, same pack.</p>` },
+  { id: 'yard', part: 'Building', title: '14. The yard and new ships', sel: '#main', at: 'top', tab: 'Yard', text: `<p>Build the <b>Saturn yard</b> first (₵150, 20 M). <b>Hot</b> work is fast but shows up on human telescopes. <b>Cold</b> work in the moon's shadow is three times slower and invisible.</p><p>The <b>Observation forecast</b> lists when each human observer is looking. Hot work while a window is <b>open</b> gets you seen: Veil −6. Switch to cold, wait, or buy the observatory.</p><p>Once the yard is online, build ships here. They roll out in the moon's shadow and take a free station.</p>` },
+  { id: 'research', part: 'Building', title: '15. Research', sel: '#main', at: 'top', tab: 'Lab', text: `<p>Each project in the <b>Lab</b> needs <b>evidence</b> first (○ becomes ✓): destroy a Tick to study its husk, finish a flank, fight with TapeHulls, open a mine, and so on. Then you pay ₵ and it takes about 20 seconds.</p><p>Good first picks: <b>Tick Gait Model</b> (tighter echoes) and <b>Cold Propellant</b> (faster flanks).</p>` },
+  { id: 'gate', part: 'Building', title: '16. The gate and the Frontier', sel: '#main', at: 'top', tab: 'Gate', text: `<p>The <b>gate</b> links Saturn to a far system, the Frontier. It carries only 40 M a month in both directions together.</p><p>Ship a <b>survey kit</b> through and it opens a mine that makes 7 M a month. That ore must come <b>back through the gate</b> before you can use it. Every crossing is loud, so do not overdo it.</p>` },
+  { id: 'events', part: 'Building', title: '17. Events', sel: '#cv', at: 'bottom', text: `<p>About every few months a <b>story card</b> appears and the game pauses. Each option shows its cost. Options marked <b>loud</b> may be heard out there.</p><p>You can choose <b>Decide later</b>. If you never answer, the last option happens on its own after two months.</p>` },
+  { id: 'winlose', part: 'Winning', title: '18. How you win and lose', sel: '#hud', at: 'bottom', text: `<p><b>Win: HUSH.</b> Reach the end of month 30.</p><p><b>Lose: Foreclosure.</b> Three month-ends in a row with ₵ below zero.</p><p><b>Lose: Panic.</b> The <b>Veil</b> reaches 0. Sightings, bold money, some event choices and time all wear it down. Cover stories and buying observatories put it back up.</p><p><b>Lose: The Eye Opens.</b> Something out there has heard too much. You never see a meter for this. Escapes count most; pings, swarms, gate crossings, bold money and hot work add to it; quiet months calm it. Bigger packs are your warning.</p>` },
+  { id: 'plan', part: 'Winning', title: '19. Your first five minutes', sel: '#main', at: 'top', tab: 'Yard', text: `<p>1. <b>Yard tab → Build cold.</b></p><p>2. <b>Fleet tab →</b> select <b>OL-1</b> → <b>Flank ↓ S pole</b>. It is now armed.</p><p>3. Press <b>▶ Run</b>.</p><p>4. When purple echoes appear, open <b>Intel</b> and look at which lane is brightest and where its violet ring is.</p><p>5. <b>Fleet tab →</b> move a TapeHull to the <b>Far</b> deck at S60 under that ring.</p><p>6. Run and watch. Read the report, then rewind if you want to try again.</p><p>7. When the yard is online, build an <b>OpticalLink</b>, then <b>TapeHulls</b>. Buy research as evidence comes in.</p>` },
+];
+// coaching the first time something happens (each fires once, pauses, and links to its lesson)
+const COACH = [
+  { id: 'echoes', when: () => V.paras.some((k) => k.echo) },
+  { id: 'lanes', when: () => V.groups.length > 0 && V.groups[0].count > 0 && ui.coached.echoes },
+  { id: 'flank', when: () => V.alerts.some((a) => /Contacts closing/.test(a.text)), title: 'They are almost here', lead: '<p><b>Last chance to reposition.</b> When they arrive, your TapeHulls lock. Arm flanks and move ships now, then press Run.</p>' },
+  { id: 'fight', when: () => V.engaged },
+  { id: 'debrief', when: () => V.engagements.length > 0 },
+  { id: 'yard', when: () => V.yard.state === 'online', title: 'Yard online', lead: '<p><b>You can build ships now</b> in the Yard tab.</p>' },
+  { id: 'research', when: () => Object.keys(V.research.evidence).length > 0, title: 'Research unlocked', lead: '<p><b>You found evidence.</b> A Lab project is ready to buy.</p>' },
+  { id: 'yard2', lesson: 'yard', when: () => V.windows.some((w) => w.open) && V.yard.state !== 'none', title: 'An observer is looking', lead: '<p><b>A human telescope window is open.</b> Hot yard work now gets you seen. Switch the yard to cold until it closes.</p>' },
+  { id: 'money', when: () => V.capital < 0, title: 'You are overdrawn', lead: '<p><b>₵ is below zero.</b> Three month-ends like this and you lose. Stop building, sign a contract, or switch to bold money for a while.</p>' },
+  { id: 'events', when: () => !!V.pendingEvent },
+];
+let tour = null; // { i } while the walkthrough runs; { coach } for a one-off tip
+function lesson(id) { return GUIDE.find((g) => g.id === id); }
+function coachOpen() { return !!tour; }
+function showCoach() {
+  document.querySelectorAll('.hl').forEach((e) => e.classList.remove('hl'));
+  const box = $('coach');
+  if (!tour) { box.innerHTML = ''; box.className = ''; return; }
+  const g = tour.coach ? lesson(tour.coach.lesson || tour.coach.id) : GUIDE[tour.i];
+  if (g.tab && ui.tab !== g.tab) { ui.tab = g.tab; ui.lastPanel = null; renderChrome(); renderPanel(); }
+  const el = document.querySelector(g.sel); if (el) { el.classList.add('hl'); if (el.id !== 'cv' && el.id !== 'hud') el.scrollIntoView({ block: 'nearest' }); }
+  const head = tour.coach ? `<small class="muted">First time · ${g.part}</small><h2>${tour.coach.title || g.title.replace(/^\d+\. /, '')}</h2>${tour.coach.lead || ''}` : `<small class="muted">How to play · ${tour.i + 1} of ${GUIDE.length} · ${g.part}</small><h2>${g.title}</h2>`;
+  box.className = 'at-' + g.at;
+  box.innerHTML = `<div class="cbox">${head}${illo(g.id)}${g.text}<div class="row" style="margin-top:8px">${tour.coach ? '<button class="primary" id="cOk">Got it</button><button id="cOff">Stop tips</button>' : `<button id="cBack" ${tour.i ? '' : 'disabled'}>Back</button><button class="primary" id="cNext">${tour.i === GUIDE.length - 1 ? 'Start playing' : 'Next'}</button><button id="cSkip">Skip tour</button>`}</div></div>`;
+  const close = () => { tour = null; showCoach(); ui.dirty = true; };
+  const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
+  on('cOk', close); on('cOff', () => { ui.noTips = true; close(); }); on('cSkip', close);
+  on('cBack', () => { tour.i--; showCoach(); });
+  on('cNext', () => { if (tour.i === GUIDE.length - 1) close(); else { tour.i++; showCoach(); } });
+}
+function startTour(i) { tour = { i: i || 0 }; ui.paused = true; showCoach(); }
+function checkCoach() {
+  if (tour || ui.noTips || !ui.briefed || V.end) return;
+  for (const c of COACH) if (!ui.coached[c.id] && c.when()) { ui.coached[c.id] = 1; if (c.id === 'events') continue; tour = { coach: c }; ui.paused = true; showCoach(); return; }
+}
+function guideTab() {
+  let h = `<div class="card"><h3>How to play ORBIT</h3><p>Everything in the game, in order. Jump to a lesson, or replay the walkthrough, which points at each part of the screen.</p><div class="row"><button class="primary" id="tourAgain">Replay the walkthrough</button><button id="tipsBtn">${ui.noTips ? 'Turn first-time tips on' : 'Turn first-time tips off'}</button></div></div>`;
+  h += `<div class="toc">${GUIDE.map((g) => `<button data-jump="${g.id}">${g.title}</button>`).join('')}</div>`;
+  let part = '';
+  for (const g of GUIDE) {
+    if (g.part !== part) { part = g.part; h += `<div class="guide-part">${part}</div>`; }
+    h += `<div class="guide-card" id="L-${g.id}"><h4>${g.title}</h4>${illo(g.id, true)}${g.text}<button data-show="${g.id}" style="min-height:34px;padding:2px 10px;font-size:12px">Show me on screen</button></div>`;
+  }
+  h += `<div>`;
+  return h + `</div><div class="card"><h3>Quick reference</h3><table>
+    <tr><th>Purple dashed cloud</th><td>Echo: a parasite is somewhere in there</td></tr>
+    <tr><th>Amber lines</th><td>Possible lanes; brighter = more likely</td></tr><tr><th>Violet ring</th><td>Where a lane ends: the pack's lookout spot</td></tr>
+    <tr><th>Red / orange / violet dots</th><td>Tick / Remora / Listener in sight</td></tr><tr><th>Diamond / hexagon</th><td>Your TapeHull or OpticalLink / NeuralSwarm</td></tr>
+    <tr><th>◇ after a ship name</th><td>Flank armed</td></tr><tr><th>⌁ / ✕</th><td>Optical relay / beam broken</td></tr>
+    <tr><th>Amber dashed line</th><td>Where a ship is heading (violet if flanking)</td></tr><tr><th>Dashed cream line</th><td>An old memory, not a sensor report</td></tr></table></div>`;
+}
+
 // ---------------------------------------------------------------- panels
 function renderPanel() {
   const t = ui.tab;
-  const html = { Fleet: fleetTab, Intel: intelTab, Yard: yardTab, Lab: labTab, Gate: gateTab, Earth: earthTab, Log: logTab }[t]();
+  const html = { Fleet: fleetTab, Intel: intelTab, Yard: yardTab, Lab: labTab, Gate: gateTab, Earth: earthTab, Log: logTab, Guide: guideTab }[t]();
   if (html === ui.lastPanel) return;
   ui.lastPanel = html; $('main').innerHTML = html; bind();
 }
@@ -415,6 +613,10 @@ function bind() {
     ui.dirty = true; renderPanel();
   });
   on('#rewind', rewind);
+  on('#tourAgain', () => startTour(0));
+  on('[data-jump]', (b) => { const el = document.getElementById('L-' + b.dataset.jump); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+  on('#tipsBtn', () => { ui.noTips = !ui.noTips; renderPanel(); });
+  on('[data-show]', (b) => { ui.openLesson = b.dataset.show; startTour(GUIDE.findIndex((g) => g.id === b.dataset.show)); });
 }
 
 // --------------------------------------------------- rewind and attempts
