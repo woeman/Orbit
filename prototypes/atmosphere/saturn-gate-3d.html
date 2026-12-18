@@ -1,0 +1,1856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>ORBIT — Saturn Gate Sector (3D)</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden;
+    background: #120d16;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #stage {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+  }
+  canvas#webgl {
+    display: block; width: 100%; height: 100%;
+    cursor: grab;
+  }
+  canvas#webgl:active { cursor: grabbing; }
+
+  /* Subtle 1970s paperback vignette + organic 35mm film grain */
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 4;
+    background:
+      radial-gradient(ellipse at 48% 46%, rgba(20, 14, 24, 0) 46%, rgba(16, 11, 20, 0.42) 82%, rgba(12, 8, 15, 0.72) 100%);
+  }
+  #grain {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 5;
+    opacity: 0.075;
+    mix-blend-mode: soft-light;
+  }
+
+  /* Unlabelled amber reticles projected over Enceladus, Shipyard, and Gate */
+  #reticle-layer {
+    position: fixed; inset: 0; pointer-events: none; z-index: 6;
+    overflow: hidden;
+  }
+  .reticle {
+    position: absolute;
+    width: 54px; height: 54px;
+    margin-left: -27px; margin-top: -27px;
+    pointer-events: auto;
+    cursor: pointer;
+    transition: opacity 0.4s ease, transform 0.35s ease;
+    background: transparent; border: none; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .reticle svg {
+    width: 44px; height: 44px;
+    filter: drop-shadow(0 0 4px rgba(232, 172, 84, 0.45));
+    transition: transform 0.35s ease;
+  }
+  .reticle:hover svg, .reticle.focused svg { transform: scale(1.12); }
+  .reticle .dot {
+    animation: amberPulse 3.2s ease-in-out infinite;
+  }
+  @keyframes amberPulse {
+    0%, 100% { opacity: 0.45; }
+    50% { opacity: 0.95; }
+  }
+
+  /* Quiet, unlabelled amber overview button (bottom-right thumb reach, shown when focused) */
+  #overview-btn {
+    position: fixed;
+    right: max(18px, env(safe-area-inset-right));
+    bottom: max(22px, env(safe-area-inset-bottom));
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: rgba(20, 14, 24, 0.52);
+    border: 1px solid rgba(232, 172, 84, 0.42);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; z-index: 8;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.45s ease, transform 0.25s ease;
+    backdrop-filter: blur(4px);
+  }
+  #overview-btn.visible {
+    opacity: 0.88; pointer-events: auto;
+  }
+  #overview-btn:active { transform: scale(0.92); }
+
+  /* Subtle top/bottom hairline astrolabe frame ticks (matching enceladus-formation.png) */
+  .frame-tick {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    pointer-events: none; z-index: 6; opacity: 0.36;
+  }
+  .frame-tick.top { top: max(10px, env(safe-area-inset-top)); }
+  .frame-tick.bot { bottom: max(10px, env(safe-area-inset-bottom)); }
+
+  #fallback-msg {
+    position: fixed; inset: 0; display: none;
+    align-items: center; justify-content: center; text-align: center;
+    padding: 28px; color: #eadec6;
+    font-family: ui-monospace, Menlo, monospace; font-size: 13px;
+    background: #140f18; z-index: 20;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="webgl"></canvas>
+</div>
+<div id="vignette"></div>
+<canvas id="grain"></canvas>
+
+<!-- Subtle unlabelled hairline ticks at top/bottom edge -->
+<svg class="frame-tick top" width="160" height="14" viewBox="0 0 160 14" fill="none">
+  <line x1="8" y1="7" x2="152" y2="7" stroke="#e5aa56" stroke-width="0.7" opacity="0.55"/>
+  <line x1="80" y1="1" x2="80" y2="13" stroke="#e5aa56" stroke-width="1"/>
+  <line x1="74" y1="3" x2="74" y2="11" stroke="#e5aa56" stroke-width="0.75"/>
+  <line x1="86" y1="3" x2="86" y2="11" stroke="#e5aa56" stroke-width="0.75"/>
+  <line x1="36" y1="4" x2="36" y2="10" stroke="#e5aa56" stroke-width="0.7"/>
+  <line x1="124" y1="4" x2="124" y2="10" stroke="#e5aa56" stroke-width="0.7"/>
+</svg>
+<svg class="frame-tick bot" width="160" height="14" viewBox="0 0 160 14" fill="none">
+  <line x1="20" y1="7" x2="140" y2="7" stroke="#e5aa56" stroke-width="0.7" opacity="0.45"/>
+  <line x1="80" y1="2" x2="80" y2="12" stroke="#e5aa56" stroke-width="0.9"/>
+  <line x1="75" y1="4" x2="75" y2="10" stroke="#e5aa56" stroke-width="0.7"/>
+  <line x1="85" y1="4" x2="85" y2="10" stroke="#e5aa56" stroke-width="0.7"/>
+</svg>
+
+<div id="reticle-layer"></div>
+
+<button id="overview-btn" aria-label="Sector Overview">
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+    <circle cx="10" cy="10" r="6.5" stroke="#e5aa56" stroke-width="1.15" stroke-dasharray="3 2.5"/>
+    <circle cx="10" cy="10" r="1.8" fill="#e5aa56"/>
+  </svg>
+</button>
+
+<div id="fallback-msg"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script>
+(function boot() {
+  if (typeof THREE === 'undefined') {
+    const s = document.createElement('script');
+    s.src = 'https://unpkg.com/three@0.147.0/build/three.min.js';
+    s.onload = initScene;
+    s.onerror = () => {
+      const fb = document.getElementById('fallback-msg');
+      fb.style.display = 'flex';
+      fb.textContent = 'Three.js could not be loaded from CDN. Connect to the internet and reload.';
+    };
+    document.head.appendChild(s);
+    return;
+  }
+  initScene();
+})();
+
+function initScene() {
+  const canvas = document.getElementById('webgl');
+  const reticleLayer = document.getElementById('reticle-layer');
+  const overviewBtn = document.getElementById('overview-btn');
+
+  // ==================== 0. ORGANIC 35MM FILM GRAIN OVERLAY ====================
+  (function setupFilmGrain() {
+    const gCanvas = document.getElementById('grain');
+    const gCtx = gCanvas.getContext('2d');
+    const size = 256;
+    gCanvas.width = size;
+    gCanvas.height = size;
+    const frames = [];
+    for (let f = 0; f < 4; f++) {
+      const img = gCtx.createImageData(size, size);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const n = 112 + (Math.random() * 52 - 26);
+        d[i] = n + 4;
+        d[i + 1] = n;
+        d[i + 2] = n - 5;
+        d[i + 3] = 255;
+      }
+      frames.push(img);
+    }
+    let idx = 0;
+    function tickGrain() {
+      gCtx.putImageData(frames[idx], 0, 0);
+      idx = (idx + 1) % frames.length;
+      setTimeout(() => requestAnimationFrame(tickGrain), 95);
+    }
+    tickGrain();
+  })();
+
+  // ==================== 1. RENDERER, SCENE & LIGHTING ====================
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+    alpha: false
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.04;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x130e17);
+
+  const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 450);
+
+  // Dramatic warm side light from upper-left (classic 1970s sci-fi paperback terminator)
+  const sunDir = new THREE.Vector3(-0.78, 0.44, 0.44).normalize();
+  const sunLight = new THREE.DirectionalLight(0xf3d4a4, 2.35);
+  sunLight.position.copy(sunDir).multiplyScalar(60);
+  scene.add(sunLight);
+
+  // Lifted plum-charcoal shadow fill + subtle oxidized teal bounce (never crushed black)
+  const hemiLight = new THREE.HemisphereLight(0x557576, 0x2a1826, 0.42);
+  scene.add(hemiLight);
+
+  // Subtle warm rim counter-light from Saturn's sunlit rings
+  const ringBounce = new THREE.DirectionalLight(0xc98a52, 0.32);
+  ringBounce.position.set(12, 18, -8);
+  scene.add(ringBounce);
+
+  // ==================== 2. SMOOTH PROCEDURAL PAINTERLY HELPERS ====================
+  function hash2(x, y) {
+    const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+    return s - Math.floor(s);
+  }
+  function valueNoise2(x, y) {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const fx = x - ix, fy = y - iy;
+    const ux = fx * fx * (3 - 2 * fx);
+    const uy = fy * fy * (3 - 2 * fy);
+    const a = hash2(ix, iy), b = hash2(ix + 1, iy);
+    const c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
+    return (a + (b - a) * ux) + ((c + (d - c) * ux) - (a + (b - a) * ux)) * uy;
+  }
+  function fbm2(x, y, oct = 4) {
+    let v = 0, amp = 0.5, freq = 1;
+    for (let i = 0; i < oct; i++) {
+      v += amp * valueNoise2(x * freq, y * freq);
+      freq *= 2.04;
+      amp *= 0.5;
+    }
+    return v;
+  }
+
+  // Smooth circular glow sprite texture (zero pixel squares)
+  function makeGlowSpriteTexture(innerColor, midColor) {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0.0, innerColor);
+    g.addColorStop(0.32, midColor);
+    g.addColorStop(1.0, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  // Smooth weathered oxidized-teal & rust metal texture (for shipyard & freighters — zero pixel noise)
+  function makeWeatheredTealTexture(baseHex, rustAmount) {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Smooth painted brush washes of grime & oxidized patina
+    for (let i = 0; i < 140; i++) {
+      const x = hash2(i, 1.3) * 512;
+      const y = hash2(i, 4.7) * 512;
+      const rx = 24 + hash2(i, 8.2) * 85;
+      const ry = 10 + hash2(i, 9.1) * 42;
+      const isRust = hash2(i, 2.9) < rustAmount;
+      const g = ctx.createRadialGradient(x, y, 2, x, y, rx);
+      if (isRust) {
+        g.addColorStop(0, 'rgba(182, 96, 48, 0.34)');
+        g.addColorStop(0.6, 'rgba(126, 62, 34, 0.16)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+      } else {
+        g.addColorStop(0, 'rgba(26, 56, 58, 0.32)');
+        g.addColorStop(0.6, 'rgba(94, 152, 148, 0.14)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+      }
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(1, ry / rx);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // Subtle weathered ochre hazard stripe & fine riveted seam lines
+    ctx.fillStyle = 'rgba(207, 116, 58, 0.42)';
+    ctx.fillRect(0, 212, 512, 34);
+    ctx.fillStyle = 'rgba(234, 220, 196, 0.16)';
+    ctx.fillRect(0, 248, 512, 8);
+    ctx.strokeStyle = 'rgba(18, 14, 20, 0.35)';
+    ctx.lineWidth = 1.5;
+    for (let y = 64; y < 512; y += 64) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  const hullTealTex = makeWeatheredTealTexture('#356668', 0.44);
+  const ironTealTex = makeWeatheredTealTexture('#274a4d', 0.36);
+
+  // ==================== 3. DEEP SKY DOME & PAINTERLY STARFIELD ====================
+  const skyGeo = new THREE.SphereGeometry(190, 48, 32);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      uTime: { value: 0 }
+    },
+    vertexShader: `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vDir;
+      uniform float uTime;
+
+      float h3(vec3 p) {
+        p = fract(p * 0.3183099 + vec3(0.11, 0.23, 0.17));
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+      float n3(vec3 x) {
+        vec3 i = floor(x), f = fract(x);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(mix(h3(i+vec3(0,0,0)), h3(i+vec3(1,0,0)), f.x),
+              mix(h3(i+vec3(0,1,0)), h3(i+vec3(1,1,0)), f.x), f.y),
+          mix(mix(h3(i+vec3(0,0,1)), h3(i+vec3(1,0,1)), f.x),
+              mix(h3(i+vec3(0,1,1)), h3(i+vec3(1,1,1)), f.x), f.y), f.z);
+      }
+      float fbm(vec3 p) {
+        float v = 0.0, a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * n3(p);
+          p = p * 2.02 + vec3(2.1, 7.3, 3.7);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec3 d = normalize(vDir);
+        float n1 = fbm(d * 2.6 + vec3(0.0, 0.3, 0.1));
+        float n2 = fbm(d * 4.4 + vec3(n1 * 1.6, -n1 * 1.2, 0.4));
+
+        // Lifted plum-charcoal paperback void (no pure sterile black)
+        vec3 col = vec3(0.075, 0.056, 0.088);
+
+        // Soft diagonal painterly nebula ribbon (muted magenta, teal, warm sepia)
+        float band = exp(-abs(d.y * 1.25 - d.x * 0.58 + (n1 - 0.5) * 0.72) * 2.8);
+        vec3 cPlum = vec3(0.32, 0.14, 0.24);
+        vec3 cTeal = vec3(0.12, 0.27, 0.29);
+        vec3 cOchre = vec3(0.36, 0.21, 0.14);
+
+        col = mix(col, cPlum, smoothstep(0.36, 0.82, n2) * band * 0.55);
+        col = mix(col, cTeal, smoothstep(0.42, 0.84, n1) * 0.34);
+        col += cOchre * band * smoothstep(0.45, 0.85, n1 * n2 * 1.7) * 0.25;
+
+        // Faint distant spiral smudge upper-left (echoing saturn-gate.png)
+        vec3 galDir = normalize(vec3(-0.46, 0.52, -0.72));
+        float gd = dot(d, galDir);
+        if (gd > 0.96) {
+          vec3 up = vec3(0.0, 1.0, 0.0);
+          vec3 right = normalize(cross(up, galDir));
+          vec3 u2 = cross(galDir, right);
+          vec2 local = vec2(dot(d - galDir, right), dot(d - galDir, u2)) * 18.0;
+          local.y *= 1.9;
+          float r = length(local);
+          float ang = atan(local.y, local.x) + r * 2.8;
+          float arms = 0.5 + 0.5 * sin(ang * 2.0);
+          float core = exp(-r * 3.1) + exp(-r * 1.35) * arms * 0.38;
+          col += vec3(0.68, 0.52, 0.46) * core * 0.42;
+        }
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+  scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+  // Deep crisp pinpoint starfield (1,800 smooth circular glowing stars)
+  (function buildStarfield() {
+    const count = 1800;
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    const palette = [
+      new THREE.Color(0xeadec6), // ivory
+      new THREE.Color(0xe5b874), // pale amber
+      new THREE.Color(0x98c2bf), // muted teal
+      new THREE.Color(0xd29bb1)  // dusty rose
+    ];
+    for (let i = 0; i < count; i++) {
+      const u = hash2(i, 11.7);
+      const v = hash2(i, 29.3);
+      const theta = u * Math.PI * 2;
+      const phi = Math.acos(2 * v - 1);
+      const rad = 115 + hash2(i, 41.1) * 58;
+      pos[i * 3] = rad * Math.sin(phi) * Math.cos(theta);
+      pos[i * 3 + 1] = rad * Math.cos(phi);
+      pos[i * 3 + 2] = rad * Math.sin(phi) * Math.sin(theta);
+      const c = palette[Math.floor(hash2(i, 73.2) * palette.length)];
+      const dim = 0.42 + hash2(i, 91.5) * 0.58;
+      col[i * 3] = c.r * dim;
+      col[i * 3 + 1] = c.g * dim;
+      col[i * 3 + 2] = c.b * dim;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const mat = new THREE.PointsMaterial({
+      size: 1.35,
+      map: makeGlowSpriteTexture('rgba(255,248,232,1)', 'rgba(232,196,136,0.45)'),
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      opacity: 0.88
+    });
+    scene.add(new THREE.Points(geo, mat));
+  })();
+
+  // ==================== 4. SATURN & THOUSANDS OF FINE RINGS + HIDDEN RING LIGHTS ====================
+  const saturnGroup = new THREE.Group();
+  const SATURN_POS = new THREE.Vector3(2.8, 7.6, -12.8);
+  const SATURN_RADIUS = 7.4;
+  saturnGroup.position.copy(SATURN_POS);
+  // Tilted gracefully like saturn-gate.png so the rings sweep diagonally across upper-middle frame
+  saturnGroup.rotation.set(0.32, -0.18, -0.34);
+  scene.add(saturnGroup);
+
+  // Hand-painted banded ochre & pale amber Saturn texture (smooth swirling storm bands)
+  function makeSaturnTexture() {
+    const w = 1024, h = 512;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(w, h);
+    const d = img.data;
+
+    // Warm dusty ochre / pale amber / ivory / cinnamon band ramp
+    const stops = [
+      [0.00, [82, 54, 48]],
+      [0.14, [154, 96, 56]],
+      [0.26, [214, 152, 92]],
+      [0.37, [234, 198, 144]],
+      [0.47, [196, 118, 62]],
+      [0.56, [226, 174, 112]],
+      [0.67, [168, 94, 52]],
+      [0.78, [218, 166, 108]],
+      [0.89, [132, 78, 52]],
+      [1.00, [70, 44, 42]]
+    ];
+    function sampleBand(t) {
+      t = Math.max(0, Math.min(1, t));
+      for (let i = 0; i < stops.length - 1; i++) {
+        if (t >= stops[i][0] && t <= stops[i + 1][0]) {
+          const u = (t - stops[i][0]) / (stops[i + 1][0] - stops[i][0]);
+          const a = stops[i][1], b = stops[i + 1][1];
+          return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+        }
+      }
+      return stops[stops.length - 1][1];
+    }
+
+    for (let y = 0; y < h; y++) {
+      const v = y / h;
+      for (let x = 0; x < w; x++) {
+        const u = x / w;
+        const angle = u * Math.PI * 2;
+        // Seamless horizontal swirl + painterly storm turbulence
+        const nx = Math.cos(angle) * 2.1 + 4.0;
+        const ny = Math.sin(angle) * 2.1 + 4.0;
+        const swirl = (fbm2(nx + v * 4.5, ny + v * 9.0, 4) - 0.5) * 0.11;
+        const fine = (fbm2(nx * 3.0, v * 28.0, 3) - 0.5) * 0.045;
+        // Swirling golden vortex eddy on the sunlit side (echoing saturn-gate.png)
+        const dx = u - 0.54, dy = (v - 0.44) * 2.0;
+        const ed = Math.exp(-(dx * dx * 42 + dy * dy * 30)) * 0.085 * Math.sin(Math.atan2(dy, dx) * 2.0 + Math.hypot(dx, dy) * 24.0);
+        const col = sampleBand(v + swirl + fine + ed);
+        const idx = (y * w + x) * 4;
+        d[idx] = Math.min(255, Math.max(0, col[0]));
+        d[idx + 1] = Math.min(255, Math.max(0, col[1]));
+        d[idx + 2] = Math.min(255, Math.max(0, col[2]));
+        d[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  const saturnTex = makeSaturnTexture();
+  // Custom painterly Saturn shader with soft atmospheric limb glow & ring shadow cast onto Saturn!
+  const saturnMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uMap: { value: saturnTex },
+      uSunDir: { value: sunDir.clone() },
+      uRingNormal: { value: new THREE.Vector3(0, 1, 0) }
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vWorldNorm;
+      varying vec3 vLocalPos;
+      varying vec3 vViewDir;
+      void main() {
+        vUv = uv;
+        vLocalPos = position;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldNorm = normalize(mat3(modelMatrix) * normal);
+        vViewDir = normalize(cameraPosition - wp.xyz);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D uMap;
+      uniform vec3 uSunDir;
+      varying vec2 vUv;
+      varying vec3 vWorldNorm;
+      varying vec3 vLocalPos;
+      varying vec3 vViewDir;
+
+      void main() {
+        vec3 albedo = texture2D(uMap, vUv).rgb;
+        vec3 N = normalize(vWorldNorm);
+        vec3 L = normalize(uSunDir);
+        vec3 V = normalize(vViewDir);
+
+        float ndl = dot(N, L);
+        // Smooth painterly side-lit terminator with lifted plum-sepia night side
+        float diff = smoothstep(-0.18, 0.72, ndl);
+        vec3 nightCol = albedo * vec3(0.22, 0.14, 0.21) + vec3(0.035, 0.022, 0.04);
+        vec3 dayCol = albedo * vec3(1.06, 0.96, 0.84);
+
+        // Subtle ring shadow band falling across Saturn's lower belly
+        float ringBandShadow = smoothstep(-0.32, -0.10, vLocalPos.y / 7.4) * (1.0 - smoothstep(-0.08, 0.05, vLocalPos.y / 7.4));
+        float ringShade = 1.0 - ringBandShadow * 0.48 * diff;
+
+        vec3 col = mix(nightCol, dayCol, diff) * ringShade;
+
+        // Warm dusty atmospheric haze along the sunlit crescent limb
+        float fres = pow(1.0 - max(dot(N, V), 0.0), 2.6);
+        col += vec3(0.86, 0.65, 0.38) * fres * smoothstep(-0.1, 0.6, ndl) * 0.42;
+        // Faint cool plum-teal airglow along dark limb so planet separates cleanly from stars
+        col += vec3(0.20, 0.26, 0.30) * fres * (1.0 - diff) * 0.22;
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+  const saturnMesh = new THREE.Mesh(new THREE.SphereGeometry(SATURN_RADIUS, 72, 48), saturnMat);
+  saturnGroup.add(saturnMesh);
+
+  // Thousands of ultra-fine thin concentric Saturn rings via continuous radial GLSL shader!
+  const RING_INNER = 9.0, RING_OUTER = 17.8;
+  const ringGeo = new THREE.RingGeometry(RING_INNER, RING_OUTER, 160, 4);
+  ringGeo.rotateX(-Math.PI / 2);
+  const ringMat = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uSunDir: { value: sunDir.clone() },
+      uSaturnCenter: { value: SATURN_POS.clone() },
+      uSaturnRadius: { value: SATURN_RADIUS }
+    },
+    vertexShader: `
+      varying vec3 vLocalPos;
+      varying vec3 vWorldPos;
+      void main() {
+        vLocalPos = position;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vLocalPos;
+      varying vec3 vWorldPos;
+      uniform vec3 uSunDir;
+      uniform vec3 uSaturnCenter;
+      uniform float uSaturnRadius;
+
+      float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+
+      void main() {
+        float r = length(vLocalPos.xz);
+        float t = clamp((r - ${RING_INNER.toFixed(2)}) / ${(RING_OUTER - RING_INNER).toFixed(2)}, 0.0, 1.0);
+        if (t <= 0.001 || t >= 0.999) discard;
+
+        // Multi-frequency fine concentric ringlet threads (thousands of thin strands!)
+        float f1 = 0.5 + 0.5 * sin(t * 210.0 + sin(t * 35.0) * 1.4);
+        float f2 = 0.5 + 0.5 * sin(t * 620.0 + 1.3);
+        float f3 = 0.5 + 0.5 * sin(t * 1450.0 + 2.7);
+        float micro = mix(f1, f2, 0.45) * 0.65 + f3 * 0.35;
+
+        // Classic Saturn divisions: dusky C-ring, dense B-ring, dark Cassini Division, fine A-ring, Encke gap, thin F-ring
+        float density = 0.0;
+        density += smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.14, 0.22, t)) * 0.26; // C ring
+        density += smoothstep(0.18, 0.25, t) * (1.0 - smoothstep(0.56, 0.60, t)) * 0.88; // B ring
+        density += smoothstep(0.65, 0.68, t) * (1.0 - smoothstep(0.89, 0.93, t)) * 0.64; // A ring
+        // Encke narrow gap inside A ring
+        density *= 1.0 - smoothstep(0.81, 0.825, t) * (1.0 - smoothstep(0.825, 0.84, t)) * 0.85;
+        // Delicate outer F-ring filament
+        density += exp(-pow((t - 0.965) * 75.0, 2.0)) * 0.52;
+
+        float alpha = clamp(density * (0.35 + 0.72 * micro), 0.0, 0.92);
+        if (alpha < 0.025) discard;
+
+        // Dusty ochre, pale amber, antique cream & sepia ring bands
+        vec3 cSepia = vec3(0.46, 0.32, 0.24);
+        vec3 cOchre = vec3(0.76, 0.52, 0.32);
+        vec3 cIvory = vec3(0.90, 0.78, 0.59);
+        vec3 col = mix(cSepia, cOchre, smoothstep(0.15, 0.65, micro));
+        col = mix(col, cIvory, smoothstep(0.55, 0.96, f1 * f2) * smoothstep(0.2, 0.6, density));
+
+        // Analytical spherical shadow cast by Saturn onto the back of its rings!
+        vec3 rel = vWorldPos - uSaturnCenter;
+        float proj = dot(rel, normalize(uSunDir));
+        float perpDist = length(rel - normalize(uSunDir) * proj);
+        float inShadow = (proj < 0.0) ? (1.0 - smoothstep(uSaturnRadius * 0.94, uSaturnRadius * 1.04, perpDist)) : 0.0;
+
+        vec3 shadowed = col * vec3(0.18, 0.12, 0.18);
+        col = mix(col, shadowed, inShadow * 0.88);
+
+        gl_FragColor = vec4(col, alpha * (1.0 - inShadow * 0.25));
+      }
+    `
+  });
+  const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+  saturnGroup.add(ringMesh);
+
+  // Tiny warm industrial amber lights & concealed dark needle-spire clusters hidden inside Saturn's rings!
+  const ringLightsData = [];
+  (function buildHiddenRingIndustry() {
+    const lightCount = 175;
+    const pos = new Float32Array(lightCount * 3);
+    const col = new Float32Array(lightCount * 3);
+    const spireGeo = new THREE.ConeGeometry(0.06, 0.78, 7);
+    const spireMat = new THREE.MeshStandardMaterial({ color: 0x222026, roughness: 0.85, metalness: 0.35 });
+    const spireCount = 34;
+    const spires = new THREE.InstancedMesh(spireGeo, spireMat, spireCount);
+    const dummy = new THREE.Object3D();
+
+    // Cluster warm concealed mining/transfer lights along foreground and mid ring lanes
+    const clusters = [
+      { ang: 1.55, spread: 0.38, rMin: 11.4, rMax: 15.6 },
+      { ang: 2.15, spread: 0.32, rMin: 12.8, rMax: 16.2 },
+      { ang: 1.02, spread: 0.28, rMin: 10.6, rMax: 14.0 },
+      { ang: 4.55, spread: 0.45, rMin: 12.0, rMax: 15.8 }
+    ];
+
+    for (let i = 0; i < lightCount; i++) {
+      const cl = clusters[i % clusters.length];
+      const ang = cl.ang + (hash2(i, 3.1) - 0.5) * cl.spread * 2.0;
+      const rad = cl.rMin + hash2(i, 6.7) * (cl.rMax - cl.rMin);
+      const yOff = (hash2(i, 9.4) - 0.5) * 0.14;
+      pos[i * 3] = Math.cos(ang) * rad;
+      pos[i * 3 + 1] = yOff;
+      pos[i * 3 + 2] = Math.sin(ang) * rad;
+
+      const warm = 0.7 + hash2(i, 12.1) * 0.3;
+      col[i * 3] = 0.95 * warm;
+      col[i * 3 + 1] = (0.68 + hash2(i, 15.2) * 0.16) * warm;
+      col[i * 3 + 2] = 0.34 * warm;
+
+      if (i < spireCount) {
+        dummy.position.set(pos[i * 3], yOff + 0.22, pos[i * 3 + 2]);
+        const sc = 0.6 + hash2(i, 21.8) * 1.15;
+        dummy.scale.set(sc * 0.8, sc, sc * 0.8);
+        dummy.rotation.set(0, hash2(i, 18.1) * 6.28, 0);
+        dummy.updateMatrix();
+        spires.setMatrixAt(i, dummy.matrix);
+      }
+      ringLightsData.push({ baseR: col[i * 3], baseG: col[i * 3 + 1], baseB: col[i * 3 + 2], phase: i * 1.7 });
+    }
+    saturnGroup.add(spires);
+
+    const lGeo = new THREE.BufferGeometry();
+    lGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    lGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const lMat = new THREE.PointsMaterial({
+      size: 0.42,
+      map: makeGlowSpriteTexture('rgba(255,222,155,1)', 'rgba(232,164,74,0.55)'),
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const ringPoints = new THREE.Points(lGeo, lMat);
+    saturnGroup.add(ringPoints);
+    ringLightsData.pointsGeo = lGeo;
+  })();
+
+  // ==================== 5. ENCELADUS (CRACKED IVORY MOON + TURQUOISE FISSURES + NIGHT-SIDE HANGAR) ====================
+  const enceladusGroup = new THREE.Group();
+  const ENCELADUS_POS = new THREE.Vector3(-3.35, 0.45, 2.1);
+  enceladusGroup.position.copy(ENCELADUS_POS);
+  scene.add(enceladusGroup);
+
+  function makeEnceladusTextures() {
+    const w = 1024, h = 512;
+    const cMap = document.createElement('canvas'); cMap.width = w; cMap.height = h;
+    const ctxM = cMap.getContext('2d');
+    const cBump = document.createElement('canvas'); cBump.width = w; cBump.height = h;
+    const ctxB = cBump.getContext('2d');
+    const cEm = document.createElement('canvas'); cEm.width = w; cEm.height = h;
+    const ctxE = cEm.getContext('2d');
+
+    // Antique ivory ice base with dusty sepia-grey shading
+    const imgM = ctxM.createImageData(w, h);
+    const imgB = ctxB.createImageData(w, h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const u = x / w, v = y / h;
+        const a = u * Math.PI * 2;
+        const n = fbm2(Math.cos(a) * 3.0 + 5.0, Math.sin(a) * 3.0 + v * 6.0, 4);
+        const fine = fbm2(u * 22.0, v * 12.0, 3);
+        const shade = 0.72 + n * 0.28 + (fine - 0.5) * 0.1;
+        const i = (y * w + x) * 4;
+        imgM.data[i] = Math.min(255, 218 * shade);
+        imgM.data[i + 1] = Math.min(255, 206 * shade);
+        imgM.data[i + 2] = Math.min(255, 186 * shade);
+        imgM.data[i + 3] = 255;
+
+        const bv = Math.floor(Math.max(0, Math.min(255, 130 + (n - 0.5) * 90 + (fine - 0.5) * 40)));
+        imgB.data[i] = imgB.data[i + 1] = imgB.data[i + 2] = bv;
+        imgB.data[i + 3] = 255;
+      }
+    }
+    ctxM.putImageData(imgM, 0, 0);
+    ctxB.putImageData(imgB, 0, 0);
+
+    // Subtle soft craters
+    for (let k = 0; k < 42; k++) {
+      const cx = hash2(k, 5.1) * w, cy = (0.15 + hash2(k, 8.8) * 0.7) * h;
+      const cr = 5 + hash2(k, 13.4) * 18;
+      const g = ctxB.createRadialGradient(cx, cy, cr * 0.2, cx, cy, cr);
+      g.addColorStop(0, 'rgba(70,70,70,0.45)');
+      g.addColorStop(0.75, 'rgba(195,195,195,0.35)');
+      g.addColorStop(1, 'rgba(128,128,128,0)');
+      ctxB.fillStyle = g;
+      ctxB.beginPath(); ctxB.arc(cx, cy, cr, 0, Math.PI * 2); ctxB.fill();
+
+      const gm = ctxM.createRadialGradient(cx, cy, 1, cx, cy, cr);
+      gm.addColorStop(0, 'rgba(92,82,74,0.28)');
+      gm.addColorStop(1, 'rgba(0,0,0,0)');
+      ctxM.fillStyle = gm;
+      ctxM.beginPath(); ctxM.arc(cx, cy, cr, 0, Math.PI * 2); ctxM.fill();
+    }
+
+    // Black emissive canvas before drawing turquoise fissures
+    ctxE.fillStyle = '#000000';
+    ctxE.fillRect(0, 0, w, h);
+
+    // Sweeping organic cracked turquoise Tiger-Stripe fissures (inspired by enceladus-formation.png)
+    const fissures = [
+      [[0.18, 0.22], [0.29, 0.36], [0.35, 0.56], [0.43, 0.74], [0.48, 0.86]],
+      [[0.26, 0.18], [0.38, 0.34], [0.46, 0.50], [0.55, 0.68], [0.58, 0.84]],
+      [[0.40, 0.24], [0.51, 0.42], [0.60, 0.62], [0.66, 0.79]],
+      [[0.64, 0.26], [0.74, 0.45], [0.80, 0.66], [0.86, 0.82]],
+      [[0.12, 0.48], [0.24, 0.58], [0.32, 0.72]],
+      [[0.52, 0.16], [0.62, 0.30], [0.71, 0.42]]
+    ];
+    for (const path of fissures) {
+      const drawStroke = (ctxT, color, width) => {
+        ctxT.strokeStyle = color;
+        ctxT.lineWidth = width;
+        ctxT.lineCap = 'round';
+        ctxT.lineJoin = 'round';
+        ctxT.beginPath();
+        for (let i = 0; i < path.length; i++) {
+          const px = path[i][0] * w, py = path[i][1] * h;
+          if (i === 0) ctxT.moveTo(px, py);
+          else {
+            const prevX = path[i - 1][0] * w, prevY = path[i - 1][1] * h;
+            const mx = (prevX + px) * 0.5 + (hash2(i * 3, px) - 0.5) * 28;
+            const my = (prevY + py) * 0.5 + (hash2(i * 7, py) - 0.5) * 18;
+            ctxT.quadraticCurveTo(mx, my, px, py);
+          }
+        }
+        ctxT.stroke();
+      };
+      // Deep canyon shadow in bump & albedo
+      drawStroke(ctxB, 'rgba(20, 20, 20, 0.85)', 8);
+      drawStroke(ctxM, 'rgba(42, 46, 52, 0.62)', 8.5);
+      // Muted oxidized-turquoise fissure mineral stain + soft internal emissive glow
+      drawStroke(ctxM, 'rgba(72, 152, 148, 0.82)', 3.6);
+      drawStroke(ctxM, 'rgba(130, 198, 192, 0.75)', 1.5);
+      drawStroke(ctxE, 'rgba(54, 134, 130, 0.55)', 6.0);
+      drawStroke(ctxE, 'rgba(112, 204, 196, 0.92)', 2.1);
+    }
+
+    const mapTex = new THREE.CanvasTexture(cMap);
+    mapTex.encoding = THREE.sRGBEncoding;
+    const bumpTex = new THREE.CanvasTexture(cBump);
+    const emTex = new THREE.CanvasTexture(cEm);
+    emTex.encoding = THREE.sRGBEncoding;
+    return { mapTex, bumpTex, emTex };
+  }
+
+  const encTex = makeEnceladusTextures();
+  const encMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(2.05, 64, 48),
+    new THREE.MeshStandardMaterial({
+      map: encTex.mapTex,
+      bumpMap: encTex.bumpTex,
+      bumpScale: 0.11,
+      emissive: new THREE.Color(0x52b0a9),
+      emissiveMap: encTex.emTex,
+      emissiveIntensity: 0.44,
+      roughness: 0.92,
+      metalness: 0.04
+    })
+  );
+  encMesh.rotation.y = 0.65;
+  enceladusGroup.add(encMesh);
+
+  // Delicate faint atmospheric ice-plume halo around Enceladus
+  const encHalo = new THREE.Mesh(
+    new THREE.SphereGeometry(2.14, 40, 32),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.FrontSide,
+      uniforms: { uSunDir: { value: sunDir.clone() } },
+      vertexShader: `
+        varying vec3 vN, vV;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vN = normalize(mat3(modelMatrix) * normal);
+          vV = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vN, vV;
+        uniform vec3 uSunDir;
+        void main() {
+          float f = pow(1.0 - max(dot(vN, vV), 0.0), 3.4);
+          float lit = smoothstep(-0.2, 0.7, dot(vN, normalize(uSunDir)));
+          vec3 col = mix(vec3(0.28, 0.56, 0.56), vec3(0.92, 0.82, 0.64), lit);
+          gl_FragColor = vec4(col, f * (0.28 + lit * 0.32));
+        }
+      `
+    })
+  );
+  enceladusGroup.add(encHalo);
+
+  // Small sculpted night-side hangar tucked into Enceladus's dark lower-right flank (ZERO cubes!)
+  (function buildEnceladusHangar() {
+    const hangar = new THREE.Group();
+    // Place on the shadowed lower-right side facing slightly toward the Shipyard
+    const dir = new THREE.Vector3(0.62, -0.46, 0.63).normalize();
+    hangar.position.copy(dir).multiplyScalar(1.96);
+    hangar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+
+    const ironMat = new THREE.MeshStandardMaterial({
+      map: ironTealTex, color: 0x3a4c4e, roughness: 0.84, metalness: 0.42
+    });
+    const warmBayMat = new THREE.MeshBasicMaterial({ color: 0xe8a84a });
+
+    // Sculpted recessed cylindrical collar ring embedded into the ice crust
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.09, 14, 32), ironMat);
+    rim.rotation.x = Math.PI / 2;
+    hangar.add(rim);
+
+    // Arched hooded canopy ribs over the landing bay
+    for (let i = -1; i <= 1; i++) {
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.045, 10, 24, Math.PI), ironMat);
+      arch.position.set(0, 0.02, i * 0.14);
+      hangar.add(arch);
+    }
+    // Warm amber interior docking bay glow disc + side work lamps
+    const glowDisc = new THREE.Mesh(new THREE.CircleGeometry(0.35, 24), warmBayMat);
+    glowDisc.rotation.x = -Math.PI / 2;
+    glowDisc.position.y = 0.01;
+    hangar.add(glowDisc);
+
+    // Tiny external cylindrical cryo-fuel pods & slender beacon mast
+    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.34, 14), ironMat);
+    pod.rotation.z = Math.PI / 2;
+    pod.position.set(-0.46, 0.08, 0.16);
+    hangar.add(pod);
+
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.022, 0.48, 8), ironMat);
+    mast.position.set(0.42, 0.24, -0.1);
+    hangar.add(mast);
+
+    const beacon = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: makeGlowSpriteTexture('rgba(255,220,140,1)', 'rgba(232,164,72,0.55)'),
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    beacon.position.set(0.42, 0.49, -0.1);
+    beacon.scale.set(0.45, 0.45, 1);
+    hangar.add(beacon);
+
+    const bayLight = new THREE.PointLight(0xe8a44a, 1.35, 3.2, 1.8);
+    bayLight.position.set(0, 0.25, 0);
+    hangar.add(bayLight);
+
+    enceladusGroup.add(hangar);
+  })();
+
+  // Ultra-faint amber orbital meridian rings around Enceladus (inspired by enceladus-formation.png, fade in on focus!)
+  const encOrbits = new THREE.Group();
+  const encOrbitMat = new THREE.LineBasicMaterial({ color: 0xe5aa56, transparent: true, opacity: 0.11 });
+  for (let i = 0; i < 3; i++) {
+    const pts = [];
+    for (let k = 0; k <= 72; k++) {
+      const a = (k / 72) * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.cos(a) * 3.15, Math.sin(a) * 3.15, 0));
+    }
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), encOrbitMat);
+    if (i === 0) line.rotation.x = Math.PI / 2;
+    if (i === 1) line.rotation.y = 0.55;
+    if (i === 2) { line.rotation.y = -0.82; line.rotation.x = 0.25; }
+    encOrbits.add(line);
+  }
+  enceladusGroup.add(encOrbits);
+
+  // ==================== 6. SCULPTED SMOOTH FREIGHTERS & TUGS (ZERO BOXES!) ====================
+  const freighterMat = new THREE.MeshStandardMaterial({
+    map: hullTealTex,
+    roughness: 0.86,
+    metalness: 0.26
+  });
+  const rustTrimMat = new THREE.MeshStandardMaterial({
+    color: 0x8f4e2e,
+    roughness: 0.88,
+    metalness: 0.3
+  });
+  const darkIronMat = new THREE.MeshStandardMaterial({
+    map: ironTealTex,
+    roughness: 0.82,
+    metalness: 0.45
+  });
+  const engineGlowTex = makeGlowSpriteTexture('rgba(255,220,152,1)', 'rgba(218,136,56,0.52)');
+
+  // Build a blunt, rusty oxidised-teal industrial freighter strictly from smooth Lathe / Cylinder / Torus / beveled Extrude shapes
+  function createFreighter(scale = 1.0) {
+    const ship = new THREE.Group();
+
+    // Main blunt capsule/lozenge cargo hull via LatheGeometry (squashed gently in Y for broad industrial hull!)
+    const profile = [
+      new THREE.Vector2(0.00, -1.15),
+      new THREE.Vector2(0.28, -1.12),
+      new THREE.Vector2(0.42, -0.95),
+      new THREE.Vector2(0.46, -0.45),
+      new THREE.Vector2(0.45,  0.48),
+      new THREE.Vector2(0.40,  0.88),
+      new THREE.Vector2(0.26,  1.06),
+      new THREE.Vector2(0.00,  1.10)
+    ];
+    const hullGeo = new THREE.LatheGeometry(profile, 14);
+    hullGeo.rotateX(Math.PI / 2); // Align nose along +Z
+    hullGeo.scale(1.18, 0.62, 1.0);
+    const hull = new THREE.Mesh(hullGeo, freighterMat);
+    ship.add(hull);
+
+    // Ribbed rusty hull collar bands (no boxes!)
+    for (const zPos of [-0.52, 0.04, 0.56]) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.042, 10, 18), rustTrimMat);
+      band.scale.set(1.2, 0.65, 1.0);
+      band.position.z = zPos;
+      ship.add(band);
+    }
+
+    // Twin cylindrical side cargo/propellant pods
+    for (const side of [-1, 1]) {
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 1.15, 12), darkIronMat);
+      pod.rotation.x = Math.PI / 2;
+      pod.position.set(side * 0.54, -0.04, -0.14);
+      ship.add(pod);
+      // Rounded nose cap on each pod
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), rustTrimMat);
+      cap.position.set(side * 0.54, -0.04, 0.44);
+      ship.add(cap);
+
+      // Tapered stern thruster nozzle
+      const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.15, 0.26, 12), darkIronMat);
+      bell.rotation.x = Math.PI / 2;
+      bell.position.set(side * 0.24, -0.02, -1.24);
+      ship.add(bell);
+
+      // Soft warm amber engine sprite
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: engineGlowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.78
+      }));
+      glow.position.set(side * 0.24, -0.02, -1.38);
+      glow.scale.set(0.46, 0.46, 1);
+      ship.add(glow);
+    }
+
+    // Rounded cylindrical dorsal bridge blister + fine antenna needle
+    const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.22, 12), darkIronMat);
+    bridge.scale.set(1.2, 1.0, 1.45);
+    bridge.position.set(0, 0.34, -0.18);
+    ship.add(bridge);
+
+    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.015, 0.58, 6), rustTrimMat);
+    ant.position.set(0.08, 0.66, -0.22);
+    ship.add(ant);
+
+    // Subtle warm amber nav light on dorsal mast
+    const nav = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: engineGlowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.7
+    }));
+    nav.position.set(0.08, 0.96, -0.22);
+    nav.scale.set(0.24, 0.24, 1);
+    ship.add(nav);
+
+    ship.scale.setScalar(scale);
+    return ship;
+  }
+
+  // Tiny blunt capsule tug drone (LatheGeometry + twin tiny thrusters — ZERO boxes!)
+  function createTug(scale = 1.0) {
+    const tug = new THREE.Group();
+    const prof = [
+      new THREE.Vector2(0.00, -0.34),
+      new THREE.Vector2(0.16, -0.28),
+      new THREE.Vector2(0.21,  0.04),
+      new THREE.Vector2(0.15,  0.28),
+      new THREE.Vector2(0.00,  0.34)
+    ];
+    const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 12).rotateX(Math.PI / 2), freighterMat);
+    body.scale.set(1.05, 0.78, 1.0);
+    tug.add(body);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.03, 8, 16), rustTrimMat);
+    tug.add(ring);
+
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: engineGlowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.85
+    }));
+    glow.position.set(0, 0, -0.40);
+    glow.scale.set(0.32, 0.32, 1);
+    tug.add(glow);
+
+    tug.scale.setScalar(scale);
+    return tug;
+  }
+
+  // ==================== 7. PATCHWORK SHIPYARD (WORN DARK TEAL IRON GANTRIES, ZERO CUBES!) ====================
+  const shipyardGroup = new THREE.Group();
+  const SHIPYARD_POS = new THREE.Vector3(-2.65, -4.85, 4.65);
+  shipyardGroup.position.copy(SHIPYARD_POS);
+  shipyardGroup.rotation.y = 0.28;
+  scene.add(shipyardGroup);
+
+  // Smooth transparent tap-collider sphere for reliable phone taps on the open gantry
+  const yardTapSphere = new THREE.Mesh(
+    new THREE.SphereGeometry(2.35, 16, 12),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+  );
+  shipyardGroup.add(yardTapSphere);
+
+  (function buildPatchworkShipyard() {
+    // 1. Smooth sculpted asteroid spur rock foundation (displaced high-res smooth icosahedron — zero blocks!)
+    const rockGeo = new THREE.IcosahedronGeometry(1.95, 4);
+    const pos = rockGeo.attributes.position;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      const n = fbm2(v.x * 1.1 + 3.0, v.z * 1.1 + v.y * 1.4, 4);
+      const sculpt = 0.72 + n * 0.56;
+      v.multiplyScalar(sculpt);
+      v.y *= 0.64; // Broad rocky ledge spur
+      v.x *= 1.32;
+      pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    rockGeo.computeVertexNormals();
+    const rockMat = new THREE.MeshStandardMaterial({
+      color: 0x3b312d, roughness: 0.96, metalness: 0.05
+    });
+    const rock = new THREE.Mesh(rockGeo, rockMat);
+    rock.position.set(-0.55, -1.25, -0.15);
+    shipyardGroup.add(rock);
+
+    // 2. Patchwork domed pressure silos & reactor drums on left abutment
+    const silo1 = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.68, 1.35, 20), darkIronMat);
+    silo1.position.set(-1.35, 0.1, -0.2);
+    shipyardGroup.add(silo1);
+    const dome1 = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), freighterMat);
+    dome1.position.set(-1.35, 0.77, -0.2);
+    shipyardGroup.add(dome1);
+    const collar1 = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.055, 10, 24), rustTrimMat);
+    collar1.rotation.x = Math.PI / 2;
+    collar1.position.set(-1.35, 0.76, -0.2);
+    shipyardGroup.add(collar1);
+
+    const silo2 = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.95, 16), freighterMat);
+    silo2.position.set(-0.62, -0.18, 0.48);
+    shipyardGroup.add(silo2);
+    const dome2 = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), rustTrimMat);
+    dome2.position.set(-0.62, 0.29, 0.48);
+    shipyardGroup.add(dome2);
+
+    // 3. Sweeping cantilevered dark-teal iron gantry arches (TubeGeometry + cylindrical trusses — ZERO boxes!)
+    function addTube(pts, rad, mat) {
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, rad, 10, false), mat);
+      shipyardGroup.add(mesh);
+    }
+
+    // Twin overhead cantilevered gantry booms spanning out over the docked freighter
+    for (const zOff of [-0.42, 0.42]) {
+      // Main overhead iron arch beam
+      addTube([
+        new THREE.Vector3(-1.25, -0.55, zOff),
+        new THREE.Vector3(-1.05, 0.92, zOff),
+        new THREE.Vector3(0.15, 1.16, zOff),
+        new THREE.Vector3(1.58, 1.02, zOff),
+        new THREE.Vector3(1.88, 0.65, zOff)
+      ], 0.085, freighterMat);
+
+      // Lower reinforcing iron chord
+      addTube([
+        new THREE.Vector3(-0.98, 0.66, zOff),
+        new THREE.Vector3(0.20, 0.92, zOff),
+        new THREE.Vector3(1.42, 0.80, zOff)
+      ], 0.048, darkIronMat);
+
+      // Vertical & angled cylindrical crane towers
+      for (const xLeg of [-0.95, 1.32]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.072, 1.65, 10), darkIronMat);
+        leg.position.set(xLeg, 0.14, zOff);
+        shipyardGroup.add(leg);
+      }
+      // Diagonal truss cross-braces
+      for (let k = 0; k < 4; k++) {
+        const x0 = -0.75 + k * 0.52;
+        addTube([
+          new THREE.Vector3(x0, 0.72, zOff),
+          new THREE.Vector3(x0 + 0.28, 1.06, zOff)
+        ], 0.026, rustTrimMat);
+      }
+    }
+
+    // Overhead cross-ties connecting the two curved gantry arches
+    for (const xTie of [-0.85, -0.15, 0.55, 1.25]) {
+      const tie = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.88, 8), rustTrimMat);
+      tie.rotation.x = Math.PI / 2;
+      tie.position.set(xTie, 1.04, 0);
+      shipyardGroup.add(tie);
+    }
+
+    // Curved docking slipway cradle beneath the freighter
+    const cradle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.55, 12), darkIronMat);
+    cradle.rotation.z = Math.PI / 2;
+    cradle.position.set(0.38, -0.58, 0.28);
+    shipyardGroup.add(cradle);
+    const cradleBack = cradle.clone();
+    cradleBack.position.z = -0.28;
+    shipyardGroup.add(cradleBack);
+
+    // Suspended cylindrical cargo pod hanging from gantry crane cable
+    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.58, 6), rustTrimMat);
+    cable.position.set(0.88, 0.62, 0.1);
+    shipyardGroup.add(cable);
+    const cargo = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.34, 12), rustTrimMat);
+    cargo.rotation.z = Math.PI / 2;
+    cargo.position.set(0.88, 0.32, 0.1);
+    shipyardGroup.add(cargo);
+
+    // Slender telemetry spires rising above shipyard domes
+    for (const [mx, my, mz, mh] of [[-1.35, 1.55, -0.2, 0.95], [-0.95, 1.48, 0.15, 0.72], [-1.62, 1.18, 0.12, 0.62]]) {
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.022, mh, 6), darkIronMat);
+      spire.position.set(mx, my, mz);
+      shipyardGroup.add(spire);
+    }
+
+    // Docked blunt rusty oxidized-teal freighter undergoing retrofit inside the gantry!
+    const dockedFreighter = createFreighter(0.88);
+    dockedFreighter.position.set(0.42, -0.14, 0.02);
+    dockedFreighter.rotation.y = Math.PI * 0.5; // Facing right toward the wormhole gate!
+    shipyardGroup.add(dockedFreighter);
+
+    // Warm amber work-lights scattered along the gantry underside
+    const lampPositions = [
+      [-0.78, 0.72, 0.42], [0.05, 0.88, 0.42], [0.92, 0.86, 0.42],
+      [1.45, 0.78, 0.35], [-0.2, -0.45, 0.34], [0.65, -0.45, 0.32],
+      [-1.35, 2.04, -0.2]
+    ];
+    for (const lp of lampPositions) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: engineGlowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.88
+      }));
+      sp.position.set(lp[0], lp[1], lp[2]);
+      sp.scale.set(0.42, 0.42, 1);
+      shipyardGroup.add(sp);
+    }
+    const yardLight = new THREE.PointLight(0xe5a24a, 1.9, 5.2, 1.6);
+    yardLight.position.set(0.35, 0.42, 0.55);
+    shipyardGroup.add(yardLight);
+  })();
+
+  // ==================== 8. ANCIENT WORMHOLE GATE (BLACK THROAT, VIOLET-GOLD LENSING, BROKEN BRONZE COLLAR & 3 COUNTERWEIGHTS) ====================
+  const gateGroup = new THREE.Group();
+  const GATE_POS = new THREE.Vector3(2.45, -3.15, 2.4);
+  gateGroup.position.copy(GATE_POS);
+  gateGroup.rotation.set(0.14, -0.26, 0.06);
+  scene.add(gateGroup);
+
+  // Smooth transparent tap-collider sphere for reliable phone taps on the wormhole gate
+  const gateTapSphere = new THREE.Mesh(
+    new THREE.SphereGeometry(2.75, 16, 12),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+  );
+  gateGroup.add(gateTapSphere);
+
+  // True 3D velvet-black spherical wormhole throat + 3D Fresnel violet-gold lensing aura (works from every 360° orbit angle!)
+  const throatCore = new THREE.Mesh(
+    new THREE.SphereGeometry(1.16, 44, 32),
+    new THREE.MeshBasicMaterial({ color: 0x050307 })
+  );
+  gateGroup.add(throatCore);
+
+  const throatFresnel = new THREE.Mesh(
+    new THREE.SphereGeometry(1.42, 44, 32),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: `
+        varying vec3 vN, vV;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vN = normalize(mat3(modelMatrix) * normal);
+          vV = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vN, vV;
+        uniform float uTime;
+        void main() {
+          float ndv = max(dot(vN, vV), 0.0);
+          float rim = pow(1.0 - ndv, 3.2);
+          float goldEdge = pow(1.0 - ndv, 6.0);
+          float pulse = 0.88 + 0.12 * sin(uTime * 1.4);
+          vec3 col = mix(vec3(0.54, 0.34, 0.64), vec3(0.92, 0.72, 0.40), goldEdge) * pulse;
+          gl_FragColor = vec4(col, rim * 0.82);
+        }
+      `
+    })
+  );
+  gateGroup.add(throatFresnel);
+
+  // Collar-aligned swirling violet-gold gravitational lensing plane (never clips collar when rotating!)
+  const throatMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 }
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv * 2.0 - 1.0;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 vUv;
+      uniform float uTime;
+
+      float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n2(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y);
+      }
+      float fbm(vec2 p) {
+        float v = 0.0, a = 0.5;
+        for (int i = 0; i < 4; i++) { v += a * n2(p); p *= 2.04; a *= 0.5; }
+        return v;
+      }
+
+      void main() {
+        float r = length(vUv);
+        if (r > 1.0) discard;
+        float ang = atan(vUv.y, vUv.x);
+
+        // Slow swirling gravitational shear around the circular event throat
+        float swirl = fbm(vec2(cos(ang * 2.0 - uTime * 0.14) * 2.4 + r * 3.5, sin(ang * 2.0 - uTime * 0.14) * 2.4 + r * 3.5));
+        float fineStreak = fbm(vec2(ang * 3.5 + uTime * 0.12, r * 11.0));
+
+        // 1. Velvet black circular throat in the center
+        float throatMask = 1.0 - smoothstep(0.39, 0.445, r);
+
+        // 2. Razor-fine warm antique-gold photon ring hugging the black throat edge
+        float goldRing = exp(-pow((r - 0.445) * 26.0, 2.0)) * (0.78 + 0.35 * fineStreak);
+
+        // 3. Soft bruised violet-gold gravitational lensing halo extending outward (muted 70s tone!)
+        float outerLensing = exp(-pow((r - 0.56) * 5.6, 2.0)) * (0.52 + 0.68 * swirl);
+        float faintOuter = smoothstep(1.0, 0.48, r) * smoothstep(0.39, 0.54, r) * (0.28 + 0.45 * swirl);
+
+        // Subtle curved Einstein-ring distorted galaxy arc on the upper-right rim (echoing saturn-gate.png)
+        float arcAngle = exp(-pow(ang - 0.85, 2.0) * 1.4);
+        float einsteinArc = exp(-pow((r - 0.64) * 14.0, 2.0)) * arcAngle * (0.55 + 0.45 * fineStreak);
+
+        vec3 cBlack = vec3(0.022, 0.014, 0.028);
+        vec3 cGold = vec3(0.92, 0.72, 0.40);
+        vec3 cViolet = vec3(0.56, 0.35, 0.66);
+        vec3 cPlum = vec3(0.44, 0.22, 0.38);
+
+        vec3 col = vec3(0.0);
+        col += cGold * goldRing * 1.25;
+        col += mix(cViolet, cPlum, swirl) * outerLensing * 0.92;
+        col += mix(cGold, cViolet, 0.58) * einsteinArc * 0.95;
+        col += cPlum * faintOuter * 0.55;
+
+        // Blend cleanly to solid black throat inside r < 0.42
+        float rimAlpha = clamp(goldRing * 1.15 + outerLensing * 0.78 + faintOuter * 0.52 + einsteinArc * 0.65, 0.0, 0.96);
+        float finalAlpha = max(throatMask, rimAlpha);
+        vec3 finalCol = mix(col, cBlack, throatMask);
+
+        gl_FragColor = vec4(finalCol, finalAlpha);
+      }
+    `
+  });
+  const throatPlane = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 5.9), throatMat);
+  gateGroup.add(throatPlane);
+
+  // Broken Blackened-Bronze Collar + Three Sculpted Counterweights (ZERO cubes!)
+  const bronzeMat = new THREE.MeshStandardMaterial({
+    color: 0x524234,
+    roughness: 0.66,
+    metalness: 0.68
+  });
+  const darkBronzeMat = new THREE.MeshStandardMaterial({
+    color: 0x332821,
+    roughness: 0.76,
+    metalness: 0.58
+  });
+
+  const collarGroup = new THREE.Group();
+  gateGroup.add(collarGroup);
+
+  const counterweights = [];
+  (function buildBrokenBronzeCollar() {
+    // Primary broken outer crescent arc (~210 deg, open jaw on upper-right)
+    const arc1 = new THREE.Mesh(new THREE.TorusGeometry(2.02, 0.11, 14, 64, Math.PI * 1.18), bronzeMat);
+    arc1.rotation.z = 1.15;
+    collarGroup.add(arc1);
+
+    // Inner broken filigree companion arc
+    const arc1Inner = new THREE.Mesh(new THREE.TorusGeometry(1.74, 0.055, 10, 56, Math.PI * 1.08), darkBronzeMat);
+    arc1Inner.rotation.z = 1.22;
+    collarGroup.add(arc1Inner);
+
+    // Second shorter broken bronze arc on the lower-right side (clearly fractured gap!)
+    const arc2 = new THREE.Mesh(new THREE.TorusGeometry(2.04, 0.105, 14, 48, Math.PI * 0.60), bronzeMat);
+    arc2.rotation.z = -1.25;
+    collarGroup.add(arc2);
+
+    const arc2Inner = new THREE.Mesh(new THREE.TorusGeometry(1.76, 0.05, 10, 40, Math.PI * 0.52), darkBronzeMat);
+    arc2Inner.rotation.z = -1.18;
+    collarGroup.add(arc2Inner);
+
+    // Ornate radial bronze strut ribs bridging inner & outer arcs (curved & tapered — zero boxes!)
+    const ribAngles = [1.35, 1.72, 2.15, 2.65, 3.12, 3.65, 4.18, 4.65, -1.05, -0.58, -0.10, 0.35];
+    for (const a of ribAngles) {
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.042, 0.34, 8), darkBronzeMat);
+      const rMid = 1.88;
+      strut.position.set(Math.cos(a) * rMid, Math.sin(a) * rMid, 0);
+      strut.rotation.z = a - Math.PI / 2;
+      collarGroup.add(strut);
+    }
+
+    // Broken jagged tapered bronze prongs at the fractured gap ends!
+    const breakEnds = [
+      { a: 1.15, dir: -1 },
+      { a: 1.15 + Math.PI * 1.18, dir: 1 },
+      { a: -1.25, dir: -1 },
+      { a: -1.25 + Math.PI * 0.60, dir: 1 }
+    ];
+    for (const b of breakEnds) {
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.42, 10), bronzeMat);
+      tip.position.set(Math.cos(b.a) * 2.02, Math.sin(b.a) * 2.02, 0);
+      tip.rotation.z = b.a + (b.dir > 0 ? 0 : Math.PI);
+      collarGroup.add(tip);
+    }
+
+    // Three massive sculpted blackened-bronze counterweights suspended on curved bronze booms!
+    const cwSpecs = [
+      { ang: 2.78, reach: 3.18, rad: 0.46, swayPhase: 0.0 },  // ~10 o'clock left counterweight
+      { ang: -1.85, reach: 3.05, rad: 0.48, swayPhase: 2.1 }, // ~6:30 lower counterweight
+      { ang: -0.68, reach: 2.95, rad: 0.42, swayPhase: 4.3 }  // ~4:30 lower-right counterweight
+    ];
+    for (const spec of cwSpecs) {
+      const cwAnchor = new THREE.Group();
+      const baseX = Math.cos(spec.ang) * 1.98, baseY = Math.sin(spec.ang) * 1.98;
+      const tipX = Math.cos(spec.ang) * spec.reach, tipY = Math.sin(spec.ang) * spec.reach;
+
+      // Sweeping curved blackened-bronze boom arm + diagonal tension cable
+      const midAngle = spec.ang + 0.14;
+      const midR = (1.98 + spec.reach) * 0.5;
+      const boomCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(baseX, baseY, 0),
+        new THREE.Vector3(Math.cos(midAngle) * midR, Math.sin(midAngle) * midR, 0.12),
+        new THREE.Vector3(tipX, tipY, 0)
+      ]);
+      cwAnchor.add(new THREE.Mesh(new THREE.TubeGeometry(boomCurve, 16, 0.055, 8, false), bronzeMat));
+
+      // Secondary taut support rod
+      const braceCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(Math.cos(spec.ang - 0.18) * 1.92, Math.sin(spec.ang - 0.18) * 1.92, -0.06),
+        new THREE.Vector3(tipX, tipY, 0)
+      ]);
+      cwAnchor.add(new THREE.Mesh(new THREE.TubeGeometry(braceCurve, 8, 0.024, 6, false), darkBronzeMat));
+
+      // Sculpted ribbed oblate bronze counterweight (LatheGeometry + equatorial collar + cap!)
+      const cwObj = new THREE.Group();
+      cwObj.position.set(tipX, tipY, 0);
+      const cwBall = new THREE.Mesh(new THREE.SphereGeometry(spec.rad, 20, 16), bronzeMat);
+      cwBall.scale.set(0.92, 1.08, 0.92);
+      cwObj.add(cwBall);
+      const cwBand = new THREE.Mesh(new THREE.TorusGeometry(spec.rad * 0.94, 0.055, 10, 24), darkBronzeMat);
+      cwBand.rotation.x = Math.PI / 2;
+      cwObj.add(cwBand);
+      const cwFinial = new THREE.Mesh(new THREE.ConeGeometry(spec.rad * 0.35, spec.rad * 0.65, 10), darkBronzeMat);
+      cwFinial.position.y = -spec.rad * 1.25;
+      cwFinial.rotation.x = Math.PI;
+      cwObj.add(cwFinial);
+
+      cwAnchor.add(cwObj);
+      collarGroup.add(cwAnchor);
+      counterweights.push({ obj: cwObj, basePos: cwObj.position.clone(), phase: spec.swayPhase });
+    }
+
+    // Subtle tiny amber transit guide beacon perched on the lower collar rim
+    const gateBeacon = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: engineGlowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.92
+    }));
+    gateBeacon.position.set(0, -1.78, 0.25);
+    gateBeacon.scale.set(0.44, 0.44, 1);
+    collarGroup.add(gateBeacon);
+  })();
+
+  // Gentle violet-gold rim fill light around the gate
+  const gateLight = new THREE.PointLight(0x9a6cb0, 1.3, 8.5, 1.6);
+  gateLight.position.copy(GATE_POS).add(new THREE.Vector3(0, 0, 1.4));
+  scene.add(gateLight);
+
+  // ==================== 9. FINE DOTTED AMBER TRANSIT ARCS & DRIFTING CONVOY ====================
+  // Route 1: Shipyard -> Ancient Wormhole Gate (convoy of rusty freighters & tiny tugs!)
+  const convoyCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-1.35, -4.85, 4.55),
+    new THREE.Vector3(-0.05, -5.05, 3.85),
+    new THREE.Vector3(1.15, -4.35, 3.15),
+    new THREE.Vector3(2.25, -3.32, 2.52)
+  ]);
+
+  // Route 2: Enceladus Night-Side Hangar -> Shipyard (shuttle tugs!)
+  const shuttleCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-2.12, -0.52, 3.38),
+    new THREE.Vector3(-1.62, -1.95, 4.05),
+    new THREE.Vector3(-2.18, -3.22, 4.52),
+    new THREE.Vector3(-2.55, -4.05, 4.68)
+  ]);
+
+  function addDottedAmberArc(curve, dotCount) {
+    const pts = curve.getPoints(dotCount);
+    const arr = new Float32Array(pts.length * 3);
+    pts.forEach((p, i) => { arr[i * 3] = p.x; arr[i * 3 + 1] = p.y; arr[i * 3 + 2] = p.z; });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    const mat = new THREE.PointsMaterial({
+      size: 0.14,
+      map: engineGlowTex,
+      color: 0xe8b25d,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    scene.add(new THREE.Points(geo, mat));
+  }
+  addDottedAmberArc(convoyCurve, 44);
+  addDottedAmberArc(shuttleCurve, 34);
+
+  // Drifting freighters & tiny escort tugs moving silently toward the gate
+  const animatedShips = [];
+  const convoySpecs = [
+    { kind: 'freighter', curve: convoyCurve, u: 0.18, speed: 0.011, scale: 0.42, offset: new THREE.Vector3(0, 0.12, 0.14) },
+    { kind: 'freighter', curve: convoyCurve, u: 0.50, speed: 0.011, scale: 0.38, offset: new THREE.Vector3(0.06, -0.05, -0.1) },
+    { kind: 'freighter', curve: convoyCurve, u: 0.79, speed: 0.011, scale: 0.34, offset: new THREE.Vector3(-0.05, 0.04, 0.05) },
+    { kind: 'tug',       curve: convoyCurve, u: 0.34, speed: 0.013, scale: 0.52, offset: new THREE.Vector3(0.14, 0.32, 0.18) },
+    { kind: 'tug',       curve: convoyCurve, u: 0.67, speed: 0.013, scale: 0.46, offset: new THREE.Vector3(-0.18, -0.24, 0.12) },
+    { kind: 'tug',       curve: shuttleCurve, u: 0.25, speed: 0.015, scale: 0.48, offset: new THREE.Vector3(0.05, 0.0, 0.06) },
+    { kind: 'tug',       curve: shuttleCurve, u: 0.74, speed: 0.015, scale: 0.44, offset: new THREE.Vector3(-0.08, 0.05, -0.04) }
+  ];
+  for (const sp of convoySpecs) {
+    const mesh = sp.kind === 'freighter' ? createFreighter(sp.scale) : createTug(sp.scale);
+    scene.add(mesh);
+    animatedShips.push({ ...sp, mesh });
+  }
+
+  // ==================== 10. LANDMARKS, UNLABELLED AMBER RETICLES & CAMERA GLIDE ====================
+  const VIEWS = {
+    overview: {
+      target: new THREE.Vector3(-0.35, -0.65, 1.2),
+      yaw: 0.06,
+      pitch: 0.04,
+      dist: 22.8,
+      portraitDist: 25.5
+    },
+    enceladus: {
+      target: ENCELADUS_POS.clone().add(new THREE.Vector3(0.2, -0.15, 0.15)),
+      yaw: 0.48,
+      pitch: -0.14,
+      dist: 6.4,
+      portraitDist: 7.4
+    },
+    shipyard: {
+      target: SHIPYARD_POS.clone().add(new THREE.Vector3(0.15, 0.1, 0.1)),
+      yaw: 0.36,
+      pitch: 0.16,
+      dist: 6.1,
+      portraitDist: 7.1
+    },
+    gate: {
+      target: GATE_POS.clone(),
+      yaw: -0.24,
+      pitch: 0.06,
+      dist: 7.8,
+      portraitDist: 9.2
+    }
+  };
+
+  const LANDMARKS = [
+    { id: 'enceladus', pos: ENCELADUS_POS.clone().add(new THREE.Vector3(1.1, -0.7, 1.3)), pickObj: enceladusGroup },
+    { id: 'shipyard',  pos: SHIPYARD_POS.clone().add(new THREE.Vector3(0.2, 0.65, 0.4)), pickObj: shipyardGroup },
+    { id: 'gate',      pos: GATE_POS.clone().add(new THREE.Vector3(0, -0.2, 0.4)),       pickObj: gateGroup }
+  ];
+
+  // Build unlabelled 4-corner amber bracket reticles matching saturn-gate.png
+  const reticleEls = {};
+  for (const lm of LANDMARKS) {
+    const btn = document.createElement('button');
+    btn.className = 'reticle';
+    btn.setAttribute('aria-label', lm.id);
+    btn.innerHTML = `
+      <svg viewBox="0 0 44 44" fill="none">
+        <path d="M4 13 V4 H13" stroke="#e8ac54" stroke-width="1.35" stroke-linecap="square"/>
+        <path d="M31 4 H40 V13" stroke="#e8ac54" stroke-width="1.35" stroke-linecap="square"/>
+        <path d="M4 31 V40 H13" stroke="#e8ac54" stroke-width="1.35" stroke-linecap="square"/>
+        <path d="M31 40 H40 V31" stroke="#e8ac54" stroke-width="1.35" stroke-linecap="square"/>
+        <circle class="dot" cx="22" cy="22" r="2.2" fill="#f5c976"/>
+      </svg>
+    `;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      glideTo(activeView === lm.id ? 'overview' : lm.id);
+    });
+    reticleLayer.appendChild(btn);
+    reticleEls[lm.id] = btn;
+  }
+
+  function isPortrait() { return window.innerHeight > window.innerWidth; }
+
+  let activeView = 'overview';
+  const initDist = isPortrait() ? VIEWS.overview.portraitDist : VIEWS.overview.dist;
+  const camState = {
+    target: VIEWS.overview.target.clone(),
+    yaw: VIEWS.overview.yaw,
+    pitch: VIEWS.overview.pitch,
+    dist: initDist,
+    // Interactive orbit/zoom goals (damped)
+    goalTarget: VIEWS.overview.target.clone(),
+    goalYaw: VIEWS.overview.yaw,
+    goalPitch: VIEWS.overview.pitch,
+    goalDist: initDist,
+    // Timed glide animation when tapping a landmark
+    gliding: false,
+    glideT: 1,
+    fromTarget: new THREE.Vector3(),
+    fromYaw: 0,
+    fromPitch: 0,
+    fromDist: initDist
+  };
+
+  function shortestAngleDelta(from, to) {
+    let d = ((to - from + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+
+  function glideTo(viewId) {
+    const v = VIEWS[viewId] || VIEWS.overview;
+    activeView = viewId;
+    camState.gliding = true;
+    camState.glideT = 0;
+    camState.fromTarget.copy(camState.target);
+    camState.fromYaw = camState.yaw;
+    camState.fromPitch = camState.pitch;
+    camState.fromDist = camState.dist;
+
+    camState.goalTarget.copy(v.target);
+    camState.goalYaw = camState.yaw + shortestAngleDelta(camState.yaw, v.yaw);
+    camState.goalPitch = v.pitch;
+    camState.goalDist = isPortrait() ? v.portraitDist : v.dist;
+
+    overviewBtn.classList.toggle('visible', viewId !== 'overview');
+    for (const lm of LANDMARKS) {
+      reticleEls[lm.id].classList.toggle('focused', lm.id === viewId);
+    }
+  }
+
+  overviewBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    glideTo('overview');
+  });
+
+  // ==================== 11. ONE-FINGER ORBIT, PINCH-TO-ZOOM & TAP-TO-GLIDE ====================
+  const pointers = new Map();
+  let pinchStartDist = 0;
+  let pinchStartCamDist = 0;
+  let dragDistance = 0;
+  let lastSingleX = 0, lastSingleY = 0;
+  let lastTapTime = 0;
+
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+
+  canvas.addEventListener('pointerdown', (e) => {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    canvas.setPointerCapture(e.pointerId);
+    if (pointers.size === 1) {
+      dragDistance = 0;
+      lastSingleX = e.clientX;
+      lastSingleY = e.clientY;
+    } else if (pointers.size === 2) {
+      const pts = Array.from(pointers.values());
+      pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      pinchStartCamDist = camState.goalDist;
+      camState.gliding = false;
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointers.size === 1) {
+      const dx = e.clientX - lastSingleX;
+      const dy = e.clientY - lastSingleY;
+      dragDistance += Math.hypot(dx, dy);
+      lastSingleX = e.clientX;
+      lastSingleY = e.clientY;
+
+      if (dragDistance > 3) {
+        camState.gliding = false;
+        camState.goalYaw -= dx * 0.0062;
+        camState.goalPitch = Math.max(-1.05, Math.min(1.05, camState.goalPitch + dy * 0.0056));
+      }
+    } else if (pointers.size === 2) {
+      const pts = Array.from(pointers.values());
+      const curDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (pinchStartDist > 4) {
+        const ratio = pinchStartDist / curDist;
+        camState.goalDist = Math.max(4.4, Math.min(34.0, pinchStartCamDist * ratio));
+      }
+    }
+  });
+
+  function handlePointerEnd(e) {
+    const wasSingleTap = pointers.size === 1 && dragDistance < 10;
+    pointers.delete(e.pointerId);
+
+    if (pointers.size === 1) {
+      const rem = Array.from(pointers.values())[0];
+      lastSingleX = rem.x;
+      lastSingleY = rem.y;
+    }
+    if (!wasSingleTap) return;
+
+    // 1. Check direct 3D raycast against Enceladus, Shipyard, or Wormhole Gate
+    ndc.x = (e.clientX / window.innerWidth) * 2 - 1;
+    ndc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(ndc, camera);
+
+    for (const lm of LANDMARKS) {
+      const hits = raycaster.intersectObject(lm.pickObj, true);
+      if (hits.length > 0) {
+        glideTo(activeView === lm.id ? 'overview' : lm.id);
+        return;
+      }
+    }
+
+    // 2. Double-tap empty sky glides smoothly back to establishing overview
+    const now = performance.now();
+    if (now - lastTapTime < 340 && activeView !== 'overview') {
+      glideTo('overview');
+    }
+    lastTapTime = now;
+  }
+
+  canvas.addEventListener('pointerup', handlePointerEnd);
+  canvas.addEventListener('pointercancel', handlePointerEnd);
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    camState.gliding = false;
+    camState.goalDist = Math.max(4.4, Math.min(34.0, camState.goalDist * (1 + e.deltaY * 0.0011)));
+  }, { passive: false });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // ==================== 12. ANIMATION & RENDER LOOP ====================
+  const projVec = new THREE.Vector3();
+  const shipPos = new THREE.Vector3();
+  const shipNext = new THREE.Vector3();
+  let prevMs = performance.now();
+
+  function easeInOutCubic(x) {
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  }
+
+  function animate(nowMs) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (nowMs - prevMs) * 0.001);
+    prevMs = nowMs;
+    const t = nowMs * 0.001;
+
+    // Update shaders
+    skyMat.uniforms.uTime.value = t;
+    throatMat.uniforms.uTime.value = t;
+    throatFresnel.material.uniforms.uTime.value = t;
+
+    // Gentle living industry & celestial motion
+    saturnMesh.rotation.y += dt * 0.012;
+    encMesh.rotation.y += dt * 0.016;
+    collarGroup.rotation.z = Math.sin(t * 0.16) * 0.045;
+    for (const cw of counterweights) {
+      cw.obj.rotation.z = Math.sin(t * 0.55 + cw.phase) * 0.08;
+      cw.obj.position.y = cw.basePos.y + Math.sin(t * 0.7 + cw.phase) * 0.045;
+    }
+
+    // Subtle flicker on hidden ring industrial lights
+    const lColors = ringLightsData.pointsGeo.attributes.color;
+    for (let i = 0; i < ringLightsData.length; i += 3) {
+      const rd = ringLightsData[i];
+      const f = 0.76 + 0.24 * Math.sin(t * 1.9 + rd.phase);
+      lColors.setXYZ(i, rd.baseR * f, rd.baseG * f, rd.baseB * f);
+    }
+    lColors.needsUpdate = true;
+
+    // Drift rusty freighters & tiny tugs smoothly along dotted transit routes toward the gate
+    for (const s of animatedShips) {
+      s.u = (s.u + dt * s.speed) % 1.0;
+      const uNext = (s.u + 0.01) % 1.0;
+      s.curve.getPointAt(s.u, shipPos);
+      s.curve.getPointAt(uNext, shipNext);
+      shipPos.add(s.offset);
+      shipNext.add(s.offset);
+      // Slight gentle bob + fade scale gently as ship crosses into the wormhole throat
+      const fade = s.curve === convoyCurve ? (1 - Math.pow(Math.max(0, (s.u - 0.88) / 0.12), 2)) * Math.min(1, s.u / 0.08) : 1;
+      s.mesh.position.copy(shipPos);
+      s.mesh.position.y += Math.sin(t * 1.3 + s.u * 12.0) * 0.03;
+      s.mesh.lookAt(shipNext);
+      s.mesh.scale.setScalar(Math.max(0.001, s.scale * fade));
+    }
+
+    // Subtle orbital guide brightness around Enceladus when zoomed in
+    const targetOrbitOpacity = activeView === 'enceladus' ? 0.34 : 0.09;
+    encOrbitMat.opacity += (targetOrbitOpacity - encOrbitMat.opacity) * Math.min(1, dt * 3.5);
+    encOrbits.rotation.y += dt * 0.04;
+
+    // Camera smooth glide OR damped free-orbit
+    if (camState.gliding) {
+      camState.glideT = Math.min(1, camState.glideT + dt / 1.35);
+      const e = easeInOutCubic(camState.glideT);
+      camState.target.lerpVectors(camState.fromTarget, camState.goalTarget, e);
+      camState.yaw = camState.fromYaw + (camState.goalYaw - camState.fromYaw) * e;
+      camState.pitch = camState.fromPitch + (camState.goalPitch - camState.fromPitch) * e;
+      camState.dist = camState.fromDist + (camState.goalDist - camState.fromDist) * e;
+      if (camState.glideT >= 1) camState.gliding = false;
+    } else {
+      const k = Math.min(1, dt * 7.5);
+      camState.target.lerp(camState.goalTarget, k);
+      camState.yaw += (camState.goalYaw - camState.yaw) * k;
+      camState.pitch += (camState.goalPitch - camState.pitch) * k;
+      camState.dist += (camState.goalDist - camState.dist) * k;
+    }
+
+    // Subtle organic breathing drift in overview
+    const driftYaw = Math.sin(t * 0.18) * 0.012;
+    const driftPitch = Math.cos(t * 0.14) * 0.008;
+    const yaw = camState.yaw + driftYaw;
+    const pitch = camState.pitch + driftPitch;
+
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const sy = Math.sin(yaw), cy = Math.cos(yaw);
+    camera.position.set(
+      camState.target.x + sy * cp * camState.dist,
+      camState.target.y + sp * camState.dist,
+      camState.target.z + cy * cp * camState.dist
+    );
+    camera.lookAt(camState.target);
+
+    // Project unlabelled amber reticles onto 2D viewport
+    const W = window.innerWidth, H = window.innerHeight;
+    for (const lm of LANDMARKS) {
+      projVec.copy(lm.pos).project(camera);
+      const el = reticleEls[lm.id];
+      const inFront = projVec.z < 1 && projVec.z > -1;
+      const sx = (projVec.x * 0.5 + 0.5) * W;
+      const sy = (-projVec.y * 0.5 + 0.5) * H;
+      const onScreen = inFront && sx > -30 && sx < W + 30 && sy > -30 && sy < H + 30;
+      if (onScreen) {
+        el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
+        el.style.opacity = activeView === lm.id ? '0.42' : '0.92';
+        el.style.pointerEvents = 'auto';
+      } else {
+        el.style.opacity = '0';
+        el.style.pointerEvents = 'none';
+      }
+    }
+
+    renderer.render(scene, camera);
+  }
+
+  requestAnimationFrame(animate);
+}
+</script>
+</body>
+</html>
