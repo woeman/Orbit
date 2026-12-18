@@ -395,7 +395,7 @@ for s in (-1,1):
    moveobj(o,lambda u:(-.23,s*.96*(drive(.84,1.6,u)-drive(5.32,5.88,u))))
   for x in (15,35):
    square(s*x,y,-47,15,6,7,carbon)
-# Navigation cab and its nearly flush C-band window
+# Sensor cab: a band of camera lenses, not windows. The armada has no crew.
 cab=[
  (-294,51,-34,-4,7,5),(-278,56,-40,18,8,8),
  (-259,61,-42,37,10,10),(-243,64,-42,49,11,12),(-170,65,-42,49,11,12)]

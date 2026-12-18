@@ -237,19 +237,19 @@ for s in (-1,1):
  box((14*s,126,24.3),(5,7,2),bronze)
  box((14*s,128,23),(5,10,3),beige)
  box((14*s,129,24.6),(3,6,.6),edge)
- # Wraparound black glass sensor head
+ # Armoured sensor head. The armada has no crew, so this is solid hull plate, not a canopy.
  visor=[(0,121,21.9),(18*s,124,22.1),(26*s,158,44),(0,158,44)]
- h.face(visor,glass,(0,-1,1))
+ h.face(visor,enam,(0,-1,1))
  side=[visor[1],visor[2],(28*s,158,26)]
- h.face(side,glass,(s,-1,1))
+ h.face(side,enam,(s,-1,1))
  pipe(visor+[visor[0]],.95,edge);pipe(side[1:]+[side[0]],1,beige)
- # Flush black tapered seal under the windscreen
+ # Flush black tapered seal under the sensor head
  h.face([(0,121,21.9),(18*s,124,22.1),(18*s,124,19),(0,121,19)],rubber,(0,-1,0))
  h.face([(18*s,124,22.1),(28*s,158,26),(28*s,158,21),(18*s,124,19)],rubber,(s,-1,.4))
  for u,v in [(158,183),(183,203)]:
   points=[(26*s,u,44),(26*s,v,44),(30*s,v,28),(28*s,u,26) if u==158 else (30*s,u,28)]
-  h.face(points,glass,(s,0,1))
-  pipe(points+[points[0]],1,enam)
+  h.face(points,enam,(s,0,1))
+  pipe(points+[points[0]],1,edge)
   pipe([(s*29,u,29),(s*30,v,29)],.5,edge)
   h.face([(0,u,44),(26*s,u,44),(26*s,v,44),(0,v,44)],3,(0,0,1))
  for u,v,z,w in [(203,218,44,26),(218,230,45,25),(230,245,40,23),(245,263,35,20)]:

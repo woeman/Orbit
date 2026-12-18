@@ -21,7 +21,7 @@ horizontal positions unchanged. Start the battle to see the result.
 05–08    Strategic maps
 09–12    Battlefields
 
-Each row runs from Voyager to Event Horizon, Pale Blue Dot and The
+Each row runs from Voyager to Signal Lost, Pale Blue Dot and The
 Custodian. The art folder contains all twelve original 1672 × 941 PNGs.
 
 The film presents all twelve paintings, then cuts to the working board
