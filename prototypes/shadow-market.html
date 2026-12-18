@@ -129,7 +129,7 @@
 
     .gauge-row {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 6px;
     }
 
@@ -156,7 +156,6 @@
       text-shadow: 0 0 10px rgba(229, 170, 86, 0.35);
       margin: 2px 0 4px;
     }
-    .gauge.att .gauge-val { color: var(--ochre); text-shadow: 0 0 10px rgba(207, 116, 58, 0.4); }
     .gauge.veil .gauge-val { color: var(--teal-hi); text-shadow: 0 0 10px rgba(99, 180, 174, 0.35); }
     .gauge-bar {
       height: 4px;
@@ -477,11 +476,6 @@
           <div class="gauge-val" id="valMass">60</div>
           <div class="gauge-bar"><div class="gauge-fill" id="barMass" style="width:48%;background:#eadec6;"></div></div>
         </div>
-        <div class="gauge att">
-          <div class="gauge-label"><span>ATTN</span><span>%</span></div>
-          <div class="gauge-val" id="valAtt">8.0</div>
-          <div class="gauge-bar"><div class="gauge-fill" id="barAtt" style="width:8%;background:#cf743a;"></div></div>
-        </div>
         <div class="gauge veil">
           <div class="gauge-label"><span>VEIL</span><span>%</span></div>
           <div class="gauge-val" id="valVeil">96.0</div>
@@ -544,11 +538,11 @@
       <section class="directive-strip" aria-label="Quick macro directives">
         <button class="dir-btn" data-dir="ghost" type="button">
           <span class="dir-name">Ghost Contract</span>
-          <span class="dir-cost">₵ -60 · +35 ₵/cyc (8c) · ATT 0</span>
+          <span class="dir-cost">₵ -60 · +35 ₵/cyc (8c) · Silent</span>
         </button>
         <button class="dir-btn loud" data-dir="bubble" type="button">
           <span class="dir-name">Saturn Platinum Bubble</span>
-          <span class="dir-cost">₵ -100 · ATT +0.5 · VEIL -1</span>
+          <span class="dir-cost">₵ -100 · VEIL -1 · Loud</span>
         </button>
         <button class="dir-btn" data-dir="buoy" type="button">
           <span class="dir-name">Outer Listening Buoy</span>
@@ -582,7 +576,7 @@
             <circle cx="42" cy="11" r="2.6" fill="#e5aa56" />
           </svg>
           <span class="hull-name">Ark Flagship</span>
-          <span class="hull-stat">×1 · ATT 0</span>
+          <span class="hull-stat">×1 · Cold drums</span>
         </div>
         <div class="hull-chip">
           <svg viewBox="0 0 64 28" aria-hidden="true">
@@ -591,7 +585,7 @@
             <path d="M20,10.5 Q24,14.5 20,18.5" fill="none" stroke="#cf743a" stroke-width="2.2" />
           </svg>
           <span class="hull-name">Rail-Freighter</span>
-          <span class="hull-stat">×2 · ATT 0</span>
+          <span class="hull-stat">×2 · Cold drums</span>
         </div>
         <div class="hull-chip optical">
           <svg viewBox="0 0 64 28" aria-hidden="true">
@@ -600,7 +594,7 @@
             <line x1="34" y1="14" x2="59" y2="14" stroke="#e5aa56" stroke-width="1" stroke-dasharray="2 2" />
           </svg>
           <span class="hull-name">Optical Interc.</span>
-          <span class="hull-stat">×1 · ATT +1</span>
+          <span class="hull-stat">×1 · Emits on use</span>
         </div>
         <div class="hull-chip buoy">
           <svg viewBox="0 0 64 28" aria-hidden="true">
@@ -702,7 +696,10 @@
       slots: 3, buoys: 2, upkeep: 34, resolved: {}
     };
 
+    // Cosmic Attention is simulation-only: never show its value or deltas.
+    // A rise is shown only as the player's own noise ("Loud"); a fall is not shown.
     function fmtEffect(e) {
+      if (e.gauge === "ATT") return e.delta > 0 ? `<span class="tag danger">Loud</span>` : "";
       const sign = e.delta > 0 ? "+" : "";
       const sym = e.gauge === "CAPITAL" ? "₵ " : (e.gauge === "MASS" ? "M " : `${e.gauge} `);
       let cls = "tag";
@@ -715,11 +712,9 @@
     function updateHUD(msg) {
       document.getElementById("valCap").textContent = Math.round(state.CAPITAL);
       document.getElementById("valMass").textContent = Math.round(state.MASS);
-      document.getElementById("valAtt").textContent = state.ATT.toFixed(1);
       document.getElementById("valVeil").textContent = state.VEIL.toFixed(1);
       document.getElementById("barCap").style.width = `${Math.max(4, Math.min(100, (state.CAPITAL / 600) * 100))}%`;
       document.getElementById("barMass").style.width = `${Math.max(4, Math.min(100, (state.MASS / 120) * 100))}%`;
-      document.getElementById("barAtt").style.width = `${Math.max(2, Math.min(100, state.ATT))}%`;
       document.getElementById("barVeil").style.width = `${Math.max(2, Math.min(100, state.VEIL))}%`;
       document.getElementById("slotsLabel").textContent = `${state.slots}/3 DIRECTIVES`;
       document.getElementById("buoyCount").textContent = `×${state.buoys} · PASSIVE`;

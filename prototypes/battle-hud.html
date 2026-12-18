@@ -520,7 +520,7 @@
         <div class="top-bar">
           <span>SATURN · B-RING</span>
           <span class="clock-pill" id="clockText">00:24 / 01:30</span>
-          <span class="att-pill" id="attText">ATT 13.3 (+1)</span>
+          <span class="att-pill" id="attText">PINGS: 1</span>
         </div>
         <div class="threat-bar">
           <div class="threat-head">
@@ -530,7 +530,7 @@
           <div class="threat-track"><div class="threat-fill" id="sigFill"></div></div>
           <div class="threat-foot">
             <span>CONTACTS: 2 TICK · 1 LISTENER</span>
-            <span>ESCAPE ATT RISK: +14</span>
+            <span>IF IT FINISHES: THE HOST HEARS</span>
           </div>
         </div>
       </header>
@@ -581,7 +581,7 @@
         </div>
 
         <div class="thumb-bar">
-          <button class="cmd-btn" id="btnPingHud" type="button">PING (+1 ATT)</button>
+          <button class="cmd-btn" id="btnPingHud" type="button">PING (LOUD)</button>
           <button class="cmd-btn" id="btnSpeed" type="button">SPEED 1×/2×</button>
           <button class="cmd-btn engage" id="btnPlay" type="button">PAUSE REPLAY</button>
         </div>
@@ -594,7 +594,7 @@
     let playing = true;
     let speed = 1;
     let sec = 24;
-    let attDelta = 1;
+    let pingCount = 1;
 
     const btnLos = document.getElementById("btnLos");
     btnLos.addEventListener("click", () => {
@@ -622,8 +622,8 @@
     });
 
     document.getElementById("btnPingHud").addEventListener("click", (e) => {
-      attDelta += 1;
-      document.getElementById("attText").textContent = `ATT ${(12.3 + attDelta).toFixed(1)} (+${attDelta})`;
+      pingCount += 1;
+      document.getElementById("attText").textContent = `PINGS: ${pingCount}`;
       e.target.classList.add("active");
       setTimeout(() => e.target.classList.remove("active"), 450);
     });

@@ -270,7 +270,7 @@
     <header class="scope-header">
       <div class="header-top">
         <span>CYCLE 05 // PASSIVE DEDUCTION</span>
-        <span class="att-readout" id="attBadge">ATT 11.4%</span>
+        <span class="att-readout" id="attBadge">OUR EMISSIONS: NONE</span>
       </div>
       <div class="header-sub">
         <span>OUTER RIM ARRAY: <strong>5 COLD DISHES</strong></span>
@@ -456,18 +456,18 @@
         </div>
         <h2 class="intel-title" id="intelTitle">Inbound Pack Closing on Saturn (3 Contacts)</h2>
         <p class="intel-desc" id="intelDesc">
-          Dual passive listening dishes hear cold gravitational wakes and ring-dust displacement without emitting a single watt. Two posts triangulate bearing and count—and expose cloaked Shades—for ATT +0. Tap any dish or '?' echo above to inspect its acoustic footprint.
+          Dual passive listening dishes hear cold gravitational wakes and ring-dust displacement without emitting a single watt. Two posts triangulate bearing and count—and expose cloaked Shades—without a single emission of our own. Tap any dish or '?' echo above to inspect its acoustic footprint.
         </p>
       </div>
 
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" style="background:#63b4ae;"></span>Cold Buoy (ATT 0)</span>
+        <span class="legend-item"><span class="swatch" style="background:#63b4ae;"></span>Cold Buoy (silent)</span>
         <span class="legend-item"><span class="swatch" style="background:#be89ff;"></span>Faint Echo (?)</span>
         <span class="legend-item"><span class="swatch" style="background:#d45252;"></span>Closing Pack</span>
       </div>
 
       <div class="action-row">
-        <button class="btn loud" id="btnPing" type="button">ACTIVE PING (ATT +1)</button>
+        <button class="btn loud" id="btnPing" type="button">ACTIVE PING (LOUD)</button>
         <button class="btn primary" id="btnStage" type="button">STAGE AT SATURN ▸</button>
       </div>
     </section>
@@ -480,7 +480,7 @@
         left: "SATURN INTERCEPT // TRIANGULATED",
         right: "LP-02 + LP-03",
         title: "Inbound Pack Closing on Saturn (3 Contacts)",
-        desc: "Dual passive dishes hear faint gravitational wakes and ring-ice displacement without broadcasting. Two posts in Saturn triangulate exact bearings and reveal cloaked Shades at ATT +0, denying the pack its 5-second obscured head start."
+        desc: "Dual passive dishes hear faint gravitational wakes and ring-ice displacement without broadcasting. Two posts in Saturn triangulate exact bearings and reveal cloaked Shades without emitting, denying the pack its 5-second obscured head start."
       },
       "buoy-saturn": {
         cls: "buoy",
@@ -492,14 +492,14 @@
       "buoy-neptune": {
         cls: "buoy",
         left: "OUTER RIM DISH // NEPTUNE",
-        right: "PASSIVE · ATT 0",
+        right: "PASSIVE · SILENT",
         title: "LP-01 Early-Warning Rim Dish",
         desc: "Anchored in freezing Kuiper dark to catch parasites detaching from the Entity's outer membrane two cycles before they reach Saturn. Low certainty at long range—renders as drifting '?' uncertainty rings until packs cross inner baselines."
       },
       "buoy-jupiter": {
         cls: "buoy",
         left: "INNER CORRIDOR DISH // JUPITER & BELT",
-        right: "PASSIVE · ATT 0",
+        right: "PASSIVE · SILENT",
         title: "Freighter-Lane Acoustic Fence",
         desc: "Filters noisy corporate ice-hauler engines from obsidian parasite wakes. Protects Mars and Earth-Moon from sudden Veil-damaging inner-system battles if a Saturn scout slips past the picket line."
       },
@@ -508,18 +508,17 @@
         left: "UNCONFIRMED ECHO // URANUS LANE",
         right: "UNCERTAINTY ±180k KM",
         title: "Drifting '?' Contact — Bearing Only",
-        desc: "No listening post sits in Uranus yet, so LP-01 and LP-02 hear only a weak cross-bearing ripple. Could be a lone Tick scout or a quiet Shade skulking sunward. Deploy a Uranus buoy—or risk an active ping (ATT +1)—before it arrives."
+        desc: "No listening post sits in Uranus yet, so LP-01 and LP-02 hear only a weak cross-bearing ripple. Could be a lone Tick scout or a quiet Shade skulking sunward. Deploy a Uranus buoy—or risk a loud active ping—before it arrives."
       },
       "echo-neptune": {
         cls: "danger",
         left: "MEMBRANE RIPPLE // BEYOND NEPTUNE",
         right: "ETA +2 CYCLES",
         title: "Fresh Detachment on the Oort Rim",
-        desc: "LP-01 logged a brief star-occultation along the bruised violet ridge past Neptune. Signature is too faint to classify passively; if Cosmic Attention crosses 20%, expect a Listener throat among the next wave."
+        desc: "LP-01 logged a brief star-occultation along the bruised violet ridge past Neptune. Signature is too faint to classify passively; the archive has no record of what follows a detachment this size."
       }
     };
 
-    let att = 11.4;
     let pinged = false;
 
     function setPanel(key) {
@@ -543,8 +542,7 @@
       ring.classList.add("fire");
       if (!pinged) {
         pinged = true;
-        att = +(att + 1.0).toFixed(1);
-        document.getElementById("attBadge").textContent = `ATT ${att.toFixed(1)}%`;
+        document.getElementById("attBadge").textContent = "OUR EMISSIONS: 1 PING";
         document.getElementById("scanMode").textContent = "MODE: ACTIVE PING FIRED";
         document.getElementById("lblSaturn").textContent = "2 TICK + 1 REMORA";
         document.getElementById("lblUranus").textContent = "1 TICK";
@@ -552,19 +550,18 @@
         document.getElementById("btnPing").textContent = "RESET SILENT PASSIVE";
         const card = document.getElementById("intelCard");
         card.className = "intel-card danger";
-        document.getElementById("intelTagLeft").textContent = "ACTIVE RADAR PING // ATT +1.0";
+        document.getElementById("intelTagLeft").textContent = "ACTIVE RADAR PING // WE WERE LOUD";
         document.getElementById("intelTagRight").textContent = "ALL ECHOES RESOLVED";
         document.getElementById("intelTitle").textContent = "Exact Pack Manifest Locked — Sky Heard the Pulse";
-        document.getElementById("intelDesc").textContent = "Every uncertainty circle across Mars–Neptune snapped into crisp contacts: 2× PAR_TICK and 1× PAR_REMORA closing on Saturn, plus 1× PAR_TICK drifting past Uranus. Quiet-cycle bonus is forfeited this turn.";
+        document.getElementById("intelDesc").textContent = "Every uncertainty circle across Mars–Neptune snapped into crisp contacts: 2× PAR_TICK and 1× PAR_REMORA closing on Saturn, plus 1× PAR_TICK drifting past Uranus. The pulse is still travelling outward.";
       } else {
         pinged = false;
-        att = 11.4;
-        document.getElementById("attBadge").textContent = "ATT 11.4%";
+        document.getElementById("attBadge").textContent = "OUR EMISSIONS: NONE";
         document.getElementById("scanMode").textContent = "MODE: SILENT LISTEN";
         document.getElementById("lblSaturn").textContent = "PACK · 3 ?";
         document.getElementById("lblUranus").textContent = "?";
         document.getElementById("lblNeptune").textContent = "?";
-        document.getElementById("btnPing").textContent = "ACTIVE PING (ATT +1)";
+        document.getElementById("btnPing").textContent = "ACTIVE PING (LOUD)";
         setPanel("pack-saturn");
       }
     });
