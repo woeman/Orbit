@@ -1,0 +1,1601 @@
+{
+  "seed": 5,
+  "tick": 9000,
+  "seconds": 450,
+  "month": 31,
+  "day": 1,
+  "monthsLeft": 0,
+  "capital": 279,
+  "solMass": 157,
+  "frontierMass": 133,
+  "veil": 64,
+  "funding": "quiet",
+  "quietLocked": false,
+  "negMonths": 0,
+  "contracts": [],
+  "upkeep": 68,
+  "sightings": [],
+  "windows": [],
+  "yard": {
+    "state": "online",
+    "mode": "cold",
+    "progress": 1,
+    "queue": []
+  },
+  "unlocked": {
+    "NeuralSwarm": true
+  },
+  "buoys": [
+    {
+      "id": "S-1",
+      "pos": [
+        600,
+        0,
+        0
+      ],
+      "status": "listening",
+      "deafDays": 0
+    },
+    {
+      "id": "S-2",
+      "pos": [
+        150,
+        420,
+        380
+      ],
+      "status": "listening",
+      "deafDays": 0
+    }
+  ],
+  "buoySitesLeft": 0,
+  "gate": {
+    "capacity": 40,
+    "used": 0,
+    "transits": []
+  },
+  "frontier": {
+    "kit": "mine"
+  },
+  "research": {
+    "owned": [
+      "cold",
+      "mirrors",
+      "gait",
+      "dampers",
+      "solvent",
+      "throat"
+    ],
+    "active": null,
+    "evidence": {
+      "tapeFought": 39,
+      "tickHusk": 50.7,
+      "flankDone": 51.4,
+      "linkBreak": 86.2,
+      "mineOpen": 110,
+      "oreHome": 202.15,
+      "swarmUsed": 217.8,
+      "remoraHusk": 225.1,
+      "listenerSeen": 338
+    }
+  },
+  "relay": "TH-1",
+  "engaged": false,
+  "ships": [
+    {
+      "id": "TH-1",
+      "cls": "TapeHull",
+      "theatre": "Sol",
+      "dead": false,
+      "p": [
+        24,
+        -41.569,
+        0
+      ],
+      "hp": 6,
+      "max": 6,
+      "order": "hold",
+      "armed": null,
+      "station": {
+        "lon": 0,
+        "lat": -60,
+        "deck": "Far"
+      },
+      "path": [
+        [
+          24,
+          -41.569,
+          0
+        ]
+      ],
+      "link": null,
+      "drumOpen": true
+    },
+    {
+      "id": "TH-2",
+      "cls": "TapeHull",
+      "theatre": "Sol",
+      "dead": false,
+      "p": [
+        16.971,
+        -41.569,
+        16.971
+      ],
+      "hp": 6,
+      "max": 6,
+      "order": "hold",
+      "armed": null,
+      "station": {
+        "lon": 45,
+        "lat": -60,
+        "deck": "Far"
+      },
+      "path": [
+        [
+          16.971,
+          -41.569,
+          16.971
+        ]
+      ],
+      "link": null,
+      "drumOpen": true
+    },
+    {
+      "id": "TH-3",
+      "cls": "TapeHull",
+      "theatre": "Sol",
+      "dead": false,
+      "p": [
+        0,
+        -41.569,
+        -24
+      ],
+      "hp": 6,
+      "max": 6,
+      "order": "hold",
+      "armed": null,
+      "station": {
+        "lon": 270,
+        "lat": -60,
+        "deck": "Far"
+      },
+      "path": [
+        [
+          0,
+          -41.569,
+          -24
+        ]
+      ],
+      "link": null,
+      "drumOpen": true
+    },
+    {
+      "id": "OL-1",
+      "cls": "OpticalLink",
+      "theatre": "Sol",
+      "dead": false,
+      "p": [
+        29.445,
+        17,
+        0
+      ],
+      "hp": 4,
+      "max": 4,
+      "order": "flankS",
+      "armed": null,
+      "station": {
+        "lon": 0,
+        "lat": 30,
+        "deck": "High"
+      },
+      "path": [],
+      "link": true,
+      "drumOpen": true
+    },
+    {
+      "id": "OL-2",
+      "cls": "OpticalLink",
+      "theatre": "Sol",
+      "dead": false,
+      "p": [
+        9.798,
+        -8,
+        -9.798
+      ],
+      "hp": 4,
+      "max": 4,
+      "order": "flankN",
+      "armed": null,
+      "station": {
+        "lon": 315,
+        "lat": -30,
+        "deck": "Sub"
+      },
+      "path": [],
+      "link": true,
+      "drumOpen": true
+    },
+    {
+      "id": "TH-4",
+      "cls": "TapeHull",
+      "theatre": "Sol",
+      "dead": false,
+      "p": [
+        -3.889,
+        -9.526,
+        3.889
+      ],
+      "hp": 6,
+      "max": 6,
+      "order": "hold",
+      "armed": null,
+      "station": {
+        "lon": 135,
+        "lat": -60,
+        "deck": "Far"
+      },
+      "path": [
+        [
+          -16.971,
+          -41.569,
+          16.971
+        ]
+      ],
+      "link": null,
+      "drumOpen": true
+    },
+    {
+      "id": "NS-1",
+      "cls": "NeuralSwarm",
+      "theatre": "Sol",
+      "dead": false,
+      "p": [
+        -13.856,
+        -8,
+        0
+      ],
+      "hp": 5,
+      "max": 5,
+      "order": "intercept",
+      "armed": null,
+      "station": {
+        "lon": 180,
+        "lat": -30,
+        "deck": "Sub"
+      },
+      "path": [],
+      "link": null,
+      "drumOpen": true
+    }
+  ],
+  "paras": [],
+  "pendingEvent": null,
+  "engagements": [
+    {
+      "n": 1,
+      "start": 39,
+      "end": 55.6,
+      "kills": [
+        {
+          "id": "A",
+          "type": "Tick",
+          "by": "OL-1"
+        },
+        {
+          "id": "B",
+          "type": "Tick",
+          "by": "OL-1"
+        }
+      ],
+      "escapes": [],
+      "losses": [],
+      "zeroTrace": true,
+      "salvage": 4,
+      "linkBreaks": 0,
+      "routes": [
+        {
+          "id": "A",
+          "type": "Tick",
+          "route": "a south-pole pass"
+        },
+        {
+          "id": "B",
+          "type": "Tick",
+          "route": "the east swing"
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "start": 94.2,
+      "end": 106.9,
+      "kills": [
+        {
+          "id": "C",
+          "type": "Tick",
+          "by": "TH-3"
+        },
+        {
+          "id": "D",
+          "type": "Tick",
+          "by": "OL-2"
+        }
+      ],
+      "escapes": [],
+      "losses": [],
+      "zeroTrace": true,
+      "salvage": 4,
+      "linkBreaks": 0,
+      "routes": [
+        {
+          "id": "C",
+          "type": "Tick",
+          "route": "the west swing"
+        },
+        {
+          "id": "D",
+          "type": "Tick",
+          "route": "a north-pole pass"
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "start": 156.25,
+      "end": 172.1,
+      "kills": [
+        {
+          "id": "E",
+          "type": "Tick",
+          "by": "OL-1"
+        },
+        {
+          "id": "F",
+          "type": "Tick",
+          "by": "OL-2"
+        },
+        {
+          "id": "G",
+          "type": "Tick",
+          "by": "TH-1"
+        }
+      ],
+      "escapes": [],
+      "losses": [],
+      "zeroTrace": true,
+      "salvage": 6,
+      "linkBreaks": 0,
+      "routes": [
+        {
+          "id": "E",
+          "type": "Tick",
+          "route": "a north-pole pass"
+        },
+        {
+          "id": "F",
+          "type": "Tick",
+          "route": "a north-pole pass"
+        },
+        {
+          "id": "G",
+          "type": "Tick",
+          "route": "the west swing"
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "start": 217.8,
+      "end": 225.1,
+      "kills": [
+        {
+          "id": "H",
+          "type": "Remora",
+          "by": "NS-1"
+        },
+        {
+          "id": "I",
+          "type": "Tick",
+          "by": "NS-1"
+        },
+        {
+          "id": "J",
+          "type": "Tick",
+          "by": "OL-1"
+        }
+      ],
+      "escapes": [],
+      "losses": [],
+      "zeroTrace": true,
+      "salvage": 6,
+      "linkBreaks": 0,
+      "routes": [
+        {
+          "id": "H",
+          "type": "Remora",
+          "route": "the east swing"
+        },
+        {
+          "id": "I",
+          "type": "Tick",
+          "route": "the west swing"
+        },
+        {
+          "id": "J",
+          "type": "Tick",
+          "route": "the west swing"
+        }
+      ]
+    },
+    {
+      "n": 5,
+      "start": 280.55,
+      "end": 292,
+      "kills": [
+        {
+          "id": "K",
+          "type": "Tick",
+          "by": "OL-2"
+        },
+        {
+          "id": "L",
+          "type": "Tick",
+          "by": "NS-1"
+        },
+        {
+          "id": "M",
+          "type": "Tick",
+          "by": "NS-1"
+        },
+        {
+          "id": "N",
+          "type": "Remora",
+          "by": "OL-1"
+        }
+      ],
+      "escapes": [],
+      "losses": [],
+      "zeroTrace": true,
+      "salvage": 8,
+      "linkBreaks": 0,
+      "routes": [
+        {
+          "id": "K",
+          "type": "Tick",
+          "route": "a south-pole pass"
+        },
+        {
+          "id": "L",
+          "type": "Tick",
+          "route": "the east swing"
+        },
+        {
+          "id": "M",
+          "type": "Tick",
+          "route": "the west swing"
+        },
+        {
+          "id": "N",
+          "type": "Remora",
+          "route": "the east swing"
+        }
+      ]
+    },
+    {
+      "n": 6,
+      "start": 334.4,
+      "end": 343.95,
+      "kills": [
+        {
+          "id": "O",
+          "type": "Listener",
+          "by": "OL-1"
+        },
+        {
+          "id": "P",
+          "type": "Tick",
+          "by": "OL-1"
+        },
+        {
+          "id": "Q",
+          "type": "Tick",
+          "by": "NS-1"
+        },
+        {
+          "id": "R",
+          "type": "Remora",
+          "by": "OL-2"
+        }
+      ],
+      "escapes": [],
+      "losses": [],
+      "zeroTrace": true,
+      "salvage": 8,
+      "linkBreaks": 0,
+      "routes": [
+        {
+          "id": "O",
+          "type": "Listener",
+          "route": "a perch"
+        },
+        {
+          "id": "P",
+          "type": "Tick",
+          "route": "the west swing"
+        },
+        {
+          "id": "Q",
+          "type": "Tick",
+          "route": "a south-pole pass"
+        },
+        {
+          "id": "R",
+          "type": "Remora",
+          "route": "a south-pole pass"
+        }
+      ]
+    },
+    {
+      "n": 7,
+      "start": 396.3,
+      "end": 402.65,
+      "kills": [
+        {
+          "id": "S",
+          "type": "Listener",
+          "by": "NS-1"
+        },
+        {
+          "id": "T",
+          "type": "Tick",
+          "by": "OL-1"
+        },
+        {
+          "id": "U",
+          "type": "Tick",
+          "by": "NS-1"
+        },
+        {
+          "id": "V",
+          "type": "Tick",
+          "by": "NS-1"
+        }
+      ],
+      "escapes": [],
+      "losses": [],
+      "zeroTrace": true,
+      "salvage": 8,
+      "linkBreaks": 0,
+      "routes": [
+        {
+          "id": "S",
+          "type": "Listener",
+          "route": "a perch"
+        },
+        {
+          "id": "T",
+          "type": "Tick",
+          "route": "the west swing"
+        },
+        {
+          "id": "U",
+          "type": "Tick",
+          "route": "a north-pole pass"
+        },
+        {
+          "id": "V",
+          "type": "Tick",
+          "route": "a north-pole pass"
+        }
+      ]
+    }
+  ],
+  "anomalies": [],
+  "emissions": [
+    {
+      "t": 60,
+      "kind": "HotLaunch",
+      "what": "OpticalLink on the slipway"
+    },
+    {
+      "t": 80,
+      "kind": "GateTransit",
+      "what": "survey kit outbound"
+    },
+    {
+      "t": 140,
+      "kind": "Ping",
+      "what": "ping from S-1"
+    },
+    {
+      "t": 172.15,
+      "kind": "HotLaunch",
+      "what": "NeuralSwarm on the slipway"
+    },
+    {
+      "t": 172.15,
+      "kind": "GateTransit",
+      "what": "28 M of ore inbound"
+    },
+    {
+      "t": 217.8,
+      "kind": "SwarmDeploy",
+      "what": "1 NeuralSwarm in the fight"
+    },
+    {
+      "t": 280.55,
+      "kind": "SwarmDeploy",
+      "what": "1 NeuralSwarm in the fight"
+    },
+    {
+      "t": 334.4,
+      "kind": "SwarmDeploy",
+      "what": "1 NeuralSwarm in the fight"
+    },
+    {
+      "t": 396.3,
+      "kind": "SwarmDeploy",
+      "what": "1 NeuralSwarm in the fight"
+    }
+  ],
+  "memories": [
+    {
+      "id": "MEM-2240",
+      "year": 2240,
+      "text": "At Jupiter, two Ticks came in over the north pole while the fleet guarded the equator.",
+      "assumptions": [
+        "no yard at Enceladus"
+      ],
+      "status": "retired",
+      "retiredAt": 0,
+      "retiredBy": "Saturn yard started"
+    }
+  ],
+  "linkRecords": [
+    {
+      "ship": "OL-2",
+      "relay": "TH-1",
+      "occluder": "Enceladus",
+      "start": 86.2,
+      "end": 90.75
+    },
+    {
+      "ship": "OL-2",
+      "relay": "TH-1",
+      "occluder": "Enceladus",
+      "start": 93.85,
+      "end": 98.95
+    }
+  ],
+  "alerts": [
+    {
+      "t": 0,
+      "text": "Memory 2240 retired: assumption broken (no yard at Enceladus).",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 0,
+      "text": "Saturn yard started (cold).",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 0,
+      "text": "Ghost contract signed: +₵35 a month for 8 months.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 18,
+      "text": "Buoy: faint echoes far out, inbound toward Enceladus.",
+      "kind": "warn",
+      "pause": true
+    },
+    {
+      "t": 23.2,
+      "text": "OL-1 will flank under the south pole on first contact or when the pack arrives.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 31.2,
+      "text": "Contacts closing on Enceladus. TapeHull drums are cut when they arrive. Last chance to reposition.",
+      "kind": "warn",
+      "pause": true
+    },
+    {
+      "t": 39,
+      "text": "Evidence opens research: Concealment · Drum Compression.",
+      "kind": "research",
+      "pause": false
+    },
+    {
+      "t": 39,
+      "text": "Drums cut. TapeHulls fly their last programme. Linked OpticalLinks and swarms still take orders.",
+      "kind": "warn",
+      "pause": false
+    },
+    {
+      "t": 39.05,
+      "text": "OL-1 swings under the south pole.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 44.2,
+      "text": "EVENT · The Billboard Probe",
+      "kind": "event",
+      "pause": true
+    },
+    {
+      "t": 44.25,
+      "text": "The Billboard Probe: Bribe the board.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 46.65,
+      "text": "Contact: Tick A on a south-pole pass.",
+      "kind": "contact",
+      "pause": true
+    },
+    {
+      "t": 49.55,
+      "text": "Contact: Tick B on the east swing.",
+      "kind": "contact",
+      "pause": false
+    },
+    {
+      "t": 50.7,
+      "text": "Evidence opens research: Xenobiology · Tick Gait Model.",
+      "kind": "research",
+      "pause": false
+    },
+    {
+      "t": 50.7,
+      "text": "Tick A destroyed by OL-1. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 51.4,
+      "text": "Evidence opens research: Concealment · Cold Propellant.",
+      "kind": "research",
+      "pause": false
+    },
+    {
+      "t": 55.6,
+      "text": "Tick B destroyed by OL-1. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 55.6,
+      "text": "Engagement 1 over: zero trace. 2 destroyed. The signal stopped here. That does not prove nobody heard.",
+      "kind": "end",
+      "pause": true
+    },
+    {
+      "t": 55.65,
+      "text": "Research started: Cold Propellant.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 55.65,
+      "text": "Buoy S-2 is listening. Two buoys give tighter fixes.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 59.95,
+      "text": "Saturn yard online under Enceladus. Hulls can be laid down.",
+      "kind": "info",
+      "pause": true
+    },
+    {
+      "t": 72,
+      "text": "Buoy: faint echoes far out, inbound toward Enceladus.",
+      "kind": "warn",
+      "pause": true
+    },
+    {
+      "t": 75.65,
+      "text": "Research complete: Cold Propellant. Flanking hulls move 40% faster.",
+      "kind": "research",
+      "pause": true
+    },
+    {
+      "t": 80,
+      "text": "Survey kit entered the gate.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 84.95,
+      "text": "OL-2 rolled out of the yard.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 86.2,
+      "text": "Evidence opens research: Concealment · Relay Mirrors.",
+      "kind": "research",
+      "pause": false
+    },
+    {
+      "t": 86.2,
+      "text": "OL-2: optical link broken behind Enceladus.",
+      "kind": "link",
+      "pause": false
+    },
+    {
+      "t": 86.4,
+      "text": "Contacts closing on Enceladus. TapeHull drums are cut when they arrive. Last chance to reposition.",
+      "kind": "warn",
+      "pause": true
+    },
+    {
+      "t": 90.75,
+      "text": "OL-2: optical link restored.",
+      "kind": "link",
+      "pause": false
+    },
+    {
+      "t": 91.5,
+      "text": "EVENT · A Freighter Named Optimism",
+      "kind": "event",
+      "pause": true
+    },
+    {
+      "t": 91.55,
+      "text": "TH-4 joins the Armada, transponder stripped.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 91.55,
+      "text": "A Freighter Named Optimism: Fake a micro-meteorite loss and keep the hull.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 91.55,
+      "text": "OL-2 will flank over the north pole on first contact or when the pack arrives.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 91.55,
+      "text": "Research started: Relay Mirrors.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 93.85,
+      "text": "OL-2: optical link broken behind Enceladus.",
+      "kind": "link",
+      "pause": false
+    },
+    {
+      "t": 94.2,
+      "text": "Drums cut. TapeHulls fly their last programme. Linked OpticalLinks and swarms still take orders.",
+      "kind": "warn",
+      "pause": false
+    },
+    {
+      "t": 94.65,
+      "text": "Contact: Tick C on the west swing.",
+      "kind": "contact",
+      "pause": true
+    },
+    {
+      "t": 95.6,
+      "text": "Contact: Tick D on a north-pole pass.",
+      "kind": "contact",
+      "pause": false
+    },
+    {
+      "t": 98.95,
+      "text": "OL-2: optical link restored.",
+      "kind": "link",
+      "pause": false
+    },
+    {
+      "t": 99,
+      "text": "OL-2 swings over the north pole.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 104.4,
+      "text": "Tick D destroyed by OL-2. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 106.9,
+      "text": "Tick C destroyed by TH-3. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 106.9,
+      "text": "Engagement 2 over: zero trace. 2 destroyed. The signal stopped here. That does not prove nobody heard.",
+      "kind": "end",
+      "pause": true
+    },
+    {
+      "t": 110,
+      "text": "Evidence opens research: Expansion · Ballast Survey.",
+      "kind": "research",
+      "pause": false
+    },
+    {
+      "t": 110,
+      "text": "Frontier: the survey kit landed beside the Reliquary and staked a mine. The violet light in the wreck pulsed twice.",
+      "kind": "info",
+      "pause": true
+    },
+    {
+      "t": 111.55,
+      "text": "Research complete: Relay Mirrors. OpticalLinks keep their last order for 5 s after the beam breaks.",
+      "kind": "research",
+      "pause": true
+    },
+    {
+      "t": 116,
+      "text": "Research started: Tick Gait Model.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 117.2,
+      "text": "EVENT · The Prototype Gala",
+      "kind": "event",
+      "pause": true
+    },
+    {
+      "t": 117.25,
+      "text": "NeuralSwarm hulls can now be built. They are very good, and very loud.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 117.25,
+      "text": "The Prototype Gala: Steal the prototypes.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 136,
+      "text": "Research complete: Tick Gait Model. Buoy echoes are 30% tighter.",
+      "kind": "research",
+      "pause": true
+    },
+    {
+      "t": 136,
+      "text": "Buoy: faint echoes far out, inbound toward Enceladus.",
+      "kind": "warn",
+      "pause": true
+    },
+    {
+      "t": 140,
+      "text": "Ping: Tick E, Tick G resolved. Buoy S-1 is deaf for a month.",
+      "kind": "warn",
+      "pause": false
+    },
+    {
+      "t": 140.2,
+      "text": "Ghost contract signed: +₵35 a month for 8 months.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 148.45,
+      "text": "Contacts closing on Enceladus. TapeHull drums are cut when they arrive. Last chance to reposition.",
+      "kind": "warn",
+      "pause": true
+    },
+    {
+      "t": 156.25,
+      "text": "Drums cut. TapeHulls fly their last programme. Linked OpticalLinks and swarms still take orders.",
+      "kind": "warn",
+      "pause": false
+    },
+    {
+      "t": 156.9,
+      "text": "Contact: Tick F on a north-pole pass.",
+      "kind": "contact",
+      "pause": true
+    },
+    {
+      "t": 160.75,
+      "text": "Tick F destroyed by OL-2. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 161.4,
+      "text": "Tick E destroyed by OL-1. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 172.1,
+      "text": "Tick G destroyed by TH-1. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 172.1,
+      "text": "Engagement 3 over: zero trace. 3 destroyed. The signal stopped here. That does not prove nobody heard.",
+      "kind": "end",
+      "pause": true
+    },
+    {
+      "t": 172.15,
+      "text": "28 M of Frontier ore entered the gate for home.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 183.15,
+      "text": "EVENT · Leaked Telescope Plates",
+      "kind": "event",
+      "pause": true
+    },
+    {
+      "t": 183.2,
+      "text": "Leaked Telescope Plates: Buy the archive.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 194,
+      "text": "Buoy: faint echoes far out, inbound toward Enceladus.",
+      "kind": "warn",
+      "pause": true
+    },
+    {
+      "t": 202.1,
+      "text": "NS-1 rolled out of the yard.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 202.15,
+      "text": "Evidence opens research: Expansion · Frontier Foundry.",
+      "kind": "research",
+      "pause": false
+    },
+    {
+      "t": 202.15,
+      "text": "28 M of Frontier ore arrived at Saturn.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 209.95,
+      "text": "Contacts closing on Enceladus. TapeHull drums are cut when they arrive. Last chance to reposition.",
+      "kind": "warn",
+      "pause": true
+    },
+    {
+      "t": 217.8,
+      "text": "Evidence opens research: Concealment · Swarm Dampers.",
+      "kind": "research",
+      "pause": false
+    },
+    {
+      "t": 217.8,
+      "text": "Drums cut. TapeHulls fly their last programme. Linked OpticalLinks and swarms still take orders.",
+      "kind": "warn",
+      "pause": false
+    },
+    {
+      "t": 218.6,
+      "text": "Contact: Tick J on the west swing.",
+      "kind": "contact",
+      "pause": true
+    },
+    {
+      "t": 219.5,
+      "text": "Contact: Tick I on the west swing.",
+      "kind": "contact",
+      "pause": false
+    },
+    {
+      "t": 220,
+      "text": "Contact: Remora H on the east swing.",
+      "kind": "contact",
+      "pause": false
+    },
+    {
+      "t": 220.55,
+      "text": "Tick J destroyed by OL-1. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 221.55,
+      "text": "Tick I destroyed by NS-1. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 225.1,
+      "text": "Evidence opens research: Xenobiology · Remora Solvent.",
+      "kind": "research",
+      "pause": false
+    },
+    {
+      "t": 225.1,
+      "text": "Remora H destroyed by NS-1. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 225.1,
+      "text": "Engagement 4 over: zero trace. 3 destroyed. The signal stopped here. That does not prove nobody heard.",
+      "kind": "end",
+      "pause": true
+    },
+    {
+      "t": 225.15,
+      "text": "Research started: Swarm Dampers.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 242.05,
+      "text": "EVENT · The Underwriters Notice a Pattern",
+      "kind": "event",
+      "pause": true
+    },
+    {
+      "t": 242.1,
+      "text": "The Underwriters Notice a Pattern: Go quiet on the markets for 3 months.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 245.15,
+      "text": "Research complete: Swarm Dampers. NeuralSwarms run quieter.",
+      "kind": "research",
+      "pause": true
+    },
+    {
+      "t": 258,
+      "text": "Buoy: faint echoes far out, inbound toward Enceladus.",
+      "kind": "warn",
+      "pause": true
+    },
+    {
+      "t": 261,
+      "text": "Research started: Remora Solvent.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 272.7,
+      "text": "Contacts closing on Enceladus. TapeHull drums are cut when they arrive. Last chance to reposition.",
+      "kind": "warn",
+      "pause": true
+    },
+    {
+      "t": 280.55,
+      "text": "Drums cut. TapeHulls fly their last programme. Linked OpticalLinks and swarms still take orders.",
+      "kind": "warn",
+      "pause": false
+    },
+    {
+      "t": 281,
+      "text": "Research complete: Remora Solvent. An attached Remora takes triple damage.",
+      "kind": "research",
+      "pause": true
+    },
+    {
+      "t": 281.5,
+      "text": "Contact: Tick M on the west swing.",
+      "kind": "contact",
+      "pause": true
+    },
+    {
+      "t": 281.95,
+      "text": "Contact: Tick L on the east swing.",
+      "kind": "contact",
+      "pause": false
+    },
+    {
+      "t": 282.2,
+      "text": "Contact: Tick K on a south-pole pass.",
+      "kind": "contact",
+      "pause": false
+    },
+    {
+      "t": 283.1,
+      "text": "Contact: Remora N on the east swing.",
+      "kind": "contact",
+      "pause": false
+    },
+    {
+      "t": 284.15,
+      "text": "Tick M destroyed by NS-1. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 285.65,
+      "text": "Tick K destroyed by OL-2. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 286.35,
+      "text": "Remora N latched onto OL-1. It is reading where that hull has been.",
+      "kind": "warn",
+      "pause": true
+    },
+    {
+      "t": 290.05,
+      "text": "Remora N destroyed by OL-1. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 291.6,
+      "text": "Tick L has seen enough. It is running for the edge.",
+      "kind": "warn",
+      "pause": true
+    },
+    {
+      "t": 292,
+      "text": "Tick L destroyed by NS-1. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 292,
+      "text": "Engagement 5 over: zero trace. 4 destroyed. The signal stopped here. That does not prove nobody heard.",
+      "kind": "end",
+      "pause": true
+    },
+    {
+      "t": 296.65,
+      "text": "EVENT · Ham Radio Revival",
+      "kind": "event",
+      "pause": true
+    },
+    {
+      "t": 296.7,
+      "text": "Ham Radio Revival: Buy the frequencies.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 312,
+      "text": "Buoy: faint echoes far out, inbound toward Enceladus.",
+      "kind": "warn",
+      "pause": true
+    },
+    {
+      "t": 326.55,
+      "text": "Contacts closing on Enceladus. TapeHull drums are cut when they arrive. Last chance to reposition.",
+      "kind": "warn",
+      "pause": true
+    },
+    {
+      "t": 334.4,
+      "text": "Drums cut. TapeHulls fly their last programme. Linked OpticalLinks and swarms still take orders.",
+      "kind": "warn",
+      "pause": false
+    },
+    {
+      "t": 336.1,
+      "text": "Contact: Tick Q on a south-pole pass.",
+      "kind": "contact",
+      "pause": true
+    },
+    {
+      "t": 336.25,
+      "text": "Contact: Tick P on the west swing.",
+      "kind": "contact",
+      "pause": false
+    },
+    {
+      "t": 337.1,
+      "text": "Contact: Remora R on a south-pole pass.",
+      "kind": "contact",
+      "pause": false
+    },
+    {
+      "t": 337.75,
+      "text": "Tick Q destroyed by NS-1. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 338,
+      "text": "Contact: Listener O on a perch.",
+      "kind": "contact",
+      "pause": false
+    },
+    {
+      "t": 338,
+      "text": "Evidence opens research: Xenobiology · Throat Shadow.",
+      "kind": "research",
+      "pause": false
+    },
+    {
+      "t": 338.2,
+      "text": "Tick P destroyed by OL-1. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 342.15,
+      "text": "Remora R latched onto OL-2. It is reading where that hull has been.",
+      "kind": "warn",
+      "pause": true
+    },
+    {
+      "t": 343.2,
+      "text": "Listener O destroyed by OL-1. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 343.95,
+      "text": "Remora R destroyed by OL-2. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 343.95,
+      "text": "Engagement 6 over: zero trace. 4 destroyed. The signal stopped here. That does not prove nobody heard.",
+      "kind": "end",
+      "pause": true
+    },
+    {
+      "t": 360.95,
+      "text": "EVENT · Rule Three, Revisited",
+      "kind": "event",
+      "pause": true
+    },
+    {
+      "t": 361,
+      "text": "Rule Three, Revisited: Prune myself back.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 361,
+      "text": "Research started: Throat Shadow.",
+      "kind": "info",
+      "pause": false
+    },
+    {
+      "t": 376,
+      "text": "Buoy: faint echoes far out, inbound toward Enceladus.",
+      "kind": "warn",
+      "pause": true
+    },
+    {
+      "t": 388.5,
+      "text": "Contacts closing on Enceladus. TapeHull drums are cut when they arrive. Last chance to reposition.",
+      "kind": "warn",
+      "pause": true
+    },
+    {
+      "t": 394.3,
+      "text": "Research complete: Throat Shadow. Listeners transmit 30% slower.",
+      "kind": "research",
+      "pause": true
+    },
+    {
+      "t": 396.3,
+      "text": "Drums cut. TapeHulls fly their last programme. Linked OpticalLinks and swarms still take orders.",
+      "kind": "warn",
+      "pause": false
+    },
+    {
+      "t": 397.6,
+      "text": "Contact: Tick T on the west swing.",
+      "kind": "contact",
+      "pause": true
+    },
+    {
+      "t": 397.85,
+      "text": "Contact: Tick V on a north-pole pass.",
+      "kind": "contact",
+      "pause": false
+    },
+    {
+      "t": 399,
+      "text": "Tick V destroyed by NS-1. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 399.55,
+      "text": "Tick T destroyed by OL-1. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 399.65,
+      "text": "Contact: Tick U on a north-pole pass.",
+      "kind": "contact",
+      "pause": false
+    },
+    {
+      "t": 400.6,
+      "text": "Contact: Listener S on a perch.",
+      "kind": "contact",
+      "pause": false
+    },
+    {
+      "t": 400.6,
+      "text": "Tick U destroyed by NS-1. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 402.65,
+      "text": "Listener S destroyed by NS-1. Husk recovered, +2 M.",
+      "kind": "kill",
+      "pause": false
+    },
+    {
+      "t": 402.65,
+      "text": "Engagement 7 over: zero trace. 4 destroyed. The signal stopped here. That does not prove nobody heard.",
+      "kind": "end",
+      "pause": true
+    },
+    {
+      "t": 450,
+      "text": "VICTORY · HUSH. The Entity's edge has passed Sol. The evening news led with a celebrity wedding. Nobody will ever know what you prevented, or what it cost them.",
+      "kind": "end",
+      "pause": true
+    }
+  ],
+  "log": [
+    {
+      "t": 15,
+      "text": "Month 1 closed: +₵135 income, −₵31 upkeep, +4 M foundry."
+    },
+    {
+      "t": 30,
+      "text": "Month 2 closed: +₵135 income, −₵31 upkeep, +4 M foundry."
+    },
+    {
+      "t": 45,
+      "text": "Month 3 closed: +₵135 income, −₵31 upkeep, +4 M foundry."
+    },
+    {
+      "t": 60,
+      "text": "Month 4 closed: +₵135 income, −₵34 upkeep, +4 M foundry."
+    },
+    {
+      "t": 75,
+      "text": "Month 5 closed: +₵135 income, −₵34 upkeep, +4 M foundry."
+    },
+    {
+      "t": 90,
+      "text": "Month 6 closed: +₵135 income, −₵44 upkeep, +4 M foundry."
+    },
+    {
+      "t": 105,
+      "text": "Month 7 closed: +₵135 income, −₵50 upkeep, +4 M foundry."
+    },
+    {
+      "t": 120,
+      "text": "Month 8 closed: +₵135 income, −₵50 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 135,
+      "text": "Month 9 closed: +₵100 income, −₵50 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 150,
+      "text": "Month 10 closed: +₵135 income, −₵50 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 165,
+      "text": "Month 11 closed: +₵135 income, −₵50 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 180,
+      "text": "Month 12 closed: +₵135 income, −₵50 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 195,
+      "text": "Month 13 closed: +₵135 income, −₵50 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 210,
+      "text": "Month 14 closed: +₵135 income, −₵68 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 225,
+      "text": "Month 15 closed: +₵135 income, −₵68 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 240,
+      "text": "Month 16 closed: +₵135 income, −₵68 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 255,
+      "text": "Month 17 closed: +₵135 income, −₵68 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 270,
+      "text": "Month 18 closed: +₵100 income, −₵68 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 285,
+      "text": "Month 19 closed: +₵100 income, −₵68 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 300,
+      "text": "Month 20 closed: +₵100 income, −₵68 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 315,
+      "text": "Month 21 closed: +₵100 income, −₵68 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 330,
+      "text": "Month 22 closed: +₵100 income, −₵68 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 345,
+      "text": "Month 23 closed: +₵100 income, −₵68 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 360,
+      "text": "Month 24 closed: +₵100 income, −₵68 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 375,
+      "text": "Month 25 closed: +₵100 income, −₵68 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 390,
+      "text": "Month 26 closed: +₵100 income, −₵68 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 405,
+      "text": "Month 27 closed: +₵100 income, −₵68 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 420,
+      "text": "Month 28 closed: +₵100 income, −₵68 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 435,
+      "text": "Month 29 closed: +₵100 income, −₵68 upkeep, +4 M foundry, Frontier mine producing."
+    },
+    {
+      "t": 450,
+      "text": "Month 30 closed: +₵100 income, −₵68 upkeep, +4 M foundry, Frontier mine producing."
+    }
+  ],
+  "end": {
+    "result": "win",
+    "title": "HUSH",
+    "text": "The Entity's edge has passed Sol. The evening news led with a celebrity wedding. Nobody will ever know what you prevented, or what it cost them.",
+    "month": 31,
+    "engagements": 7,
+    "zeroTrace": 7,
+    "kills": 22,
+    "gotAway": 0,
+    "sightings": 0,
+    "veil": 64,
+    "hullsLost": 0,
+    "score": 1806
+  },
+  "hiveHasSeen": {},
+  "groups": []
+}

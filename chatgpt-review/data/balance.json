@@ -1,0 +1,47 @@
+[
+  {
+    "order": "Intercept (untouched)",
+    "n": 100,
+    "wins": 39,
+    "winsOpen": 24,
+    "allOpen": 58,
+    "openFraction": 0.58,
+    "meanClean": 1.39,
+    "totalClean": 139,
+    "firstClean": 46,
+    "firstAllModerate": 100,
+    "firstSplits": 71,
+    "eyeLoss": 61,
+    "eventsAnswered": 679
+  },
+  {
+    "order": "flankS",
+    "n": 100,
+    "wins": 87,
+    "winsOpen": 60,
+    "allOpen": 69,
+    "openFraction": 0.69,
+    "meanClean": 2.99,
+    "totalClean": 299,
+    "firstClean": 87,
+    "firstAllModerate": 100,
+    "firstSplits": 71,
+    "eyeLoss": 13,
+    "eventsAnswered": 699
+  },
+  {
+    "order": "flankN",
+    "n": 100,
+    "wins": 93,
+    "winsOpen": 65,
+    "allOpen": 68,
+    "openFraction": 0.68,
+    "meanClean": 3,
+    "totalClean": 300,
+    "firstClean": 85,
+    "firstAllModerate": 100,
+    "firstSplits": 71,
+    "eyeLoss": 7,
+    "eventsAnswered": 700
+  }
+]

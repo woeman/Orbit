@@ -1,0 +1,242 @@
+{
+  "seed": 5,
+  "t": 9000,
+  "log": [
+    {
+      "type": "buildYard",
+      "mode": "cold",
+      "t": 0
+    },
+    {
+      "type": "contract",
+      "t": 0
+    },
+    {
+      "type": "order",
+      "ship": "OL-1",
+      "order": "flankS",
+      "t": 464
+    },
+    {
+      "type": "event",
+      "option": 1,
+      "id": "EVT_001",
+      "t": 885
+    },
+    {
+      "type": "research",
+      "id": "cold",
+      "t": 1113
+    },
+    {
+      "type": "buoy",
+      "t": 1113
+    },
+    {
+      "type": "yardMode",
+      "mode": "hot",
+      "t": 1200
+    },
+    {
+      "type": "build",
+      "cls": "OpticalLink",
+      "t": 1200
+    },
+    {
+      "type": "order",
+      "ship": "TH-2",
+      "order": "move",
+      "station": {
+        "lon": 45,
+        "lat": -60,
+        "deck": "Far"
+      },
+      "t": 1600
+    },
+    {
+      "type": "shipKit",
+      "t": 1600
+    },
+    {
+      "type": "yardMode",
+      "mode": "cold",
+      "t": 1729
+    },
+    {
+      "type": "event",
+      "option": 0,
+      "id": "EVT_005",
+      "t": 1831
+    },
+    {
+      "type": "order",
+      "ship": "OL-2",
+      "order": "flankN",
+      "t": 1831
+    },
+    {
+      "type": "research",
+      "id": "mirrors",
+      "t": 1831
+    },
+    {
+      "type": "research",
+      "id": "gait",
+      "t": 2320
+    },
+    {
+      "type": "event",
+      "option": 0,
+      "id": "EVT_006",
+      "t": 2345
+    },
+    {
+      "type": "ping",
+      "target": [
+        192.025,
+        144.397,
+        130.818
+      ],
+      "t": 2800
+    },
+    {
+      "type": "order",
+      "ship": "TH-1",
+      "order": "move",
+      "station": {
+        "lon": 0,
+        "lat": -60,
+        "deck": "Far"
+      },
+      "t": 2804
+    },
+    {
+      "type": "order",
+      "ship": "TH-4",
+      "order": "move",
+      "station": {
+        "lon": 225,
+        "lat": -60,
+        "deck": "Far"
+      },
+      "t": 2804
+    },
+    {
+      "type": "order",
+      "ship": "TH-3",
+      "order": "move",
+      "station": {
+        "lon": 315,
+        "lat": -60,
+        "deck": "Far"
+      },
+      "t": 2804
+    },
+    {
+      "type": "order",
+      "ship": "TH-2",
+      "order": "move",
+      "station": {
+        "lon": 90,
+        "lat": -60,
+        "deck": "Far"
+      },
+      "t": 2804
+    },
+    {
+      "type": "contract",
+      "t": 2804
+    },
+    {
+      "type": "yardMode",
+      "mode": "hot",
+      "t": 3443
+    },
+    {
+      "type": "build",
+      "cls": "NeuralSwarm",
+      "t": 3443
+    },
+    {
+      "type": "oreHome",
+      "t": 3443
+    },
+    {
+      "type": "event",
+      "option": 0,
+      "id": "EVT_008",
+      "t": 3664
+    },
+    {
+      "type": "yardMode",
+      "mode": "cold",
+      "t": 4060
+    },
+    {
+      "type": "research",
+      "id": "dampers",
+      "t": 4503
+    },
+    {
+      "type": "event",
+      "option": 1,
+      "id": "EVT_021",
+      "t": 4842
+    },
+    {
+      "type": "order",
+      "ship": "TH-2",
+      "order": "move",
+      "station": {
+        "lon": 45,
+        "lat": -60,
+        "deck": "Far"
+      },
+      "t": 5220
+    },
+    {
+      "type": "order",
+      "ship": "TH-3",
+      "order": "move",
+      "station": {
+        "lon": 270,
+        "lat": -60,
+        "deck": "Far"
+      },
+      "t": 5220
+    },
+    {
+      "type": "order",
+      "ship": "TH-4",
+      "order": "move",
+      "station": {
+        "lon": 135,
+        "lat": -60,
+        "deck": "Far"
+      },
+      "t": 5220
+    },
+    {
+      "type": "research",
+      "id": "solvent",
+      "t": 5220
+    },
+    {
+      "type": "event",
+      "option": 0,
+      "id": "EVT_016",
+      "t": 5934
+    },
+    {
+      "type": "event",
+      "option": 0,
+      "id": "EVT_029",
+      "t": 7220
+    },
+    {
+      "type": "research",
+      "id": "throat",
+      "t": 7220
+    }
+  ]
+}

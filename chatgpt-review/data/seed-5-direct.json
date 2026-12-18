@@ -1,0 +1,21 @@
+{
+  "seed": 5,
+  "t": 1800,
+  "log": [
+    {
+      "type": "buildYard",
+      "mode": "cold",
+      "t": 0
+    },
+    {
+      "type": "contract",
+      "t": 0
+    },
+    {
+      "type": "event",
+      "option": 1,
+      "id": "EVT_001",
+      "t": 885
+    }
+  ]
+}

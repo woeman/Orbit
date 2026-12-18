@@ -1,0 +1,40 @@
+    seed 2, no input: The Eye Opens at month 22, 4 fights, 4 destroyed, 7 got away
+ok  a campaign with no input runs to an ending (625 ms)
+    93 commands over 9000 ticks · hash d4f34ec3 in both processes · HUSH
+ok  identical command logs give identical worlds (in process and in a fresh process) (2290 ms)
+ok  pausing changes nothing: a live command equals the same command replayed (85 ms)
+ok  rewind is exact: rebuilding a prefix and carrying on matches the straight run (137 ms)
+    armed at 0 s, swung at 38.1 s (drums cut)
+ok  flank on contact: armed with nothing in sight, swings when the pack arrives (15 ms)
+    OL-1 intercept zero trace 46% · 1.30 destroyed per fight
+    OL-1 flankN    zero trace 85% · 1.83 destroyed per fight
+    OL-1 flankS    zero trace 87% · 1.84 destroyed per fight
+    OL-1 hold      zero trace 3% · 0.26 destroyed per fight
+ok  flank beats charging in on the first fight (100 seeds) (5177 ms)
+    seed 1: flankS 2 destroyed / 0 away · intercept 1 destroyed / 1 away (Tick A saw OL-1+TH-3+dock)
+ok  same seed, two orders: flanking leaves zero trace where charging in does not (58 ms)
+ok  the page view carries no hidden pressure (678 ms)
+ok  the page script never names hidden pressure (13 ms)
+    81 unseen parasite-ticks checked
+ok  no position leak: unseen parasites show only echoes (43 ms)
+ok  ping: resolves one point, deafens the buoy for a month, goes on the signal trail (19 ms)
+    hive has seen OL-1, TH-2, TH-1, TH-3 by the end; the record and the planner agree
+ok  lanes come from public records only (274 ms)
+ok  the 2240 memory retires when the yard starts (0 ms)
+ok  research needs evidence first (0 ms)
+ok  the gate is a shared monthly limit (0 ms)
+    40 seeds, first 8 months: hot yard seen on 36, cold yard seen on 0
+ok  hot work in an open observer window is a sighting; cold work is not (2851 ms)
+ok  unanswered events fall back to their last option (9 ms)
+    smart play on seed 2: HUSH, score 1578
+ok  every ending is reachable (549 ms)
+    idle   wins  33% · The Eye Opens 20, HUSH 10 · zero-trace fights 1.4 · got away 7.3 · avg score 345 · avg months 27.5
+    basic  wins  57% · The Eye Opens 13, HUSH 17 · zero-trace fights 1.9 · got away 7.2 · avg score 592 · avg months 28.7
+    smart  wins  93% · The Eye Opens 2, HUSH 28 · zero-trace fights 4.7 · got away 2.2 · avg score 1365 · avg months 29.9
+    loud   wins  27% · The Eye Opens 14, Panic 8, HUSH 8 · zero-trace fights 4.4 · got away 1.8 · avg score 331 · avg months 27.2
+ok  balance sweep over 30 seeds (53074 ms)
+ok  trig is accurate without Math.sin (2 ms)
+    9000 ticks with a bot reading the view every tick, in 208 ms (a phone at 1× needs 9000 ticks over 450 s)
+ok  a whole 30-month campaign simulates fast enough for a phone (208 ms)
+
+21 checks passed (seed 2)
