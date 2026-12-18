@@ -1,0 +1,17 @@
+{
+    "name": "Orbit.UI",
+    "rootNamespace": "Orbit.UI",
+    "references": [
+        "Orbit.Sim",
+        "Orbit.View"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

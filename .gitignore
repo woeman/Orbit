@@ -18,3 +18,7 @@
 .DS_Store
 .vs/
 .idea/
+
+# Headless .NET tools
+Tools/**/bin/
+Tools/**/obj/

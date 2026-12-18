@@ -1,0 +1,22 @@
+{
+    "name": "Orbit.Editor",
+    "rootNamespace": "Orbit.EditorTools",
+    "references": [],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.render-pipelines.universal",
+            "expression": "1.0.0",
+            "define": "ORBIT_HAS_URP"
+        }
+    ],
+    "noEngineReferences": false
+}

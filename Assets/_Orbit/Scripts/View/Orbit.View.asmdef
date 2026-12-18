@@ -1,0 +1,17 @@
+{
+    "name": "Orbit.View",
+    "rootNamespace": "Orbit.View",
+    "references": [
+        "Orbit.Sim",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

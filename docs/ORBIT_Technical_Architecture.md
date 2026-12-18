@@ -2,6 +2,8 @@
 
 Version 0.1, 18 December 2026. Owner: Claude (project lead). Source of truth for lore: [LORE_BIBLE.md](LORE_BIBLE.md).
 
+> **Update, 18 December 2026:** Orbit is now real time with pause (Stellaris-style), not turn-based. Where this doc assumes a turn per cycle or battles decided before playback (§1.2, §2.2, §4, §5), [design/unity-migration.md](design/unity-migration.md) supersedes it. Everything else stands.
+
 Target: Unity 6, URP, iOS and Android first. Repo conventions match Agora's Unity port: Git LFS for binary assets, URP, a decoupled C# core, one scene per mode.
 
 The rule everything else follows: **the simulation is plain C# that knows nothing about Unity.** Unity only shows it and sends player commands in. That keeps the game deterministic, testable from the command line, cheap on garbage collection, and lets Gemini or anyone else check balance without opening the editor.
