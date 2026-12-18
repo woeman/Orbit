@@ -99,7 +99,7 @@ Per-seed results differ from the JS prototype because the random streams differ 
 
 ## Alignment with the Deduction screen spec
 
-Will accepted the suggestions below on 18 December 2026 (a lens on the live map with auto-pause on new contacts; the radar as the top-down Sol view with 3D echoes when zoomed in). Will shared [deduction-screen-spec.md](deduction-screen-spec.md) on 18 December 2026 (copied into this folder). What already matches, what the Unity plan adopts, and where the two clash.
+Will accepted the suggestions below on 18 December 2026 (a lens on the live map with auto-pause on new contacts; and, from a later voice call, **3D for the Deduction view**). Will shared [deduction-screen-spec.md](deduction-screen-spec.md) on 18 December 2026 (copied into this folder). What already matches, what the Unity plan adopts, and where the two clash.
 
 **Already matches**
 
@@ -118,7 +118,7 @@ Will accepted the suggestions below on 18 December 2026 (a lens on the live map 
 **Conflicts for Will to settle**
 
 1. **A phase or a lens?** The spec makes Deduction a screen you pass through each cycle before staging (Stage ▸). Under real time with pause there is no between-cycles moment. Suggestion: Deduction becomes a lens on the live map, like Stellaris's map modes, and the game can auto-pause when a new contact group is heard.
-2. **Flat scope or 3D space?** The spec draws a 2D phosphor scope (Sun at centre, log radius out to Neptune). The Unity plan is a 3D Stellaris-style view. Suggestion: the scope is the top-down sensor lens of the Sol map, and the same records draw as rings and lanes in 3D when zoomed into a moon.
+2. **Flat scope or 3D space?** Settled by Will (18 Dec 2026): **3D.** The spec's flat phosphor scope is not built. Its records draw in the 3D map at every zoom level: echoes as amber phosphor shells that fade with age, candidate lanes as glowing 3D paths weighted by support, coverage as range shells, and moon and planet shadow cones as dim hatched volumes marked UNWATCHED. The spec's look (phosphor amber, fading ghosts, slow cosmetic sweep, CRT vignette) carries over as the lens's styling, and the signal trail becomes an outward 3D path from Sol. The spec's touch rules still apply: tap a contact chip to fly the camera to its group, tap a lane to pin it, and pinch is never required.
 3. **Portrait or landscape?** Settled by Will (18 Dec 2026): **portrait on phones, landscape on desktop.** `Orbit > 2. Configure for phones` sets iOS and Android to portrait and desktop to a resizable 1600 × 900 window. The HUD picks its layout from the screen's shape (fleet row and orders in the thumb zone in portrait, side columns in landscape) and keeps clear of the notch. The camera widens its field of view in portrait.
 4. **Battle's Read step and head start.** The spec's pinned lane becomes the starting cloud and unpinged groups keep an obscured head start. The ported battle has the deduction cloud but no head start yet. It comes with U3.
 
