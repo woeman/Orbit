@@ -108,6 +108,12 @@
   .guide-card h4 { margin: 0 0 4px; color: var(--amber); font-size: 14px; } .guide-card p { font-size: 13px; margin: 4px 0; }
   .guide-part { color: var(--glow); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin: 16px 2px 0; }
   .toc { display: flex; flex-wrap: wrap; gap: 4px; } .toc button { min-height: 32px; padding: 2px 8px; font-size: 11px; flex: 0 0 auto; }
+  #caption { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 92px); display: flex; justify-content: center; pointer-events: none; z-index: 4; }
+  #caption span { background: rgba(16,12,20,.82); border: 1px solid var(--glow); color: var(--cream); font-size: 18px; font-weight: 700; padding: 10px 16px; border-radius: 12px; max-width: 86%; text-align: center; opacity: 0; transform: translateY(8px); transition: opacity .35s, transform .35s; }
+  #caption span.in { opacity: 1; transform: none; }
+  #wStop { position: absolute; left: 8px; bottom: 8px; display: none; z-index: 4; border-color: var(--glow); color: var(--glow); }
+  body.watching #wStop { display: block; } body.watching .toasts, body.watching .frame { display: none; }
+  .short { font-size: 15px !important; color: var(--cream); margin: 6px 0 !important; } #coach details summary, .guide-card details summary { color: var(--dim); font-size: 12px; }
   .tag { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 10px; border: 1px solid var(--line); color: var(--dim); margin-left: 4px; }
 </style>
 </head>
@@ -116,8 +122,8 @@
   <div id="view">
     <canvas id="cv"></canvas>
     <div class="hud" id="hud"></div>
-    <div class="frame"><button id="fHelp" title="How to play">? Guide</button><button id="fMoon">Moon</button><button id="fFar">Approach</button></div>
-    <div class="toasts" id="toasts"></div>
+    <div class="frame"><button id="fWatch">▶ Watch</button><button id="fHelp" title="How to play">? Guide</button><button id="fMoon">Moon</button><button id="fFar">Approach</button></div>
+    <div class="toasts" id="toasts"></div><div id="caption"></div><button id="wStop">■ Stop watching</button>
     <div class="clock"><span class="t" id="clk"></span><button class="pause" id="pause"></button><button id="spd"></button></div>
   </div>
   <div id="side">
@@ -807,11 +813,12 @@ function issue(c) {
 }
 function drainAlerts() {
   const al = ui.world.alerts; let stop = false;
-  for (; ui.seenAlerts < al.length; ui.seenAlerts++) { const a = al[ui.seenAlerts]; if (a.kind !== 'refused') toast(a); if (a.pause && ui.autoPause) stop = true; if (a.kind === 'end' && /^Engagement/.test(a.text)) ui.newDebrief = true; }
+  for (; ui.seenAlerts < al.length; ui.seenAlerts++) { const a = al[ui.seenAlerts]; if (a.kind !== 'refused' && !watch.on) toast(a); if (watch.on) alertCaption(a); if (a.pause && ui.autoPause) stop = true; if (a.kind === 'end' && /^Engagement/.test(a.text)) ui.newDebrief = true; }
   return stop;
 }
 function posMap(view) { const m = {}; for (const s of view.ships) m[s.id] = s.p; for (const k of view.paras) if (k.p && k.id !== '?') m['k' + k.id] = k.p; return m; }
 function stepOnce() {
+  if (watch.on && ui.world.tick % 5 === 0) { V = Orbit.publicView(ui.world); watchBot(); }
   Orbit.step(ui.world);
   const stop = drainAlerts();
   if (ui.world.end && !ui.ended) { ui.ended = true; return true; }
@@ -830,6 +837,7 @@ function frame(now) {
     if (n) { ui.prevV = n === 1 ? posMap(before) : null; V = Orbit.publicView(ui.world); ui.dirty = true; }
   }
   if (ui.replay) { ui.replay.t = Math.min(ui.replay.end, ui.replay.t + dt * ui.replay.speed); ui.dirty = true; }
+  watchFrame(now);
   draw();
   if (ui.dirty) { renderChrome(); ui.frames++; if (ui.paused || ui.frames % 10 === 0) renderPanel(); renderModal(); if (!modalOpen()) checkCoach(); ui.dirty = false; }
   requestAnimationFrame(frame);
@@ -841,6 +849,8 @@ setInterval(() => { const n = performance.now(); const k = ui.toasts.filter((a) 
 
 $('pause').onclick = () => { if (ui.replay) ui.replay = null; else if (!ui.world.end) ui.paused = !ui.paused; ui.dirty = true; renderPanel(); };
 $('spd').onclick = () => { ui.speed = SPEEDS[(SPEEDS.indexOf(ui.speed) + 1) % SPEEDS.length]; ui.dirty = true; };
+$('fWatch').onclick = () => startWatch();
+$('wStop').onclick = () => stopWatch(false);
 $('fHelp').onclick = () => { ui.tab = 'Guide'; ui.paused = true; ui.dirty = true; renderChrome(); renderPanel(); $('side').scrollTop = 0; $('main').scrollIntoView({ block: 'start' }); };
 $('fMoon').onclick = () => { ui.cam.dist = 170; };
 $('fFar').onclick = () => { ui.cam.dist = 900; };
@@ -870,15 +880,11 @@ function renderModal() {
   let h = '';
   if (!ui.briefed) {
     h = `<div class="modal"><div class="box"><div class="illo big"><div class="photo"><img src="art/control-room.jpg" alt="The Custodian control room" onerror="this.parentNode.remove()"><span>The Custodian control room · concept art</span></div></div>
-      <h2>CUSTODIAN · standing orders</h2>
-      <p>Something is coming past the Sun. It does not know we are here. Keep it that way for <b>30 months</b> and Earth never learns how close it came. That is <b>HUSH</b>.</p>
-      <p>• Parasites scout Enceladus in packs. Each one that <b>gets away</b> tells something out there what it saw. Kill every one and the fight leaves <b>zero trace</b>.</p>
-      <p>• Parasites stare at the moon. Hulls that come at them <b>from outside</b> are in their blind spot: unseen, and hit harder. Use <b>Flank</b> orders, or park hulls on the <b>Far</b> deck where the lanes end.</p>
-      <p>• Buoys give rough echoes. The <b>Intel</b> tab turns them into likely lanes. A ping shows exactly what is at one point, and costs you a deaf buoy and a mark on your signal trail.</p>
-      <p>• Earth pays in secret. Bold money and hot yard work go faster but get noticed. Run out of money for three months, or let the public panic, and the war is lost.</p>
-      <p class="muted">The game pauses itself on contact and on every decision. Drag to look around, pinch or scroll to zoom, tap a hull to select it.</p>
-      <button class="primary opt" id="briefTour">Show me how to play (recommended, 2 minutes)</button><button class="opt" id="brief">I know how to play · begin month 1</button>
-      <p class="muted">You can reopen the guide any time with <b>? Guide</b> or the Guide tab.</p></div></div>`;
+      <h2>Keep Earth hidden for 30 months.</h2><p>Hunt the alien scouts. Let none escape.</p>
+      <button class="primary opt" id="briefWatch">▶ Watch me play first (1 minute)</button><button class="opt" id="briefTour">Show me step by step</button><button class="opt" id="brief">Just play</button></div></div>`;
+  } else if (watch.done) {
+    h = `<div class="modal"><div class="box"><h2>That's the loop.</h2><p>Hear them. Guess the lane. Wait outside. Leave zero trace.</p>
+      <button class="primary opt" id="wPlay">Play it yourself</button><button class="opt" id="wAgain">Watch again</button><button class="opt" id="wTour">Show me step by step</button></div></div>`;
   } else if (V.end) {
     const e = V.end, win = e.result === 'win';
     h = `<div class="modal"><div class="box">${art('ART-END-' + e.title.toUpperCase().replace(/\s+/g, '-'), win ? 'HUSH: Earth goes on not knowing' : 'Ending: ' + e.title, 'wide')}
@@ -888,7 +894,7 @@ function renderModal() {
       <div class="row" style="margin-top:10px"><button class="primary" id="again">Same seed again</button><button id="fresh">New campaign</button></div>
       ${V.engagements.length ? '<button class="opt" id="closeEnd">Look at the board</button>' : ''}<p class="muted">Seed ${V.seed}.</p></div></div>`;
     if (ui.endClosed) h = '';
-  } else if (V.pendingEvent && !ui.eventLater[V.pendingEvent.id]) {
+  } else if (V.pendingEvent && !ui.eventLater[V.pendingEvent.id] && !watch.on) {
     const e = V.pendingEvent;
     h = `<div class="modal"><div class="box">${art('ART-' + e.id, e.title, 'wide')}<h2>${e.title}</h2><p>${e.body}</p>
       ${e.options.map((o, i) => `<button class="opt ${i === e.options.length - 1 ? '' : 'primary'}" data-opt="${i}" ${Orbit.check(ui.world, { type: 'event', id: e.id, option: i }) || (o.fx.capital && V.capital + o.fx.capital < 0) ? 'disabled' : ''}>${o.label}<br><small>${fxText(o.fx)}</small></button>`).join('')}
@@ -898,6 +904,8 @@ function renderModal() {
   $('modal').innerHTML = h;
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((b) => b.onclick = () => fn(b));
   on('#brief', () => { ui.briefed = true; ui.paused = false; renderModal(); });
+  on('#briefWatch', () => { ui.briefed = true; startWatch(); });
+  on('#wPlay', () => stopWatch(true)); on('#wAgain', () => startWatch()); on('#wTour', () => { stopWatch(true); startTour(0); });
   on('#briefTour', () => { ui.briefed = true; renderModal(); startTour(0); });
   on('[data-opt]', (b) => { issue({ type: 'event', id: V.pendingEvent.id, option: +b.dataset.opt }); });
   on('#later', () => { ui.eventLater[V.pendingEvent.id] = 1; renderModal(); });
@@ -918,6 +926,62 @@ function restart(s) {
   ui.world = Orbit.newWorld(seed); ui.log = []; ui.seenAlerts = 0; ui.ended = false; ui.endClosed = false; ui.eventLater = {}; ui.attempts = []; ui.replay = null; ui.paused = false; ui.pins = {}; ui.notes = {}; ui.prevV = null;
   refresh();
 }
+
+// ---------------------------------------------------------------- watch mode
+// The Custodian plays a short round by itself. It reads only the public view, like a player.
+const SHORT = { goal: 'Guard the hidden dock under the moon.', months: 'Hold out 30 months. A month is 15 seconds.', clock: 'Pause any time. Orders work while paused.', look: 'Drag to turn. Pinch to zoom. Tap a ship.', money: '₵ and mass build ships. Ships cost upkeep.', fleet: 'TapeHulls lock when a fight starts. OpticalLinks keep listening.', stations: 'Pick a height, then tap a cell to move the ship.', flank: 'They stare at the moon. Hit them from outside.', echoes: 'Purple cloud: something is in there.', lanes: 'Brightest lane is their likely path. The ring is where they stop.', ping: 'A ping shows one spot. The buoy then goes deaf.', fight: 'Kill them all before they run.', debrief: 'Zero trace: none escaped. Rewind to try again.', yard: 'Cold: slow and unseen. Hot: fast and seen.', research: 'Find evidence, then research it.', gate: 'The gate carries 40 M a month.', events: 'Pick a card. Loud choices get heard.', winlose: 'Win: last 30 months. Lose: broke, panic, or heard.', plan: 'Build cold. Arm a flank. Ambush from outside.' };
+const WATCH_SEED = 4;
+const watch = { on: false, wave: -1, caps: [], shownAt: 0, endAt: 0, snapLon: (x) => ((Math.round(x / 45) * 45) % 360 + 360) % 360 };
+function cap(text) { if (!watch.on) return; if (watch.caps[watch.caps.length - 1] === text) return; watch.caps.push(text); if (watch.caps.length > 4) watch.caps.splice(0, watch.caps.length - 4); }
+function showCaption(now) {
+  const el = $('caption');
+  if (!watch.on) { if (el.innerHTML) el.innerHTML = ''; return; }
+  if (watch.caps.length && now - watch.shownAt > 1250) { watch.shownAt = now; const t = watch.caps.shift(); el.innerHTML = `<span>${t}</span>`; el.firstChild.getBoundingClientRect(); el.firstChild.classList.add('in'); }
+  else if (!watch.caps.length && now - watch.shownAt > 3200 && el.firstChild) el.firstChild.classList.remove('in');
+}
+const ALERT_CAP = [[/Contacts closing/, 'Almost here. Last moves.'], [/^Drums cut/, 'Fight! TapeHulls locked in.'], [/swings (over|under)/, 'Flank: over the pole, behind them.'], [/^Contact:/, 'Contact. Now we can see it.'],
+  [/(\w+) \w+ destroyed by/, (m) => `${m[1]} destroyed.`], [/has seen enough/, 'A Tick saw us. It is running!'], [/crossed the edge|slipped away/, 'One got away.'], [/latched onto/, 'A Remora latched on.'],
+  [/zero trace/, 'Zero trace. None escaped.'], [/got away\. Whether/, 'Some escaped. Next pack grows.'], [/Saturn yard online/, 'Yard ready. Build ships.'], [/^Research complete: ([^.]+)/, (m) => `Learned: ${m[1]}.`], [/Buoy: faint echoes/, 'Echoes! A pack is coming.']];
+function alertCaption(a) { for (const [re, out] of ALERT_CAP) { const m = re.exec(a.text); if (m) return cap(typeof out === 'function' ? out(m) : out); } }
+function watchBot() {
+  if (!watch.on || V.end) return;
+  const did = (c, text) => { if (can(c)) { issue(c); if (text) cap(text); return true; } return false; };
+  if (V.pendingEvent) { const pick = { EVT_001: 0, EVT_005: 0, EVT_006: 1, EVT_008: 0, EVT_021: 1, EVT_016: 0, EVT_029: 0 }[V.pendingEvent.id] || 0; did({ type: 'event', id: V.pendingEvent.id, option: pick }, `Event: ${V.pendingEvent.title}.`); }
+  if (V.yard.state === 'none') did({ type: 'buildYard', mode: 'cold' }, 'Build the yard. Cold, so nobody sees.');
+  const want = V.windows.some((o) => o.open || o.opensIn < 8) ? 'cold' : 'hot';
+  if (V.yard.state !== 'none' && V.yard.mode !== want) did({ type: 'yardMode', mode: want }, want === 'cold' ? 'A telescope is looking. Work cold.' : 'Nobody looking. Work hot, faster.');
+  for (const r of Orbit.RESEARCH) if (V.research.evidence[r.needs] !== undefined) did({ type: 'research', id: r.id }, `Research: ${r.name}.`);
+  const live = V.ships.filter((s) => !s.dead);
+  if (V.yard.state === 'online' && !V.yard.queue.length && live.length < 7 && V.capital > 160) { const cls = live.filter((s) => s.cls === 'OpticalLink').length < 2 ? 'OpticalLink' : 'TapeHull'; did({ type: 'build', cls }, `Build ${cls === 'OpticalLink' ? 'an' : 'a'} ${cls}.`); }
+  if (!V.engaged && V.groups.length && watch.wave !== V.engagements.length) {
+    watch.wave = V.engagements.length;
+    const g = V.groups[0], ends = g.lanes.filter((l) => l.support !== 'weak').map((l) => l.path[l.path.length - 1]), used = new Set();
+    cap(g.lanes.some((l) => l.support === 'strong') ? 'Bright lane: their likely path.' : 'No lane stands out yet.');
+    const tapes = live.filter((s) => s.cls === 'TapeHull'), hunters = live.filter((s) => s.cls !== 'TapeHull');
+    tapes.forEach((s, i) => { let lon = watch.snapLon(Orbit.lonOf(ends[i % ends.length])), lat = -60, k = 0; while (used.has(lon + '/' + lat) && k < 8) { k++; lon = watch.snapLon(lon + 45 * (k % 2 ? 1 : -1) * Math.ceil(k / 2)); if (k > 4) lat = -30; } used.add(lon + '/' + lat); did({ type: 'order', ship: s.id, order: 'move', station: { lon, lat, deck: 'Far' } }); ui.sel = s.id; });
+    cap('TapeHulls wait outside, in their blind spot.');
+    hunters.forEach((s, i) => did({ type: 'order', ship: s.id, order: i % 2 ? 'flankN' : 'flankS' }));
+    if (hunters.length) cap('OpticalLink armed to flank.');
+  }
+  if (V.engagements.length >= 2 && !V.engaged && !watch.endAt) watch.endAt = performance.now() + 4500;
+}
+function watchFrame(now) {
+  document.body.classList.toggle('watching', watch.on);
+  if (!watch.on) return;
+  showCaption(now);
+  const near = V.engaged || V.paras.some((k) => (k.p || k.echo) && Math.hypot(...(k.p || k.echo)) < 190);
+  ui.speed = near ? 1 : 3;
+  const target = near ? 150 : V.paras.some((k) => k.echo) ? 560 : 230;
+  ui.cam.dist += (target - ui.cam.dist) * 0.02;
+  if (!ptrs.size) ui.cam.yaw += 0.0012;
+  if (watch.endAt && now > watch.endAt) { watch.endAt = 0; ui.paused = true; watch.done = true; renderModal(); }
+}
+function startWatch(ws) {
+  watch.on = true; watch.wave = -1; watch.caps = []; watch.endAt = 0; watch.done = false;
+  restart(ws || WATCH_SEED); ui.briefed = true; ui.autoPause = false; ui.noTips = true; ui.tab = 'Fleet'; ui.cam.dist = 230; ui.speed = 3;
+  cap('Watch: the Custodian plays.'); cap('Goal: let no scout escape.'); renderModal();
+}
+function stopWatch(play) { watch.on = false; watch.done = false; $('caption').innerHTML = ''; ui.autoPause = true; ui.noTips = false; ui.speed = 1; if (play) restart((Date.now() % 100000) >>> 0); renderModal(); }
 
 // ---------------------------------------------------------------- guide pictures
 // Hand-drawn SVG panels with gentle CSS animation, one per lesson. Photos are ChatGPT concept art from docs/art/concepts.
@@ -1036,9 +1100,9 @@ function showCoach() {
   const g = tour.coach ? lesson(tour.coach.lesson || tour.coach.id) : GUIDE[tour.i];
   if (g.tab && ui.tab !== g.tab) { ui.tab = g.tab; ui.lastPanel = null; renderChrome(); renderPanel(); }
   const el = document.querySelector(g.sel); if (el) { el.classList.add('hl'); if (el.id !== 'cv' && el.id !== 'hud') el.scrollIntoView({ block: 'nearest' }); }
-  const head = tour.coach ? `<small class="muted">First time · ${g.part}</small><h2>${tour.coach.title || g.title.replace(/^\d+\. /, '')}</h2>${tour.coach.lead || ''}` : `<small class="muted">How to play · ${tour.i + 1} of ${GUIDE.length} · ${g.part}</small><h2>${g.title}</h2>`;
+  const head = tour.coach ? `<h2>${tour.coach.title || g.title.replace(/^\d+\. /, '')}</h2>` : `<small class="muted">${tour.i + 1} / ${GUIDE.length}</small><h2>${g.title.replace(/^\d+\. /, '')}</h2>`;
   box.className = 'at-' + g.at;
-  box.innerHTML = `<div class="cbox">${head}${illo(g.id)}${g.text}<div class="row" style="margin-top:8px">${tour.coach ? '<button class="primary" id="cOk">Got it</button><button id="cOff">Stop tips</button>' : `<button id="cBack" ${tour.i ? '' : 'disabled'}>Back</button><button class="primary" id="cNext">${tour.i === GUIDE.length - 1 ? 'Start playing' : 'Next'}</button><button id="cSkip">Skip tour</button>`}</div></div>`;
+  box.innerHTML = `<div class="cbox">${head}${illo(g.id)}<p class="short">${SHORT[g.id]}</p><details><summary>More</summary>${g.text}</details><div class="row" style="margin-top:8px">${tour.coach ? '<button class="primary" id="cOk">Got it</button><button id="cOff">Stop tips</button>' : `<button id="cBack" ${tour.i ? '' : 'disabled'}>Back</button><button class="primary" id="cNext">${tour.i === GUIDE.length - 1 ? 'Start playing' : 'Next'}</button><button id="cSkip">Skip tour</button>`}</div></div>`;
   const close = () => { tour = null; showCoach(); ui.dirty = true; };
   const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
   on('cOk', close); on('cOff', () => { ui.noTips = true; close(); }); on('cSkip', close);
@@ -1047,16 +1111,16 @@ function showCoach() {
 }
 function startTour(i) { tour = { i: i || 0 }; ui.paused = true; showCoach(); }
 function checkCoach() {
-  if (tour || ui.noTips || !ui.briefed || V.end) return;
+  if (tour || ui.noTips || watch.on || !ui.briefed || V.end) return;
   for (const c of COACH) if (!ui.coached[c.id] && c.when()) { ui.coached[c.id] = 1; if (c.id === 'events') continue; tour = { coach: c }; ui.paused = true; showCoach(); return; }
 }
 function guideTab() {
-  let h = `<div class="card"><h3>How to play ORBIT</h3><p>Everything in the game, in order. Jump to a lesson, or replay the walkthrough, which points at each part of the screen.</p><div class="row"><button class="primary" id="tourAgain">Replay the walkthrough</button><button id="tipsBtn">${ui.noTips ? 'Turn first-time tips on' : 'Turn first-time tips off'}</button></div></div>`;
+  let h = `<div class="card"><h3>How to play</h3><div class="row"><button class="primary" id="watchBtn">▶ Watch me play</button><button class="primary" id="tourAgain">Replay the walkthrough</button><button id="tipsBtn">${ui.noTips ? 'Turn first-time tips on' : 'Turn first-time tips off'}</button></div></div>`;
   h += `<div class="toc">${GUIDE.map((g) => `<button data-jump="${g.id}">${g.title}</button>`).join('')}</div>`;
   let part = '';
   for (const g of GUIDE) {
     if (g.part !== part) { part = g.part; h += `<div class="guide-part">${part}</div>`; }
-    h += `<div class="guide-card" id="L-${g.id}"><h4>${g.title}</h4>${illo(g.id, true)}${g.text}<button data-show="${g.id}" style="min-height:34px;padding:2px 10px;font-size:12px">Show me on screen</button></div>`;
+    h += `<div class="guide-card" id="L-${g.id}"><h4>${g.title}</h4>${illo(g.id, true)}<p class="short">${SHORT[g.id]}</p><details><summary>More</summary>${g.text}</details><button data-show="${g.id}" style="min-height:34px;padding:2px 10px;font-size:12px">Show me on screen</button></div>`;
   }
   h += `<div>`;
   return h + `</div><div class="card"><h3>Quick reference</h3><table>
@@ -1249,6 +1313,7 @@ function bind() {
   });
   on('#rewind', rewind);
   on('#tourAgain', () => startTour(0));
+  on('#watchBtn', () => startWatch());
   on('[data-jump]', (b) => { const el = document.getElementById('L-' + b.dataset.jump); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
   on('#tipsBtn', () => { ui.noTips = !ui.noTips; renderPanel(); });
   on('[data-show]', (b) => { ui.openLesson = b.dataset.show; startTour(GUIDE.findIndex((g) => g.id === b.dataset.show)); });
@@ -1393,6 +1458,7 @@ cv.addEventListener('pointercancel', (e) => { ptrs.delete(e.pointerId); pinch0 =
 cv.addEventListener('wheel', (e) => { e.preventDefault(); ui.cam.dist = Math.max(70, Math.min(1600, ui.cam.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
 
 resize(); renderChrome(); renderPanel(); renderModal();
+{ const wm = /^#watch(?:-(\d+))?$/.exec(location.hash); if (wm) { ui.briefed = true; startWatch(wm[1] ? +wm[1] : 0); } }
 requestAnimationFrame(frame);
 }
 </script>
