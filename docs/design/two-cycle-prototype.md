@@ -79,7 +79,7 @@ A quiet month lowers it. A test scans everything the page reads for `att`, `atte
 
 ## Test results (`SEED=2 node test.mjs`)
 
-All 17 checks pass. Seed 2 has an open observer window, and its two flank orders end differently.
+All 21 checks pass (the Deduction checks are described below). Seed 2 has an open observer window, and its two flank orders end differently.
 
 | Check | Result |
 |---|---|
@@ -116,6 +116,36 @@ The default formation, with no orders at all, scores about 50% zero trace.
 3. **The yard barely changes this fight.** TH-4 rolls out at the south pole and the hive usually avoids it. The yard's value shows up later. The survey kit's Frontier mass and gate capacity show up at once.
 4. **The 3D view is canvas 2D with its own projection.** It is light, smooth and has no dependencies, but has no lighting, models or bloom. The Unity port brings the real look.
 5. **Ticks still never destroy a hull,** and research unlocks are still free.
+
+
+## Alignment with the Deduction screen spec (v0.1)
+
+Will shared `deduction-screen-spec.md`. The real-time build now follows these parts of it:
+
+| Spec | In the build |
+|---|---|
+| The ping resolves **one location** (§5) | Pick a contact group and get a preview card. It says the ping resolves this location only, the buoy goes deaf, the ping is recorded on your signal trail, and it cannot be undone. **Hold to ping** takes 1.2 s. Anything within 30 of the point resolves. A ping at empty space reports "nothing at that point" and costs the same. |
+| The buoy goes deaf (§5) | S-1 is deaf for one month (the real-time stand-in for "next cycle"). No fixes arrive, and echoes age and grow. A second ping is refused until S-1 can hear again. |
+| Signal trail (§2) | Pings, hot yard work and gate transits are dated, kept for good and shown with how many days outward they are, in the Log tab. Kind only, no loudness. |
+| Lanes from records only (§3) | Each contact group gets 4 candidate lanes with weak, moderate or strong support. The lanes are computed from the public echoes and our own ship positions. A test changes the hidden intent and hidden pressure and gets an identical view. |
+| Fix label (§3) | `CONTACT`, `ONE-BUOY` or `BEARING ONLY` (when the buoy is deaf). |
+| Pin a lane (§3) | A tap pins it in the player's notebook: page state the sim never reads. A pinned lane is drawn cream. |
+| Dated memory (§2) | MEMORY · 2240 is drawn as a cream dashed polar line. It lists its assumption ("no yard at Enceladus") and retires with RETIRED · ASSUMPTION BROKEN when the yard starts. |
+| Escape record (§2) | Each escape records how many seconds the Tick was in sight and what it saw. For example: "12 s in sight of OL-1, dock". |
+| Broken link record (§2) | Ship, relay, occluder, start and end. |
+| Attention never on screen (§9) | Nothing the page reads carries it. A test also scans the page script for attention, awareness, threat level, danger, risk and discovery. |
+
+**Not built yet:** the explanation board, anomalies, missing stars, behaviour changes, the Human Sky lens, the Frontier scope, and two-buoy lenses (there is only one buoy). The board needs authored explanation sets per anomaly kind. The spec suggests Grok writes them.
+
+### Conflicts between the spec and Will's newer direction
+
+1. **Turns against real time.** The spec is a phase before battle staging ("cycle", "deaf next cycle", "Stage ▸", "Continue ▸"). In real time, deduction runs continuously while the Ticks approach. The build pauses on the first echo and maps "next cycle" to one month. The spec's flow needs a real-time rewrite: Stage ▸ becomes Run.
+2. **2D scope against the main 3D view.** The spec's centrepiece is a flat phosphor radar of the whole theatre (Sun at centre, log radius Mars to Neptune). Will asked for Stellaris-like 3D space. The build draws echoes, lanes and memories in the 3D view, and the intel sits in the panel below it. One option is to keep the scope as a lens or a zoomed-out system map. That is Will's call.
+3. **Who builds mechanics.** The spec says "mechanics are built in Will's separate Orbit project". Will has since said this project carries the build.
+4. **Ping cost and attention.** The spec's open question 2 asks whether a ping should also cost ₵. The build charges no ₵. Internally it uses the architecture doc's +1, not the systems doc's +2.
+5. **Lane support.** The build ranks lanes by how exposed each is to our own hulls, which is the same reasoning the hive uses minus its private tie-break. That is legitimate public reasoning, but "strong" will often be right. If that gives too much away, flatten it to two steps or add the memory and patrol history as inputs.
+
+The spec's art asks have not been commissioned.
 
 ## Conflicts between existing docs and the new lore
 

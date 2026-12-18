@@ -75,6 +75,7 @@ const ui = {
   acc: 0, last: 0, seenAlerts: 0, toasts: [], tab: 'Fleet', sel: 'TH-1', deck: 'Ecliptic',
   cam: { yaw: 0.9, pitch: 0.45, dist: 150 }, prev: null, alpha: 1,
   rewindTick: null, attempts: [], replay: null, nextChoice: null, dirty: true, frames: 0,
+  pins: {}, pingTarget: null, // the player's notebook: never sent to the sim
 };
 let V = Orbit.publicView(ui.world);
 const SPEEDS = [1, 2, 4];
@@ -189,9 +190,26 @@ function fleetTab() {
     const err = Orbit.check(ui.world, { type: 'order', ship: sel.id, order: 'hold' });
     if (err) h += `<p style="color:var(--ochre)">${err}</p>`;
   }
-  h += `</div><div class="card"><h3>Intel</h3><p>${V.ticks.map((k) => k.dead ? 'one Tick destroyed' : k.gone ? 'one Tick gone' : k.p ? `Tick ${k.id}: contact` : k.echo ? `echo ±${Math.round(k.r)}` : 'nothing heard yet').join(' · ')}</p>
-    <button class="warn" id="ping" ${can({ type: 'ping' }) ? '' : 'disabled'}>Active ping: resolve one Tick (the sky hears it)</button>
-    <p class="muted">Auto-pause on alerts <button id="ap" style="min-height:32px;padding:2px 10px">${ui.autoPause ? 'on' : 'off'}</button></p></div>`;
+  h += `</div>` + intelCard();
+  return h;
+}
+function intelCard() {
+  const b = V.buoy;
+  let h = `<div class="card"><h3>Deduction · where are they coming from?</h3><p>Buoy ${b.id}: ${b.status === 'deaf' ? `<b style="color:var(--ochre)">deaf</b> for ${b.deafDays} more days (Saturn unwatched)` : 'listening'}.</p>`;
+  if (!V.groups.length) h += `<p class="muted">${V.drumsCut ? 'The fight is on. Lanes are closed.' : V.ticks.some((k) => k.echo || k.p) ? 'Contacts are inside the volume.' : 'Nothing heard yet.'}</p>`;
+  for (const g of V.groups) {
+    h += `<p><b>${g.group}</b> · ${g.count > 1 ? g.count + ' returns' : 'one return'} · fix <b>${g.fix}</b> · ${Math.round(Math.hypot(...g.centre))} out</p>`;
+    h += `<div class="row">${g.lanes.map((l) => `<button class="${ui.pins[g.group] === l.name ? 'on' : ''}" data-pin="${g.group}|${l.name}" style="font-size:12px">${l.name}<br><small>${l.support}${ui.pins[g.group] === l.name ? ' · pinned' : ''}</small></button>`).join('')}</div>`;
+    h += `<button class="warn" data-pingsel="${g.centre.join(',')}" style="width:100%;margin-top:6px">Ping ${g.group}…</button>`;
+  }
+  if (ui.pingTarget) {
+    const err = Orbit.check(ui.world, { type: 'ping', target: ui.pingTarget });
+    h += `<div class="card" style="border-color:var(--ochre)"><p><b>PING · ${ui.pingGroup}, Saturn</b></p><p>Resolves: this location only.</p><p>Buoy ${b.id} is deaf for a month (Saturn unwatched).</p><p>Recorded on your signal trail.</p><p>Cannot be undone.</p>
+      ${err ? `<p style="color:var(--ochre)">${err}</p>` : `<button class="warn" id="hold" style="width:100%">Hold to ping</button>`}<button id="pingcancel" style="width:100%;margin-top:6px">Cancel</button></div>`;
+  }
+  h += `<p class="muted">Support comes only from the echoes and our own positions. Pins are your notebook; they change nothing in the sim.</p></div>`;
+  h += `<div class="card"><h3>Memories</h3>${V.memories.map((m) => `<p style="border-left:3px dashed ${m.status === 'valid' ? 'var(--cream)' : '#555'};padding-left:8px;color:${m.status === 'valid' ? 'var(--cream)' : 'var(--dim)'}">MEMORY · ${m.year}: ${m.text}<br><small>Assumes ${m.assumptions.join(', ')}.${m.status === 'retired' ? ` RETIRED · ASSUMPTION BROKEN (${m.retiredBy}).` : ' Not a sensor report.'}</small></p>`).join('')}</div>`;
+  h += `<p class="muted" style="padding:0 4px">Auto-pause on alerts <button id="ap" style="min-height:32px;padding:2px 10px">${ui.autoPause ? 'on' : 'off'}</button></p>`;
   return h;
 }
 function debrief() {
@@ -199,7 +217,7 @@ function debrief() {
   let h = `<div class="card"><h3>Engagement over · ${fmtT(o.t)}</h3>
     <p>${o.zeroTrace ? '<b style="color:var(--teal2)">Zero trace.</b> The signal stopped here. That does not prove nobody heard.' : `<b style="color:var(--red)">${o.escapes.length} Tick${o.escapes.length > 1 ? 's' : ''} left with what ${o.escapes.length > 1 ? 'they' : 'it'} saw.</b> Whether anything received it cannot be measured from here.`}</p>
     <table><tr><th>Losses</th><td>${o.losses.length ? o.losses.map((x) => x.id).join(', ') : 'none'}${o.damaged.length ? ' · damaged ' + o.damaged.map((d) => `${d.id} ${d.hp}/${d.max}`).join(', ') : ''}</td></tr>
-    <tr><th>Salvage</th><td>+${o.salvage} M</td></tr><tr><th>Hive routes</th><td>${o.routes.map((r) => `Tick ${r.id}: ${r.route}`).join('; ')}</td></tr>
+    <tr><th>Salvage</th><td>+${o.salvage} M</td></tr>${V.escapes.length ? `<tr><th>Escapes</th><td>${V.escapes.map((e) => `Tick ${e.id}${e.cap ? ' at the cap' : ''}: ${Math.round(e.secondsInSight)} s in sight of ${e.sawWhat.join(', ') || 'nothing of ours'}`).join('; ')}</td></tr>` : ''}<tr><th>Hive routes</th><td>${o.routes.map((r) => `Tick ${r.id}: ${r.route}`).join('; ')}</td></tr>
     <tr><th>Link breaks</th><td>${o.linkBreaks}</td></tr><tr><th>Research</th><td><b>${o.research.branch} · ${o.research.name}</b>: ${o.research.effect}</td></tr></table>
     <div class="row" style="margin-top:8px"><button id="replay">${ui.replay ? 'Stop replay' : 'Watch replay'}</button><button id="rewind">Rewind to before contact</button></div></div>`;
   if (ui.attempts.length) h += `<div class="card"><h3>Same seed, different orders</h3><table><tr><th>#</th><th>Your orders near contact</th><th>Kills</th><th>Lost</th><th>Hash</th></tr>${ui.attempts.map((a, i) => `<tr><td>${i + 1}</td><td>${a.summary}</td><td>${a.kills}</td><td>${a.escapes}</td><td>${a.hash}${a.verified ? ' ✓' : ' ✗'}</td></tr>`).join('')}</table><p class="muted">✓ = re-running the seed and your command log from scratch gave the identical world.</p></div>`;
@@ -247,7 +265,8 @@ function earthTab() {
 }
 function logTab() {
   const items = V.alerts.filter((a) => a.kind !== 'refused').concat(V.log.map((l) => ({ t: l.t, text: l.text, kind: 'info' }))).sort((a, b) => b.t - a.t);
-  return `<div class="card log"><h3>Custodian log · seed ${V.seed}</h3>${items.map((a) => `<div class="k-${a.kind}">${fmtT(a.t)} · ${a.text}</div>`).join('') || '<p class="muted">Nothing yet.</p>'}</div>`;
+  const trail = `<div class="card log"><h3>Signal trail · our own emissions</h3>${V.emissions.length ? V.emissions.map((e) => `<div>${fmtT(e.t)} · ${e.kind} · ${e.what} · ${days(V.seconds - e.t)} days outward</div>`).join('') : '<p class="muted">Nothing yet. Every ping, hot launch and gate transit is recorded here for good.</p>'}</div>`;
+  return trail + `<div class="card log"><h3>Custodian log · seed ${V.seed}</h3>${items.map((a) => `<div class="k-${a.kind}">${fmtT(a.t)} · ${a.text}</div>`).join('') || '<p class="muted">Nothing yet.</p>'}</div>`;
 }
 function bind() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((b) => b.onclick = () => fn(b));
@@ -256,7 +275,15 @@ function bind() {
   on('[data-st]', (b) => { const [lon, lat] = b.dataset.st.split(',').map(Number); issue({ type: 'order', ship: ui.sel, order: 'move', station: { lon, lat, deck: ui.deck } }); });
   on('[data-ord]', (b) => issue({ type: 'order', ship: ui.sel, order: b.dataset.ord }));
   on('#relay', () => issue({ type: 'relay', ship: ui.sel }));
-  on('#ping', () => issue({ type: 'ping' }));
+  document.querySelectorAll('[data-pin]').forEach((b) => b.onclick = () => { const [g, l] = b.dataset.pin.split('|'); ui.pins[g] = ui.pins[g] === l ? undefined : l; renderPanel(); });
+  on('[data-pingsel]', (b) => { ui.pingTarget = b.dataset.pingsel.split(',').map(Number); ui.pingGroup = b.textContent.replace('Ping ', '').replace('…', ''); ui.paused = true; ui.dirty = true; renderPanel(); });
+  on('#pingcancel', () => { ui.pingTarget = null; renderPanel(); });
+  const hb = $('hold');
+  if (hb) {
+    let timer = null;
+    hb.onpointerdown = () => { hb.textContent = 'Holding…'; timer = setTimeout(() => { issue({ type: 'ping', target: ui.pingTarget }); ui.pingTarget = null; renderPanel(); }, 1200); };
+    hb.onpointerup = hb.onpointerleave = hb.onpointercancel = () => { if (timer) { clearTimeout(timer); timer = null; if ($('hold')) $('hold').textContent = 'Hold to ping'; } };
+  }
   on('#ap', () => { ui.autoPause = !ui.autoPause; renderPanel(); });
   on('[data-yard]', (b) => issue({ type: 'buildYard', mode: b.dataset.yard }));
   on('[data-mode]', (b) => issue({ type: 'yardMode', mode: b.dataset.mode }));
@@ -346,6 +373,12 @@ function draw() {
     if (s.cls === 'OpticalLink' && relay) lines.push({ pts: [s.p, relay.p], c: s.link ? 'rgba(229,170,86,0.85)' : 'rgba(212,82,82,0.85)', dash: s.link ? [] : [5, 5] });
     if (s.path && s.path.length) { const pts = [s.p]; for (const p of s.path) pts.push(...arc(pts[pts.length - 1], p)); lines.push({ pts, c: 'rgba(207,116,58,0.6)', dash: [3, 4] }); }
   }
+  if (!ui.replay) for (const gp of V.groups || []) for (const l of gp.lanes) {
+    const pinned = ui.pins[gp.group] === l.name;
+    const pts = [l.path[0], ...arc(l.path[0], l.path[1]), ...arc(l.path[1], l.path[2])];
+    lines.push({ pts, c: pinned ? 'rgba(234,222,198,0.95)' : `rgba(229,170,86,${l.support === 'strong' ? 0.7 : l.support === 'moderate' ? 0.4 : 0.18})`, dash: [], w: pinned ? 2.5 : l.support === 'strong' ? 2 : 1 });
+  }
+  for (const m of V.memories) if (m.status === 'valid' && !ui.replay) { const a = Orbit.sph(0, 10, 220), b2 = Orbit.sph(0, 65, 40); lines.push({ pts: [a, ...arc(a, b2), ...arc(b2, Orbit.W.vantage)], c: 'rgba(234,222,198,0.45)', dash: [8, 6], label: 'MEMORY · 2240' }); }
   const P = items.map((it) => ({ it, q: proj(it.p), h: behind(it.p) }));
   const fs = 10 * dpr;
   const drawIt = ({ it, q, h }) => {
@@ -364,7 +397,7 @@ function draw() {
   const gr = g.createRadialGradient(moon.x + lx, moon.y + ly, mr * 0.1, moon.x, moon.y, mr);
   gr.addColorStop(0, '#f0e6d2'); gr.addColorStop(0.65, '#9a8f86'); gr.addColorStop(1, '#2e282f');
   g.fillStyle = gr; g.beginPath(); g.arc(moon.x, moon.y, mr, 0, 7); g.fill();
-  for (const l of lines) { g.strokeStyle = l.c; g.lineWidth = 1.5 * dpr; g.setLineDash(l.dash.map((x) => x * dpr)); g.beginPath(); l.pts.forEach((p, i) => { const q = proj(p); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); }); g.stroke(); } g.setLineDash([]);
+  for (const l of lines) { g.strokeStyle = l.c; g.lineWidth = (l.w || 1.5) * dpr; g.setLineDash(l.dash.map((x) => x * dpr)); g.beginPath(); l.pts.forEach((p, i) => { const q = proj(p); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); }); g.stroke(); if (l.label) { const q = proj(l.pts[0]); g.fillStyle = 'rgba(234,222,198,0.7)'; g.fillText(l.label, q.x, q.y - 6 * dpr); } } g.setLineDash([]);
   P.filter((x) => x.q.d <= moon.d).forEach(drawIt);
   if (ui.replay) { g.fillStyle = 'rgba(229,170,86,0.9)'; g.font = `${12 * dpr}px ui-monospace, monospace`; g.fillText('REPLAY · what the fleet knew', 10 * dpr, 70 * dpr); }
 }

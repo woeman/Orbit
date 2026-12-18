@@ -97,7 +97,7 @@
     lons: [0, 45, 90, 135, 180, 225, 270, 315],
     lats: [-60, -30, 0, 30, 60],
     buoy: v(600, 0, 0), buoyEvery: sec(2),
-    dock: v(0, -10.5, 0), vantage: v(0, -36, 0),
+    dock: v(0, -10.5, 0), vantage: v(0, -36, 0), pingReach: 30,
     keyEvery: 5,
   };
 
@@ -113,7 +113,7 @@
     const ticks = ['A', 'B'].map((id) => {
       const off = mul(norm(v(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1))), r.range(6, 20));
       return { id, pos: add(center, off), vel: v(0, 0, 0), hp: TICK.hp, state: 'inbound', route: null, routeName: '', observed: 0,
-        contact: false, everSeen: false, lastSeen: -1, lastSeenPos: null, fix: null, fixR: 0, fixAt: -1, noise: [r.next(), r.next(), r.next(), r.next()] };
+        contact: false, everSeen: false, saw: [], lastSeen: -1, lastSeenPos: null, fix: null, fixR: 0, fixAt: -1, noise: [r.next(), r.next(), r.next(), r.next()] };
     });
     return {
       seed, tick: 0,
@@ -124,6 +124,10 @@
       gate: { usedThisMonth: 0, transits: [] },
       frontier: { kit: 'none', report: '' },
       relay: 'TH-1', drumsCut: false, alerted: false, firstEcho: false, pings: 0,
+      buoy: { id: 'S-1', deafUntil: -1 },
+      emissions: [],            // the player's own signal trail
+      linkRecords: [],          // dated optical link breaks
+      memories: [{ id: 'MEM-2240', year: 2240, text: 'At Jupiter, two Ticks came in over the north pole while the fleet guarded the equator.', overlay: 'north-pole pass', assumptions: ['no yard at Enceladus'], status: 'valid' }],
       ships: [
         makeShip('TH-1', 'TapeHull', { lon: 0, lat: 0, deck: 'Ecliptic' }),
         makeShip('TH-2', 'TapeHull', { lon: 45, lat: -30, deck: 'Sub' }),
@@ -143,6 +147,10 @@
   function brng(w) { w.rngN++; return mix32(mix32(w.seed ^ 0x5bd1e995) ^ mix32(w.rngN * 0x9e3779b1)) / 4294967296; }
   function upkeep(w) { let u = 0; for (const s of w.ships) if (!s.dead) u += BAL.upkeep[s.cls]; return u; }
   function gateCap(w) { return BAL.gateCapacity + (w.research.some((x) => x.name === 'Ballast Survey') ? BAL.ballastBonus : 0); }
+  function emit(w, kind, what) { w.emissions.push({ t: r3(tSec(w)), kind, what }); }
+  function retireMemories(w, by, broken) {
+    for (const m of w.memories) if (m.status === 'valid' && m.assumptions.includes(broken)) { m.status = 'retired'; m.retiredAt = r3(tSec(w)); m.retiredBy = by; alert(w, `Memory ${m.year} retired: assumption broken (${broken}).`, 'info'); }
+  }
   function addResearch(w, r) { if (!w.research.find((x) => x.name === r.name)) { w.research.push({ t: r3(tSec(w)), ...r }); alert(w, `Research: ${r.branch} · ${r.name}. ${r.effect}`, 'research'); } }
   const stationPos = (st) => sph(st.lon, st.lat, W.decks[st.deck]);
   const linkClear = (a, b) => !segHitsSphere(a, b, v(0, 0, 0), W.losR);
@@ -175,7 +183,13 @@
         if (w.gate.usedThisMonth + BAL.escortMass > gateCap(w)) return `The gate has ${gateCap(w) - w.gate.usedThisMonth} M left this month.`;
         return '';
       }
-      case 'ping': return liveTicks(w).some((k) => !k.contact) ? '' : 'Nothing out there to ping.';
+      case 'ping': {
+        if (w.tick < w.buoy.deafUntil) return `Buoy ${w.buoy.id} is deaf for ${Math.ceil((w.buoy.deafUntil - w.tick) / HZ * 2)} more days.`;
+        const p = c.target;
+        if (!p || p.length !== 3) return 'Pick a point to ping.';
+        if (!linkClear(W.buoy, p)) return 'No buoy has line of sight to that point.';
+        return '';
+      }
       case 'relay': {
         const s = shipById(w, c.ship);
         if (!s || s.cls !== 'TapeHull' || s.dead || s.theatre !== 'Sol') return 'Pick a TapeHull at Saturn.';
@@ -210,27 +224,32 @@
       case 'buildYard':
         w.capital -= BAL.yard.capital; w.solMass -= BAL.yard.mass;
         w.yard = { state: 'building', mode: c.mode === 'cold' ? 'cold' : 'hot', progress: 0, hull: 0 };
+        if (w.yard.mode === 'hot') emit(w, 'HotLaunch', 'hot yard work at Enceladus');
+        retireMemories(w, 'Saturn yard started', 'no yard at Enceladus');
         alert(w, `Saturn yard started, ${w.yard.mode === 'hot' ? 'hot' : 'cold in the moon shadow'}.`, 'info');
         break;
-      case 'yardMode': w.yard.mode = c.mode === 'cold' ? 'cold' : 'hot'; alert(w, `Yard switched to ${w.yard.mode} work.`, 'info'); break;
+      case 'yardMode': w.yard.mode = c.mode === 'cold' ? 'cold' : 'hot'; if (w.yard.mode === 'hot') emit(w, 'HotLaunch', 'yard switched to hot work'); alert(w, `Yard switched to ${w.yard.mode} work.`, 'info'); break;
       case 'shipKit':
         w.capital -= BAL.survey.capital; w.solMass -= BAL.survey.mass; w.gate.usedThisMonth += BAL.survey.mass;
         w.gate.transits.push({ what: 'Survey kit', mass: BAL.survey.mass, arrive: w.tick + sec(BAL.crossingSeconds) });
-        w.frontier.kit = 'in transit'; w.hidden.att += BAL.att.crossing; w.loudThisMonth = true;
+        w.frontier.kit = 'in transit'; w.hidden.att += BAL.att.crossing; w.loudThisMonth = true; emit(w, 'GateTransit', 'survey kit outbound');
         alert(w, 'Survey kit entered the gate.', 'info');
         break;
       case 'escort': {
         const ol = shipById(w, 'OL-1'); ol.theatre = 'Gate'; w.gate.usedThisMonth += BAL.escortMass;
         w.gate.transits.push({ what: 'OL-1 escort', mass: BAL.escortMass, arrive: w.tick + sec(BAL.crossingSeconds) });
-        w.hidden.att += BAL.att.crossing; w.loudThisMonth = true;
+        w.hidden.att += BAL.att.crossing; w.loudThisMonth = true; emit(w, 'GateTransit', 'OL-1 outbound');
         alert(w, 'OL-1 entered the gate. It cannot also fight at Saturn.', 'info');
         break;
       }
       case 'ping': {
-        const k = liveTicks(w).find((x) => !x.contact);
-        k.lastSeen = tSec(w); k.lastSeenPos = k.pos.slice(); k.pinged = true; k.everSeen = true;
+        // resolves one location: whatever is within reach of that point
+        const p = c.target.map(Number), found = [];
+        for (const k of liveTicks(w)) if (!k.contact && dist(k.pos, p) <= W.pingReach) { k.lastSeen = tSec(w); k.lastSeenPos = k.pos.slice(); k.pinged = true; k.everSeen = true; found.push(k.id); }
         w.pings++; w.hidden.att += BAL.att.ping; w.loudThisMonth = true;
-        alert(w, `Active ping: Tick ${k.id} resolved to a point, ${Math.round(len(k.pos))} out. The sky heard a noise.`, 'warn');
+        w.buoy.deafUntil = w.tick + monthTicks;
+        emit(w, 'Ping', `ping from ${w.buoy.id}`);
+        alert(w, found.length ? `Ping: ${found.length === 2 ? 'two Ticks' : 'Tick ' + found[0]} resolved at that point. Buoy ${w.buoy.id} is deaf for a month.` : `Ping: nothing at that point. Buoy ${w.buoy.id} is deaf for a month.`, 'warn');
         break;
       }
       case 'relay': w.relay = c.ship; break;
@@ -335,7 +354,7 @@
       if (c && !k.everSeen) alert(w, `Contact: Tick ${k.id}${k.routeName ? ' on ' + k.routeName : ''}.`, 'contact', true);
       k.contact = c;
       if (c) { k.lastSeen = t; k.lastSeenPos = k.pos.slice(); k.everSeen = true; }
-      if (w.tick % W.buoyEvery === 0 && linkClear(W.buoy, k.pos)) {
+      if (w.tick % W.buoyEvery === 0 && w.tick >= w.buoy.deafUntil && linkClear(W.buoy, k.pos)) {
         const noise = (8 + 0.06 * len(k.pos)) * tight;
         k.fix = add(k.pos, mul(norm(v(brng(w) * 2 - 1, brng(w) * 2 - 1, brng(w) * 2 - 1)), brng(w) * noise));
         k.fixR = noise; k.fixAt = t;
@@ -346,8 +365,8 @@
     for (const s of ships) {
       if (s.cls !== 'OpticalLink') continue;
       const ok = !!relay && !relay.dead && relay.theatre === 'Sol' && linkClear(s.pos, relay.pos);
-      if (s.linked && !ok) { w.linkBreaks++; s.linkLostAt = t; alert(w, `${s.id}: optical link broken${relay && relay.dead ? ' (relay lost)' : ' behind Enceladus'}. Holding last heading.`, 'link', true); }
-      if (!s.linked && ok) alert(w, `${s.id}: optical link restored.`, 'link');
+      if (s.linked && !ok) { w.linkBreaks++; s.linkLostAt = t; w.linkRecords.push({ ship: s.id, relay: w.relay, occluder: relay && relay.dead ? 'relay lost' : 'Enceladus', start: r3(t), end: null }); alert(w, `${s.id}: optical link broken${relay && relay.dead ? ' (relay lost)' : ' behind Enceladus'}. Holding last heading.`, 'link', true); }
+      if (!s.linked && ok) { alert(w, `${s.id}: optical link restored.`, 'link'); const lr = w.linkRecords.filter((x) => x.ship === s.id).pop(); if (lr) lr.end = r3(t); }
       s.linked = ok;
     }
     // hive decisions
@@ -355,7 +374,7 @@
       const r = len(k.pos);
       if (!w.alerted && r < W.alertR) { w.alerted = true; alert(w, 'Ticks closing on Enceladus. TapeHull drums are cut when they arrive. Last chance to reposition.', 'warn', true); }
       if (!w.drumsCut && r < W.drumR) {
-        w.drumsCut = true;
+        w.drumsCut = true; w.drumsCutAt = w.tick;
         alert(w, 'Drums cut. TapeHulls fly their last programme. Only linked OpticalLinks take new orders.', 'warn');
         if (ships.some((s) => s.cls === 'OpticalLink')) w.hidden.att += BAL.att.opticalInFight;
       }
@@ -373,7 +392,8 @@
       }
       if (k.state === 'inbound') continue;
       let watching = dist(k.pos, W.dock) <= TICK.sensor && linkClear(k.pos, W.dock);
-      if (!watching) for (const s of ships) if (sees(k.pos, s.pos, TICK.sensor * SHIPS[s.cls].sig)) { watching = true; break; }
+      if (watching && !k.saw.includes('dock')) k.saw.push('dock');
+      for (const s of ships) if (sees(k.pos, s.pos, TICK.sensor * SHIPS[s.cls].sig)) { watching = true; if (!k.saw.includes(s.id)) k.saw.push(s.id); }
       if (watching && k.state !== 'flee') { k.observed += dt; if (k.observed >= TICK.observeNeed) { k.state = 'flee'; alert(w, `Tick ${k.id} has seen enough. It is running for the edge.`, 'warn', true); } }
     }
     // move ships
@@ -409,7 +429,7 @@
       else { if (k.route.length > 1 && dist(k.pos, k.route[0]) < 4) k.route.shift(); acc = steer(k, k.route[0], TICK.speed, TICK.accel); max = TICK.speed; }
       k.vel = clampLen(add(k.vel, mul(add(acc, gravity(k.pos)), dt)), max * 1.2);
       k.pos = add(k.pos, mul(k.vel, dt)); keepOut(k);
-      if (k.state === 'flee' && len(k.pos) > W.escapeR) { k.state = 'escaped'; k.contact = false; w.escapes.push({ id: k.id, t: r3(t) }); w.hidden.att += BAL.att.escape; alert(w, `Tick ${k.id} crossed the edge. Contact lost.`, 'escape', true); }
+      if (k.state === 'flee' && len(k.pos) > W.escapeR) { k.state = 'escaped'; k.contact = false; w.escapes.push({ id: k.id, t: r3(t), secondsInSight: r3(k.observed), sawWhat: k.saw.slice(), exit: norm(k.pos).map(r3) }); w.hidden.att += BAL.att.escape; alert(w, `Tick ${k.id} crossed the edge. Contact lost.`, 'escape', true); }
     }
     // fire: each hull only on what it sees itself; TapeHulls share nothing
     for (const s of ships) {
@@ -429,6 +449,8 @@
       if (k.state === 'dead' || k.state === 'escaped') continue;
       for (const s of ships) if (!s.dead && dist(k.pos, s.pos) <= TICK.biteRange) { s.hp -= TICK.biteDps * dt; if (s.hp <= 0) { s.dead = true; w.losses.push({ id: s.id, t: r3(t) }); alert(w, `${s.id} lost.`, 'loss', true); } }
     }
+    // 90 s cap from the moment the drums are cut: anything still alive slips away
+    if (w.drumsCut && !w.outcome && w.tick - w.drumsCutAt >= sec(90)) for (const k of liveTicks(w)) { k.state = 'escaped'; k.contact = false; w.escapes.push({ id: k.id, t: r3(t), cap: true, secondsInSight: r3(k.observed), sawWhat: k.saw.slice(), exit: norm(k.pos).map(r3) }); w.hidden.att += BAL.att.escape; alert(w, `90 s cap: Tick ${k.id} slipped away.`, 'escape', true); }
     // replay keyframes (the public picture only)
     if (w.alerted && !w.outcome && w.tick % W.keyEvery === 0) w.keyframes.push(snapshot(w));
     // outcome, with one research unlock chosen by the evidence
@@ -462,6 +484,28 @@
     return { id: '?', unknown: true };
   }
 
+  // Candidate approach lanes, computed ONLY from what the page can see: the
+  // echoes in the public view and our own ships. Identical records give
+  // identical lanes whatever the hidden truth is (tested).
+  function estimateLanes(view) {
+    const echoes = view.ticks.filter((k) => k.echo && !k.p).map((k) => k.echo);
+    const contacts = view.ticks.filter((k) => k.p).map((k) => k.p);
+    const pts = echoes.concat(contacts).filter((p) => len(p) > W.routeR);
+    const groups = [];
+    for (const p of pts) { const g = groups.find((x) => dist(x.c, p) < 60); if (g) { g.n++; g.c = mul(add(mul(g.c, g.n - 1), p), 1 / g.n); } else groups.push({ c: p, n: 1 }); }
+    const ships = view.ships.filter((s) => s.theatre === 'Sol' && !s.dead);
+    return groups.map((g, gi) => {
+      const L = lonOf(g.c);
+      const names = ['east swing', 'west swing', 'north-pole pass', 'south-pole pass'];
+      const ways = [sph(L + 70, 0, 40), sph(L - 70, 0, 40), sph(L, 65, 40), sph(L, -65, 40)];
+      const exp = ways.map((c) => { let e = 0; for (const s of ships) { const d = Math.min(dist(s.p, c), dist(s.p, W.vantage)); e += SHIPS[s.cls].sig * Math.max(0, 1 - d / 45); } return e; });
+      const order = [0, 1, 2, 3].sort((a, b) => exp[a] - exp[b] || a - b);
+      const support = {}; order.forEach((i, r) => { support[i] = r === 0 ? 'strong' : r === 1 ? 'moderate' : 'weak'; });
+      const fix = contacts.some((p) => dist(p, g.c) < 60) ? 'CONTACT' : view.buoy.status === 'deaf' ? 'BEARING ONLY' : 'ONE-BUOY';
+      return { group: 'G' + (gi + 1), centre: g.c.map(r3), count: g.n, fix, lanes: ways.map((wpt, i) => ({ id: `G${gi + 1}-${i}`, name: names[i], support: support[i], path: [g.c, wpt, W.vantage].map((p) => p.map(r3)) })) };
+    });
+  }
+
   // Everything the page may show. No Cosmic Attention, no pressure values.
   function publicView(w) {
     const t = tSec(w);
@@ -476,8 +520,11 @@
       ships: w.ships.map((s) => ({ id: s.id, cls: s.cls, theatre: s.theatre, dead: s.dead, p: s.pos.map(r3), hp: r3(Math.max(0, s.hp)), max: SHIPS[s.cls].hp, order: s.order, station: s.station, path: s.path.map((p) => p.map(r3)), link: s.cls === 'OpticalLink' ? s.linked : null })),
       ticks: w.ticks.map((k) => tickView(k, t)),
       outcome: w.outcome, alerts: w.alerts, keyframes: w.keyframes,
+      buoy: { id: w.buoy.id, status: w.tick < w.buoy.deafUntil ? 'deaf' : 'listening', deafDays: Math.max(0, Math.ceil((w.buoy.deafUntil - w.tick) / HZ * 2)), pos: W.buoy },
+      emissions: w.emissions, memories: w.memories, linkRecords: w.linkRecords, escapes: w.escapes,
     };
   }
+  function publicViewWithLanes(w) { const v2 = publicView(w); v2.groups = w.drumsCut ? [] : estimateLanes(v2); return v2; }
 
   // Headless runs. Same (seed, log, tick) -> same world, bit for bit.
   function indexLog(log) { const m = new Map(); for (const c of log) { if (!m.has(c.t)) m.set(c.t, []); m.get(c.t).push(c); } return m; }
@@ -486,6 +533,6 @@
   function hashWorld(w) { const { alerts, log, keyframes, ...rest } = w; return hashStr(JSON.stringify([rest, keyframes, alerts.map((a) => a.t + a.text)])); }
 
   const Orbit = { HZ, sec, BAL, SHIPS, TICK, W, Rng, sinD, cosD, sph, segHitsSphere, hashStr, stationPos, linkClear, lonOf,
-    newWorld, check, command: apply, step, publicView, runLog, runUntilOutcome, hashWorld };
+    newWorld, check, command: apply, step, publicView: publicViewWithLanes, estimateLanes, runLog, runUntilOutcome, hashWorld };
   if (typeof module !== 'undefined' && module.exports) module.exports = Orbit; else root.Orbit = Orbit;
 })(typeof self !== 'undefined' ? self : this);
