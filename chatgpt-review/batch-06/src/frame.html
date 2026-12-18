@@ -18,18 +18,18 @@ code,small,.under{letter-spacing:.1em;color:var(--dust);font:13px DMMono,monospa
 h1{font:700 clamp(40px,5vw,90px)/.99 Barlow,sans-serif;text-transform:uppercase;margin:13px 0;letter-spacing:.008em}
 #id{color:var(--signal);font-size:clamp(12px,1.1vw,18px);letter-spacing:.09em}
 #detail{font-size:clamp(15px,1.2vw,21px);color:#d9e1eb}
-#phase{position:fixed;bottom:calc(98px + 5vh);right:var(--m);display:flex;gap:10px}
-#phase button{font:13px DMMono;border-bottom:2px solid var(--line);text-transform:uppercase;border-radius:0;letter-spacing:.04em;padding:10px 12px}
-#phase button[aria-pressed=true]{border-bottom-color:var(--signal);color:var(--signal)}
+#pose{position:fixed;bottom:calc(98px + 5vh);right:var(--m);display:flex;gap:10px}
+#pose button{font:13px DMMono;border-bottom:2px solid var(--line);text-transform:uppercase;border-radius:0;letter-spacing:.04em;padding:10px 12px}
+#pose button[aria-pressed=true]{border-bottom-color:var(--signal);color:var(--signal)}
 #timeline{flex:1;accent-color:var(--signal);cursor:pointer;height:22px;min-width:10px}#play{min-width:80px;border:1px solid #fbc59370;color:var(--amber);font:14px DMMono}
 #timer{min-width:88px;letter-spacing:0}#tools button{font-size:13px;padding:10px;color:var(--dust)}#tools button[aria-pressed=true]{color:var(--signal)}
 #hint{position:fixed;top:100px;text-align:center;left:0;width:100%;pointer-events:none;text-shadow:0 1px 4px black;font-size:12px;opacity:.7}
 #load{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 50%,#0e1a2a,#02060d);text-align:center;padding:32px;line-height:1.7}
 #load[hidden],#hint[hidden]{display:none}
 body.field #stage{bottom:100px;left:var(--m)}body.field h1{display:none}body.field #detail{margin-top:6px;font-size:16px}
-@media(max-width:950px){.under{display:none}header{height:65px}footer{height:70px;gap:9px}nav button{padding:10px 9px;margin:0}#phase{gap:5px}#phase button{padding:9px 7px;font-size:11px}#hint{top:76px}#tools button{padding:8px}body.field #stage{bottom:88px}}
-@media(max-width:700px) and (orientation:portrait){.under{display:block;font-size:10px}header{height:105px;align-items:start;padding-top:16px}.logo{font-size:21px}.logo i{height:16px;width:31px}nav{position:absolute;top:56px;left:8px;right:8px;justify-content:space-around;gap:0}nav button{padding:10px 4px;font-size:12px}#hint{top:122px;font-size:10px}footer{padding-bottom:env(safe-area-inset-bottom);height:75px;gap:10px}#tools{position:absolute;bottom:calc(100vh - 175px);right:12px}#tools button{padding:6px 9px;font-size:12px}#stage,body.field #stage{bottom:134px;max-width:90vw}#stage h1{font-size:43px;margin:6px 0}#phase{left:var(--m);right:auto;bottom:85px}#phase button{font-size:11px;padding:8px}#timer{font-size:12px;min-width:71px}#play{min-width:66px;padding:9px}}
-@media(max-height:580px) and (orientation:landscape){.logo{font-size:18px;gap:7px}.logo i{width:21px;height:12px}nav button{font-size:12px;padding:6px}header{height:45px}footer{height:51px}#hint,.under{display:none}#stage,body.field #stage{bottom:65px}#stage h1{font-size:31px;margin:4px 0}#detail,body.field #detail{font-size:12px}#phase{bottom:62px}#phase button{font-size:10px}#play,#tools button{padding:7px}}
+@media(max-width:950px){.under{display:none}header{height:65px}footer{height:70px;gap:9px}nav button{padding:10px 9px;margin:0}#pose{gap:5px}#pose button{padding:9px 7px;font-size:11px}#hint{top:76px}#tools button{padding:8px}body.field #stage{bottom:88px}}
+@media(max-width:700px) and (orientation:portrait){.under{display:block;font-size:10px}header{height:105px;align-items:start;padding-top:16px}.logo{font-size:21px}.logo i{height:16px;width:31px}nav{position:absolute;top:56px;left:8px;right:8px;justify-content:space-around;gap:0}nav button{padding:10px 4px;font-size:12px}#hint{top:122px;font-size:10px}footer{padding-bottom:env(safe-area-inset-bottom);height:75px;gap:10px}#tools{position:absolute;bottom:calc(100vh - 175px);right:12px}#tools button{padding:6px 9px;font-size:12px}#stage,body.field #stage{bottom:134px;max-width:90vw}#stage h1{font-size:43px;margin:6px 0}#pose{left:var(--m);right:auto;bottom:85px}#pose button{font-size:11px;padding:8px}#timer{font-size:12px;min-width:71px}#play{min-width:66px;padding:9px}}
+@media(max-height:580px) and (orientation:landscape){.logo{font-size:18px;gap:7px}.logo i{width:21px;height:12px}nav button{font-size:12px;padding:6px}header{height:45px}footer{height:51px}#hint,.under{display:none}#stage,body.field #stage{bottom:65px}#stage h1{font-size:31px;margin:4px 0}#detail,body.field #detail{font-size:12px}#pose{bottom:62px}#pose button{font-size:10px}#play,#tools button{padding:7px}}
 @media(max-height:690px) and (orientation:portrait){#hint{display:none}#tools{bottom:calc(100vh - 142px)}#stage h1{font-size:30px}}
 
 [hidden]{display:none!important}
@@ -42,13 +42,13 @@ body.field #stage{bottom:100px;left:var(--m)}body.field h1{display:none}body.fie
 #order #cast{color:#1d1407;background:#ffb059;border-color:#ffd09d}
 #order button:hover,#review:hover{filter:brightness(1.2);border-color:currentColor}
 #review{position:fixed;top:95px;right:var(--m);font:13px DMMono;color:#ffc07b;z-index:3}
-body.field #phase{bottom:102px;gap:3px}
-body.field #phase button{padding:10px 8px;font-size:12px}
+body.field #pose{display:none}
+
 body.field #stage{max-width:35vw}
-body.choosing #stage,body.choosing #phase,body.choosing #hint,body.choosing #review{display:none}
+body.choosing #stage,body.choosing #pose,body.choosing #hint,body.choosing #review{display:none}
 #tools button{min-width:48px}
-@media(max-width:1110px){body.field #phase button{padding:9px 5px;font-size:10px}body.field #phase{bottom:90px}body.field #detail{font-size:14px}#review{top:84px}}
-@media(max-width:940px){body.field #phase{display:none}body.field #stage{max-width:80vw}#hint{display:none}}
+@media(max-width:1110px){body.field #detail{font-size:14px}#review{top:84px}}
+@media(max-width:940px){body.field #stage{max-width:80vw}#hint{display:none}}
 @media(max-width:700px) and (orientation:portrait){#unit{font-size:13px;min-width:150px;padding:8px 11px}nav{top:50px;justify-content:center;gap:16px}nav button{font-size:13px;padding:9px 13px}header{height:96px}#review{top:146px;right:14px;padding:6px 9px;font-size:11px}body.field #stage{max-width:90vw;bottom:99px}#tools{bottom:calc(100dvh - 139px);right:var(--m)}#order{bottom:86px;padding:13px 14px}#prompt{font-size:15px}#stage{max-width:98vw}#detail{font-size:14px}}
 @media(max-height:580px) and (orientation:landscape){#review{top:54px;font-size:11px;padding:6px 9px}#unit{font-size:11px;min-width:135px;padding:5px}#order{bottom:56px;display:flex;padding:6px 10px;width:min(610px,97vw);align-items:center;justify-content:space-between;gap:12px}#order .orders{margin:0;flex:1}#prompt{font-size:13px}#order button{min-width:95px;font-size:12px;padding:8px}body.field #stage{bottom:60px}}
 </style></head>
@@ -58,7 +58,7 @@ body.choosing #stage,body.choosing #phase,body.choosing #hint,body.choosing #rev
 <small id="hint">Drag to rotate &nbsp; · &nbsp; Scroll or pinch to zoom</small>
 <div id="stage"><code id="id"></code><h1></h1><div id="detail"></div></div>
 <section id="order" aria-label="Cargo decision" hidden><div id="prompt">A Remora is feeding on your cargo.</div><div class="orders"><button id="cast">Jettison pod</button><button id="stay">Keep cargo</button></div></section>
-<section id="phase" aria-label="Animation cues"></section>
+<section id="pose" aria-label="Inspect a pose"></section>
 <footer><button id="play">Pause</button><input type="range" aria-label="Animation time" min="0" max="6" step=".01" value="0" id="timeline"><code id="timer"></code><div id="tools" class="cluster"><button>Orbit</button><button>Side</button><button>Top</button><button>Reset</button></div></footer>
 <button hidden id="review">Revisit decision</button><div id="load"><div><div class="logo"><i></i>ORBIT</div><br><code>Loading the fleet</code></div></div>
 <script>

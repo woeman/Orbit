@@ -95,18 +95,12 @@ function overlay(g,S,film){
  }
  band(m+7*K,m)
  g.save();g.translate(m+56*K,m);g.transform(1,0,-.15,1,0,0);text("O R B I T",0,0,25,clay,'Barlow');g.restore()
- text('05   /   FIRST CONTACT',w-m,m,15,clay,'DMMono','right')
+ text('05   /   FIRST EXCHANGE AT ENCELADUS',w-m,m,15,clay,'DMMono','right')
  if(!board){
    text((contact?'CONTACT':'FLEET')+'    /    '+calls[i],m,h-151*K,16,accent)
    text(names[i].toUpperCase(),m,h-97*K,65,clay,'Barlow')
    text(['Optical pursuit','Command link','Reconnaissance','Long-range transmission'][i],m,h-46*K,20,'#BECED5','DMSans')
-   let cursor=w-m;
-   for(let j=2;j>=0;j--){
-    let hot=j===S.focus;
-    text(actions[i][j].toUpperCase(),cursor,h-55*K,16,hot?clay:dusk,'DMMono','right')
-    line([cursor-88*K,h-31*K],[cursor,h-31*K],hot?accent:'#60707A',hot?3:1.2)
-    cursor-=104*K
-   }
+   text(actions[i][S.focus].toUpperCase(),w-m,h-46*K,16,accent,'DMMono','right')
  }else{
    text('ENCELADUS    /    '+actions[4][S.focus].toUpperCase(),m,h-33*K,15,S.focus===3?ion:gold)
    text(['Four levels. Two contacts.','Relay linked to OL–1.','The Tick breaks for Far.','The Listener sends the signal.'][S.focus],w-m,h-33*K,22,clay,'DMSans','right')

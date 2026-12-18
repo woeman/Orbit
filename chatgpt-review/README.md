@@ -1,8 +1,12 @@
 # ORBIT · Review and art archive
 
-Start with [Cast Off](batch-06/Orbit-Cast-Off.mp4). At 0:28 the convoy leaves Enceladus. Watch [the other ending](batch-06/Orbit-Keep-Cargo.mp4) to see what happens if you keep the cargo.
+[Watch Enceladus Feint](batch-07/Orbit-Enceladus-Feint.mp4) · [Run the playable board](batch-07/README.md) · [View the twelve paintings](batches-01-03/Orbit-Twelve.jpg)
 
-![The convoy, the Remora and a swarm of 48 drones](batch-06/Orbit-Convoy.jpg)
+![A four-level hex field over Enceladus](batch-07/Orbit-Hex.jpg)
+
+## Direction
+
+Every ship is autonomous. Use sealed hull plates, instrument lenses and mechanical tracking assemblies. Keep crew spaces, glazing, seats and lit portholes out of every view, including small ships in the distance. Use original names for the art directions. Let the player issue orders directly on the field and pause at any time.
 
 | Set | What to open |
 | --- | --- |
@@ -11,7 +15,8 @@ Start with [Cast Off](batch-06/Orbit-Cast-Off.mp4). At 0:28 the convoy leaves En
 | Batch 04 | [Eight concept sheets](batch-04/Orbit-Batch-04.pdf) · [Original PNGs](batch-04/sheets/) · [Model notes](batch-04/Model-notes.md) |
 | Batch 05 | [Four animated GLBs](batch-05/models/) · [Motion studies](batch-05/Orbit-First-Contact.jpg) · [Board and build guide](batch-05/README.md) |
 | Batch 06 | [Encounter and build guide](batch-06/README.md) · [Nine model files](batch-06/models/) · [New units](batch-06/Orbit-Cast-Off.jpg) · [Both endings](batch-06/Orbit-Outcomes.jpg) |
+| Batch 07 | [Playable encounter and controls](batch-07/README.md) · [Square](batch-07/Orbit-Grid.jpg) · [Hex](batch-07/Orbit-Hex.jpg) · [Phone layout](batch-07/Orbit-Mobile.jpg) |
 
-The formation study lets you place ships and play a battle. [First Contact](batch-05/Orbit-First-Contact.html) lets you inspect the models and turn the camera during a staged encounter. Both run after download. The [Cast Off viewer](batch-06/Orbit-Cast-Off.html) uses adjacent models over HTTP. Follow the [build guide](batch-06/README.md) to create an offline copy.
+The four art directions are Relay Dawn, Signal Lost, Home Parallax and Orbit Keeper. The gallery and the earlier formation study run from a local download. The repository editions of Cast Off and Enceladus Feint load adjacent models over HTTP. Their build guides explain how to generate self-contained editions.
 
-The film and PDF copies here are compressed for GitHub. The [earlier score](batches-01-03/A-Signal-Through-the-Ice.flac) is lossless FLAC. The original PNGs and GLBs are stored directly in their respective folders.
+The campaign evidence records the original playthrough. The review experiments are separate. The film and PDF copies here are compressed for GitHub. The original PNGs and GLBs are stored directly in their respective folders.

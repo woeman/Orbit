@@ -22,13 +22,14 @@ const run=new Function('document','window','createImageBitmap','requestAnimation
  for(let i=0;i<9;i++){
    get('#unit').onchange({target:{value:i}})
    frame()
-   const phases=get('#phase').children
-   assert.equal(phases.length,3)
-   for(let j=0;j<3;j++){phases[j].onclick();frame();assert.equal(phases[j]['aria-pressed'],'true')}
+   const poses=get('#pose').children
+   assert.equal(poses.length,3)
+   for(let j=0;j<3;j++){poses[j].onclick();frame();assert.equal(poses[j]['aria-pressed'],'true')}
    console.log(i,get('h1').textContent,get('#timer').textContent)
  }
  get('#board').onclick();frame()
  assert.equal(+sl.max,34)
+ assert.equal(get('#pose').children.length,0)
  sl.value=19;sl.oninput();frame()
  assert(!order.hidden);assert.equal(+sl.value,16.85)
  for(let mode of ['#cast','#stay']){

@@ -39,7 +39,6 @@ nickel=mat('Nickel','c8bba8',.74,.27)
 bronze=mat('Braze','ae6932',.69,.34)
 brass=mat('Couplers','e4a343',.73,.37)
 gold=mat('Latch enamel','ffb20d',.23,.4)
-light=mat('Navigation','ffaf32',0,.2,5.)
 red=mat('Obstruction lamps','ff2707',0,.2,4.5)
 blue=mat('Nozzle radiance','41afff',.1,.42,1.2)
 ice=mat('Arc chamber','93ddff',.2,.24,2.1)
@@ -365,7 +364,7 @@ for s in (-1,1):
    a=-46+k*18
    rod((s*64,y+a,-58+13*(k%2)),(s*64,y+a+19,-58+13*((k+1)%2)),1.73,edge,5)
   square(66*s,y,-56,4,18,8,2)
-  stub(68*s,y,-56,s,3.3,edge);stub(69*s,y,-56,s,2,red)
+  stub(68*s,y,-56,s,3.3,edge);stub(69*s,y,-56,s,2,nickel)
   square(45*s,y,-65,18,83,6,13)
   square(s*17,y,-67.2,19,94,2.7,12)
   square(s*11,y,-43,11,89,2.3,14)
@@ -395,29 +394,25 @@ for s in (-1,1):
    moveobj(o,lambda u:(-.23,s*.96*(drive(.84,1.6,u)-drive(5.32,5.88,u))))
   for x in (15,35):
    square(s*x,y,-47,15,6,7,carbon)
-# Navigation cab and its nearly flush C-band window
-cab=[
- (-294,51,-34,-4,7,5),(-278,56,-40,18,8,8),
- (-259,61,-42,37,10,10),(-243,64,-42,49,11,12),(-170,65,-42,49,11,12)]
-for k,((y1,width1,zlo1,zhi1,lo1,hi1),(y2,width2,zlo2,zhi2,lo2,hi2)) in enumerate(zip(cab,cab[1:])):
+# A solid unpressurised freight tractor. Flat tiled face, bevelled corners
+# and three heat pipes over each shoulder of the navigation stack.
+sections=[
+ (-294,51,-34,29,7,5),(-278,56,-40,37,8,8),
+ (-259,61,-42,43,10,10),(-243,64,-42,49,11,12),(-170,65,-42,49,11,12)]
+for k,((y1,width1,zlo1,zhi1,lo1,hi1),(y2,width2,zlo2,zhi2,lo2,hi2)) in enumerate(zip(sections,sections[1:])):
  a=rim(width1,zlo1,zhi1,lo1,hi1,y1);d=rim(width2,zlo2,zhi2,lo2,hi2,y2)
- barrel(a,d,[15,3,6 if k==3 else 3,11,2,11,6 if k==3 else 3,3])
- if k==0:
-  h.face(a,beige,(0,-1,0))
+ barrel(a,d,[8 if k==3 else 15,3,6 if k==3 else 3,11,2,11,6 if k==3 else 3,3])
+ if k==0:h.face(a,beige,(0,-1,0))
  if k==3:h.face(d,carbon,(0,1,0))
-# Broad sensor strip spans upper nose chine
 for s in [-1,1]:
- cheek=[(s*46,-295,-6),(s*51.4,-294,-6),(s*56,-278,15.5),(s*50,-278,18)]
- h.face(cheek,3,(s,0,0))
- h.face([cheek[0],cheek[3],(s*47,-295,17),(s*45,-296,-5)],edge,(-s,0,0))
- h.face([cheek[2],cheek[1],(s*53,-294,16)],beige,(s,0,.15))
- h.face([(s*56,-278,15.5),(s*53,-294,16),(s*51,-294,19),(s*50,-278,18)],nickel,(s,0,1))
- h.face([(s*51,-294,19),(s*50,-278,18),(s*48,-259,37),(s*52,-278,33)],3,(s,0,1))
- h.face([(s*53,-294,16),(s*51,-294,19),(s*46,-294,18),(s*45,-294,-5)],3,(0,-1,0))
- # Horizontal shoulder guards
- for j in (-1,1):
-  x=s*(31+12*j)
-  rod((x,-293,19),(x,-260,36.2),.92,beige,6)
+ for j in range(3):
+  x=s*(33+4*j)
+  pipe([(x,-295,30),(x,-277,38.5),(x,-259,44.5),(x,-243,50.3),(x,-217,50.3)],1.18,nickel if j!=1 else bronze)
+ for y,z in [(-286,34.8),(-250,48.7),(-232,50.6)]:
+  square(s*37,y,z,14.8,3.7,3.2,edge)
+ square(s*26,-294.55,11,46,2,32,8 if s==1 else 15)
+ square(s*40,-294,-18,17,3,23,3)
+ square(s*28,-295,-18,6,4,24,11)
  square(s*52,-175,-43,11,21,17,titan)
  square(s*45,-210,-48,16,93,11,5)
  rod((s*45,-269,-47),(s*45,-180,-47),4,edge,10)
@@ -451,24 +446,32 @@ for s in [-1,1]:
  for yy in (-267,-274):
   x=(61-5*(-yy-259)/19)
   stub(x*s,yy,-17,s,1.23,edge)
- # Forward amber running-lamp sockets
- square((s*34),-296,-19,23,6,17,edge)
- square(s*34,-298.73,-19,20,.64,13,carbon)
- square(s*34,-299.26,-19,16,.71,10,bronze)
- for x in (30.7,37.3):
-  square(s*x,-299.8,-19,5.5,.42,7,light)
-# Black anti-reflective recessed pocket
-square(0,-291,6,93,8,21,rubber)
-square(0,-294,6,91,3,19,cavity)
-square(0,-295,-5,94,3,2.3,beige)
-for x in range(-34,35,17):
- square(x,-295.6,6,15.2,.9,16,carbon)
- square(x,-296.2,6,13.8,.55,14.6,glass)
- rod((x,-296.26,6),(x,-297,6),5.4,titan,12)
- rod((x,-296.98,6),(x,-298,6),4.9,bronze,12,4.35)
- rod((x,-297.95,6),(x,-298.6,6),3.74,glass,12)
- rod((x,-298.4,6),(x,-298.84,6),1.55 if x%34==0 else 1.19,light if x!=0 else nickel,10)
- rod((x-.79,-298.45,7.4),(x-.79,-298.8,7.4),.67,nickel,6)
+ # Scuffed metal shoes for hard docking with the cradle.
+ square(s*38,-297,-18,17,5,22,titan)
+ square(s*38,-300,-18,14,3,17,7)
+ for z in (-27,-9):
+  rod((s*38,-299,z),(s*38,-300,z),1.44,edge,6)
+# One asymmetric range camera on a protected gimbal.
+iris=mat('TH-3 | Blue dielectric objective','0c5575',.58,.16)
+x,z=-20,10
+square(x,-297,z,26,5,25,4)
+for d in (-1,1):
+ square(x+11*d,-302,z,3.3,11,15,carbon)
+ rod((x+10*d,-304,z),(x+14*d,-304,z),4.2,bronze,12)
+ rod((x+13*d,-304,z),(x+15*d,-304,z),2.46,nickel,8)
+ rod((x+6*d,-304,z),(x+11*d,-304,z),2.28,edge,12)
+rod((x,-299,z),(x,-307,z),8.72,titan,24)
+rod((x,-307,z),(x,-308.5,z),9.18,orange,24)
+rod((x,-308.5,z),(x,-311,z),8.46,edge,24,7.1)
+rod((x,-311,z),(x,-314,z),7.17,bronze,24)
+rod((x,-314,z),(x,-314.3,z),6.78,rubber,24)
+rod((x,-314.3,z),(x,-314.95,z),5.2,iris,24,3.96)
+rod((x,-314.95,z),(x,-315.2,z),3.42,glass,24)
+rod((x+1.2,-315.2,z+1.7),(x+1.2,-315.4,z+1.7),.84,nickel,12)
+square(21,-296,12,30,2,20,3)
+for j in (-1,1):
+ for d in (-1,1):
+  rod((21+j*11,-297,12+d*7),(21+j*11,-298,12+d*7),1,edge,6)
 square(0,-297,-19,41,5,24,15)
 for s in (-1,1):
  square(s*14,-271,-41,20,37,6,edge)
@@ -477,15 +480,11 @@ for s in (-1,1):
  square(s*5,-182,53,9,21,8,5)
  for y in range(-190,-171,3):
   square(s*5,y,57,9.6,1.2,2,nickel)
- # Delineate windshield panes
- for x in (0,24):
-  X=x*s
-  rod((X,-294,19.5),(X,-259,38.3),.66,edge,6)
-  rod((X,-259,38.3),(X,-243,49),.68,titan,6)
-h.face([(-50,-294,19),(50,-294,19),(48,-259,37.7),(-48,-259,37.7)],15,(0,-1,1))
-rod((-50,-294,19.3),(50,-294,19.3),1.39,nickel,9)
-rod((-49,-259,37.3),(49,-259,37.3),.9,edge,8)
-rod((-52,-243,49.5),(52,-243,49.5),.77,beige,8)
+# A pair of ceramic louvres over the heat exchangers.
+for s in (-1,1):
+ square(s*15,-223,50,24,33,6,4)
+ for j in range(7):
+  square(s*15,-235+j*4,54.2,19,2.1,3.05,beige if j%2 else nickel)
 # Compact nose-to-cradle coupling
 square(0,-165,1,117,8,80,rubber)
 square(0,-171,-50,89,15,19,2)

@@ -63,13 +63,13 @@ async function launch(){
  function scene(n){
    i=(n+10)%10;t=i===9?0:reduced?cues[i][2]:.08;choice=null;waiting=false;play=!reduced;last=performance.now()
    resetView();sl.max=length()
-   $('#unit').value=String(i===9?-1:i);press($('#board'),i===9);$('#phase').replaceChildren()
+   $('#unit').value=String(i===9?-1:i);press($('#board'),i===9);$('#pose').replaceChildren()
    $('#id').textContent=i===9?'Enceladus  /  Convoy escort':(isAlien(i)?'Contact':'Fleet')+'  /  '+calls[i]
    document.body.style.setProperty('--signal',isAlien(i)?'#ff8a60':i===9?'#9ee2ea':i===2||i===3?'#74ecc4':'#ffb360')
    $('h1').textContent=names[i]
-   actions[i].forEach((a,j)=>{
+   if(i!==9)actions[i].forEach((a,j)=>{
      const bt=document.createElement('button');bt.textContent=a
-     bt.onclick=()=>{if(i===9&&j===3)decide();else seek(cues[i][j])};$('#phase').appendChild(bt)
+     bt.onclick=()=>seek(cues[i][j]);$('#pose').appendChild(bt)
    })
  }
  one('#cast',()=>order('cast'));one('#stay',()=>order('stay'));one('#review',decide)
@@ -118,9 +118,8 @@ async function launch(){
     $('#play').disabled=waiting;$('#play').textContent=waiting?'Order':play?'Pause':t===length()?'Replay':'Play';sl.value=t
     $('#detail').textContent=i<9?roles[i]:S.titles
     views.forEach((el,j)=>press(el,['orbit','side','top'][j]===mode))
-    ;[...$('#phase').children].forEach((el,j)=>{
+    ;[...$('#pose').children].forEach((el,j)=>{
       press(el,j===S.focus)
-      if(i===9&&j>3)el.textContent=choice==='stay'?['Hold','Blocked','Exposed'][j-4]:!choice?['Order','Swarm','Result'][j-4]:actions[9][j]
     })
     dirty=false
    }

@@ -8,17 +8,17 @@ Start with [the review](REVIEW.md), [the session log](PLAYTHROUGH.md) or [the ca
 | --- | --- |
 | [Orbit-Replay.mp4](Orbit-Replay.mp4) | The 2 minute 11.5 second tactical reconstruction. The rewind is at 00:20. The gold trail follows OL-1. |
 | [Orbit-Fieldbook.pdf](Orbit-Fieldbook.pdf) | Nine pages of art, tactics, balance results and a proposed five-minute opening. |
-| [prototype.html](prototype.html) and [demo.mp4](demo.mp4) | Four Levels, the latest interactive placement study and its 24-second preview. The four decks are Sub, Ecliptic, High and Far. |
+| [prototype.html](prototype.html) and [demo.mp4](demo.mp4) | Four Levels, an early interactive placement study and its 24-second preview. The four decks are Sub, Ecliptic, High and Far. |
 | [Orbit-Flight.html](Orbit-Flight.html) and [Orbit-Flight.mp4](Orbit-Flight.mp4) | The earlier galaxy-to-fleet flight and its 42-second tour. This version has one placement plane. |
 
-Download either HTML file and open it in a browser. Each contains its own assets. In Four Levels, use Side to select height and Top to choose a square. For a first-wave solution, move OL-1 from C2 High to C2 Far and TH-3 from B3 Sub to B3 Ecliptic. Start the battle.
+Download either HTML file and open it in a browser. Each contains its own assets. In Four Levels, use Side to select height and Top to choose a square. For a first-wave solution, move OL-1 from C2 High to C2 Far and TH-3 from B3 Sub to B3 Ecliptic. Press **Resume**. Press Space to pause and resume at any time. In Flight, use the pause icon or Space. Press T for a guided tour.
 
 ## Scope of the evidence
 
 - The tested engine was [campaign.js at 2735351](https://github.com/woeman/Orbit/blob/2735351c0e9f5e5b52a78ef33584f145f84c95c0/prototypes/claude-two-cycle/campaign.js). The review branch starts from [main at afcddfb](https://github.com/woeman/Orbit/commit/afcddfb348824b51b47e311255d7fc08e37df9f8). The campaign code and the two experiments are separate.
 - I issued campaign commands directly to the simulation. [Campaign images](screenshots/campaign/) and the replay reconstruct the run from its recorded positions and events. They do not show the original campaign interface. [Flight](screenshots/flight/) and [board](screenshots/board/) images show the two prototype interfaces.
 - Four Levels is a five-wave exercise on a 4 × 3 × 4 grid. It exposes incoming routes and restricts firing to the same level. The full campaign uses orbital stations, hidden approaches and its own combat rules.
-- Flight ran in a browser with software fallback. I also checked rendered views and tested board picking across 1,536 combinations of cell, angle and viewport. Portrait images are simulated viewports. Touch, performance and camera feel on a physical phone remain untested.
+- The original Flight ran in a browser with software fallback. I tested the revised controls in the native renderer with simulated input. I also checked rendered views and tested board picking across 1,536 combinations of cell, angle and viewport. Portrait images are simulated viewports. Touch, performance and camera feel on a physical phone remain untested.
 - The first five [art studies](art/) correspond to the fieldbook. The [second set](art/concepts/) contains all six PNGs from Orbit-Concepts.zip. Use [04-Remora.png](art/concepts/04-Remora.png) for the corrected firing direction. The earlier [draft](art/drafts/Remora-v1.png) is retained for comparison.
 
 ## Reproduce the results
@@ -40,4 +40,6 @@ If the commit is absent locally, download the linked campaign module at that rev
 
 ## Media preparation
 
-The upload connection capped each request at 16 MiB. I compressed the fieldbook images and re-encoded the Flight and Replay videos for GitHub. The PDF retains all nine pages and the same extracted text. Both videos retain their original dimensions, frame counts, running times and audio streams. The HTML files, Four Levels demo and original art PNGs are unchanged. The local `.gitattributes` keeps the review files in ordinary Git, like the repository’s docs and prototypes. It only applies inside this directory.
+The updated concept art and interactive studies show an autonomous armada. The Interceptor uses a tracking mirror and a sealed hull. The Freighter has a plated nose and an offset sensor. Both interactive studies support real time with pause. The fieldbook retains all nine pages and the original playthrough text. The archive keeps the campaign evidence and balance data intact.
+
+GitHub uses compressed video and PDF editions. The review folder’s local `.gitattributes` stores these files directly in Git.

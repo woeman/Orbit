@@ -41,11 +41,6 @@ async function launch(){
    nav.forEach((el,j)=>pressed(el,j===i));sl.max=now()
    $('#id').textContent=i===4?'Enceladus  /  Four levels':(i<2?'Fleet':'Contact')+'  /  '+calls[i]
    $('h1').textContent=names[i];
-   $('#phase').replaceChildren()
-   actions[i].forEach((v,j)=>{
-    let bt=document.createElement('button');bt.textContent=v;bt.onclick=()=>{t=[ [1,2.25,3.85],[.25,1.6,4.2],[.3,3.3,5.4],[.14,2.67,3.89],[1.65,5.7,9.1,11.75] ][i][j];play=false;dirty=true}
-    $('#phase').appendChild(bt)
-   })
    dirty=true
  }
  nav.forEach((el,j)=>el.onclick=()=>change(j))
@@ -88,7 +83,7 @@ async function launch(){
    $('#play').textContent=play?'Pause':'Play';sl.value=t;
    $('#detail').textContent=i<4?['Optical pursuit','Command link','Reconnaissance','Long-range transmission'][i]:['Four levels. Two contacts.','Relay linked to OL–1.','The Tick breaks for Far.','The Listener sends the signal.'][S.focus]
    tools.forEach((el,j)=>pressed(el,['orbit','side','top'][j]===mode))
-   ;[...$('#phase').children].forEach((el,j)=>pressed(el,j===S.focus))
+   if (i<4) $('#detail').textContent+='   ·   '+actions[i][S.focus]
    dirty=false
   }
   last=ms;requestAnimationFrame(update)

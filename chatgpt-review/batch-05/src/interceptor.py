@@ -30,7 +30,7 @@ enam=mat('Cream','e5d6bb',.16,.42)
 beige=mat('Spare tiles','b09c80',.2)
 orange=mat('Dayglow','dc4b14',.1)
 glass=mat('Sensor glass','16131b',.52,.12)
-edge=mat('Hatch trim','6e6259',.7,.26)
+edge=mat('Edge trim','6e6259',.7,.26)
 rubber=mat('Foam','241e1c',.06,.66)
 carbon=mat('C-C composite','494040',.45,.42)
 cavity=mat('Chamber','0f0a0a',.08,.8)
@@ -73,7 +73,10 @@ def sheet():
      if c=='1':
       color[68+j*17:68+j*17+18,52+k*8:52+k*8+11]=[88,80,77]
   if i==7:
-   color[62:167,72:111]=[19,87,104];color[62:167,133:172]=[19,87,104]
+   # Angled fleet insignia is also carried by the TH-3.
+   for i0,ink in enumerate(((192,58,18),(226,123,17),(19,87,104))):
+    stripe=x+.29*(y-111)-64-45*i0
+    color[(stripe>=0)&(stripe<35)&(y>=61)&(y<=171)]=ink
   if i==5:
    color[40:88,79:180]=[102,69,38]
    color[44:84,83:176]=[205,191,157]
@@ -221,13 +224,13 @@ for s in (-1,1):
    M=2 if j>=5 else 1 if 1<=k<=2 else (3 if k<=4 else 0)
    if j==2 and k in [5,6]:M=7 if k==5 else 6
    if j==3 and k in [3,9]:M=3 if k==3 else 12
-   if j==2 and k==7:M=15
+   if j==2 and k==7:M=0
    if j==0 and k==2:M=3
    if j==4 and k>=3:M=10
    if j==1 and k>=3:M=9
    h.face([d[j],a[j],a[j+1],d[j+1]],M,hint,flip=s>0)
  h.face(rings[0],beige,(0,-1,0));h.face(rings[-1],carbon,(0,1,0))
- # Twin longitudinal rails under visor
+ # Twin longitudinal rails above the antenna tray
  for r,off,m in [(2,0,edge),(1.2,1.05,nickel)]:
   rod((8*s,65,13.5+off),(14*s,136,23+off),r,m)
  rod((8*s,64,14.6),(8*s,66,14.6),1,cavity)
@@ -237,34 +240,34 @@ for s in (-1,1):
  box((14*s,126,24.3),(5,7,2),bronze)
  box((14*s,128,23),(5,10,3),beige)
  box((14*s,129,24.6),(3,6,.6),edge)
- # Wraparound black glass sensor head
- visor=[(0,121,21.9),(18*s,124,22.1),(26*s,158,44),(0,158,44)]
- h.face(visor,glass,(0,-1,1))
- side=[visor[1],visor[2],(28*s,158,26)]
- h.face(side,glass,(s,-1,1))
- pipe(visor+[visor[0]],.95,edge);pipe(side[1:]+[side[0]],1,beige)
- # Flush black tapered seal under the windscreen
- h.face([(0,121,21.9),(18*s,124,22.1),(18*s,124,19),(0,121,19)],rubber,(0,-1,0))
- h.face([(18*s,124,22.1),(28*s,158,26),(28*s,158,21),(18*s,124,19)],rubber,(s,-1,.4))
- for u,v in [(158,183),(183,203)]:
-  points=[(26*s,u,44),(26*s,v,44),(30*s,v,28),(28*s,u,26) if u==158 else (30*s,u,28)]
-  h.face(points,glass,(s,0,1))
-  pipe(points+[points[0]],1,enam)
-  pipe([(s*29,u,29),(s*30,v,29)],.5,edge)
-  h.face([(0,u,44),(26*s,u,44),(26*s,v,44),(0,v,44)],3,(0,0,1))
- for u,v,z,w in [(203,218,44,26),(218,230,45,25),(230,245,40,23),(245,263,35,20)]:
-  oldZ,oldW=(z,w) if u<218 else (prevZ,prevW)
-  h.face([(0,u,oldZ),(s*oldW,u,oldZ),(s*w,v,z),(0,v,z)],3,(0,0,1))
-  h.face([(s*oldW,u,oldZ),(s*w,v,z),(s*32,v,28),(s*31,u,28)],3,(s,0,1))
-  prevZ,prevW=z,w
- for y in (143,173,202):
-  # Edge reinforcement plates, fasteners and antireflection lip
-  w=18 if y==143 else 26
-  if y>143:box((s*23,y,44),(4,5,1.3),beige)
- pipe([(s*30,182,28),(s*34,197,30),(s*34,223,30)],.85,beige)
- h.face([(0,263,35),(s*20,263,35),(s*32,263,27),(0,263,27)],12,(0,1,0))
- box((s*28,213,38),(4,13,6),edge)
- box((s*30,213,38),(2,9,3),bronze)
+ # Flush thermal armour flows from nose to tail. There is no raised flight deck.
+ # The small reflector drive rides on a ribbed equipment rail separate from the hull.
+ for y0,y1,z0,z1 in [(131,163,22.5,26.5),(163,203,26.5,30.5),(203,223,30.5,31.5),(223,255,31.5,30.5)]:
+  x1=s*(15.1+.058*(y0-131))
+  x2=s*(15.1+.058*(y1-131))
+  h.face([(0,y0,z0),(x1,y0,z0),(x2,y1,z1),(0,y1,z1)],9 if y0==203 else 3,(0,0,1))
+  rod((x1,y0,z0),(x2,y1,z1),.74,nickel)
+  if y0!=131:rod((x1*.74,y0,z0+.6),(x2*.74,y1,z1+.6),.95,bronze)
+  for y in [y0+4,y1-5]:
+   f=(y-y0)/(y1-y0)
+   z=z0+f*(z1-z0)
+   box((x1*(1-f)+x2*f,y,z+1),(4,3,1.9),beige)
+ # Mirror base. Open truss, four vibration dampers, visible conduits.
+ box((s*10,189,31.7),(5,32,5.1),carbon)
+ for y in [176,199]:
+  rod((s*10,y,33),(s*8,y,44),1.5,titan)
+  rod((s*10,y,34),(s*10,y,38),2.3,bronze)
+  rod((s*10,y,42),(s*10,y,44),2.15,edge)
+ rod((s*10,177,43),(s*10,198,33),1.12,nickel)
+ rod((s*10,177,33),(s*10,198,43),1.12,nickel)
+ box((s*23,212,31.6),(6,20,3),3)
+ pipe([(s*24,241,30),(s*24,206,34),(s*21,201,35),(s*15,201,44)],1.22,edge)
+ # Short ceramic covers outboard of the mirror.
+ for u in range(4):
+  y=146+u*6
+  box((s*21,y,25.4+u*.71),(6.7,4.6,2.72),9)
+ for y in range(211,239,5):
+  box((s*27,y,31),(2.8,2,1.9),bronze)
  # Forward truss and hydraulics
  for i in range(4):
   x=s*(42+i*4)
@@ -276,7 +279,7 @@ for s in (-1,1):
    rod((x,u,z+1.1),(x,u+.75,z+1.1),2.93,edge)
  for y,z in [(211,22),(216,23)]:
   box((s*48,y,z),(17,6,17),3 if y==211 else carbon)
- pipe([(s*40,222,24),(s*32,242,36),(s*32,259,35),(s*40,277,29)],1.4,edge)
+ pipe([(s*40,222,24),(s*29,242,29),(s*27,259,29),(s*40,277,29)],1.4,edge)
  # Ventral RCS blocks
  box((s*24,305,-22),(23,91,16),edge)
  box((s*24,305,-26),(21,92,12),10)
@@ -303,7 +306,7 @@ for s in (-1,1):
  for y in (218,226,234,242):
   box((s*53,y,-9),(8,5.5,7),edge)
   box((s*57,y,-9),(1.3,4.8,6.5),carbon)
- # Fine hydraulic lines and connector manifold between the sensor cabin and engines
+ # Fine hydraulic lines and connector manifold between the guidance package and engines
  for x,z in [(34.6,29),(39,23),(44,15),(54,11),(60,19)]:
   pipe([(s*(x-5),213,z+1),(s*x,224,z),(s*x,252,z),(s*(x-3),265,z+1),(s*(x-6),272,z+2)],1.4,nickel if x<40 else edge)
   for y in [230,248]:rod((x*s,y,z),(x*s,y+3,z),2.1,bronze,9)
@@ -395,7 +398,7 @@ for s in (-1,1):
   rod((s*26,yy,35),(s*30,yy,35),1.,titan,8)
  box((s*33,315,81),(4,5,5),bronze)
  # Small independent beacons, using diagonal emissive facets to catch overhead light
- for j,(pos,r,m) in enumerate([((s*131,291,-3),2.4,red if s>0 else light),((s*34,313,82),2.22,light),((s*55,191,-11),2.05,red),((s*31,213,38),1.86,light)]):
+ for j,(pos,r,m) in enumerate([((s*131,291,-3),2.4,red if s>0 else light),((s*34,313,82),2.22,light)]):
   blink=Part(f'Lamp {s:+} | {j}',pos)
   d=V(pos)
   rod(d+V((0,-r,0)),d,.47*r,m,8,r,t=blink)
@@ -430,8 +433,24 @@ box((0,361,0),(33,6,46),edge)
 box((0,365,2),(27,2,26),12)
 box((0,365,20),(26,2,9),14)
 box((0,365,-19),(26,2,10),14)
-box((0,236,44.5),(12,9,5),beige)
-box((0,233,47),(9,6,3),bronze)
+box((0,236,33),(12,9,5),beige)
+box((0,233,36),(9,6,3),bronze)
+# Monocular tracking head. The off-axis, cylindrical barrel steps out of its
+# bolted mount and exposes only one small, optically coated objective.
+iris=mat('STAR 3 | dichroic lens','126376',.5,.18)
+x=-8.5
+box((x,155,27),(12,16,4.7),edge)
+box((x,158,31.5),(12.7,9,7.4),3)
+rod((x,160,32.4),(x,147,32.4),5.45,carbon,20)
+rod((x,152,32.4),(x,150.5,32.4),5.95,orange,20)
+rod((x,147,32.4),(x,144.5,32.4),4.36,nickel,20)
+rod((x,144.5,32.4),(x,142.4,32.4),5.23,bronze,24)
+rod((x,142.4,32.4),(x,142.15,32.4),4.5,rubber,24)
+rod((x,142.15,32.4),(x,141.4,32.4),3.58,iris,24,2.77)
+rod((x,141.4,32.4),(x,141.13,32.4),2.4,glass,20)
+rod((x+.8,141.13,33.5),(x+.8,141,33.5),.54,nickel,7)
+box((7.2,150,26),(12,22,4.9),5)
+for i in range(5):box((7.2,144+i*3.2,28.5),(10,1.4,1.4),beige)
 # Mirror drive. Nested pitch and tracking axes plus wiring.
 box((0,188,45),(19,36,3),carbon)
 box((0,188,47),(16,33,2),9)
@@ -439,7 +458,7 @@ for s in [-1,1]:
  box((s*9,188,47),(2,32,3),bronze)
  box((s*11,201,47.5),(3,12,7),titan)
  rod((s*8,175,49),(s*8,200,49),1.3,nickel,10)
- pipe([(s*14,215,45),(s*15,199,49),(s*13,187,50),(s*10,178,49)],1.15,bronze)
+ pipe([(s*14,215,31),(s*15,199,45),(s*13,187,50),(s*10,178,49)],1.15,bronze)
  for y in range(193,199,2):
   rod((s*14,y,49.75),(s*14.2,y+1,49.75),1.4,edge,7)
 rod((0,190,48),(0,190,51),7,titan,16)

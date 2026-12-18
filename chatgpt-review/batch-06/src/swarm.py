@@ -91,7 +91,7 @@ def sheet():
         r0=rnd.uniform(.1,.77)
         circle(xx,yy,r0,[162,132,93] if j%3 else [252,228,205])
         if r0>.54:circle(xx+.10,yy+.14,r0*.48,[124,96,61])
-    # Two recessed foil windows serve as flat detail on distant copies.
+    # Two recessed foil panels serve as flat detail on distant copies.
     for s in (-1,1):
         ax=s*88
         box(ax-20,.5,ax+20,19.8,[98,67,39]);box(ax-18,2,ax+18,18,[222,147,41])

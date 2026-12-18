@@ -1,6 +1,6 @@
 # ORBIT / 06 · Cast Off
 
-The Interceptor chases a Tick above Enceladus. Below it, a Remora attaches to the orange cargo pod. Can you get the convoy out before the Listener finds you?
+The entire armada runs on AI. The Interceptor chases a Tick above Enceladus. Below it, a Remora attaches to the orange cargo pod. Can you get the convoy out before the Listener finds you?
 
 [Main film](Orbit-Cast-Off.mp4) · [Keep cargo](Orbit-Keep-Cargo.mp4) · [Both endings in one image](Orbit-Outcomes.jpg)
 
@@ -12,7 +12,7 @@ The 62-second film introduces the Freighter at 0:00, the Tanker at 0:06, a singl
 
 The **Drive** edition of `Orbit-Cast-Off.html` contains every model. Download it and open it in a recent browser with WebGL 2 and gzip DecompressionStream support. The viewer is silent. Both films have original stereo audio.
 
-1. Select **Encounter**. Press **Play** if reduced motion is enabled. The encounter pauses just before 17 seconds.
+1. Select **Encounter**. The convoy moves in real time. Use **Pause** or the space bar to stop and inspect it. Press **Play** if reduced motion is enabled. Time pauses automatically just before 17 seconds for the cargo decision.
 2. Choose **Jettison pod** or **Keep cargo**. The camera follows the order. Use **Revisit decision** to try the other one.
 3. Drag to rotate, pinch or scroll to zoom. **Side** separates the four levels. **Top** reveals how the swarm closes around the target. **Reset** restores the tracking camera.
 4. Use the model menu to inspect the nine loops. Select a pose or scrub the timeline to examine a joint, then press **Play**.
@@ -32,13 +32,15 @@ These are two authored sequences on the same four square levels. They test wheth
 
 | Asset | Triangles | Best detail |
 | --- | ---: | --- |
-| [TH-3 Freighter](models/Freighter.glb) | 32,294 | The centre pod lifts with its orange stripe and latches. |
+| [TH-3 Freighter](models/Freighter.glb) | 32,614 | The centre pod lifts with its orange stripe and latches. |
 | [TH-2 Tanker](models/Tanker.glb) | 57,636 | A two-stage transfer boom swings out between the tanks. |
 | [NS-1 close-up](models/Drone.glb) | 18,352 | Inspect one drone as it signals. |
 | [NS-1 Neural Swarm](models/Neural-Swarm.glb) | 29,232 | Forty-eight lighter bodies split and close into a ring. |
 | [Remora](models/Remora.glb) | 77,352 | Plates flex over the feeding surface as the parasite grips. |
 
-The [models directory](models/) also includes the Interceptor, Relay, Tick and Listener from First Contact. All nine GLBs embed their textures and a six-second loop. The separate drone close-up and the swarm represent one unit type. The close-ups prioritise detail. Check draw costs on target hardware before using multiple formations.
+The Interceptor has a continuous ceramic spine and an offset optical sensor. The Freighter carries an externally mounted camera on a plated hull. Keep both silhouettes free of glazing, cabin lights and crew spaces.
+
+The [models directory](models/) also includes the Interceptor, Relay, Tick and Listener from batch 05. All nine GLBs embed their textures and a six-second loop. The separate drone close-up and the swarm represent one unit type. The close-ups prioritise detail. Check draw costs on target hardware before using multiple formations.
 
 ## Run from source
 

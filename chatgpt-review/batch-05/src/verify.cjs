@@ -21,12 +21,19 @@ const run=new Function('document','window','createImageBitmap','requestAnimation
  for(let i=0;i<5;i++){
    nav[i].onclick();frame();console.log(i,get('h1').textContent)
    assert.equal(nav[i]['aria-pressed'],'true')
-   assert.equal(get('#phase').children.length,i===4?4:3)
+   assert(!html.includes('id="phase"'))
    let snapshot=gl.read(),center=(Math.floor(H/2)*W+W/2)*4
    assert(snapshot.some((x,k)=>k%4===0&&x>150))
-   for(let cue of get('#phase').children){
-    cue.onclick();frame();assert.equal(cue['aria-pressed'],'true')
+   const times=[[1,2.25,3.85],[.25,1.6,4.2],[.3,3.3,5.4],[.14,2.67,3.89],[1.65,5.7,9.1,11.75]]
+   const observed=new Set()
+   for(let when of times[i]){
+     let slider=get('#timeline')
+     slider.value=when;slider.oninput();frame()
+     assert.equal(+slider.value,when)
+     assert.equal(get('#play').textContent,'Play')
+     observed.add(get('#detail').textContent)
    }
+   assert.equal(observed.size,times[i].length)
  }
  for(const e of views){e.onclick();frame();assert.equal(gl.getError(),0)}
  let s=get('#sky'),at=(x,y)=>({clientX:x,clientY:y,pointerId:0})
@@ -35,6 +42,6 @@ const run=new Function('document','window','createImageBitmap','requestAnimation
  const r=get('#timeline');r.value='8';r.oninput();frame();assert.equal(+r.value,8)
  get('#play').onclick();frame();assert(+r.value>8);get('#play').onclick();frame()
  assert.equal(gl.getError(),0)
- console.log('5 scenes, 16 pose cues, 4 camera controls, drag, zoom, scrub, playback OK')
+ console.log('5 scenes, 16 timestamp checks, 4 camera controls, drag, zoom, scrub, playback OK')
 })().catch(e=>{console.error(e);process.exitCode=1})
 

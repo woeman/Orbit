@@ -1,5 +1,11 @@
 # ORBIT · 04 · Fleet and alien contacts
 
+## Autonomous fleet
+
+The armada runs entirely on AI. Give every craft a sealed hull. Keep crew, cockpits, canopies, cabin and bridge windows, seats and lit portholes out of every view, including distant silhouettes and damage states. Continue the solid plating across the nose and spine. For observation, fit small sensor lenses or an external camera band. Keep navigation beacons external and distinct from hull openings.
+
+The eight sheets show motion in continuous time. The player can pause at any instant. Make each action readable from its pose, even with the animation stopped. The small captions identify poses, never commands or phases.
+
 ## First 3D pass
 
 Use the main view on each sheet for proportions and surface finish. The smaller views guide placement and movement. Resolve small differences in fittings and markings when you build the first model. The poses are animation ideas for testing on the board.
@@ -13,7 +19,7 @@ Check the silhouettes against Saturn’s rings and against empty space. View eac
 **Optical pursuit**  
 Twin engine bells frame a black belly. Keep the nose stripe broad enough to see which way the ship faces from high above.
 
-Glazed ceramic tiles, soot-dark heat shields and a gold tracking mirror above the optical visor.
+Seal the AI core under ivory ceramic plates. Bolt the gold tracking mirror directly to the solid spine.
 
 Turn the mirror towards the relay before banking. When the moon cuts the beam, lose the glint and let the ship coast.
 
@@ -22,7 +28,7 @@ Turn the mirror towards the relay before banking. When the moon cuts the beam, l
 **Heavy cargo**  
 Three cargo pods sit low on a rigid keel. The orange band lets you follow the middle pod as it lifts away.
 
-Chipped aluminium panels, black rubber seals and yellow latch handles worn down to bare metal.
+Carry the riveted aluminium plates across the entire nose. Keep the small orange triangle and the yellow latch handles.
 
 Unlock the clamps in pairs. Let the cassette drift clear before the ship fires its small correcting jets.
 

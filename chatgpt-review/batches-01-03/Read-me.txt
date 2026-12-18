@@ -7,7 +7,7 @@ Left and right move through the twelve paintings. Up and down follow
 one direction from the title to the map and into the battlefield.
 F opens the artwork alone. Escape returns to the gallery.
 
-Play in 3D opens the four-deck Voyager study. A standalone copy is
+Play in 3D opens the four-deck Relay Dawn study. A standalone copy is
 included as Orbit-Formation.html. Each of the four colour schemes
 uses the same board geometry. The cube, orbital shells and brass
 orrery are alternative concepts.
@@ -15,14 +15,14 @@ orrery are alternative concepts.
 Drag to orbit, or select Side to see the four heights. Pick a ship,
 then a deck or square. At the start, two ships occupy C2. Try raising
 the interceptor to Far and the freighter to Ecliptic, leaving their
-horizontal positions unchanged. Start the battle to see the result.
+horizontal positions unchanged. Resume time to see the result. Pause to revise the formation.
 
 01–04    Title screens
 05–08    Strategic maps
 09–12    Battlefields
 
-Each row runs from Voyager to Event Horizon, Pale Blue Dot and The
-Custodian. The art folder contains all twelve original 1672 × 941 PNGs.
+Each row runs from Relay Dawn to Signal Lost, Home Parallax and Orbit
+Keeper. The art folder contains all twelve paintings.
 
-The film presents all twelve paintings, then cuts to the working board
+All craft are autonomous. The film presents all twelve paintings, then cuts to the working board
 at 01:00. The instrumental score is called A Signal Through the Ice.
