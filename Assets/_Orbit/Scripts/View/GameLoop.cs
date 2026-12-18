@@ -72,6 +72,8 @@ namespace Orbit.View
 
         private void Update()
         {
+            // Wider vertical field in portrait so the moon and the escape edge still fit across.
+            Cam.fieldOfView = Cam.aspect < 1f ? 75f : 50f;
             int n = Clock.Advance(Time.unscaledDeltaTime);
             for (int i = 0; i < n; i++)
             {

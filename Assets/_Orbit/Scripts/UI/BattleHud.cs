@@ -53,12 +53,16 @@ namespace Orbit.UI
             _scale = Mathf.Max(1f, Mathf.Min(Screen.width, Screen.height) / 720f);
             GUI.matrix = Matrix4x4.Scale(new Vector3(_scale, _scale, 1f));
             float w = Screen.width / _scale, h = Screen.height / _scale;
+            // Keep clear of the notch and home bar.
+            var safe = Screen.safeArea;
+            float safeTop = (Screen.height - safe.yMax) / _scale, safeBottom = safe.yMin / _scale;
+            bool portrait = h > w;   // phones: portrait, one thumb; desktop: landscape
             _hudRects.Clear();
             var sim = Loop.Battle;
             var clock = Loop.Clock;
 
             // Top bar: time controls
-            var top = new Rect(w * 0.5f - 280, 10, 560, 64);
+            var top = portrait ? new Rect(10, 10 + safeTop, w - 20, 64) : new Rect(w * 0.5f - 280, 10, 560, 64);
             _hudRects.Add(top);
             GUILayout.BeginArea(top, _box);
             GUILayout.BeginHorizontal();
@@ -71,22 +75,25 @@ namespace Orbit.UI
             GUILayout.EndArea();
 
             // Left: fleet list (big targets for thumbs)
-            var left = new Rect(10, 84, 190, 44 * sim.Ships.Count + 24);
+            // Fleet: a column on the left in landscape, a row in the thumb zone in portrait.
+            var left = portrait ? new Rect(10, h - 74 - safeBottom, w - 20, 64) : new Rect(10, 84, 190, 44 * sim.Ships.Count + 24);
             _hudRects.Add(left);
             GUILayout.BeginArea(left, _box);
+            if (portrait) GUILayout.BeginHorizontal();
             for (int i = 0; i < sim.Ships.Count; i++)
             {
                 var s = sim.Ships[i];
                 string tag = s.Dead ? "  lost" : s.Class == HullClass.OpticalLink && !s.Linked ? "  no link" : "";
-                if (GUILayout.Button(s.Id + tag, Loop.Selected == i ? _btnOn : _btn, GUILayout.Height(40))) Loop.Select(Loop.Selected == i ? -1 : i);
+                if (GUILayout.Button(portrait ? s.Id + (s.Dead ? " ✕" : "") : s.Id + tag, Loop.Selected == i ? _btnOn : _btn, GUILayout.Height(portrait ? 44 : 40))) Loop.Select(Loop.Selected == i ? -1 : i);
             }
+            if (portrait) GUILayout.EndHorizontal();
             GUILayout.EndArea();
 
             // Bottom: selected hull's orders
             if (Loop.Selected >= 0 && !sim.Finished)
             {
                 var s = sim.Ships[Loop.Selected];
-                var bottom = new Rect(w * 0.5f - 330, h - 130, 660, 120);
+                var bottom = portrait ? new Rect(10, h - 74 - safeBottom - 128, w - 20, 120) : new Rect(w * 0.5f - 330, h - 130, 660, 120);
                 _hudRects.Add(bottom);
                 GUILayout.BeginArea(bottom, _box);
                 string hull = s.Class == HullClass.OpticalLink ? "OpticalLink" : "TapeHull";
@@ -101,10 +108,10 @@ namespace Orbit.UI
             }
 
             // Right: battle log
-            var log = new Rect(w - 370, 84, 360, 230);
+            var log = portrait ? new Rect(10, 84 + safeTop, w - 20, 150) : new Rect(w - 370, 84, 360, 230);
             _hudRects.Add(log);
             GUILayout.BeginArea(log, _box);
-            int from = Mathf.Max(0, sim.Events.Count - 6);
+            int from = Mathf.Max(0, sim.Events.Count - (portrait ? 3 : 6));
             if (sim.Events.Count == 0) GUILayout.Label("Saturn buoy: two faint echoes inbound toward Enceladus. Type matches Tick. Press Play, or pause any time to give orders.", _small);
             for (int i = from; i < sim.Events.Count; i++)
                 GUILayout.Label($"{sim.Events[i].Seconds}s  {sim.Events[i].Text}", _small);
@@ -114,7 +121,7 @@ namespace Orbit.UI
             if (sim.Finished)
             {
                 var o = sim.Outcome;
-                var r = new Rect(w * 0.5f - 300, h * 0.5f - 150, 600, 300);
+                var r = portrait ? new Rect(10, h * 0.5f - 170, w - 20, 340) : new Rect(w * 0.5f - 300, h * 0.5f - 150, 600, 300);
                 _hudRects.Add(r);
                 GUILayout.BeginArea(r, _box);
                 GUILayout.Label($"Battle at Enceladus: {o.Kills} destroyed, {o.Escapes} lost at the edge, {o.Losses} hulls lost. Salvage +{o.Salvage} M.", _label);

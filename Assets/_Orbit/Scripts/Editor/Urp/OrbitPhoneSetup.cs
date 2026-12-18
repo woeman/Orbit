@@ -48,16 +48,17 @@ namespace Orbit.EditorTools
             if (AssetDatabase.LoadAssetAtPath<Material>(linePath) == null)
                 AssetDatabase.CreateAsset(new Material(Shader.Find("Sprites/Default")), linePath);
 
-            // Phones: IL2CPP, ARM64, landscape like a strategy map.
+            // Phones: IL2CPP, ARM64, portrait for one-thumb play (Will, 18 Dec 2026).
+            // Desktop: a resizable landscape window. The HUD lays itself out by aspect.
             PlayerSettings.productName = "Orbit";
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
-            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
-            PlayerSettings.allowedAutorotateToLandscapeRight = true;
-            PlayerSettings.allowedAutorotateToPortrait = false;
-            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;   // iOS and Android only
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;               // desktop
+            PlayerSettings.defaultScreenWidth = 1600;
+            PlayerSettings.defaultScreenHeight = 900;
+            PlayerSettings.resizableWindow = true;
 
             // An empty Battle scene: OrbitBoot builds the slice when it plays.
             if (!File.Exists(ScenePath))
