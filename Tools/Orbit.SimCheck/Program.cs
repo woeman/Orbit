@@ -170,7 +170,8 @@ namespace Orbit.SimCheck
 
             Check("hidden state stays hidden", () =>
             {
-                var banned = new[] { "att", "attention", "pressure", "hidden" };
+                // Words from docs/design/deduction-screen-spec.md §9 plus the prototype's list.
+                var banned = new[] { "att", "attention", "awareness", "threatlevel", "danger", "risk", "discovery", "pressure", "hidden" };
                 foreach (var t in typeof(BattleSim).Assembly.GetTypes().Where(t => t.IsPublic && t.Namespace != null && t.Namespace.StartsWith("Orbit.Sim")))
                     foreach (var m in t.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static))
                         Assert(!banned.Any(w => m.Name.ToLowerInvariant().Contains(w)), $"{t.Name}.{m.Name} is public");

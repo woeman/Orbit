@@ -97,6 +97,33 @@ Not yet ported: the campaign layer (cycles 1 and 2, the gate, the Frontier, sigh
 
 Per-seed results differ from the JS prototype because the random streams differ (SplitMix64 here, a 32-bit hash there); the rules match, which the 300-seed rates show. Seed 19 with the default formation gives 2 kills here and 1 kill plus 1 escape in JS.
 
+## Alignment with the Deduction screen spec
+
+Will shared [deduction-screen-spec.md](deduction-screen-spec.md) on 18 December 2026 (copied into this folder). What already matches, what the Unity plan adopts, and where the two clash.
+
+**Already matches**
+
+- Attention is `internal` to `Orbit.Sim` and visible only to tests, so `Orbit.View` and `Orbit.UI` cannot compile a reference to it (spec §9). The battle result has no attention field; the internal delta is separate (spec conflict 3).
+- The public API is scanned for the spec's banned words (attention, awareness, threat level, danger, risk, discovery) as well as the prototype's (`Tools/Orbit.SimCheck`, "hidden state stays hidden").
+- The ping resolves one location (spec §5, conflict 1). The battle already takes pinged Ticks as exact contacts at the start.
+- Sim commands are stamped and replayable, so `PingCmd` fits as is. The spec's notebook commands (pins, assumptions, archive) are saved beside the sim, outside `SimState`, so they cannot change outcomes.
+- The view only shows echoes, contacts and the deduction cloud, never a hidden position.
+
+**Adopted into the plan (step U3)**
+
+- `Orbit.Sim.Threat`: an `ObservationLog` of dated records, a `DeductionSnapshotBuilder` that reads only that log, and the `DeductionSnapshot` read model from spec §9. The view gets the snapshot, never `SimState`.
+- The spec's leak test: two campaigns with identical records and different hidden Attention must produce byte-identical snapshots and battle records.
+- Echo ageing, deaf buoys and memory retirement run on the calendar pulse (a cycle).
+
+**Conflicts for Will to settle**
+
+1. **A phase or a lens?** The spec makes Deduction a screen you pass through each cycle before staging (Stage ▸). Under real time with pause there is no between-cycles moment. Suggestion: Deduction becomes a lens on the live map, like Stellaris's map modes, and the game can auto-pause when a new contact group is heard.
+2. **Flat scope or 3D space?** The spec draws a 2D phosphor scope (Sun at centre, log radius out to Neptune). The Unity plan is a 3D Stellaris-style view. Suggestion: the scope is the top-down sensor lens of the Sol map, and the same records draw as rings and lanes in 3D when zoomed into a moon.
+3. **Portrait or landscape?** The spec is portrait, one thumb (390 × 844). The Unity setup currently locks landscape, which suits a strategy map. Both can work, but the HUD layout differs, so it needs one answer.
+4. **Battle's Read step and head start.** The spec's pinned lane becomes the starting cloud and unpinged groups keep an obscured head start. The ported battle has the deduction cloud but no head start yet. It comes with U3.
+
+The spec's art asks were not commissioned from this thread.
+
 ## What Will needs to do
 
 1. **Free up about 25 GB** on the Mac for Unity and its build tools.
