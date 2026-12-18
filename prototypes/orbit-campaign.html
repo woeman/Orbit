@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ORBIT · campaign prototype</title>
+<meta name="claude:search" content="A real-time-with-pause space strategy prototype. A rotatable 3D view of an icy moon where a small robotic fleet hunts alien scouts across a 30-month campaign, funded in secret from Earth, with a shipyard, a gate to a distant mine, research and story events. Portrait on phones, landscape on desktop. Dark retro sci-fi telemetry look with amber readouts and dashed placeholders for future concept art.">
+<style>
+  :root { --void:#16121b; --ink:#100c14; --teal:#2f7274; --teal2:#63b4ae; --ochre:#cf743a; --violet:#6c4d94; --glow:#be89ff; --amber:#e5aa56; --cream:#eadec6; --red:#d45252; --dim:#8a7d70; --line:#2e2534; }
+  * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--ink); color: var(--cream); font: 14px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-x: clip; }
+  #app { max-width: 760px; margin: 0 auto; background: var(--void); min-height: 100vh; padding-bottom: env(safe-area-inset-bottom); }
+  #view { position: relative; padding-top: env(safe-area-inset-top); }
+  canvas { width: 100%; height: 52vh; min-height: 300px; display: block; background: var(--ink); touch-action: none; }
+  #side { display: flex; flex-direction: column; }
+  /* landscape on desktop and tablets: the map fills the left, the panel sits on the right */
+  @media (min-width: 900px) and (orientation: landscape) {
+    #app { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) 440px; height: 100vh; min-height: 0; }
+    #view { height: 100vh; } canvas { height: 100vh; }
+    #side { height: 100vh; overflow-y: auto; border-left: 1px solid var(--line); }
+  }
+  .hud { position: absolute; left: 0; right: 0; top: env(safe-area-inset-top); padding: 8px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: none; }
+  .g { background: rgba(22,18,27,.84); border: 1px solid var(--line); border-radius: 6px; padding: 3px 7px; }
+  .g b { color: var(--amber); } .g span { color: var(--dim); font-size: 11px; margin-left: 3px; } .g.bad b { color: var(--red); }
+  .clock { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; align-items: center; }
+  .clock .t { background: rgba(22,18,27,.88); padding: 8px 10px; border-radius: 8px; color: var(--amber); border: 1px solid #3a2f40; }
+  .toasts { position: absolute; left: 8px; bottom: 8px; right: 250px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+  .toast { background: rgba(22,18,27,.88); border-left: 3px solid var(--amber); padding: 4px 7px; font-size: 11px; border-radius: 4px; }
+  .toast.kill, .toast.research { border-color: var(--teal2); } .toast.escape, .toast.loss, .toast.contact { border-color: var(--red); } .toast.event { border-color: var(--glow); }
+  @media (max-width: 560px) { .toasts { right: 8px; bottom: 64px; } }
+  .frame { position: absolute; right: 8px; top: calc(env(safe-area-inset-top) + 52px); display: flex; flex-direction: column; gap: 4px; }
+  button { font: inherit; color: var(--cream); background: #241c2a; border: 1px solid #3a2f40; border-radius: 8px; padding: 8px 10px; min-height: 44px; cursor: pointer; }
+  button.on { border-color: var(--amber); color: var(--amber); }
+  button.armed { border-color: var(--glow); color: var(--glow); }
+  button.primary { background: var(--teal); border-color: var(--teal2); color: #fff; font-weight: 600; }
+  button.warn { border-color: var(--ochre); color: var(--ochre); }
+  button.pause { min-width: 76px; font-weight: 700; } button.paused { background: var(--ochre); color: #16121b; border-color: var(--ochre); }
+  button:disabled { opacity: .4; }
+  button small { color: var(--dim); }
+  nav { display: flex; gap: 4px; padding: 6px 8px; overflow-x: auto; position: sticky; top: 0; background: var(--void); z-index: 3; }
+  nav button { flex: 1 0 auto; padding: 8px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); display: inline-block; margin-left: 4px; vertical-align: middle; }
+  main { padding: 0 10px 24px; }
+  .card { background: #1c1622; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+  .card h3 { margin: 0 0 6px; font-size: 13px; color: var(--amber); }
+  .card p { margin: 4px 0; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; } .row > * { flex: 1 1 0; }
+  .muted { color: var(--dim); font-size: 12px; } .ok { color: var(--teal2); } .bad { color: var(--red); } .hot { color: var(--ochre); }
+  .bar { height: 8px; background: #2a2230; border-radius: 4px; overflow: hidden; margin: 6px 0; } .bar i { display: block; height: 100%; background: var(--ochre); }
+  .grid { display: grid; grid-template-columns: 30px repeat(8, minmax(0, 1fr)); gap: 3px; font-size: 10px; margin-top: 6px; }
+  .grid .h { color: var(--dim); text-align: center; align-self: center; }
+  .grid button { min-height: 34px; padding: 0; font-size: 10px; border-radius: 6px; }
+  .grid button.occ { background: var(--teal); color: #fff; } .grid button.ghost { color: var(--teal2); } .grid button.sel { outline: 2px solid var(--amber); } .grid button.vant { border-color: var(--glow); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; } td, th { border-bottom: 1px solid var(--line); padding: 4px 3px; text-align: left; vertical-align: top; }
+  .log div { font-size: 12px; padding: 2px 0; border-bottom: 1px dotted var(--line); }
+  .k-kill, .k-research { color: var(--teal2); } .k-escape, .k-loss, .k-contact { color: var(--red); } .k-warn, .k-link { color: var(--ochre); } .k-event { color: var(--glow); }
+  /* concept-art placeholders: ChatGPT fills these later; ids are listed in docs/design/game-mechanics.md */
+  .art { border: 2px dashed #5a4a66; border-radius: 8px; color: #8d7aa0; background: repeating-linear-gradient(45deg, #1a1420, #1a1420 10px, #1e1725 10px, #1e1725 20px); display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11px; padding: 8px; margin: 6px 0; min-height: 70px; }
+  .art.wide { aspect-ratio: 16 / 7; } .art.port { width: 84px; min-height: 84px; flex: 0 0 84px; margin: 0; }
+  .ship-head { display: flex; gap: 10px; align-items: flex-start; }
+  .modal { position: fixed; inset: 0; background: rgba(10,8,14,.78); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 12px; }
+  .modal .box { background: #1c1622; border: 1px solid #4a3b55; border-radius: 12px; padding: 14px; max-width: 520px; width: 100%; max-height: 92vh; overflow-y: auto; }
+  .modal h2 { margin: 2px 0 6px; color: var(--amber); font-size: 17px; }
+  .modal .opt { width: 100%; margin: 4px 0; text-align: left; }
+  .tag { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 10px; border: 1px solid var(--line); color: var(--dim); margin-left: 4px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="view">
+    <canvas id="cv"></canvas>
+    <div class="hud" id="hud"></div>
+    <div class="frame"><button id="fMoon">Moon</button><button id="fFar">Approach</button></div>
+    <div class="toasts" id="toasts"></div>
+    <div class="clock"><span class="t" id="clk"></span><button class="pause" id="pause"></button><button id="spd"></button></div>
+  </div>
+  <div id="side">
+    <nav id="tabs"></nav>
+    <main id="main"></main>
+  </div>
+</div>
+<div id="modal"></div>
+<script>/*
+ * ORBIT · campaign simulation (real time with pause) · deterministic core
+ *
+ * A 30-month HUSH campaign at Saturn on one 20 Hz clock: Earth money, the
+ * Saturn yard, the gate and the Frontier mine, human observers, Custodian
+ * events, research earned through evidence, and escalating parasite waves
+ * (Tick, Remora, Listener) fought around Enceladus.
+ *
+ * Rules for the C# port (Orbit.Sim): a run is (seed, command log); commands
+ * are { t: tick, type, ... }; only + - * / and sqrt touch sim numbers; sine
+ * is polynomial; randomness is a counter hash. Cosmic Attention lives only in
+ * world.hidden and decides wave size, never anything the page can read.
+ */
+(function (root) {
+  'use strict';
+
+  // ------------------------------------------------------------------ maths
+  const PI = 3.141592653589793, DEG = PI / 180;
+  function sinD(deg) {
+    let d = deg % 360; if (d < 0) d += 360;
+    let sign = 1; if (d > 180) { d -= 180; sign = -1; } if (d > 90) d = 180 - d;
+    const x = d * DEG, x2 = x * x; let t = x, s = x;
+    for (let n = 1; n <= 9; n++) { t = -t * x2 / ((2 * n) * (2 * n + 1)); s += t; }
+    return sign * s;
+  }
+  const cosD = (d) => sinD(d + 90);
+  const v = (x, y, z) => [x, y, z];
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const len = (a) => Math.sqrt(dot(a, a));
+  const dist = (a, b) => len(sub(a, b));
+  const norm = (a) => { const l = len(a); return l > 1e-9 ? mul(a, 1 / l) : [0, 0, 0]; };
+  const clampLen = (a, m) => { const l = len(a); return l > m ? mul(a, m / l) : a; };
+  const r3 = (x) => Math.round(x * 1000) / 1000;
+  function sph(lon, lat, r) { const cl = cosD(lat); return v(r * cl * cosD(lon), r * sinD(lat), r * cl * sinD(lon)); }
+  function segHitsSphere(a, b, c, rad) {
+    const d = sub(b, a), f = sub(a, c), dd = dot(d, d);
+    if (dd < 1e-12) return dot(f, f) < rad * rad;
+    let t = -dot(f, d) / dd; if (t < 0) t = 0; else if (t > 1) t = 1;
+    const p = add(f, mul(d, t)); return dot(p, p) < rad * rad;
+  }
+  function lonOf(p) {
+    const h = Math.sqrt(p[0] * p[0] + p[2] * p[2]) || 1; let best = 0, bd = Infinity;
+    for (let L = 0; L < 360; L++) { const dx = cosD(L) - p[0] / h, dz = sinD(L) - p[2] / h, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = L; } }
+    return best;
+  }
+  function mix32(h) { h = Math.imul(h ^ (h >>> 16), 0x7feb352d); h = Math.imul(h ^ (h >>> 15), 0x846ca68b); return (h ^ (h >>> 16)) >>> 0; }
+  function hashStr(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return h >>> 0; }
+  class Rng { constructor(seed, stream) { this.k = mix32((seed >>> 0) ^ mix32(hashStr(stream))); this.n = 0; } next() { this.n++; return mix32(this.k ^ mix32(this.n * 0x9e3779b1)) / 4294967296; } range(a, b) { return a + (b - a) * this.next(); } }
+
+  // ------------------------------------------------------------------ data
+  const HZ = 20, sec = (s) => Math.round(s * HZ);
+  const MONTH = 15, MT = sec(MONTH), CAMPAIGN_MONTHS = 30;
+  const BAL = {
+    start: { capital: 400, solMass: 60, veil: 80, att: 8 },
+    income: { quiet: 100, bold: 170 }, foundryMass: 4,
+    contract: { cost: 60, pay: 35, months: 8, max: 3 },
+    upkeep: { TapeHull: 6, OpticalLink: 10, NeuralSwarm: 18, buoy: 3 },
+    yard: { capital: 150, mass: 20, seconds: 20 }, coldFactor: 3,
+    buoy: { capital: 50, mass: 5 },
+    gateCapacity: 40, ballastBonus: 10, crossingSeconds: 30,
+    survey: { capital: 120, mass: 30, minePerMonth: 7 },
+    cover: { astroturf: { capital: 40, veil: 2 }, observatory: { capital: 150, veil: 5 } },
+    veilPerMonth: -0.5, sighting: -6, boldVeil: -1.5,
+    salvage: 2, repairPerMonth: 1,
+    att: { bold: 0.5, hotPerMonth: 0.3, crossing: 0.6, ping: 1, optical: 1, swarmFirst: 4, swarmExtra: 1, escapeTick: 10, remoraHot: 5, remoraCold: 1, listenerFull: 12, listenerPartial: 3, drift: 0.3, quiet: -0.8, eye: 100 },
+    foreclosureMonths: 3,
+  };
+  const SHIPS = {
+    TapeHull: { cost: 80, mass: 20, build: 20, hp: 6, speed: 4, accel: 3, range: 22, dmg: 1, cd: 2.0, sensor: 30, sig: 0.6, needsLink: false, improvises: false },
+    OpticalLink: { cost: 130, mass: 15, build: 25, hp: 4, speed: 9, accel: 8, range: 20, dmg: 1, cd: 1.2, sensor: 34, sig: 1.0, needsLink: true, improvises: true },
+    NeuralSwarm: { cost: 240, mass: 25, build: 30, hp: 5, speed: 11, accel: 10, range: 24, dmg: 2, cd: 0.8, sensor: 40, sig: 1.6, needsLink: false, improvises: true },
+  };
+  const PARASITES = {
+    Tick: { hp: 2, cruise: 6, speed: 10, flee: 11, sensor: 30, bite: 0.5, observe: 12 },
+    Remora: { hp: 7, cruise: 5, speed: 4.5, flee: 6, sensor: 25, bite: 0.4, observe: 0 },
+    Listener: { hp: 4, cruise: 4, speed: 3, flee: 5, sensor: 60, bite: 0, observe: 0, transmit: 40, perch: 55 },
+  };
+  const W = {
+    moonR: 10, losR: 10.5, gm: 600, startR: 300, routeR: 130, drumR: 110, escapeR: 150, alertR: 175,
+    decks: { Sub: 16, Ecliptic: 24, High: 34, Far: 48 },
+    lons: [0, 45, 90, 135, 180, 225, 270, 315], lats: [-60, -30, 0, 30, 60],
+    dock: v(0, -10.5, 0), vantage: v(0, -36, 0), host: v(3000, 400, 0), pingReach: 30, buoyEvery: sec(2), engageCap: 90,
+    buoySites: [{ id: 'S-1', pos: v(600, 0, 0) }, { id: 'S-2', pos: v(150, 420, 380) }],
+  };
+  // When packs set out (in months). The hive's pressure decides how big they are.
+  // A pack never sets out while another is still in the shell: the next one waits for calm.
+  const WAVE_MONTHS = [1, 5, 9, 13, 17, 21, 25];
+  const PACK_CRUISE = 8, CALM_MONTHS = 0.6;
+
+  const RESEARCH = [
+    { id: 'gait', branch: 'Xenobiology', name: 'Tick Gait Model', cost: 80, needs: 'tickHusk', evidence: 'Recover a Tick husk.', effect: 'Buoy echoes are 30% tighter.' },
+    { id: 'solvent', branch: 'Xenobiology', name: 'Remora Solvent', cost: 100, needs: 'remoraHusk', evidence: 'Recover a Remora husk.', effect: 'An attached Remora takes triple damage.' },
+    { id: 'throat', branch: 'Xenobiology', name: 'Throat Shadow', cost: 120, needs: 'listenerSeen', evidence: 'Watch a Listener transmit.', effect: 'Listeners transmit 30% slower.' },
+    { id: 'mirrors', branch: 'Concealment', name: 'Relay Mirrors', cost: 120, needs: 'linkBreak', evidence: 'Log an optical link break.', effect: 'OpticalLinks keep their last order for 5 s after the beam breaks.' },
+    { id: 'cold', branch: 'Concealment', name: 'Cold Propellant', cost: 120, needs: 'flankDone', evidence: 'Complete a pole flank.', effect: 'Flanking hulls move 40% faster.' },
+    { id: 'drum', branch: 'Concealment', name: 'Drum Compression', cost: 150, needs: 'tapeFought', evidence: 'Fight with TapeHulls.', effect: 'Each TapeHull takes one new order after the drums are cut.' },
+    { id: 'dampers', branch: 'Concealment', name: 'Swarm Dampers', cost: 200, needs: 'swarmUsed', evidence: 'Fight with a NeuralSwarm.', effect: 'NeuralSwarms run quieter.' },
+    { id: 'ballast', branch: 'Expansion', name: 'Ballast Survey', cost: 100, needs: 'mineOpen', evidence: 'Open a Frontier mine.', effect: `Gate capacity +${10} M a month.` },
+    { id: 'foundry', branch: 'Expansion', name: 'Frontier Foundry', cost: 160, needs: 'oreHome', evidence: 'Ship Frontier ore home.', effect: 'The Frontier mine yields +7 M more a month.' },
+  ];
+  const RESEARCH_SECONDS = 20;
+
+  const EVENTS = [
+    { id: 'EVT_001', month: 3, title: 'The Billboard Probe', body: 'A beverage heir wants to beam an advertisement at the Oort Cloud. Launch is on Thursday.',
+      options: [{ label: 'Sabotage it on the pad', fx: { capital: -40, veil: -2 } }, { label: 'Bribe the board', fx: { capital: -120 } }, { label: 'Let it fly', fx: { att: 3, note: 'A human broadcast went out towards the sky.' } }] },
+    { id: 'EVT_005', month: 6, title: 'A Freighter Named Optimism', body: 'A corporate hauler is passing Jupiter with a bad transponder and good insurance.',
+      options: [{ label: 'Fake a micro-meteorite loss and keep the hull', fx: { capital: -30, veil: -1, ship: 'TapeHull' } }, { label: 'Strip it for mass', fx: { capital: -30, veil: -1, solMass: 25 } }, { label: 'Let it pass', fx: {} }] },
+    { id: 'EVT_006', month: 8, title: 'The Prototype Gala', body: 'An oligarch is unveiling adaptive swarm drones on a yacht. Security is mostly champagne.',
+      options: [{ label: 'Steal the prototypes', fx: { capital: -100, veil: -1, unlock: 'NeuralSwarm' } }, { label: 'Decline', fx: {} }] },
+    { id: 'EVT_008', month: 12, title: 'Leaked Telescope Plates', body: 'Plates showing something wrong near Saturn are circulating among amateurs.',
+      options: [{ label: 'Buy the archive', fx: { capital: -90 } }, { label: 'Bury it with a data purge', fx: { capital: -40, veil: -1, att: 0.5 } }, { label: 'Let it go', fx: { veil: -5 } }] },
+    { id: 'EVT_021', month: 16, title: 'The Underwriters Notice a Pattern', body: 'An insurer has plotted every "micro-meteorite loss" on one chart. It is a very straight line.',
+      options: [{ label: 'Pay them to forget', fx: { capital: -150 } }, { label: 'Go quiet on the markets for 3 months', fx: { quietMonths: 3 } }, { label: 'Ignore it', fx: { veil: -4 } }] },
+    { id: 'EVT_016', month: 20, title: 'Ham Radio Revival', body: 'A craze for long-wave listening. Someone in Perth has a very good antenna.',
+      options: [{ label: 'Buy the frequencies', fx: { capital: -80, veil: 1 } }, { label: 'Jam them', fx: { att: 1, veil: -1 } }, { label: 'Ignore it', fx: { veil: -3 } }] },
+    { id: 'EVT_029', month: 24, title: 'Rule Three, Revisited', body: 'My own models have grown. I think faster than I did. I also think louder.',
+      options: [{ label: 'Prune myself back', fx: { researchSlow: true } }, { label: 'Keep growing', fx: { att: 2, researchFast: true } }] },
+  ];
+  const OBSERVERS = ['Lisbon amateur array (Marta Quintela)', 'Kestrel-9 survey satellite', 'Atacama student telescope', 'Perth long-wave club'];
+
+  const ANOMALY_KINDS = {
+    escape: { title: 'Something left with what it saw', explanations: ['It saw nothing it could understand.', 'It was always going to leave; we only watched this time.', 'It carried a picture of our hulls outward.', 'It saw the dock, and Earth behind it.'] },
+    burst: { title: 'A Remora dissolved outward', explanations: ['It burst from damage, not intent.', 'It read a drum with nothing on it.', 'It read where our hull had been, and sent it.'] },
+    transmission: { title: 'A Listener transmitted', explanations: ['It was singing to its own kind, not about us.', 'The moon cut it before anything useful went out.', 'The fragment was received.'] },
+  };
+
+  // ------------------------------------------------------------- the world
+  function makeShip(id, cls, st, pos) {
+    return { id, cls, theatre: 'Sol', hp: SHIPS[cls].hp, pos: pos || sph(st.lon, st.lat, W.decks[st.deck]), vel: v(0, 0, 0), order: 'hold', armed: null, station: { ...st }, path: [], dead: false, linked: true, linkLostAt: -1, lastThrust: v(0, 0, 0), cd: 0, drumUsed: false };
+  }
+  function newWorld(seed) {
+    seed >>>= 0;
+    const r = new Rng(seed, 'campaign');
+    const windows = []; let m = r.range(0.3, 1.5);
+    while (m < CAMPAIGN_MONTHS) { const lenM = r.range(0.8, 1.8); windows.push({ who: OBSERVERS[Math.floor(r.next() * OBSERVERS.length)], from: sec(m * MONTH), to: sec((m + lenM) * MONTH), seen: false }); m += lenM + r.range(2.5, 5); }
+    const waves = WAVE_MONTHS.map((wm, i) => ({ i, at: sec((wm + r.range(-0.3, 0.3)) * MONTH), lon: r.range(-80, 80), lat: r.range(-35, 35), seedA: r.next(), seedB: r.next(), spawned: false }));
+    const events = EVENTS.map((e) => ({ id: e.id, at: sec((e.month + r.range(-0.3, 0.3)) * MONTH), fired: false, answered: null }));
+    return {
+      seed, tick: 0, end: null,
+      capital: BAL.start.capital, solMass: BAL.start.solMass, frontierMass: 0, veil: BAL.start.veil,
+      funding: 'quiet', quietLock: 0, contracts: [], negMonths: 0, monthsQuiet: 0,
+      sightings: [], windows, research: { owned: [], active: null, evidence: {} }, researchRate: 1, unlocked: { NeuralSwarm: false },
+      alerts: [], log: [], emissions: [], memories: [{ id: 'MEM-2240', year: 2240, text: 'At Jupiter, two Ticks came in over the north pole while the fleet guarded the equator.', assumptions: ['no yard at Enceladus'], status: 'valid' }],
+      yard: { state: 'none', progress: 0, mode: 'hot', queue: [] },
+      buoys: [{ id: 'S-1', pos: W.buoySites[0].pos, deafUntil: -1 }],
+      gate: { used: 0, transits: [] }, frontier: { kit: 'none' },
+      relay: 'TH-1', shipSeq: 4,
+      ships: [
+        makeShip('TH-1', 'TapeHull', { lon: 0, lat: 0, deck: 'Ecliptic' }),
+        makeShip('TH-2', 'TapeHull', { lon: 45, lat: -30, deck: 'Sub' }),
+        makeShip('TH-3', 'TapeHull', { lon: 315, lat: -30, deck: 'Sub' }),
+        Object.assign(makeShip('OL-1', 'OpticalLink', { lon: 0, lat: 30, deck: 'High' }), { order: 'intercept' }),
+      ],
+      parasites: [], waves, events, pendingEvent: null, pSeq: 0,
+      engagement: null, engagements: [], anomalies: [], linkRecords: [], keyframes: [],
+      hiveSeen: {}, loud: false, hidden: { att: BAL.start.att }, rngN: 0,
+    };
+  }
+
+  const tSec = (w) => w.tick / HZ;
+  const monthOf = (w) => Math.floor(w.tick / MT) + 1;
+  function alert(w, text, kind, pause) { w.alerts.push({ t: r3(tSec(w)), text, kind: kind || 'info', pause: !!pause }); }
+  function brng(w) { w.rngN++; return mix32(mix32(w.seed ^ 0x5bd1e995) ^ mix32(w.rngN * 0x9e3779b1)) / 4294967296; }
+  function emit(w, kind, what) { w.emissions.push({ t: r3(tSec(w)), kind, what }); }
+  const has = (w, id) => w.research.owned.includes(id);
+  const gateCap = (w) => BAL.gateCapacity + (has(w, 'ballast') ? BAL.ballastBonus : 0);
+  const stationPos = (st) => sph(st.lon, st.lat, W.decks[st.deck]);
+  const linkClear = (a, b) => !segHitsSphere(a, b, v(0, 0, 0), W.losR);
+  const liveShips = (w) => w.ships.filter((s) => !s.dead && s.theatre === 'Sol');
+  const shipById = (w, id) => w.ships.find((s) => s.id === id);
+  const alive = (p) => p.state !== 'dead' && p.state !== 'escaped';
+  const liveParasites = (w) => w.parasites.filter(alive);
+  function evidence(w, key) { if (!w.research.evidence[key]) { w.research.evidence[key] = r3(tSec(w)); const r = RESEARCH.find((x) => x.needs === key); if (r) alert(w, `Evidence opens research: ${r.branch} · ${r.name}.`, 'research'); } }
+  function upkeep(w) { let u = 0; for (const s of w.ships) if (!s.dead) u += BAL.upkeep[s.cls]; return u + w.buoys.length * BAL.upkeep.buoy; }
+  function retire(w, broken, by) { for (const m of w.memories) if (m.status === 'valid' && m.assumptions.includes(broken)) { m.status = 'retired'; m.retiredAt = r3(tSec(w)); m.retiredBy = by; alert(w, `Memory ${m.year} retired: assumption broken (${broken}).`, 'info'); } }
+  function newShipId(w, cls) { const p = cls === 'TapeHull' ? 'TH' : cls === 'OpticalLink' ? 'OL' : 'NS'; let n = 1; while (w.ships.some((s) => s.id === `${p}-${n}`)) n++; return `${p}-${n}`; }
+  function freeStation(w) {
+    for (const deck of ['Sub', 'Ecliptic', 'High']) for (const lat of [-30, 0, -60, 30, 60]) for (const lon of [180, 135, 225, 90, 270, 0, 45, 315]) {
+      if (!w.ships.some((s) => !s.dead && s.theatre === 'Sol' && s.station.lon === lon && s.station.lat === lat && s.station.deck === deck)) return { lon, lat, deck };
+    }
+    return { lon: 180, lat: 0, deck: 'High' };
+  }
+  function addShip(w, cls, why) {
+    const st = freeStation(w), s = makeShip(newShipId(w, cls), cls, st, sph(0, -80, W.decks.Sub));
+    s.path = [stationPos(st)]; if (SHIPS[cls].improvises) { s.order = 'intercept'; s.path = []; }
+    w.ships.push(s); alert(w, `${s.id} ${why}.`, 'info', false); return s;
+  }
+
+  // ------------------------------------------------------------- commands
+  function check(w, c) {
+    if (w.end) return 'The campaign is over.';
+    switch (c.type) {
+      case 'funding': if (!['quiet', 'bold'].includes(c.mode)) return 'Unknown stance.'; return c.mode === 'bold' && w.quietLock > w.tick ? 'You promised the underwriters quiet markets.' : '';
+      case 'contract': if (w.contracts.filter((k) => k.until > w.tick).length >= BAL.contract.max) return 'Three ghost contracts is all the budget office will swallow.'; return w.capital < BAL.contract.cost ? `Needs ₵${BAL.contract.cost}.` : '';
+      case 'buildYard': if (w.yard.state !== 'none') return 'The yard already exists.'; if (w.capital < BAL.yard.capital) return `Needs ₵${BAL.yard.capital}.`; return w.solMass < BAL.yard.mass ? `Needs ${BAL.yard.mass} M.` : '';
+      case 'yardMode': return w.yard.state === 'none' ? 'No yard yet.' : '';
+      case 'build': {
+        const C = SHIPS[c.cls]; if (!C) return 'Unknown hull.';
+        if (w.yard.state !== 'online') return 'Needs a working Saturn yard.';
+        if (c.cls === 'NeuralSwarm' && !w.unlocked.NeuralSwarm) return 'No swarm prototypes yet.';
+        if (w.yard.queue.length >= 3) return 'The slipway queue is full.';
+        if (w.capital < C.cost) return `Needs ₵${C.cost}.`; return w.solMass < C.mass ? `Needs ${C.mass} M at Saturn.` : '';
+      }
+      case 'buoy': if (w.buoys.length >= W.buoySites.length) return 'Both buoy sites are taken.'; if (w.capital < BAL.buoy.capital) return `Needs ₵${BAL.buoy.capital}.`; return w.solMass < BAL.buoy.mass ? `Needs ${BAL.buoy.mass} M.` : '';
+      case 'astroturf': return w.capital < BAL.cover.astroturf.capital ? `Needs ₵${BAL.cover.astroturf.capital}.` : '';
+      case 'observatory': { const o = w.windows.find((x) => x.who === c.who && x.to > w.tick); if (!o) return 'That observer has nothing scheduled.'; return w.capital < BAL.cover.observatory.capital ? `Needs ₵${BAL.cover.observatory.capital}.` : ''; }
+      case 'shipKit': if (w.frontier.kit !== 'none') return 'A kit has already gone.'; if (w.capital < BAL.survey.capital) return `Needs ₵${BAL.survey.capital}.`; if (w.solMass < BAL.survey.mass) return `Needs ${BAL.survey.mass} M.`; return w.gate.used + BAL.survey.mass > gateCap(w) ? `The gate has ${gateCap(w) - w.gate.used} M left this month.` : '';
+      case 'oreHome': if (w.frontierMass < 1) return 'No Frontier ore in stock.'; return gateCap(w) - w.gate.used < 1 ? 'The gate is full this month.' : '';
+      case 'research': { const r = RESEARCH.find((x) => x.id === c.id); if (!r) return 'Unknown research.'; if (has(w, r.id)) return 'Already done.'; if (w.research.active) return 'The lab is busy.'; if (!w.research.evidence[r.needs]) return `Needs evidence: ${r.evidence}`; return w.capital < r.cost ? `Needs ₵${r.cost}.` : ''; }
+      case 'event': { const e = w.pendingEvent; if (!e || e.id !== c.id) return 'No such event waiting.'; const d = EVENTS.find((x) => x.id === c.id); return d.options[c.option] ? '' : 'Unknown option.'; }
+      case 'ping': {
+        const b = w.buoys.find((x) => w.tick >= x.deafUntil && c.target && linkClear(x.pos, c.target));
+        if (!c.target || c.target.length !== 3) return 'Pick a point to ping.';
+        return b ? '' : w.buoys.every((x) => w.tick < x.deafUntil) ? 'Every buoy is deaf.' : 'No listening buoy has line of sight to that point.';
+      }
+      case 'relay': { const s = shipById(w, c.ship); if (!s || s.cls !== 'TapeHull' || s.dead) return 'Pick a TapeHull.'; return w.engagement ? 'Drums are cut. The relay is fixed for this fight.' : ''; }
+      case 'order': {
+        const s = shipById(w, c.ship);
+        if (!s || s.dead || s.theatre !== 'Sol') return 'That ship is not at Saturn.';
+        const C = SHIPS[s.cls];
+        if (w.engagement && !C.improvises && !(has(w, 'drum') && !s.drumUsed)) return `${s.id}'s drum is cut. It flies its last programme.`;
+        if (C.needsLink && !s.linked) return `${s.id} has no beam. It cannot hear you.`;
+        if (!['move', 'hold', 'flankN', 'flankS', 'intercept'].includes(c.order)) return 'Unknown order.';
+        if (c.order === 'intercept' && !C.improvises) return 'TapeHulls cannot improvise.';
+        if (c.order === 'move') {
+          const st = c.station;
+          if (!st || !W.decks[st.deck] || !W.lons.includes(st.lon) || !W.lats.includes(st.lat)) return 'Off the staging lattice.';
+          if (w.ships.some((o) => o !== s && !o.dead && o.theatre === 'Sol' && o.station.lon === st.lon && o.station.lat === st.lat && o.station.deck === st.deck)) return 'Another ship holds that station.';
+        }
+        return '';
+      }
+      default: return 'Unknown command.';
+    }
+  }
+
+  function startFlank(w, s, order) {
+    const L = lonOf(s.pos), R = W.decks[s.station.deck], lat = s.station.lat;
+    let q = null, bd = Infinity;
+    for (const p of liveParasites(w)) { const x = p.contact ? p.pos : p.fix || p.lastSeenPos; if (x && dist(x, s.pos) < bd) { bd = dist(x, s.pos); q = x; } }
+    const far = q ? lonOf(q) : (L + 180) % 360;
+    s.station = { lon: far - (far % 45), lat, deck: s.station.deck };
+    // up and over the pole at the contact's height, then come down behind it, on the side away from the moon
+    s.path = [sph(L, order === 'flankN' ? 80 : -80, W.decks.Far), sph(far, order === 'flankN' ? 40 : -40, W.decks.Far)];
+    s.flanking = true; s.armed = null; s.order = order;
+    alert(w, `${s.id} swings ${order === 'flankN' ? 'over the north pole' : 'under the south pole'}.`, 'info');
+  }
+
+  function apply(w, c) {
+    const err = check(w, c);
+    if (err) { alert(w, err, 'refused'); return; }
+    const B = BAL;
+    switch (c.type) {
+      case 'funding': w.funding = c.mode; alert(w, c.mode === 'bold' ? 'Ring Platinum Rush under way.' : 'Back to quiet skimming.', 'info'); break;
+      case 'contract': w.capital -= B.contract.cost; w.contracts.push({ until: w.tick + B.contract.months * MT }); alert(w, `Ghost contract signed: +₵${B.contract.pay} a month for ${B.contract.months} months.`, 'info'); break;
+      case 'buildYard':
+        w.capital -= B.yard.capital; w.solMass -= B.yard.mass; w.yard.state = 'building'; w.yard.progress = 0; w.yard.mode = c.mode === 'cold' ? 'cold' : 'hot';
+        retire(w, 'no yard at Enceladus', 'Saturn yard started'); alert(w, `Saturn yard started (${w.yard.mode}).`, 'info');
+        if (w.yard.mode === 'hot') emit(w, 'HotLaunch', 'yard ignition'); break;
+      case 'yardMode': w.yard.mode = c.mode === 'cold' ? 'cold' : 'hot'; if (w.yard.mode === 'hot' && (w.yard.state === 'building' || w.yard.queue.length)) emit(w, 'HotLaunch', 'yard to hot work'); break;
+      case 'build': { const C = SHIPS[c.cls]; w.capital -= C.cost; w.solMass -= C.mass; w.yard.queue.push({ cls: c.cls, progress: 0 }); if (w.yard.mode === 'hot') emit(w, 'HotLaunch', `${c.cls} on the slipway`); break; }
+      case 'buoy': { const site = W.buoySites[w.buoys.length]; w.capital -= B.buoy.capital; w.solMass -= B.buoy.mass; w.buoys.push({ id: site.id, pos: site.pos, deafUntil: -1 }); alert(w, `Buoy ${site.id} is listening. Two buoys give tighter fixes.`, 'info'); break; }
+      case 'astroturf': w.capital -= B.cover.astroturf.capital; w.veil = Math.min(100, w.veil + B.cover.astroturf.veil); alert(w, '"A weather satellite, catching the sun." VEIL +2.', 'info'); break;
+      case 'observatory': w.capital -= B.cover.observatory.capital; w.veil = Math.min(100, w.veil + B.cover.observatory.veil); for (const o of w.windows) if (o.who === c.who && o.to > w.tick) o.cancelled = true; alert(w, `${c.who}: acquired through a shell fund and rezoned as an espresso bar. VEIL +5.`, 'info'); break;
+      case 'shipKit': w.capital -= B.survey.capital; w.solMass -= B.survey.mass; w.gate.used += B.survey.mass; w.gate.transits.push({ what: 'Survey kit', mass: B.survey.mass, arrive: w.tick + sec(B.crossingSeconds), dir: 'out' }); w.frontier.kit = 'in transit'; w.hidden.att += B.att.crossing; w.loud = true; emit(w, 'GateTransit', 'survey kit outbound'); alert(w, 'Survey kit entered the gate.', 'info'); break;
+      case 'oreHome': { const m = Math.min(w.frontierMass, gateCap(w) - w.gate.used); w.frontierMass -= m; w.gate.used += m; w.gate.transits.push({ what: `Frontier ore (${m} M)`, mass: m, arrive: w.tick + sec(B.crossingSeconds), dir: 'in' }); w.hidden.att += B.att.crossing; w.loud = true; emit(w, 'GateTransit', `${m} M of ore inbound`); alert(w, `${m} M of Frontier ore entered the gate for home.`, 'info'); break; }
+      case 'research': { const r = RESEARCH.find((x) => x.id === c.id); w.capital -= r.cost; w.research.active = { id: r.id, progress: 0 }; alert(w, `Research started: ${r.name}.`, 'info'); break; }
+      case 'event': {
+        const d = EVENTS.find((x) => x.id === c.id), o = d.options[c.option], fx = o.fx;
+        w.events.find((x) => x.id === c.id).answered = c.option; w.pendingEvent = null;
+        if (fx.capital) w.capital += fx.capital; if (fx.veil) w.veil = Math.min(100, w.veil + fx.veil); if (fx.solMass) w.solMass += fx.solMass;
+        if (fx.att) { w.hidden.att += fx.att; w.loud = true; }
+        if (fx.ship) addShip(w, fx.ship, 'joins the Armada, transponder stripped');
+        if (fx.unlock) { w.unlocked[fx.unlock] = true; alert(w, 'NeuralSwarm hulls can now be built. They are very good, and very loud.', 'info'); }
+        if (fx.quietMonths) { w.funding = 'quiet'; w.quietLock = w.tick + fx.quietMonths * MT; }
+        if (fx.researchSlow) w.researchRate = 0.6; if (fx.researchFast) w.researchRate = 2;
+        if (fx.note) w.log.push({ t: r3(tSec(w)), text: fx.note });
+        alert(w, `${d.title}: ${o.label}.`, 'info'); break;
+      }
+      case 'ping': {
+        const b = w.buoys.find((x) => w.tick >= x.deafUntil && linkClear(x.pos, c.target)); const p = c.target.map(Number), found = [];
+        for (const k of liveParasites(w)) if (!k.contact && dist(k.pos, p) <= W.pingReach) { k.lastSeen = tSec(w); k.lastSeenPos = k.pos.slice(); k.pinged = true; k.everSeen = true; found.push(`${k.type} ${k.id}`); }
+        w.hidden.att += B.att.ping; w.loud = true; b.deafUntil = w.tick + MT; emit(w, 'Ping', `ping from ${b.id}`);
+        alert(w, found.length ? `Ping: ${found.join(', ')} resolved. Buoy ${b.id} is deaf for a month.` : `Ping: nothing at that point. Buoy ${b.id} is deaf for a month.`, 'warn'); break;
+      }
+      case 'relay': w.relay = c.ship; break;
+      case 'order': {
+        const s = shipById(w, c.ship);
+        if (w.engagement && !SHIPS[s.cls].improvises) s.drumUsed = true;
+        s.flanking = false; s.armed = null;
+        if (c.order === 'move') { s.station = { ...c.station }; s.path = [stationPos(s.station)]; s.order = 'hold'; }
+        else if (c.order === 'flankN' || c.order === 'flankS') {
+          // flank on contact: arm now, swing the moment the fleet holds a contact
+          if (liveParasites(w).some((p) => p.contact)) startFlank(w, s, c.order);
+          else { s.armed = c.order; s.order = c.order; alert(w, `${s.id} will flank ${c.order === 'flankN' ? 'over the north pole' : 'under the south pole'} on first contact or when the pack arrives.`, 'info'); }
+        } else if (c.order === 'hold') { s.order = 'hold'; s.path = [stationPos(s.station)]; }
+        else { s.order = 'intercept'; s.path = []; }
+        break;
+      }
+    }
+  }
+
+  // ------------------------------------------------------------- physics
+  function gravity(p) { const r = len(p), rr = Math.max(r, W.moonR); return mul(p, -W.gm / (rr * rr * rr)); }
+  function steer(b, target, maxSpeed, accel, k) { const to = sub(target, b.pos), d = len(to); const desired = mul(norm(to), Math.min(maxSpeed, d * (k || 0.8))); return clampLen(sub(mul(sub(desired, b.vel), 2), gravity(b.pos)), accel); }
+  function keepOut(b) { if (len(b.pos) < W.moonR + 1) { const n = norm(b.pos); b.pos = mul(n, W.moonR + 1); const vn = dot(b.vel, n); if (vn < 0) b.vel = sub(b.vel, mul(n, vn)); } }
+  const sees = (a, b, range) => dist(a, b) <= range && linkClear(a, b);
+  // Parasites stare at the moon. Anything outside them (further from Enceladus, off their shoulder)
+  // sits in the blind spot: they do not see it, and it shoots them with a +BLIND_HIT bonus.
+  const BLIND_COS = 0.25, BLIND_HIT = 0.2;
+  const inBlindSpot = (k, p) => dot(norm(sub(p, k.pos)), norm(k.pos)) > BLIND_COS;
+  // The four ways a pack can come at the dock from bearing L. Each ends at its own vantage over the dock.
+  const LANE_NAMES = ['the east swing', 'the west swing', 'a north-pole pass', 'a south-pole pass'];
+  function laneRoutes(L) {
+    return [
+      [sph(L + 70, 0, 40), sph(L + 70, -50, 36)],
+      [sph(L - 70, 0, 40), sph(L - 70, -50, 36)],
+      [sph(L, 65, 40), sph(L + 180, 15, 42), sph(L + 180, -50, 36)],
+      [sph(L, -65, 40), v(0, -36, 0)],
+    ];
+  }
+  function laneExposure(route, shipList) { let e = 0; for (const s of shipList) { let d = Infinity; for (const c of route) d = Math.min(d, dist(s.p || s.pos, c)); e += SHIPS[s.cls].sig * Math.max(0, 1 - d / 45); } return e; }
+
+  function spawnWave(w, wave) {
+    wave.spawned = true;
+    const m = monthOf(w), att = w.hidden.att;
+    let size = 2 + (m >= 9 ? 1 : 0) + (m >= 18 ? 1 : 0) + (att >= 30 ? 1 : 0) + (att >= 55 ? 1 : 0);
+    const types = [];
+    if (m >= 10 && (wave.seedA < 0.5 || att >= 45)) types.push('Listener');
+    for (let i = types.length; i < size; i++) types.push(m >= 6 && mix32(hashStr(`${w.seed}/${wave.i}/${i}`)) / 4294967296 < 0.3 ? 'Remora' : 'Tick');
+    const centre = sph(wave.lon, wave.lat, W.startR);
+    types.forEach((type, i) => {
+      const h = (n) => mix32(hashStr(`${w.seed}:${wave.i}:${i}:${n}`)) / 4294967296;
+      const off = mul(norm(v(h(1) * 2 - 1, h(2) * 2 - 1, h(3) * 2 - 1)), 6 + 14 * h(4));
+      const P = PARASITES[type];
+      w.parasites.push({ id: String.fromCharCode(65 + (w.pSeq++ % 26)) + (w.pSeq > 26 ? Math.floor((w.pSeq - 1) / 26) : ''), type, wave: wave.i, pos: add(centre, off), vel: v(0, 0, 0), hp: P.hp, state: 'inbound', route: null, routeName: '', observed: 0, progress: 0, host: null,
+        contact: false, everSeen: false, saw: [], sawAt: {}, lastSeen: -1, lastSeenPos: null, fix: null, fixR: 0, fixAt: -1, noise: [h(5), h(6), h(7), h(8)] });
+    });
+    w.waveSeen = false;
+  }
+
+  function endEngagement(w, t) {
+    const e = w.engagement;
+    const mine = w.parasites.filter((p) => e.ids.includes(p.id));
+    const kills = mine.filter((p) => p.state === 'dead').map((p) => ({ id: p.id, type: p.type, by: p.killedBy }));
+    const escapes = mine.filter((p) => p.state === 'escaped').map((p) => ({ id: p.id, type: p.type, how: p.how, secondsInSight: r3(p.observed), sawWhat: p.saw.slice(), sawWhere: Object.keys(p.sawAt).map((id) => ({ id, ...p.sawAt[id] })) }));
+    const rec = { n: w.engagements.length + 1, start: e.start, end: r3(t), kills, escapes, losses: e.losses.slice(), zeroTrace: escapes.length === 0, salvage: kills.length * BAL.salvage, linkBreaks: e.linkBreaks, routes: mine.map((p) => ({ id: p.id, type: p.type, route: p.routeName || 'never closed' })) };
+    // whatever got away tells the hive where our hulls were; it plans the next approach around that
+    for (const x of escapes) for (const h of x.sawWhere) w.hiveSeen[h.id] = { cls: h.cls, p: h.p };
+    w.engagements.push(rec); w.engagement = null; w.calmUntil = w.tick + sec(CALM_MONTHS * MONTH); w.keyframes.push(snapshot(w)); w.lastKeyframes = w.keyframes; w.keyframes = [];
+    for (const s of w.ships) s.drumUsed = false;
+    for (const x of escapes) {
+      const kind = x.how === 'burst' ? 'burst' : x.how === 'transmission' ? 'transmission' : 'escape';
+      w.anomalies.push({ id: `AN-${w.anomalies.length + 1}`, kind, t: r3(t), evidence: x.how === 'transmission' ? `Listener ${x.id} finished transmitting.` : `${x.type} ${x.id} left after ${Math.round(x.secondsInSight)} s in sight of ${x.sawWhat.join(', ') || 'nothing of ours'}.`, ...ANOMALY_KINDS[kind] });
+    }
+    alert(w, rec.zeroTrace ? `Engagement ${rec.n} over: zero trace. ${kills.length} destroyed. The signal stopped here. That does not prove nobody heard.` : `Engagement ${rec.n} over: ${kills.length} destroyed, ${escapes.length} got away. Whether anything received it cannot be measured from here.`, 'end', true);
+  }
+
+  // ---------------------------------------------------------------- step
+  function step(w, cmds) {
+    if (w.end) return;
+    const dt = 1 / HZ, t = tSec(w);
+    if (cmds) for (const c of cmds) apply(w, c);
+
+    // ---- events
+    for (const e of w.events) if (!e.fired && w.tick >= e.at && !w.pendingEvent) { e.fired = true; w.pendingEvent = { id: e.id, expires: w.tick + 2 * MT }; const d = EVENTS.find((x) => x.id === e.id); alert(w, `EVENT · ${d.title}`, 'event', true); }
+    if (w.pendingEvent && w.tick >= w.pendingEvent.expires) { const d = EVENTS.find((x) => x.id === w.pendingEvent.id); alert(w, `${d.title}: no answer, so the default stands.`, 'info'); apply(w, { type: 'event', id: d.id, option: d.options.length - 1 }); }
+
+    // ---- month close
+    if (w.tick > 0 && w.tick % MT === 0) {
+      const mo = w.tick / MT;
+      const contracts = w.contracts.filter((k) => k.until >= w.tick).length;
+      let inc = BAL.income[w.funding] + contracts * BAL.contract.pay;
+      if (w.underwritersPenalty) { inc = Math.round(inc / 2); w.underwritersPenalty = false; }
+      const up = upkeep(w);
+      w.capital += inc - up; w.solMass += BAL.foundryMass;
+      if (w.frontier.kit === 'mine') w.frontierMass += BAL.survey.minePerMonth + (has(w, 'foundry') ? 7 : 0);
+      if (w.funding === 'bold') { w.veil += BAL.boldVeil; w.hidden.att += BAL.att.bold; w.loud = true; }
+      if (w.yard.mode === 'hot' && (w.yard.state === 'building' || w.yard.queue.length)) { w.hidden.att += BAL.att.hotPerMonth; w.loud = true; }
+      w.veil = Math.min(100, w.veil + BAL.veilPerMonth);
+      w.hidden.att = Math.max(0, w.hidden.att + BAL.att.drift + (w.loud ? 0 : BAL.att.quiet));
+      w.monthsQuiet += w.loud ? 0 : 1; w.loud = false; w.gate.used = 0;
+      for (const s of liveShips(w)) if (!w.engagement && s.hp < SHIPS[s.cls].hp) s.hp = Math.min(SHIPS[s.cls].hp, s.hp + BAL.repairPerMonth);
+      w.negMonths = w.capital < 0 ? w.negMonths + 1 : 0;
+      w.log.push({ t: r3(t), text: `Month ${mo} closed: +₵${inc} income, −₵${up} upkeep, +${BAL.foundryMass} M foundry${w.frontier.kit === 'mine' ? ', Frontier mine producing' : ''}.` });
+      if (w.capital < 0) alert(w, `Overdrawn at month end (${w.negMonths} of ${BAL.foreclosureMonths}). Unpaid bills go to people who ask questions.`, 'warn', true);
+      if (w.negMonths >= BAL.foreclosureMonths) return finish(w, 'lose', 'Foreclosure', 'Three months overdrawn. The shell funds unwound, the auditors arrived, and the Armada went dark one invoice at a time.');
+      if (mo >= CAMPAIGN_MONTHS) return finish(w, 'win', 'HUSH', 'The Entity\'s edge has passed Sol. The evening news led with a celebrity wedding. Nobody will ever know what you prevented, or what it cost them.');
+    }
+    if (w.veil <= 0) return finish(w, 'lose', 'Panic', 'Enough people looked up at the same time. The distress traffic was the loudest thing Earth has ever said.');
+    if (w.hidden.att >= BAL.att.eye) return finish(w, 'lose', 'The Eye Opens', 'Every inhabitant of Earth paused at once to look at the same empty patch of sky.');
+
+    // ---- works: yard, hulls, gate, research
+    const rate = w.yard.mode === 'cold' ? 1 / BAL.coldFactor : 1;
+    const hotNow = w.yard.mode === 'hot' && (w.yard.state === 'building' || w.yard.queue.length > 0);
+    if (hotNow) for (const o of w.windows) if (!o.cancelled && !o.seen && w.tick >= o.from && w.tick < o.to) {
+      o.seen = true; w.veil += BAL.sighting; w.sightings.push({ t: r3(t), who: o.who, what: 'Heat in the rings, three frames running.', status: 'unexplained' });
+      alert(w, `SIGHTING: ${o.who} recorded the yard's heat. VEIL ${BAL.sighting}.`, 'warn', true);
+    }
+    if (w.yard.state === 'building') { w.yard.progress += rate * dt / BAL.yard.seconds; if (w.yard.progress >= 1) { w.yard.state = 'online'; alert(w, 'Saturn yard online under Enceladus. Hulls can be laid down.', 'info', true); } }
+    else if (w.yard.state === 'online' && w.yard.queue.length) {
+      const job = w.yard.queue[0]; job.progress += rate * dt / SHIPS[job.cls].build;
+      if (job.progress >= 1) { w.yard.queue.shift(); addShip(w, job.cls, 'rolled out of the yard'); }
+    }
+    for (const g of w.gate.transits.slice()) {
+      if (w.tick < g.arrive) continue;
+      w.gate.transits.splice(w.gate.transits.indexOf(g), 1);
+      if (g.what === 'Survey kit') { w.frontier.kit = 'mine'; evidence(w, 'mineOpen'); alert(w, 'Frontier: the survey kit landed beside the Reliquary and staked a mine. The violet light in the wreck pulsed twice.', 'info', true); }
+      else { w.solMass += g.mass; evidence(w, 'oreHome'); alert(w, `${g.mass} M of Frontier ore arrived at Saturn.`, 'info'); }
+    }
+    if (w.research.active) {
+      const a = w.research.active; a.progress += w.researchRate * dt / RESEARCH_SECONDS;
+      if (a.progress >= 1) { w.research.owned.push(a.id); w.research.active = null; const r = RESEARCH.find((x) => x.id === a.id); alert(w, `Research complete: ${r.name}. ${r.effect}`, 'research', true); }
+    }
+
+    // ---- the hive
+    if (!w.engagement && !liveParasites(w).length && w.tick >= (w.calmUntil || 0)) { const wave = w.waves.find((x) => !x.spawned && w.tick >= x.at); if (wave) spawnWave(w, wave); }
+    const ships = liveShips(w), paras = liveParasites(w);
+    const relay = shipById(w, w.relay);
+    const tight = has(w, 'gait') ? 0.7 : 1;
+    // sense
+    for (const k of paras) {
+      let c = false; for (const s of ships) if (sees(s.pos, k.pos, SHIPS[s.cls].sensor)) { c = true; break; }
+      if (c && !k.everSeen) { alert(w, `Contact: ${k.type} ${k.id}${k.routeName ? ' on ' + k.routeName : ''}.`, 'contact', !w.engagement || !w.engagement.contact); if (w.engagement) w.engagement.contact = true; if (k.type === 'Listener') evidence(w, 'listenerSeen'); }
+      k.contact = c; if (c) { k.lastSeen = t; k.lastSeenPos = k.pos.slice(); k.everSeen = true; }
+      if (w.tick % W.buoyEvery === 0) {
+        const hearing = w.buoys.filter((b) => w.tick >= b.deafUntil && linkClear(b.pos, k.pos));
+        if (hearing.length) {
+          const noise = (8 + 0.06 * len(k.pos)) * tight * (hearing.length > 1 ? 0.5 : 1);
+          k.fix = add(k.pos, mul(norm(v(brng(w) * 2 - 1, brng(w) * 2 - 1, brng(w) * 2 - 1)), brng(w) * noise)); k.fixR = noise; k.fixAt = t; k.fixBuoys = hearing.length;
+          if (!w.waveSeen) { w.waveSeen = true; alert(w, 'Buoy: faint echoes far out, inbound toward Enceladus.', 'warn', true); }
+        }
+      }
+    }
+    // flank on contact: armed flanks fire on the first contact, or when the drums are cut, whichever is first
+    if (w.engagement || paras.some((p) => p.contact)) for (const s of ships) if (s.armed && (!SHIPS[s.cls].needsLink || s.linked)) startFlank(w, s, s.armed);
+    // links
+    for (const s of ships) {
+      if (!SHIPS[s.cls].needsLink) continue;
+      const ok = !!relay && !relay.dead && relay.theatre === 'Sol' && linkClear(s.pos, relay.pos);
+      if (s.linked && !ok) { s.linkLostAt = t; evidence(w, 'linkBreak'); if (w.engagement) w.engagement.linkBreaks++; w.linkRecords.push({ ship: s.id, relay: w.relay, occluder: relay && relay.dead ? 'relay lost' : 'Enceladus', start: r3(t), end: null }); alert(w, `${s.id}: optical link broken${relay && relay.dead ? ' (relay lost)' : ' behind Enceladus'}.`, 'link', !!w.engagement); }
+      if (!s.linked && ok) { const lr = w.linkRecords.filter((x) => x.ship === s.id).pop(); if (lr) lr.end = r3(t); alert(w, `${s.id}: optical link restored.`, 'link'); }
+      s.linked = ok;
+    }
+    // engagement start / alert
+    for (const k of paras) {
+      const r = len(k.pos);
+      if (!k.alerted && r < W.alertR && k.state === 'inbound' && !paras.some((o) => o !== k && o.alerted && alive(o) && o.wave === k.wave)) { k.alerted = true; alert(w, 'Contacts closing on Enceladus. TapeHull drums are cut when they arrive. Last chance to reposition.', 'warn', true); w.rewindTick = w.tick; }
+      if (r < W.drumR && !w.engagement) {
+        w.engagement = { start: r3(t), startTick: w.tick, ids: paras.map((p) => p.id), losses: [], linkBreaks: 0, contact: paras.some((p) => p.contact) };
+        const opt = ships.filter((s) => s.cls === 'OpticalLink').length, sw = ships.filter((s) => s.cls === 'NeuralSwarm').length;
+        if (opt) w.hidden.att += BAL.att.optical;
+        if (sw) { w.hidden.att += (BAL.att.swarmFirst + (sw - 1) * BAL.att.swarmExtra) * (has(w, 'dampers') ? 0.5 : 1); evidence(w, 'swarmUsed'); emit(w, 'SwarmDeploy', `${sw} NeuralSwarm in the fight`); }
+        if (ships.some((s) => s.cls === 'TapeHull')) evidence(w, 'tapeFought');
+        w.loud = w.loud || opt > 0 || sw > 0;
+        alert(w, 'Drums cut. TapeHulls fly their last programme. Linked OpticalLinks and swarms still take orders.', 'warn');
+      }
+    }
+    // hive decisions
+    for (const k of paras) {
+      const P = PARASITES[k.type], r = len(k.pos);
+      if (k.state === 'inbound' && r < W.routeR) {
+        const L = lonOf(k.pos);
+        if (k.type === 'Listener') { k.route = [sph(L, k.pos[1] > 0 ? 25 : -25, P.perch)]; k.routeName = 'a perch'; k.state = 'approach'; }
+        else {
+          const cands = laneRoutes(L);
+          let best = 0, bs = Infinity;
+          const known = Object.keys(w.hiveSeen).sort().map((id) => w.hiveSeen[id]);
+          cands.forEach((c, i) => { const e = laneExposure(c, known); const sc = (k.type === 'Remora' ? -e : e) + 0.3 * k.noise[i]; if (sc < bs) { bs = sc; best = i; } });
+          k.route = cands[best].slice(); k.routeName = LANE_NAMES[best]; k.state = 'approach';
+        }
+      }
+      if (k.state === 'inbound') continue;
+      if (k.type === 'Tick') {
+        // it learns 0.5 a second from the dock and 1 a second per unit of hull signature it can see
+        let rate = 0;
+        if (dist(k.pos, W.dock) <= P.sensor && linkClear(k.pos, W.dock)) { rate += 0.5; if (!k.saw.includes('dock')) k.saw.push('dock'); }
+        for (const s of ships) if (!inBlindSpot(k, s.pos) && sees(k.pos, s.pos, P.sensor)) { rate += SHIPS[s.cls].sig; if (!k.saw.includes(s.id)) k.saw.push(s.id); k.sawAt[s.id] = { cls: s.cls, p: s.pos.map(r3) }; }
+        if (rate > 0 && k.state !== 'flee') { k.observed += rate * dt; if (k.observed >= P.observe) { k.state = 'flee'; alert(w, `Tick ${k.id} has seen enough. It is running for the edge.`, 'warn', true); } }
+      } else if (k.type === 'Remora' && k.state === 'approach') {
+        let tgt = null, bd = Infinity; for (const s of ships) { const d = dist(s.pos, k.pos) / SHIPS[s.cls].sig; if (d < bd) { bd = d; tgt = s; } }
+        if (tgt) { k.route = [tgt.pos]; if (dist(tgt.pos, k.pos) < 3) { k.state = 'attached'; k.host = tgt.id; if (!k.saw.includes(tgt.id)) k.saw.push(tgt.id); k.sawAt[tgt.id] = { cls: tgt.cls, p: tgt.pos.map(r3) }; alert(w, `Remora ${k.id} latched onto ${tgt.id}. It is reading where that hull has been.`, 'warn', true); } }
+      } else if (k.type === 'Listener' && k.state === 'approach' && dist(k.pos, k.route[0]) < 4) { k.state = 'transmit'; alert(w, `Listener ${k.id} has opened its throat. It needs ${PARASITES.Listener.transmit} s.`, 'warn', true); }
+      if (k.type === 'Listener' && k.state === 'transmit') {
+        if (linkClear(k.pos, W.host)) k.progress += dt / (P.transmit * (has(w, 'throat') ? 1.3 : 1));
+        if (k.progress >= 1) { k.state = 'escaped'; k.how = 'transmission'; k.contact = false; w.hidden.att += BAL.att.listenerFull; emit(w, 'Fragment', 'a Listener transmission completed near us'); alert(w, `Listener ${k.id} finished transmitting.`, 'escape', true); }
+      }
+    }
+    // move ships
+    for (const s of ships) {
+      const C = SHIPS[s.cls]; let acc, max = C.speed * (s.flanking && has(w, 'cold') ? 1.4 : 1);
+      if (C.needsLink && !s.linked) { acc = has(w, 'mirrors') && t - s.linkLostAt <= 5 ? s.lastThrust : v(0, 0, 0); }
+      else {
+        if (s.path.length > 1 && dist(s.pos, s.path[0]) < 3) s.path.shift();
+        if (s.flanking && s.path.length === 1 && dist(s.pos, s.path[0]) < 4) { s.flanking = false; if (C.improvises) s.path = []; evidence(w, 'flankDone'); }
+        const arrived = !s.path.length || (s.path.length === 1 && dist(s.pos, s.path[0]) < 3);
+        let target = s.path.length ? s.path[0] : stationPos(s.station);
+        if (C.improvises && (s.order === 'intercept' || ((s.order === 'flankN' || s.order === 'flankS') && arrived && !s.armed))) {
+          let bp = null, bd = Infinity;
+          for (const k of paras) { const p = k.contact ? k.pos : (k.fix && t - k.fixAt < 4 && len(k.pos) < W.escapeR ? k.fix : null); if (!p) continue; const d = dist(s.pos, p) * (k.type === 'Listener' ? 0.5 : 1); if (d < bd) { bd = d; bp = p; } }
+          // flankers hold station outside their quarry; interceptors close from wherever they are
+          if (bp) target = add(bp, mul(s.order === 'intercept' ? norm(sub(s.pos, bp)) : norm(bp), C.range * 0.6));
+        }
+        acc = steer(s, target, max, C.accel); s.lastThrust = acc;
+      }
+      s.vel = clampLen(add(s.vel, mul(add(acc, gravity(s.pos)), dt)), max * 1.4); s.pos = add(s.pos, mul(s.vel, dt)); keepOut(s);
+    }
+    // move parasites
+    for (const k of paras) {
+      if (!alive(k)) continue;
+      const P = PARASITES[k.type]; let acc, max;
+      if (k.state === 'attached') { const h = shipById(w, k.host); if (!h || h.dead) { k.state = 'approach'; k.host = null; } else { k.pos = add(h.pos, v(0, 1.5, 0)); k.vel = h.vel.slice(); h.hp -= P.bite * dt; if (h.hp <= 0) killShip(w, h, t); continue; } }
+      if (k.state === 'flee') { acc = steer(k, mul(norm(k.pos), W.escapeR + 30), P.flee, 9, 5); max = P.flee; }
+      else if (k.state === 'inbound') { acc = steer(k, mul(norm(k.pos), W.routeR - 10), PACK_CRUISE, 9, 5); max = PACK_CRUISE; }
+      else if (k.state === 'transmit') { acc = steer(k, k.route[0], 1, 4); max = 1; }
+      else { if (k.route.length > 1 && dist(k.pos, k.route[0]) < 4) k.route.shift(); acc = steer(k, k.route[0], P.speed, 9); max = P.speed; }
+      k.vel = clampLen(add(k.vel, mul(add(acc, gravity(k.pos)), dt)), max * 1.2); k.pos = add(k.pos, mul(k.vel, dt)); keepOut(k);
+      if (k.state === 'flee' && len(k.pos) > W.escapeR) { k.state = 'escaped'; k.how = 'fled'; k.contact = false; w.hidden.att += BAL.att.escapeTick; alert(w, `${k.type} ${k.id} crossed the edge. Contact lost.`, 'escape', true); }
+    }
+    // fire
+    for (const s of ships) {
+      if (s.dead) continue;
+      if (s.cd > 0) { s.cd -= dt; continue; }
+      const C = SHIPS[s.cls]; let tgt = null, bd = Infinity;
+      for (const k of paras) {
+        if (!alive(k)) continue; const d = dist(s.pos, k.pos);
+        if (d > C.range || !linkClear(s.pos, k.pos)) continue;
+        const pri = C.improvises ? d * (k.type === 'Listener' ? 0.3 : k.state === 'flee' ? 0.5 : 1) : d;
+        if (pri < bd) { bd = pri; tgt = k; }
+      }
+      if (!tgt) continue;
+      s.cd = C.cd;
+      const d = dist(s.pos, tgt.pos);
+      if (brng(w) < 0.75 - 0.4 * (d / C.range) + (inBlindSpot(tgt, s.pos) ? BLIND_HIT : 0)) {
+        tgt.hp -= C.dmg * (tgt.state === 'attached' ? (has(w, 'solvent') ? 3 : 2) : 1);
+        if (tgt.hp <= 0) {
+          tgt.state = 'dead'; tgt.contact = false; tgt.killedBy = s.id; w.solMass += BAL.salvage;
+          if (tgt.type === 'Tick') evidence(w, 'tickHusk'); if (tgt.type === 'Remora') evidence(w, 'remoraHusk');
+          if (tgt.type === 'Listener' && tgt.progress >= 0.75) { w.hidden.att += BAL.att.listenerPartial; emit(w, 'Fragment', `partial transmission (${Math.round(tgt.progress * 100)}%)`); }
+          alert(w, `${tgt.type} ${tgt.id} destroyed by ${s.id}. Husk recovered, +${BAL.salvage} M.`, 'kill', false);
+        }
+      }
+    }
+    // bite
+    for (const k of paras) { if (!alive(k) || k.state === 'attached') continue; const P = PARASITES[k.type]; if (!P.bite) continue; for (const s of ships) if (!s.dead && dist(k.pos, s.pos) <= 5) { s.hp -= P.bite * dt; if (s.hp <= 0) killShip(w, s, t); } }
+    // engagement bookkeeping
+    if (w.engagement) {
+      const e = w.engagement;
+      if (w.tick % 5 === 0) w.keyframes.push(snapshot(w));
+      if (w.tick - e.startTick >= sec(W.engageCap)) for (const k of liveParasites(w)) {
+        k.contact = false;
+        if (k.type === 'Remora' && k.state === 'attached') { const h = shipById(w, k.host); k.how = 'burst'; w.hidden.att += h && h.cls !== 'TapeHull' ? BAL.att.remoraHot : BAL.att.remoraCold; }
+        else if (k.type === 'Listener') { k.how = 'transmission'; w.hidden.att += BAL.att.listenerFull; }
+        else { k.how = 'cap'; w.hidden.att += BAL.att.escapeTick; }
+        k.state = 'escaped'; alert(w, `90 s cap: ${k.type} ${k.id} slipped away.`, 'escape', true);
+      }
+      if (!liveParasites(w).length) endEngagement(w, t);
+    }
+    w.tick++;
+  }
+  function killShip(w, s, t) { s.dead = true; if (w.engagement) w.engagement.losses.push({ id: s.id, t: r3(t) }); alert(w, `${s.id} lost.`, 'loss', true); for (const k of w.parasites) if (k.host === s.id) { k.state = 'approach'; k.host = null; } }
+
+  function finish(w, result, title, text) {
+    const z = w.engagements.filter((e) => e.zeroTrace).length, n = w.engagements.length;
+    const kills = w.engagements.reduce((a, e) => a + e.kills.length, 0), got = w.engagements.reduce((a, e) => a + e.escapes.length, 0);
+    const score = result === 'win' ? Math.max(0, Math.round(1000 + 60 * z - 80 * got - 50 * w.sightings.length + 5 * w.veil + 3 * kills - 40 * w.ships.filter((s) => s.dead).length)) : 0;
+    w.end = { result, title, text, month: monthOf(w), engagements: n, zeroTrace: z, kills, gotAway: got, sightings: w.sightings.length, veil: Math.round(w.veil * 10) / 10, hullsLost: w.ships.filter((s) => s.dead).length, score };
+    alert(w, `${result === 'win' ? 'VICTORY' : 'DEFEAT'} · ${title}. ${text}`, 'end', true);
+  }
+
+  // ------------------------------------------------------------- views
+  function snapshot(w) { const t = tSec(w); return { t: r3(t), ships: w.ships.filter((s) => s.theatre === 'Sol').map((s) => ({ id: s.id, cls: s.cls, p: s.pos.map(r3), dead: s.dead, link: SHIPS[s.cls].needsLink ? s.linked : null })), paras: w.parasites.filter((k) => w.engagement ? w.engagement.ids.includes(k.id) : alive(k)).map((k) => paraView(k, t)) }; }
+  function paraView(k, t) {
+    const base = { id: k.id };
+    if (k.state === 'dead') return { ...base, type: k.type, dead: true };
+    if (k.state === 'escaped') return { ...base, type: k.type, gone: true };
+    if (k.contact) return { ...base, type: k.type, p: k.pos.map(r3), fleeing: k.state === 'flee', attached: k.state === 'attached' ? k.host : null, progress: k.type === 'Listener' ? r3(k.progress) : null };
+    if (k.pinged && t - k.lastSeen < 3) return { ...base, type: k.type, p: k.lastSeenPos.map(r3), pinged: true };
+    if (k.fix && t - k.fixAt < 4) return { id: '?', echo: k.fix.map(r3), r: r3(k.fixR), buoys: k.fixBuoys };
+    if (k.lastSeenPos) return { id: k.everSeen ? k.id : '?', type: k.everSeen ? k.type : null, echo: k.lastSeenPos.map(r3), r: r3(8 + 10 * (t - k.lastSeen)) };
+    return { id: '?', unknown: true };
+  }
+  function estimateLanes(view) {
+    const pts = view.paras.filter((k) => (k.echo && !k.p) || k.p).map((k) => ({ p: k.p || k.echo, exact: !!k.p, buoys: k.buoys || 0 })).filter((x) => len(x.p) > W.routeR);
+    const groups = [];
+    for (const x of pts) { const g = groups.find((y) => dist(y.c, x.p) < 60); if (g) { g.n++; g.c = mul(add(mul(g.c, g.n - 1), x.p), 1 / g.n); g.exact = g.exact || x.exact; g.buoys = Math.max(g.buoys, x.buoys); } else groups.push({ c: x.p, n: 1, exact: x.exact, buoys: x.buoys }); }
+    // the hive plans around what its escapees reported, which our own records list
+    const known = Object.keys(view.hiveHasSeen).sort().map((id) => view.hiveHasSeen[id]);
+    return groups.map((g, gi) => {
+      const L = lonOf(g.c), names = LANE_NAMES.map((n) => n.replace(/^(the|a) /, ''));
+      const ways = laneRoutes(L);
+      const exp = ways.map((c) => laneExposure(c, known)), lo = Math.min(...exp), next = Math.min(...exp.filter((e) => e > lo + 1e-9).concat([Infinity]));
+      const clear = exp.filter((e) => e <= lo + 1e-9).length === 1 && next - lo > 0.3;
+      const support = exp.map((e) => (e <= lo + 1e-9 ? (clear ? 'strong' : 'moderate') : e - lo <= 0.3 ? 'moderate' : 'weak'));
+      const fix = g.exact ? 'CONTACT' : g.buoys >= 2 ? 'TWO-BUOY' : view.buoys.every((b) => b.status === 'deaf') ? 'BEARING ONLY' : 'ONE-BUOY';
+      return { group: 'G' + (gi + 1), centre: g.c.map(r3), count: g.n, fix, lanes: ways.map((wpt, i) => ({ name: names[i], support: support[i], path: [g.c, ...wpt].map((p) => p.map(r3)) })) };
+    });
+  }
+  // event options as the player sees them: hidden pressure becomes a yes/no 'loud' flag
+  function eventView(e) { return { id: e.id, title: e.title, body: e.body, options: e.options.map((o) => { const { att, ...fx } = o.fx; return { label: o.label, fx: { ...fx, loud: !!att } }; }) }; }
+  function publicView(w) {
+    const t = tSec(w), mo = monthOf(w);
+    const v2 = {
+      seed: w.seed, tick: w.tick, seconds: r3(t), month: mo, day: Math.floor((w.tick % MT) * 30 / MT) + 1, monthsLeft: Math.max(0, CAMPAIGN_MONTHS - (w.tick / MT)),
+      capital: w.capital, solMass: w.solMass, frontierMass: w.frontierMass, veil: Math.round(w.veil * 10) / 10, funding: w.funding, quietLocked: w.quietLock > w.tick, negMonths: w.negMonths,
+      contracts: w.contracts.filter((k) => k.until > w.tick).map((k) => ({ monthsLeft: r3((k.until - w.tick) / MT) })), upkeep: upkeep(w),
+      sightings: w.sightings, windows: w.windows.filter((o) => !o.cancelled && o.to > w.tick).slice(0, 3).map((o) => ({ who: o.who, open: w.tick >= o.from, opensIn: r3(Math.max(0, (o.from - w.tick) / HZ)), closesIn: r3((o.to - w.tick) / HZ) })),
+      yard: { state: w.yard.state, mode: w.yard.mode, progress: r3(w.yard.progress), queue: w.yard.queue.map((j) => ({ cls: j.cls, progress: r3(j.progress) })) }, unlocked: { ...w.unlocked },
+      buoys: w.buoys.map((b) => ({ id: b.id, pos: b.pos, status: w.tick < b.deafUntil ? 'deaf' : 'listening', deafDays: Math.max(0, Math.ceil((b.deafUntil - w.tick) / HZ * 2)) })), buoySitesLeft: W.buoySites.length - w.buoys.length,
+      gate: { capacity: gateCap(w), used: w.gate.used, transits: w.gate.transits.map((g) => ({ what: g.what, dir: g.dir, arrivesIn: r3((g.arrive - w.tick) / HZ) })) }, frontier: w.frontier,
+      research: { owned: w.research.owned.slice(), active: w.research.active ? { ...w.research.active } : null, evidence: { ...w.research.evidence } },
+      relay: w.relay, engaged: !!w.engagement,
+      ships: w.ships.map((s) => ({ id: s.id, cls: s.cls, theatre: s.theatre, dead: s.dead, p: s.pos.map(r3), hp: r3(Math.max(0, s.hp)), max: SHIPS[s.cls].hp, order: s.order, armed: s.armed, station: s.station, path: s.path.map((p) => p.map(r3)), link: SHIPS[s.cls].needsLink ? s.linked : null, drumOpen: !w.engagement || SHIPS[s.cls].improvises || (has(w, 'drum') && !s.drumUsed) })),
+      paras: w.parasites.filter((k) => alive(k) || tSec(w) - (k.lastSeen || 0) < 30).map((k) => paraView(k, t)),
+      pendingEvent: w.pendingEvent ? { ...eventView(EVENTS.find((e) => e.id === w.pendingEvent.id)), daysLeft: Math.ceil((w.pendingEvent.expires - w.tick) / HZ * 2) } : null,
+      engagements: w.engagements, anomalies: w.anomalies, emissions: w.emissions, memories: w.memories, linkRecords: w.linkRecords,
+      alerts: w.alerts, log: w.log, end: w.end,
+    };
+    v2.hiveHasSeen = {};
+    for (const e of w.engagements) for (const x of e.escapes) for (const h of x.sawWhere) v2.hiveHasSeen[h.id] = { cls: h.cls, p: h.p };
+    v2.groups = w.engagement ? [] : estimateLanes(v2);
+    return v2;
+  }
+
+  function indexLog(log) { const m = new Map(); for (const c of log) { if (!m.has(c.t)) m.set(c.t, []); m.get(c.t).push(c); } return m; }
+  function runLog(seed, log, untilTick) { const w = newWorld(seed), m = indexLog(log); while (w.tick < untilTick && !w.end) step(w, m.get(w.tick)); return w; }
+  function runCampaign(seed, log, policy) { const w = newWorld(seed), m = indexLog(log || []); while (!w.end) { const cmds = (m.get(w.tick) || []).slice(); if (policy) for (const c of policy(w) || []) { const cc = { t: w.tick, ...c }; if (!check(w, cc)) cmds.push(cc); } step(w, cmds); } return w; }
+  function hashWorld(w) { const { alerts, log, keyframes, lastKeyframes, ...rest } = w; return hashStr(JSON.stringify([rest, alerts.map((a) => a.t + a.text)])); }
+
+  const Orbit = { HZ, sec, MONTH, CAMPAIGN_MONTHS, BAL, SHIPS, PARASITES, RESEARCH, EVENTS, W, Rng, sinD, cosD, sph, segHitsSphere, hashStr, stationPos, linkClear, lonOf,
+    replayFrames: (w) => w.lastKeyframes || [], newWorld, check, command: apply, step, publicView, estimateLanes, runLog, runCampaign, hashWorld };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Orbit; else root.Orbit = Orbit;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>
+{
+'use strict';
+// The page reads only Orbit.publicView(). Hidden simulation values never reach this script.
+const $ = (id) => document.getElementById(id);
+const qs = new URLSearchParams(location.search);
+const hs = /^#seed-(\d+)$/.exec(location.hash);
+let seed = (qs.get('seed') ? +qs.get('seed') : hs ? +hs[1] : Date.now() % 100000) >>> 0;
+
+const ui = {
+  world: Orbit.newWorld(seed), log: [], paused: true, speed: 1, autoPause: true,
+  acc: 0, last: 0, seenAlerts: 0, toasts: [], tab: 'Fleet', sel: 'TH-1', deck: 'Ecliptic',
+  cam: { yaw: 0.9, pitch: 0.45, dist: 170 }, prevV: null, alpha: 1,
+  attempts: [], replay: null, dirty: true, frames: 0, briefed: false, eventLater: {},
+  pins: {}, notes: {}, pingTarget: null, // the player's notebook: never sent to the sim
+};
+let V = Orbit.publicView(ui.world);
+const SPEEDS = [1, 2, 4];
+const MS = Orbit.MONTH;
+const days = (s) => Math.round(s * 30 / MS);
+function fmtT(s) { return `M${Math.floor(s / MS) + 1} D${Math.floor((s % MS) * 30 / MS) + 1}`; }
+const CLS = { TapeHull: 'TapeHull', OpticalLink: 'OpticalLink', NeuralSwarm: 'NeuralSwarm' };
+const BLURB = {
+  TapeHull: 'Tape-logic hull. Cheap, quiet and stubborn. Flies its drum exactly; once the drums are cut it cannot take new orders.',
+  OpticalLink: 'Optical-link interceptor. Fast, and improvises while its laser beam to the relay holds. Behind the moon it goes deaf.',
+  NeuralSwarm: 'Stolen adaptive swarm. The best hunter you will ever own, and the loudest thing you can put in the sky.',
+};
+const art = (id, what, cls) => cls === 'port' ? `<div class="art port" data-art="${id}" title="${what} (ChatGPT)">ART<br>${id.replace(/^ART-(SHIP|PARASITE)-/, '')}</div>` : `<div class="art ${cls || ''}" data-art="${id}">ART PLACEHOLDER · ${id}<br>${what} (ChatGPT)</div>`;
+
+// ---------------------------------------------------------------- clock
+// A command is stamped with the current tick and applied at once. Applying it
+// now is identical to applying it at the start of this tick in a replay.
+function issue(c) {
+  const cmd = { t: ui.world.tick, ...c };
+  const err = Orbit.check(ui.world, cmd);
+  if (err) { toast({ text: err, kind: 'refused' }); return false; }
+  ui.log.push(cmd);
+  Orbit.command(ui.world, cmd);
+  drainAlerts();
+  refresh();
+  return true;
+}
+function drainAlerts() {
+  const al = ui.world.alerts; let stop = false;
+  for (; ui.seenAlerts < al.length; ui.seenAlerts++) { const a = al[ui.seenAlerts]; if (a.kind !== 'refused') toast(a); if (a.pause && ui.autoPause) stop = true; if (a.kind === 'end' && /^Engagement/.test(a.text)) ui.newDebrief = true; }
+  return stop;
+}
+function posMap(view) { const m = {}; for (const s of view.ships) m[s.id] = s.p; for (const k of view.paras) if (k.p && k.id !== '?') m['k' + k.id] = k.p; return m; }
+function stepOnce() {
+  Orbit.step(ui.world);
+  const stop = drainAlerts();
+  if (ui.world.end && !ui.ended) { ui.ended = true; return true; }
+  return stop;
+}
+function frame(now) {
+  const dt = Math.min(0.25, Math.max(0, (now - (ui.last || now)) / 1000)); ui.last = now;
+  if (!ui.paused && !ui.replay && !ui.world.end && !modalOpen()) {
+    ui.acc += dt * ui.speed;
+    let n = 0; const before = V;
+    while (ui.acc >= 1 / Orbit.HZ && n < 40) {
+      ui.acc -= 1 / Orbit.HZ; n++;
+      if (stepOnce()) { ui.paused = true; ui.acc = 0; break; }
+    }
+    ui.alpha = Math.min(1, ui.acc * Orbit.HZ);
+    if (n) { ui.prevV = n === 1 ? posMap(before) : null; V = Orbit.publicView(ui.world); ui.dirty = true; }
+  }
+  if (ui.replay) { ui.replay.t = Math.min(ui.replay.end, ui.replay.t + dt * ui.replay.speed); ui.dirty = true; }
+  draw();
+  if (ui.dirty) { renderChrome(); ui.frames++; if (ui.paused || ui.frames % 10 === 0) renderPanel(); renderModal(); ui.dirty = false; }
+  requestAnimationFrame(frame);
+}
+function refresh() { V = Orbit.publicView(ui.world); ui.dirty = true; renderPanel(); renderModal(); }
+function toast(a) { ui.toasts.push({ ...a, at: performance.now() }); ui.toasts = ui.toasts.slice(-2); renderToasts(); }
+function renderToasts() { $('toasts').innerHTML = ui.toasts.map((a) => `<div class="toast ${a.kind}">${a.t !== undefined ? fmtT(a.t) + ' · ' : ''}${a.text}</div>`).join(''); }
+setInterval(() => { const n = performance.now(); const k = ui.toasts.filter((a) => n - a.at < 7000); if (k.length !== ui.toasts.length) { ui.toasts = k; renderToasts(); } }, 1000);
+
+$('pause').onclick = () => { if (ui.replay) ui.replay = null; else if (!ui.world.end) ui.paused = !ui.paused; ui.dirty = true; renderPanel(); };
+$('spd').onclick = () => { ui.speed = SPEEDS[(SPEEDS.indexOf(ui.speed) + 1) % SPEEDS.length]; ui.dirty = true; };
+$('fMoon').onclick = () => { ui.cam.dist = 170; };
+$('fFar').onclick = () => { ui.cam.dist = 900; };
+document.addEventListener('keydown', (e) => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); $('pause').click(); } });
+
+function renderChrome() {
+  const net = Orbit.BAL.income[V.funding] + V.contracts.length * Orbit.BAL.contract.pay - V.upkeep;
+  const g = [['₵', `${V.capital} <small>${net >= 0 ? '+' : ''}${net}/mo</small>`, V.capital < 0], ['Sol M', V.solMass], ['Frontier M', V.frontierMass], ['Veil', V.veil, V.veil < 30], ['HUSH in', `${Math.ceil(V.monthsLeft)} mo`]];
+  $('hud').innerHTML = g.map(([k, v, bad]) => `<div class="g ${bad ? 'bad' : ''}"><b>${v}</b><span>${k}</span></div>`).join('');
+  $('clk').textContent = ui.replay ? `REPLAY ${fmtT(ui.replay.t)}` : `M${V.month} D${V.day}`;
+  $('pause').textContent = ui.replay ? '■ Live' : ui.paused || V.end ? '▶ Run' : 'Ⅱ Pause';
+  $('pause').className = 'pause' + (ui.paused && !ui.replay ? ' paused' : '');
+  $('spd').textContent = ui.speed + '×';
+  const tabs = ['Fleet', 'Intel', 'Yard', 'Lab', 'Gate', 'Earth', 'Log'];
+  const labReady = Orbit.RESEARCH.some((r) => V.research.evidence[r.needs] && !V.research.owned.includes(r.id) && !V.research.active);
+  const news = { Fleet: ui.newDebrief, Intel: V.groups.length > 0 && ui.tab !== 'Intel', Lab: labReady, Earth: V.capital < 0, Yard: V.windows.some((w) => w.open) };
+  const html = tabs.map((t) => `<button class="${ui.tab === t ? 'on' : ''}" data-tab="${t}">${t}${news[t] ? '<i class="dot"></i>' : ''}</button>`).join('');
+  if ($('tabs').innerHTML !== html) {
+    $('tabs').innerHTML = html;
+    $('tabs').querySelectorAll('button').forEach((b) => b.onclick = () => { ui.tab = b.dataset.tab; if (ui.tab === 'Fleet') ui.newDebrief = false; ui.dirty = true; renderPanel(); });
+  }
+}
+
+// ---------------------------------------------------------------- modals
+function modalOpen() { return !!$('modal').innerHTML; }
+function renderModal() {
+  let h = '';
+  if (!ui.briefed) {
+    h = `<div class="modal"><div class="box">${art('ART-BRIEFING', 'Custodian briefing: Saturn, Enceladus, the hidden dock under the south pole', 'wide')}
+      <h2>CUSTODIAN · standing orders</h2>
+      <p>Something is coming past the Sun. It does not know we are here. Keep it that way for <b>30 months</b> and Earth never learns how close it came. That is <b>HUSH</b>.</p>
+      <p>• Parasites scout Enceladus in packs. Each one that <b>gets away</b> tells something out there what it saw. Kill every one and the fight leaves <b>zero trace</b>.</p>
+      <p>• Parasites stare at the moon. Hulls that come at them <b>from outside</b> are in their blind spot: unseen, and hit harder. Use <b>Flank</b> orders, or park hulls on the <b>Far</b> deck where the lanes end.</p>
+      <p>• Buoys give rough echoes. The <b>Intel</b> tab turns them into likely lanes. A ping shows exactly what is at one point, and costs you a deaf buoy and a mark on your signal trail.</p>
+      <p>• Earth pays in secret. Bold money and hot yard work go faster but get noticed. Run out of money for three months, or let the public panic, and the war is lost.</p>
+      <p class="muted">The game pauses itself on contact and on every decision. Drag to look around, pinch or scroll to zoom, tap a hull to select it.</p>
+      <button class="primary opt" id="brief">Begin · month 1</button></div></div>`;
+  } else if (V.end) {
+    const e = V.end, win = e.result === 'win';
+    h = `<div class="modal"><div class="box">${art('ART-END-' + e.title.toUpperCase().replace(/\s+/g, '-'), win ? 'HUSH: Earth goes on not knowing' : 'Ending: ' + e.title, 'wide')}
+      <h2 class="${win ? 'ok' : 'bad'}">${win ? 'VICTORY' : 'DEFEAT'} · ${e.title}</h2><p>${e.text}</p>
+      <table><tr><th>Months held</th><td>${Math.min(30, e.month - (win ? 1 : 0))}</td></tr><tr><th>Engagements</th><td>${e.engagements} (${e.zeroTrace} zero trace)</td></tr><tr><th>Destroyed</th><td>${e.kills}</td></tr><tr><th>Got away</th><td>${e.gotAway}</td></tr>
+      <tr><th>Human sightings</th><td>${e.sightings}</td></tr><tr><th>Veil at the end</th><td>${e.veil}</td></tr><tr><th>Hulls lost</th><td>${e.hullsLost}</td></tr>${win ? `<tr><th>Score</th><td><b>${e.score}</b></td></tr>` : ''}</table>
+      <div class="row" style="margin-top:10px"><button class="primary" id="again">Same seed again</button><button id="fresh">New campaign</button></div>
+      ${V.engagements.length ? '<button class="opt" id="closeEnd">Look at the board</button>' : ''}<p class="muted">Seed ${V.seed}.</p></div></div>`;
+    if (ui.endClosed) h = '';
+  } else if (V.pendingEvent && !ui.eventLater[V.pendingEvent.id]) {
+    const e = V.pendingEvent;
+    h = `<div class="modal"><div class="box">${art('ART-' + e.id, e.title, 'wide')}<h2>${e.title}</h2><p>${e.body}</p>
+      ${e.options.map((o, i) => `<button class="opt ${i === e.options.length - 1 ? '' : 'primary'}" data-opt="${i}" ${Orbit.check(ui.world, { type: 'event', id: e.id, option: i }) || (o.fx.capital && V.capital + o.fx.capital < 0) ? 'disabled' : ''}>${o.label}<br><small>${fxText(o.fx)}</small></button>`).join('')}
+      <button class="opt" id="later">Decide later <small>(the last option stands in ${e.daysLeft} days)</small></button></div></div>`;
+  }
+  if ($('modal').innerHTML === h) return;
+  $('modal').innerHTML = h;
+  const on = (sel, fn) => document.querySelectorAll(sel).forEach((b) => b.onclick = () => fn(b));
+  on('#brief', () => { ui.briefed = true; ui.paused = false; renderModal(); });
+  on('[data-opt]', (b) => { issue({ type: 'event', id: V.pendingEvent.id, option: +b.dataset.opt }); });
+  on('#later', () => { ui.eventLater[V.pendingEvent.id] = 1; renderModal(); });
+  on('#again', () => restart(seed));
+  on('#fresh', () => restart((Date.now() % 100000) >>> 0));
+  on('#closeEnd', () => { ui.endClosed = true; renderModal(); });
+}
+function fxText(fx) {
+  const out = [];
+  if (fx.capital) out.push(`₵${fx.capital}`); if (fx.veil) out.push(`Veil ${fx.veil > 0 ? '+' : ''}${fx.veil}`); if (fx.solMass) out.push(`+${fx.solMass} M`);
+  if (fx.ship) out.push(`a free ${fx.ship}`); if (fx.unlock) out.push(`unlocks ${fx.unlock}`); if (fx.quietMonths) out.push(`no bold money for ${fx.quietMonths} months`);
+  if (fx.researchSlow) out.push('research slows'); if (fx.researchFast) out.push('research doubles');
+  if (fx.loud) out.push('loud: something out there may hear it');
+  return out.join(' · ') || 'nothing happens';
+}
+function restart(s) {
+  seed = s; location.hash = 'seed-' + s;
+  ui.world = Orbit.newWorld(seed); ui.log = []; ui.seenAlerts = 0; ui.ended = false; ui.endClosed = false; ui.eventLater = {}; ui.attempts = []; ui.replay = null; ui.paused = false; ui.pins = {}; ui.notes = {}; ui.prevV = null;
+  refresh();
+}
+
+// ---------------------------------------------------------------- panels
+function renderPanel() {
+  const t = ui.tab;
+  const html = { Fleet: fleetTab, Intel: intelTab, Yard: yardTab, Lab: labTab, Gate: gateTab, Earth: earthTab, Log: logTab }[t]();
+  if (html === ui.lastPanel) return;
+  ui.lastPanel = html; $('main').innerHTML = html; bind();
+}
+const can = (c) => !Orbit.check(ui.world, { t: ui.world.tick, ...c });
+const DECKS = ['Sub', 'Ecliptic', 'High', 'Far'];
+function fleetTab() {
+  let h = '';
+  const ships = V.ships.filter((s) => s.theatre === 'Sol' && !s.dead);
+  const sel = ships.find((s) => s.id === ui.sel) || ships[0];
+  if (sel) ui.sel = sel.id;
+  const contacts = V.paras.filter((k) => k.p && !k.dead && !k.gone).length;
+  h += `<div class="card"><h3>Fleet at Enceladus${V.engaged ? ' · <span class="hot">drums cut</span>' : ''}</h3><div class="row">${ships.map((s) => `<button class="${s.id === ui.sel ? 'on' : ''}" data-ship="${s.id}">${s.id}${V.relay === s.id ? ' ⌁' : ''}${s.link === false ? ' ✕' : ''}<br><small>${Math.ceil(s.hp)}/${s.max}${s.armed ? ' · armed' : ''}</small></button>`).join('')}</div>`;
+  if (sel) {
+    const C = Orbit.SHIPS[sel.cls];
+    h += `<div class="ship-head" style="margin-top:8px">${art('ART-SHIP-' + sel.cls.toUpperCase(), sel.cls, 'port')}<div><b>${sel.id}</b> · ${sel.cls}<p class="muted">${BLURB[sel.cls]}</p>
+      <p class="muted">hull ${Math.ceil(sel.hp)}/${sel.max} · ${sel.armed ? `<span style="color:var(--glow)">flank armed: swings ${sel.armed === 'flankN' ? 'over the north pole' : 'under the south pole'} on contact or when the pack arrives</span>` : 'order: ' + sel.order}</p></div></div>`;
+    h += `<div class="row">${DECKS.map((d) => `<button class="${ui.deck === d ? 'on' : ''}" data-deck="${d}">${d}<br><small>${Orbit.W.decks[d]} out</small></button>`).join('')}</div>`;
+    const vant = new Set(); for (const g of V.groups) for (const l of g.lanes) if (l.support !== 'weak') { const p = l.path[l.path.length - 1]; vant.add(snapLon(Orbit.lonOf(p)) + ',' + -60); }
+    h += `<div class="grid"><div class="h"></div>${Orbit.W.lons.map((l) => `<div class="h">${l === 0 ? 'out' : l === 180 ? 'Sat' : l + '°'}</div>`).join('')}`;
+    for (const lat of Orbit.W.lats.slice().reverse()) {
+      h += `<div class="h">${lat > 0 ? 'N' + lat : lat < 0 ? 'S' + -lat : 'Eq'}</div>`;
+      for (const lon of Orbit.W.lons) {
+        const here = ships.filter((s) => s.station.lon === lon && s.station.lat === lat);
+        const on = here.filter((s) => s.station.deck === ui.deck);
+        const isSel = sel.station.lon === lon && sel.station.lat === lat && sel.station.deck === ui.deck;
+        h += `<button class="${on.length ? 'occ' : here.length ? 'ghost' : ''} ${isSel ? 'sel' : ''} ${vant.has(lon + ',' + lat) ? 'vant' : ''}" data-st="${lon},${lat}">${(on.length ? on : here).map((s) => s.id.replace('-', '')).join(' ')}</button>`;
+      }
+    }
+    h += `</div><p class="muted">Tap a cell to move ${sel.id} there on the ${ui.deck} deck. Violet cells sit under a likely vantage.</p><div class="row" style="margin-top:6px">`;
+    const names = { hold: 'Hold station', flankN: 'Flank ↑ N pole', flankS: 'Flank ↓ S pole', intercept: 'Intercept' };
+    for (const o of C.improvises ? ['hold', 'flankN', 'flankS', 'intercept'] : ['hold', 'flankN', 'flankS']) h += `<button class="${sel.armed === o ? 'armed' : sel.order === o ? 'on' : ''}" data-ord="${o}" ${can({ type: 'order', ship: sel.id, order: o }) ? '' : 'disabled'}>${names[o]}${sel.armed === o ? '<br><small>armed</small>' : ''}</button>`;
+    h += `</div>`;
+    if (sel.cls === 'TapeHull') h += `<div class="row" style="margin-top:6px"><button id="relay" class="${V.relay === sel.id ? 'on' : ''}" ${can({ type: 'relay', ship: sel.id }) ? '' : 'disabled'}>${V.relay === sel.id ? 'Optical relay ⌁' : 'Make optical relay'}</button></div>`;
+    const err = Orbit.check(ui.world, { type: 'order', ship: sel.id, order: 'hold' });
+    if (err) h += `<p class="hot">${err}</p>`;
+    h += `<p class="muted">${contacts ? contacts + ' contact' + (contacts > 1 ? 's' : '') + ' in sight.' : V.paras.some((k) => k.echo) ? 'Echoes only. Nothing in sight yet.' : 'Nothing inbound.'}</p>`;
+  }
+  h += `</div>`;
+  const last = V.engagements[V.engagements.length - 1];
+  if (last) h += debrief(last);
+  return h;
+}
+function snapLon(x) { return ((Math.round(x / 45) * 45) % 360 + 360) % 360; }
+function debrief(o) {
+  let h = `<div class="card"><h3>Engagement ${o.n} · ${fmtT(o.start)}</h3>
+    <p>${o.zeroTrace ? '<b class="ok">Zero trace.</b> The signal stopped here. That does not prove nobody heard.' : `<b class="bad">${o.escapes.length} got away with what ${o.escapes.length > 1 ? 'they' : 'it'} saw.</b> Whether anything received it cannot be measured from here.`}</p>
+    <table><tr><th>Destroyed</th><td>${o.kills.map((k) => `${k.type} ${k.id} (${k.by})`).join(', ') || 'none'}</td></tr><tr><th>Lost</th><td>${o.losses.map((x) => x.id).join(', ') || 'none'}</td></tr>
+    <tr><th>Salvage</th><td>+${o.salvage} M</td></tr>${o.escapes.length ? `<tr><th>Got away</th><td>${o.escapes.map((e) => `${e.type} ${e.id}: ${e.how === 'transmission' ? 'finished transmitting' : e.how === 'burst' ? 'burst outward' : 'saw ' + (e.sawWhat.join(', ') || 'nothing of ours')}`).join('; ')}</td></tr>` : ''}
+    <tr><th>Their routes</th><td>${o.routes.map((r) => `${r.type} ${r.id}: ${r.route}`).join('; ')}</td></tr><tr><th>Link breaks</th><td>${o.linkBreaks}</td></tr></table>
+    <div class="row" style="margin-top:8px"><button id="replay">${ui.replay ? 'Stop replay' : 'Watch replay'}</button>${ui.world.rewindTick !== undefined && o.n === V.engagements.length ? '<button id="rewind">Rewind and fight it again</button>' : ''}</div></div>`;
+  if (ui.attempts.length) h += `<div class="card"><h3>Same seed, different orders</h3><table><tr><th>#</th><th>Fight</th><th>Destroyed</th><th>Got away</th><th>Replay check</th></tr>${ui.attempts.map((a, i) => `<tr><td>${i + 1}</td><td>${a.n}</td><td>${a.kills}</td><td>${a.escapes}</td><td>${a.hash}${a.verified ? ' ✓' : ' ✗'}</td></tr>`).join('')}</table><p class="muted">✓ = the seed and your command log rebuild the identical world.</p></div>`;
+  return h;
+}
+function intelTab() {
+  let h = `<div class="card"><h3>Deduction · where are they coming from?</h3>`;
+  h += `<p>${V.buoys.map((b) => `Buoy ${b.id}: ${b.status === 'deaf' ? `<b class="hot">deaf</b> ${b.deafDays} more days` : '<span class="ok">listening</span>'}`).join(' · ')}</p>`;
+  if (!V.groups.length) h += `<p class="muted">${V.engaged ? 'The fight is on. Lanes are closed.' : V.paras.some((k) => k.echo || k.p) ? 'Contacts are inside the volume.' : 'Nothing heard yet. Packs show up as violet echo clouds.'}</p>`;
+  for (const g of V.groups) {
+    h += `<p><b>${g.group}</b> · ${g.count > 1 ? g.count + ' returns' : 'one return'} · fix <b>${g.fix}</b> · ${Math.round(Math.hypot(...g.centre))} out</p>`;
+    h += `<div class="row">${g.lanes.map((l) => `<button class="${ui.pins[g.group] === l.name ? 'on' : ''}" data-pin="${g.group}|${l.name}" style="font-size:12px">${l.name}<br><small>${l.support}${ui.pins[g.group] === l.name ? ' · pinned' : ''}</small></button>`).join('')}</div>`;
+    h += `<button class="warn" data-pingsel="${g.centre.join(',')}" data-g="${g.group}" style="width:100%;margin-top:6px">Ping ${g.group}…</button>`;
+  }
+  if (ui.pingTarget) {
+    const err = Orbit.check(ui.world, { type: 'ping', target: ui.pingTarget });
+    h += `<div class="card" style="border-color:var(--ochre)"><p><b>PING · ${ui.pingGroup}, Saturn</b></p><p>Resolves: this location only.</p><p>The buoy goes deaf for a month.</p><p>Recorded on your signal trail.</p><p>Cannot be undone.</p>
+      ${err ? `<p class="hot">${err}</p>` : `<button class="warn" id="hold" style="width:100%">Hold to ping</button>`}<button id="pingcancel" style="width:100%;margin-top:6px">Cancel</button></div>`;
+  }
+  const seen = Object.keys(V.hiveHasSeen);
+  h += `<p class="muted">Lane support comes only from the echoes and from what escaped parasites saw. ${seen.length ? `They have reported: <b>${seen.join(', ')}</b>, so the hive steers around where those hulls were.` : 'Nothing has escaped with a sighting yet, so the hive is choosing blind and no lane stands out.'} Pins are your notebook; they change nothing in the sim.</p>`;
+  if (V.buoySitesLeft) h += `<button id="buoy" style="width:100%" ${can({ type: 'buoy' }) ? '' : 'disabled'}>Seed buoy S-2 · ₵${Orbit.BAL.buoy.capital}, ${Orbit.BAL.buoy.mass} M<br><small>two buoys halve echo error and give TWO-BUOY fixes</small></button>`;
+  h += `</div>`;
+  h += `<div class="card"><h3>Memories</h3>${V.memories.map((m) => `<p style="border-left:3px dashed ${m.status === 'valid' ? 'var(--cream)' : '#555'};padding-left:8px;color:${m.status === 'valid' ? 'var(--cream)' : 'var(--dim)'}">MEMORY · ${m.year}: ${m.text}<br><small>Assumes ${m.assumptions.join(', ')}.${m.status === 'retired' ? ` RETIRED · ASSUMPTION BROKEN (${m.retiredBy}).` : ' Not a sensor report.'}</small></p>`).join('')}</div>`;
+  if (V.anomalies.length) h += `<div class="card"><h3>Anomalies · pick a working assumption</h3>${V.anomalies.slice().reverse().map((a) => `<p><b>${a.id}</b> · ${fmtT(a.t)} · ${a.title}<br><span class="muted">${a.evidence}</span></p><div class="row">${a.explanations.map((x, i) => `<button style="font-size:11px;min-height:36px" class="${ui.notes[a.id] === i ? 'on' : ''}" data-note="${a.id}|${i}">${x}</button>`).join('')}</div>`).join('')}<p class="muted">Your notebook only. Nobody can measure which one is true.</p></div>`;
+  h += `<div class="card"><h3>Parasite codex</h3>${[['TICK', 'Tick', 'Fast scout. Watches the dock and our hulls, then runs for the edge with what it saw. Two hits.'], ['REMORA', 'Remora', 'Slow. Latches onto the most visible hull and eats it. Takes double damage while attached. If it is still on at the cap, it bursts outward.'], ['LISTENER', 'Listener', `Perches off the moon and transmits for ${Orbit.PARASITES.Listener.transmit} s while it can see deep space. Kill it, or put the moon in its way.`]].map(([id, n, t]) => `<div class="ship-head" style="margin:6px 0">${art('ART-PARASITE-' + id, n, 'port')}<div><b>${n}</b><p class="muted">${t}</p></div></div>`).join('')}</div>`;
+  h += `<p class="muted" style="padding:0 4px">Auto-pause on alerts <button id="ap" style="min-height:32px;padding:2px 10px">${ui.autoPause ? 'on' : 'off'}</button></p>`;
+  return h;
+}
+function yardTab() {
+  const y = V.yard, B = Orbit.BAL;
+  let h = `<div class="card"><h3>Saturn yard · under Enceladus</h3>${art('ART-YARD', 'The hidden yard in the moon\'s shadow', 'wide')}`;
+  if (y.state === 'none') h += `<p>Hot work is fast and shows up on human telescopes. Cold work in the moon's shadow is ${B.coldFactor}× slower and invisible.</p>
+    <div class="row"><button class="primary" data-yard="hot" ${can({ type: 'buildYard' }) ? '' : 'disabled'}>Build hot · ₵${B.yard.capital}, ${B.yard.mass} M</button><button data-yard="cold" ${can({ type: 'buildYard' }) ? '' : 'disabled'}>Build cold</button></div>`;
+  else {
+    h += `<div class="row"><button class="${y.mode === 'hot' ? 'on' : ''}" data-mode="hot">Hot work</button><button class="${y.mode === 'cold' ? 'on' : ''}" data-mode="cold">Cold in shadow</button></div>`;
+    if (y.state === 'building') h += `<p>Building the yard · ${y.mode}</p><div class="bar"><i style="width:${Math.round(y.progress * 100)}%"></i></div>`;
+    for (const j of y.queue) h += `<p>${j.cls} on the slipway · ${y.mode}</p><div class="bar"><i style="width:${Math.round(j.progress * 100)}%"></i></div>`;
+    if (y.state === 'online') h += `<div class="row">${['TapeHull', 'OpticalLink', 'NeuralSwarm'].map((c) => { const C = Orbit.SHIPS[c]; return `<button data-build="${c}" ${can({ type: 'build', cls: c }) ? '' : 'disabled'}>${c}<br><small>₵${C.cost} · ${C.mass} M · upkeep ₵${B.upkeep[c]}</small></button>`; }).join('')}</div><p class="muted">${!V.unlocked.NeuralSwarm ? 'NeuralSwarm needs stolen prototypes. ' : ''}${Orbit.check(ui.world, { type: 'build', cls: 'TapeHull' }) || ''}</p>`;
+  }
+  h += `</div><div class="card"><h3>Observation forecast</h3>${V.windows.map((o) => `<p>${o.who}: ${o.open ? `<b class="hot">WINDOW OPEN</b>, closes in ${days(o.closesIn)} days` : `opens in ${days(o.opensIn)} days`} <button style="min-height:32px;padding:2px 8px;font-size:11px" data-obs="${o.who}" ${can({ type: 'observatory', who: o.who }) ? '' : 'disabled'}>Buy them out · ₵${B.cover.observatory.capital}</button></p>`).join('') || '<p class="muted">Clear skies.</p>'}
+    <p class="muted">Hot work while a window is open ends up on someone's plate: Veil ${B.sighting}. Wait it out, work cold, or buy the observatory.</p>
+    <button id="astro" style="width:100%" ${can({ type: 'astroturf' }) ? '' : 'disabled'}>Plant a cover story · ₵${B.cover.astroturf.capital}, Veil +${B.cover.astroturf.veil}</button></div>`;
+  h += `<div class="card"><h3>Human sightings</h3>${V.sightings.length ? V.sightings.map((x) => `<p>${fmtT(x.t)} · ${x.who}: “${x.what}” <span class="muted">(${x.status})</span></p>`).join('') : '<p class="muted">None on record.</p>'}</div>`;
+  return h;
+}
+function labTab() {
+  const R = V.research;
+  let h = `<div class="card"><h3>Research · paid in ₵, unlocked by evidence</h3><p class="muted">Every project needs something you have seen or done first. One at a time.</p>`;
+  if (R.active) { const r = Orbit.RESEARCH.find((x) => x.id === R.active.id); h += `<p>In the lab: <b>${r.name}</b></p><div class="bar"><i style="width:${Math.round(R.active.progress * 100)}%"></i></div>`; }
+  h += `</div>`;
+  for (const br of ['Xenobiology', 'Concealment', 'Expansion']) {
+    h += `<div class="card"><h3>${br}</h3>`;
+    for (const r of Orbit.RESEARCH.filter((x) => x.branch === br)) {
+      const owned = R.owned.includes(r.id), ev = R.evidence[r.needs] !== undefined;
+      h += `<p><b>${r.name}</b>${owned ? ' <span class="tag ok">done</span>' : ''}<br><span class="muted">${r.effect}</span><br><small class="${ev ? 'ok' : 'muted'}">${ev ? '✓ ' : '○ '}${r.evidence}</small></p>`;
+      if (!owned && ev) h += `<button data-res="${r.id}" style="width:100%" ${can({ type: 'research', id: r.id }) ? '' : 'disabled'}>Research · ₵${r.cost}</button>`;
+    }
+    h += `</div>`;
+  }
+  return h;
+}
+function gateTab() {
+  const g = V.gate, f = V.frontier, B = Orbit.BAL;
+  let h = `<div class="card"><h3>Saturn gate</h3><p>${g.used} / ${g.capacity} M this month, both directions together. A crossing takes ${days(B.crossingSeconds)} days.</p>
+    <div class="bar"><i style="width:${100 * g.used / g.capacity}%"></i></div>
+    ${g.transits.map((x) => `<p>In the throat: ${x.what}, out in ${days(x.arrivesIn)} days.</p>`).join('')}
+    <button class="primary" id="kit" style="width:100%;margin:4px 0" ${can({ type: 'shipKit' }) ? '' : 'disabled'}>Ship a Frontier survey kit · ₵${B.survey.capital}, ${B.survey.mass} M</button>
+    <button id="ore" style="width:100%" ${can({ type: 'oreHome' }) ? '' : 'disabled'}>Bring Frontier ore home (${Math.min(V.frontierMass, g.capacity - g.used)} M)</button>
+    <p class="muted">Each crossing leaves a trace on your signal trail. Nothing has been seen following one. That is not the same as nothing following.</p></div>`;
+  h += `<div class="card"><h3>Frontier · the Reliquary</h3>${art('ART-FRONTIER-RELIQUARY', 'The Reliquary: a dead ship older than the human species, violet light inside', 'wide')}`;
+  if (f.kit === 'none') h += `<p>Cold, sparse and apparently safe. The beacon's last survey lists no living inhabitants. The survey is older than the human species.</p>`;
+  else if (f.kit === 'in transit') h += `<p>A survey kit is in the gate.</p>`;
+  else h += `<p>The mine is working beside the Reliquary. Stock: <b>${V.frontierMass} M</b>, +${B.survey.minePerMonth}${V.research.owned.includes('foundry') ? ' +7' : ''} a month. It can only be spent at Saturn once it comes home through the gate.</p>`;
+  return h + `</div>`;
+}
+function earthTab() {
+  const B = Orbit.BAL;
+  let h = `<div class="card"><h3>Earth markets</h3>${art('ART-EARTH-MARKETS', 'Shell companies, trading floors, a world that does not look up', 'wide')}
+    <div class="row"><button class="${V.funding === 'quiet' ? 'on' : ''}" data-fund="quiet">Quiet skimming<br><small>+₵${B.income.quiet} a month</small></button><button class="${V.funding === 'bold' ? 'on' : ''}" data-fund="bold" ${can({ type: 'funding', mode: 'bold' }) ? '' : 'disabled'}>Ring Platinum Rush<br><small>+₵${B.income.bold} a month, Veil ${B.boldVeil}/mo, and it is loud</small></button></div>
+    ${V.quietLocked ? '<p class="hot">You promised the underwriters quiet markets.</p>' : ''}
+    <p>Upkeep: ₵${V.upkeep} a month. ${V.negMonths ? `<b class="bad">Overdrawn ${V.negMonths} of ${B.foreclosureMonths} months.</b>` : ''}</p>
+    <button id="contract" style="width:100%" ${can({ type: 'contract' }) ? '' : 'disabled'}>Sign a ghost defence contract · ₵${B.contract.cost} now, +₵${B.contract.pay} a month for ${B.contract.months} months</button>
+    ${V.contracts.length ? `<p class="muted">${V.contracts.length} contract${V.contracts.length > 1 ? 's' : ''} running.</p>` : ''}
+    <p class="muted">Income and upkeep settle at the end of each month. Eight billion people pay for a war they cannot know about.</p></div>
+    <div class="card"><h3>Veil · ${V.veil}</h3><div class="bar"><i style="width:${V.veil}%;background:var(--teal2)"></i></div><p class="muted">How well the world is not looking. It slips ${-B.veilPerMonth} a month as amateurs get better. At zero the public panics and the war is lost.</p></div>`;
+  return h;
+}
+function logTab() {
+  const items = V.alerts.filter((a) => a.kind !== 'refused').concat(V.log.map((l) => ({ t: l.t, text: l.text, kind: 'info' }))).sort((a, b) => b.t - a.t).slice(0, 200);
+  const trail = `<div class="card log"><h3>Signal trail · our own emissions</h3>${V.emissions.length ? V.emissions.slice().reverse().map((e) => `<div>${fmtT(e.t)} · ${e.kind} · ${e.what} · ${days(V.seconds - e.t)} days outward</div>`).join('') : '<p class="muted">Nothing yet. Every ping, hot launch, swarm and gate crossing is recorded here for good.</p>'}</div>`;
+  return trail + `<div class="card log"><h3>Custodian log · seed ${V.seed}</h3>${items.map((a) => `<div class="k-${a.kind}">${fmtT(a.t)} · ${a.text}</div>`).join('') || '<p class="muted">Nothing yet.</p>'}</div>`;
+}
+function bind() {
+  const on = (sel, fn) => document.querySelectorAll('#main ' + sel).forEach((b) => b.onclick = () => fn(b));
+  on('[data-ship]', (b) => { ui.sel = b.dataset.ship; const s = V.ships.find((x) => x.id === ui.sel); ui.deck = s.station.deck; renderPanel(); });
+  on('[data-deck]', (b) => { ui.deck = b.dataset.deck; renderPanel(); });
+  on('[data-st]', (b) => { const [lon, lat] = b.dataset.st.split(',').map(Number); issue({ type: 'order', ship: ui.sel, order: 'move', station: { lon, lat, deck: ui.deck } }); });
+  on('[data-ord]', (b) => issue({ type: 'order', ship: ui.sel, order: b.dataset.ord }));
+  on('#relay', () => issue({ type: 'relay', ship: ui.sel }));
+  on('[data-pin]', (b) => { const [g, l] = b.dataset.pin.split('|'); ui.pins[g] = ui.pins[g] === l ? undefined : l; renderPanel(); });
+  on('[data-note]', (b) => { const [a, i] = b.dataset.note.split('|'); ui.notes[a] = ui.notes[a] === +i ? undefined : +i; renderPanel(); });
+  on('[data-pingsel]', (b) => { ui.pingTarget = b.dataset.pingsel.split(',').map(Number); ui.pingGroup = b.dataset.g; ui.paused = true; ui.dirty = true; renderPanel(); });
+  on('#pingcancel', () => { ui.pingTarget = null; renderPanel(); });
+  const hb = document.querySelector('#hold');
+  if (hb) {
+    let timer = null;
+    hb.onpointerdown = () => { hb.textContent = 'Holding…'; timer = setTimeout(() => { issue({ type: 'ping', target: ui.pingTarget }); ui.pingTarget = null; renderPanel(); }, 1200); };
+    hb.onpointerup = hb.onpointerleave = hb.onpointercancel = () => { if (timer) { clearTimeout(timer); timer = null; if ($('hold')) $('hold').textContent = 'Hold to ping'; } };
+  }
+  on('#ap', () => { ui.autoPause = !ui.autoPause; renderPanel(); });
+  on('#buoy', () => issue({ type: 'buoy' }));
+  on('[data-yard]', (b) => issue({ type: 'buildYard', mode: b.dataset.yard }));
+  on('[data-mode]', (b) => issue({ type: 'yardMode', mode: b.dataset.mode }));
+  on('[data-build]', (b) => issue({ type: 'build', cls: b.dataset.build }));
+  on('[data-obs]', (b) => issue({ type: 'observatory', who: b.dataset.obs }));
+  on('#astro', () => issue({ type: 'astroturf' }));
+  on('[data-res]', (b) => issue({ type: 'research', id: b.dataset.res }));
+  on('#kit', () => issue({ type: 'shipKit' }));
+  on('#ore', () => issue({ type: 'oreHome' }));
+  on('[data-fund]', (b) => issue({ type: 'funding', mode: b.dataset.fund }));
+  on('#contract', () => issue({ type: 'contract' }));
+  on('#replay', () => {
+    const kf = Orbit.replayFrames(ui.world);
+    if (ui.replay || !kf.length) ui.replay = null;
+    else { ui.replay = { kf, t: kf[0].t, end: kf[kf.length - 1].t, speed: 2 }; ui.paused = true; }
+    ui.dirty = true; renderPanel();
+  });
+  on('#rewind', rewind);
+}
+
+// --------------------------------------------------- rewind and attempts
+function rewind() {
+  const last = V.engagements[V.engagements.length - 1];
+  const again = Orbit.runLog(ui.world.seed, ui.log, ui.world.tick);
+  ui.attempts.push({ n: last.n, kills: last.kills.length, escapes: last.escapes.length, hash: Orbit.hashWorld(ui.world).toString(16), verified: Orbit.hashWorld(again) === Orbit.hashWorld(ui.world) });
+  const T = Math.max(0, ui.world.rewindTick - Orbit.sec(8));
+  ui.log = ui.log.filter((c) => c.t < T);
+  ui.world = Orbit.runLog(seed, ui.log, T);
+  ui.seenAlerts = ui.world.alerts.length; ui.replay = null; ui.paused = true; ui.prevV = null; ui.ended = false; ui.endClosed = false;
+  toast({ text: `Rewound to ${fmtT(T / Orbit.HZ)}. Same seed, same hive. Change your orders.`, kind: 'info' });
+  ui.tab = 'Fleet'; refresh();
+}
+
+// --------------------------------------------------------------- 3D view
+const cv = $('cv'); let CW = 0, CH = 0, dpr = 1;
+function resize() { dpr = Math.min(2, devicePixelRatio || 1); CW = cv.width = Math.round(cv.clientWidth * dpr); CH = cv.height = Math.round(cv.clientHeight * dpr); }
+new ResizeObserver(resize).observe(cv);
+const stars = (() => { const r = new Orbit.Rng(7, 'stars'); return Array.from({ length: 260 }, () => { const p = [r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)]; const l = Math.hypot(...p) || 1; return [p[0] / l, p[1] / l, p[2] / l, r.next()]; }); })();
+let B = {};
+function camBasis() { const c = ui.cam; B = { cy: Math.cos(c.yaw), sy: Math.sin(c.yaw), cp: Math.cos(c.pitch), sp: Math.sin(c.pitch), f: Math.min(CW, CH) * 1.1 }; }
+function proj(p, sky) {
+  const x1 = p[0] * B.cy - p[2] * B.sy, z1 = p[0] * B.sy + p[2] * B.cy;
+  const y2 = p[1] * B.cp - z1 * B.sp, z2 = p[1] * B.sp + z1 * B.cp;
+  const d = sky ? z2 + 1.4 : ui.cam.dist + z2;
+  return { x: CW / 2 + x1 * B.f / d, y: CH / 2 - y2 * B.f / d, d, s: B.f / d };
+}
+function eye() { const z = -ui.cam.dist; return [z * B.cp * B.sy, z * B.sp, z * B.cp * B.cy]; }
+const lerp = (cur, prev, a) => prev ? cur.map((x, i) => prev[i] + (x - prev[i]) * a) : cur;
+function arc(a, b) { const ra = Math.hypot(...a), rb = Math.hypot(...b), out = []; for (let k = 1; k <= 14; k++) { const t = k / 14, p = a.map((x, i) => x + (b[i] - x) * t), r = ra + (rb - ra) * t, l = Math.hypot(...p) || 1; out.push(p.map((x) => x * r / l)); } return out; }
+
+function scene() {
+  if (ui.replay) {
+    const kf = ui.replay.kf; let i = kf.findIndex((f) => f.t > ui.replay.t); if (i < 0) i = kf.length - 1; const b = kf[i], a = kf[Math.max(0, i - 1)];
+    const u = b.t > a.t ? Math.min(1, Math.max(0, (ui.replay.t - a.t) / (b.t - a.t))) : 1;
+    const bk = {}; for (const k of b.paras) if (k.p) bk[k.id] = k.p;
+    return {
+      ships: a.ships.map((s, j) => ({ ...s, p: b.ships[j] ? lerp(b.ships[j].p, s.p, u) : s.p, path: [] })),
+      paras: a.paras.map((k) => ({ ...k, p: k.p && bk[k.id] ? lerp(bk[k.id], k.p, u) : k.p })),
+    };
+  }
+  const al = ui.paused ? 1 : ui.alpha, pv = ui.prevV;
+  return {
+    ships: V.ships.filter((s) => s.theatre === 'Sol').map((s) => ({ ...s, p: pv && pv[s.id] ? lerp(s.p, pv[s.id], al) : s.p })),
+    paras: V.paras.map((k) => ({ ...k, p: k.p && !k.pinged && pv && pv['k' + k.id] ? lerp(k.p, pv['k' + k.id], al) : k.p })),
+  };
+}
+const PCOL = { Tick: '#d45252', Remora: '#e07a3a', Listener: '#be89ff' };
+function draw() {
+  if (!CW) return;
+  camBasis();
+  const g = cv.getContext('2d');
+  g.fillStyle = '#100c14'; g.fillRect(0, 0, CW, CH);
+  for (const s of stars) { const q = proj(s, true); if (q.d > 0.5) { g.fillStyle = `rgba(234,222,198,${0.15 + s[3] * 0.5})`; g.fillRect(q.x, q.y, dpr, dpr); } }
+  const sat = proj([-1500, 60, 0]);
+  if (sat.d > 1) { g.fillStyle = 'rgba(207,116,58,0.28)'; g.beginPath(); g.arc(sat.x, sat.y, 420 * sat.s, 0, 7); g.fill(); g.strokeStyle = 'rgba(229,170,86,0.22)'; g.lineWidth = 4 * dpr; g.beginPath(); g.ellipse(sat.x, sat.y, 900 * sat.s, 120 * sat.s, -0.1, 0, 7); g.stroke(); }
+  const { ships, paras } = scene();
+  const E = eye(), behind = (p) => Orbit.segHitsSphere(E, p, [0, 0, 0], 10);
+  const moon = proj([0, 0, 0]);
+  g.strokeStyle = 'rgba(207,116,58,0.2)'; g.setLineDash([4 * dpr, 6 * dpr]); g.lineWidth = dpr; g.beginPath();
+  for (let i = 0; i <= 72; i++) { const q = proj(Orbit.sph(i * 5, 0, Orbit.W.escapeR)); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); } g.stroke(); g.setLineDash([]);
+  const items = [];
+  if (!ui.replay && ui.tab === 'Fleet' && !V.engaged) for (const lon of Orbit.W.lons) for (const lat of Orbit.W.lats) items.push({ p: Orbit.sph(lon, lat, Orbit.W.decks[ui.deck]), kind: 'lat' });
+  for (const k of paras) { if (k.dead || k.gone || k.unknown) continue; if (k.p) items.push({ p: k.p, kind: 'para', k }); else if (k.echo) items.push({ p: k.echo, kind: 'echo', k }); }
+  for (const s of ships) items.push({ p: s.p, kind: 'ship', s });
+  items.push({ p: [0, -10.5, 0], kind: 'dock' });
+  const lines = [];
+  const relay = ships.find((s) => s.id === V.relay && !s.dead);
+  for (const s of ships) {
+    if (s.dead) continue;
+    if (s.cls === 'OpticalLink' && relay) lines.push({ pts: [s.p, relay.p], c: s.link ? 'rgba(229,170,86,0.85)' : 'rgba(212,82,82,0.85)', dash: s.link ? [] : [5, 5] });
+    if (s.path && s.path.length) { const pts = [s.p]; for (const p of s.path) pts.push(...arc(pts[pts.length - 1], p)); lines.push({ pts, c: s.armed || /flank/.test(s.order) ? 'rgba(190,137,255,0.6)' : 'rgba(207,116,58,0.6)', dash: [3, 4] }); }
+  }
+  for (const k of paras) if (k.attached) { const h = ships.find((s) => s.id === k.attached); if (h && k.p) lines.push({ pts: [k.p, h.p], c: 'rgba(224,122,58,0.9)', dash: [] }); }
+  if (!ui.replay) for (const gp of V.groups || []) for (const l of gp.lanes) {
+    const pinned = ui.pins[gp.group] === l.name;
+    const pts = [l.path[0]]; for (let i = 1; i < l.path.length; i++) pts.push(...arc(l.path[i - 1], l.path[i]));
+    lines.push({ pts, c: pinned ? 'rgba(234,222,198,0.95)' : `rgba(229,170,86,${l.support === 'strong' ? 0.75 : l.support === 'moderate' ? 0.42 : 0.16})`, dash: [], w: pinned ? 2.5 : l.support === 'strong' ? 2 : 1, end: l.support !== 'weak' || pinned ? l.path[l.path.length - 1] : null });
+  }
+  for (const m of V.memories) if (m.status === 'valid' && !ui.replay) { const a = Orbit.sph(0, 10, 220), b2 = Orbit.sph(0, 65, 40); lines.push({ pts: [a, ...arc(a, b2), ...arc(b2, [0, -36, 0])], c: 'rgba(234,222,198,0.45)', dash: [8, 6], label: 'MEMORY · 2240' }); }
+  const P = items.map((it) => ({ it, q: proj(it.p), h: behind(it.p) }));
+  const fs = 10 * dpr;
+  const drawIt = ({ it, q, h }) => {
+    if (q.d <= 1) return;
+    g.globalAlpha = h ? 0.25 : 1; g.font = `${fs}px ui-monospace, monospace`;
+    if (it.kind === 'lat') { g.fillStyle = 'rgba(229,170,86,0.4)'; g.fillRect(q.x - dpr, q.y - dpr, 2 * dpr, 2 * dpr); }
+    else if (it.kind === 'echo') { const r = Math.max(5 * dpr, it.k.r * q.s); g.fillStyle = 'rgba(190,137,255,0.10)'; g.strokeStyle = 'rgba(190,137,255,0.7)'; g.setLineDash([4 * dpr, 4 * dpr]); g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.fill(); g.stroke(); g.setLineDash([]); g.fillStyle = '#be89ff'; g.fillText(it.k.id === '?' ? 'echo' : `${it.k.type || '?'} ${it.k.id}?`, q.x + r + 3 * dpr, q.y); }
+    else if (it.kind === 'para') {
+      const k = it.k, c = PCOL[k.type] || '#d45252';
+      g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, (k.type === 'Remora' ? 5 : 4) * dpr, 0, 7); g.fill();
+      if (k.type === 'Listener' && k.progress) { g.strokeStyle = c; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(q.x, q.y, 9 * dpr, -Math.PI / 2, -Math.PI / 2 + k.progress * 2 * Math.PI); g.stroke(); }
+      g.fillStyle = c; g.fillText(`${k.type} ${k.id}${k.fleeing ? ' ⇢' : ''}${k.attached ? ' ⊸' + k.attached : ''}${k.pinged ? ' (ping)' : ''}`, q.x + 7 * dpr, q.y - 5 * dpr);
+    }
+    else if (it.kind === 'ship') {
+      const s = it.s, r = (s.cls === 'TapeHull' ? 6 : 5) * dpr;
+      g.fillStyle = s.dead ? '#555' : s.cls === 'OpticalLink' ? '#63b4ae' : s.cls === 'NeuralSwarm' ? '#9ad0a0' : '#2f7274'; g.strokeStyle = s.id === ui.sel ? '#e5aa56' : '#eadec6'; g.lineWidth = (s.id === ui.sel ? 2 : 1) * dpr;
+      g.beginPath();
+      if (s.cls === 'NeuralSwarm') { for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g.lineTo(q.x + r * Math.cos(a), q.y + r * Math.sin(a)); } }
+      else { g.moveTo(q.x, q.y - r); g.lineTo(q.x + r, q.y); g.lineTo(q.x, q.y + r); g.lineTo(q.x - r, q.y); }
+      g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#eadec6'; g.fillText(s.id + (s.dead ? ' ✕' : s.armed ? ' ◇' : ''), q.x + 8 * dpr, q.y + 3 * dpr);
+    }
+    else { g.fillStyle = '#e5aa56'; g.fillRect(q.x - 2 * dpr, q.y - 2 * dpr, 4 * dpr, 4 * dpr); g.fillStyle = 'rgba(229,170,86,0.7)'; g.fillText('dock', q.x + 5 * dpr, q.y + 10 * dpr); }
+    g.globalAlpha = 1;
+  };
+  P.filter((x) => x.q.d > moon.d).forEach(drawIt);
+  const mr = 10 * moon.s, sun = proj([0, 300, 1500]);
+  const lx = Math.max(-0.5, Math.min(0.5, (sun.x - moon.x) / CW)) * mr, ly = Math.max(-0.5, Math.min(0.5, (sun.y - moon.y) / CH)) * mr;
+  const gr = g.createRadialGradient(moon.x + lx, moon.y + ly, mr * 0.1, moon.x, moon.y, mr);
+  gr.addColorStop(0, '#f0e6d2'); gr.addColorStop(0.65, '#9a8f86'); gr.addColorStop(1, '#2e282f');
+  g.fillStyle = gr; g.beginPath(); g.arc(moon.x, moon.y, mr, 0, 7); g.fill();
+  for (const l of lines) {
+    g.strokeStyle = l.c; g.lineWidth = (l.w || 1.5) * dpr; g.setLineDash(l.dash.map((x) => x * dpr)); g.beginPath(); l.pts.forEach((p, i) => { const q = proj(p); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); }); g.stroke();
+    if (l.label) { const q = proj(l.pts[0]); g.fillStyle = 'rgba(234,222,198,0.7)'; g.fillText(l.label, q.x, q.y - 6 * dpr); }
+    if (l.end) { const q = proj(l.end); g.setLineDash([]); g.strokeStyle = 'rgba(190,137,255,0.8)'; g.beginPath(); g.arc(q.x, q.y, 6 * dpr, 0, 7); g.stroke(); }
+  } g.setLineDash([]);
+  P.filter((x) => x.q.d <= moon.d).forEach(drawIt);
+  if (ui.replay) { g.fillStyle = 'rgba(229,170,86,0.9)'; g.font = `${12 * dpr}px ui-monospace, monospace`; g.fillText('REPLAY · what the fleet knew', 10 * dpr, 70 * dpr); }
+}
+// gestures: drag to orbit, pinch to zoom, tap a ship to select it
+const ptrs = new Map(); let pinch0 = 0, moved = 0;
+cv.addEventListener('pointerdown', (e) => { ptrs.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId); if (ptrs.size === 1) moved = 0; });
+cv.addEventListener('pointermove', (e) => {
+  if (!ptrs.has(e.pointerId)) return;
+  const p = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 1) { const dx = e.clientX - p[0], dy = e.clientY - p[1]; moved += Math.abs(dx) + Math.abs(dy); ui.cam.yaw += dx * 0.008; ui.cam.pitch = Math.max(-1.45, Math.min(1.45, ui.cam.pitch + dy * 0.008)); }
+  else if (ptrs.size === 2) { moved = 99; const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0) ui.cam.dist = Math.max(70, Math.min(1600, ui.cam.dist * pinch0 / d)); pinch0 = d; }
+});
+cv.addEventListener('pointerup', (e) => {
+  if (ptrs.size === 1 && moved < 8) {
+    const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * dpr, y = (e.clientY - r.top) * dpr;
+    let best = null, bd = 30 * dpr;
+    for (const s of V.ships) if (s.theatre === 'Sol' && !s.dead) { const q = proj(s.p); const d = Math.hypot(q.x - x, q.y - y); if (d < bd) { bd = d; best = s; } }
+    if (best) { ui.sel = best.id; ui.deck = best.station.deck; ui.tab = 'Fleet'; ui.dirty = true; renderPanel(); }
+  }
+  ptrs.delete(e.pointerId); pinch0 = 0;
+});
+cv.addEventListener('pointercancel', (e) => { ptrs.delete(e.pointerId); pinch0 = 0; });
+cv.addEventListener('wheel', (e) => { e.preventDefault(); ui.cam.dist = Math.max(70, Math.min(1600, ui.cam.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
+
+resize(); renderChrome(); renderPanel(); renderModal();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

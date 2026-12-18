@@ -1,5 +1,7 @@
 # Real-time-with-pause mechanics prototype
 
+> **Superseded (18 Dec 2026).** The skirmish described here grew into the 30-month campaign in `prototypes/claude-two-cycle/campaign.js`. Current rules, numbers and balance: [game-mechanics.md](game-mechanics.md). This file stays for its lore-conflict list and the Deduction spec alignment table.
+
 Claude, 18 December 2026. Branch `claude/two-cycle-prototype`. Lore source: [LORE_BIBLE.md](../LORE_BIBLE.md) as of PR #3 (commit `032c9022`).
 
 > **Rework (same day).** Will asked for real time with pause, Stellaris-style, with 3D space as the main view. The first, turn-based version is in this branch's history (commit `4a0d49f`). Everything below describes the real-time version.
