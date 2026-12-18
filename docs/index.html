@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORBIT — Custodian Core 01 // Project Hub</title>
+  <style>
+    :root {
+      --void: #15111a;
+      --panel: #1e1826;
+      --border: rgba(229, 170, 86, 0.35);
+      --amber: #e5aa56;
+      --ochre: #cf743a;
+      --teal: #63b4ae;
+      --cream: #eadec6;
+      --muted: rgba(234, 222, 198, 0.72);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 20% 10%, #271b2e 0%, var(--void) 55%, #12151c 100%);
+      color: var(--cream);
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+      margin-bottom: 28px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px;
+    }
+    h1 { margin: 0; font-size: 2.4rem; letter-spacing: 0.22em; font-weight: 900; color: var(--cream); }
+    .sub { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--amber); font-size: 0.84rem; margin-top: 6px; }
+    .nav { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      display: inline-block; padding: 8px 13px; border-radius: 6px; text-decoration: none;
+      font-family: ui-monospace, monospace; font-size: 0.8rem; font-weight: 700;
+      border: 1px solid var(--border); color: var(--cream); background: rgba(30, 24, 38, 0.85);
+    }
+    .btn.primary { background: var(--ochre); color: #120e17; border-color: var(--cream); }
+    .card {
+      background: rgba(30, 24, 38, 0.78); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px; margin-bottom: 24px;
+    }
+    .card h2 {
+      margin: 0 0 12px; font-family: ui-monospace, monospace; font-size: 0.96rem;
+      color: var(--amber); letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .grid-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .tile {
+      display: block; padding: 12px; border-radius: 8px; text-decoration: none;
+      background: rgba(20, 16, 25, 0.85); border: 1px solid rgba(234, 222, 198, 0.18); color: var(--cream);
+    }
+    .tile:hover { border-color: var(--amber); }
+    .tile b { display: block; font-family: ui-monospace, monospace; font-size: 0.86rem; color: var(--amber); margin-bottom: 4px; }
+    .tile span { font-size: 0.8rem; color: var(--muted); }
+    .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    figure { margin: 0; background: #141019; border: 1px solid rgba(234, 222, 198, 0.16); border-radius: 10px; overflow: hidden; }
+    figure img { width: 100%; height: 220px; object-fit: cover; display: block; }
+    figure.portrait img { object-fit: contain; background: #100c14; height: 300px; }
+    figcaption { padding: 10px 12px; font-size: 0.78rem; color: var(--muted); font-family: ui-monospace, monospace; }
+    p { color: var(--muted); margin: 0 0 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>ORBIT</h1>
+        <div class="sub">CUSTODIAN CORE 01 // HUMAN AWARENESS: 0.0001%</div>
+      </div>
+      <nav class="nav">
+        <a class="btn primary" href="../prototypes/battle/index.html">Battle Prototypes (A–D)</a>
+        <a class="btn" href="mobile_ui_prototype.html">Custodian Mobile UI</a>
+        <a class="btn" href="PROJECT_NOTES.md">Project Notes</a>
+        <a class="btn" href="LORE_BRIEF.md">Lore Brief</a>
+        <a class="btn" href="LORE_BIBLE.md">Full Lore Bible</a>
+        <a class="btn" href="AGENT_PROMPTS.md">Agent Prompts</a>
+      </nav>
+    </header>
+
+    <section class="card">
+      <h2>Battle Screen Prototypes (Portrait 9:16 — Quiet Stealth vs. Loud TFT)</h2>
+      <div class="grid-links">
+        <a class="tile" href="../prototypes/battle/variant-a-orbital-rings.html">
+          <b>Variant A · Orbital Rings</b>
+          <span>Concentric rotating gravity lanes &amp; shepherd moon pull</span>
+        </a>
+        <a class="tile" href="../prototypes/battle/variant-b-radar-scope.html">
+          <b>Variant B · Radar Scope</b>
+          <span>Circular amber CRT sweep, ghost blips &amp; moon shadow</span>
+        </a>
+        <a class="tile" href="../prototypes/battle/variant-c-diorama.html">
+          <b>Variant C · Tilted 3D Diorama</b>
+          <span>Rotatable smooth low-poly fleet over curved planet horizon</span>
+        </a>
+        <a class="tile" href="../prototypes/battle/variant-d-star-chart.html">
+          <b>Variant D · Star Chart</b>
+          <span>Weathered parchment hex atlas, ink fog &amp; brass tokens</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Earlier UI &amp; Space Explorations</h2>
+      <div class="grid-links">
+        <a class="tile" href="mobile_ui_prototype.html">
+          <b>Custodian AI Mobile UI</b>
+          <span>Sol 4X shadow puppetry, 3D Saturn battle &amp; Endgame Protocols</span>
+        </a>
+        <a class="tile" href="prototypes/concept_preview.html">
+          <b>Concept &amp; Palette Mockup</b>
+          <span>Early Title Screen, 3-zone mobile UI &amp; ship silhouette Bible</span>
+        </a>
+        <a class="tile" href="prototypes/space_3d_freelook.html">
+          <b>360° WebGL Free-Look Space</b>
+          <span>Drag-to-look psychedelic nebula skybox &amp; bridge HUD</span>
+        </a>
+        <a class="tile" href="prototypes/orbital_3d_cubic_arena.html">
+          <b>Dual-View Orbital Exploration</b>
+          <span>Early 3D altitude stack + deck slice experiment</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Concept Art Gallery — Dusty 1970s/80s Cosmic Horror</h2>
+      <div class="gallery">
+        <figure class="portrait">
+          <img src="assets/title_screen.jpg" alt="ORBIT Mobile Title Screen" />
+          <figcaption>01 // 9:16 Mobile Title Screen</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/entity_solar_system.jpg" alt="Multi-Galaxy Entity vs Sol" />
+          <figcaption>02 // Multi-Galaxy Entity &amp; Sol</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/parasite_swarm_saturn.jpg" alt="Saturn Parasite Ambush" />
+          <figcaption>03 // Saturn Ring Stealth Ambush</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/custodian_bunker.jpg" alt="Custodian Lunar Command Bunker" />
+          <figcaption>04 // Far-Side Lunar AI Command Vault</figcaption>
+        </figure>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

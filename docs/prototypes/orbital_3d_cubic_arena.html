@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORBIT — 3D Cubic Orbital Arena (Dual View)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --foreground: #eadec6;
+      --muted-foreground: rgba(234, 222, 198, 0.72);
+      --card-border: rgba(229, 170, 86, 0.35);
+      --primary: #cf743a;
+      --primary-foreground: #120e17;
+    }
+    body {
+      background: #15111a !important;
+      padding: 12px 16px !important;
+      max-width: 960px;
+      margin: 0 auto !important;
+    }
+    .vp-shadow {
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.44), 0 0 0 1px rgba(234, 222, 198, 0.18);
+    }
+    canvas {
+      display: block;
+      user-select: none;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-1 space-y-2 min-w-0">
+    <!-- Single compact control row -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--card-border)] text-xs">
+      <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+        <button id="btnView3D" class="px-2.5 py-1 rounded font-medium border transition-colors">1. In-Space 3D Cubes</button>
+        <button id="btnViewSlice" class="px-2.5 py-1 rounded font-medium border transition-colors">2. Tactical Deck Slice</button>
+        <button id="btnPhone" class="px-2 py-1 rounded border border-[var(--card-border)] text-[var(--muted-foreground)] transition-colors">Phone 9:16</button>
+      </div>
+      <div class="flex items-center gap-2.5 text-[var(--muted-foreground)]">
+        <span class="hidden sm:inline">Drag to orbit 360° · Scroll zoom</span>
+        <label class="flex items-center gap-1 cursor-pointer select-none">
+          <input id="crtToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+          <span>70s Dust</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Main 398px viewport (total height <= 448px) -->
+    <div class="w-full flex justify-center min-w-0">
+      <div id="vpContainer" class="vp-shadow relative overflow-hidden rounded-xl bg-[#141019] transition-all duration-300" style="width:100%;height:398px;">
+        <canvas id="glCanvas" class="absolute inset-0 w-full h-full"></canvas>
+        <canvas id="hudCanvas" class="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const vpContainer = document.getElementById('vpContainer');
+    const glCanvas = document.getElementById('glCanvas');
+    const hudCanvas = document.getElementById('hudCanvas');
+    const ctx = hudCanvas.getContext('2d');
+
+    const btnView3D = document.getElementById('btnView3D');
+    const btnViewSlice = document.getElementById('btnViewSlice');
+    const btnPhone = document.getElementById('btnPhone');
+    const crtToggle = document.getElementById('crtToggle');
+
+    const PAL = {
+      voidDark: '#16121b',
+      teal: '#2f7274',
+      tealBright: '#63b4ae',
+      ochre: '#cf743a',
+      amber: '#e5aa56',
+      cream: '#eadec6',
+      magenta: '#94436e',
+      violet: '#6c4d94',
+      eldritch: '#be89ff',
+      crimson: '#d45252',
+      ink: '#120e17'
+    };
+
+    // ==================== 1. WEBGL 360° PSYCHEDELIC NEBULA SKYBOX ====================
+    let gl = null, glProg = null, glU = {};
+    function initWebGL() {
+      try {
+        gl = glCanvas.getContext('webgl', { antialias: false, alpha: false });
+        if (!gl) return false;
+        const vs = `attribute vec2 a_pos; varying vec2 v_uv; void main(){ v_uv=a_pos; gl_Position=vec4(a_pos,0.0,1.0); }`;
+        const fs = `
+          precision mediump float;
+          varying vec2 v_uv;
+          uniform vec2 u_res;
+          uniform float u_time, u_yaw, u_pitch, u_fov, u_crt;
+          float h3(vec3 p){ p=fract(p*0.3183099+vec3(0.1,0.2,0.3)); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+          float n3(vec3 x){
+            vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
+            return mix(mix(mix(h3(i+vec3(0,0,0)),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+                       mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);
+          }
+          float fbm(vec3 p){ float v=0.0, a=0.5; for(int i=0;i<4;i++){ v+=a*n3(p); p=p*2.03+vec3(1.7,9.2,4.1); a*=0.5; } return v; }
+          void main(){
+            vec2 p = v_uv; p.x *= u_res.x / max(u_res.y, 1.0);
+            vec3 ray = normalize(vec3(p.x, p.y, u_fov));
+            float cp=cos(u_pitch), sp=sin(u_pitch);
+            vec3 r1 = vec3(ray.x, ray.y*cp - ray.z*sp, ray.y*sp + ray.z*cp);
+            float cy=cos(u_yaw), sy=sin(u_yaw);
+            vec3 dir = normalize(vec3(r1.x*cy + r1.z*sy, r1.y, -r1.x*sy + r1.z*cy));
+
+            vec3 q = dir*2.2 + vec3(u_time*0.014, -u_time*0.008, u_time*0.01);
+            float n1 = fbm(q);
+            float n2 = fbm(q*1.65 + vec3(n1*2.0, -n1*1.3, u_time*0.01));
+            float band = exp(-abs(dir.y*1.35 + dir.x*0.42 + (n1-0.5)*0.6)*3.0);
+
+            vec3 col = vec3(0.09, 0.075, 0.11);
+            col = mix(col, vec3(0.18, 0.44, 0.45), smoothstep(0.36, 0.78, n1)*0.55);
+            col = mix(col, vec3(0.56, 0.25, 0.42), smoothstep(0.42, 0.82, n2)*0.52);
+            col += vec3(0.80, 0.45, 0.22) * band * smoothstep(0.32, 0.78, n2) * 0.58;
+            col += vec3(0.42, 0.30, 0.58) * smoothstep(0.54, 0.92, n1*n2*1.9) * 0.48;
+
+            float rip = abs(sin((n2*9.0 + band*3.0)*3.14159));
+            col += vec3(0.92, 0.82, 0.64) * smoothstep(0.95, 0.995, rip) * band * 0.12;
+
+            vec3 sg = dir * 135.0;
+            float s1 = h3(floor(sg));
+            if(s1 > 0.991){
+              float d = length(fract(sg)-0.5);
+              float tw = 0.65 + 0.35*sin(u_time*2.3 + s1*300.0);
+              col += mix(vec3(0.95,0.88,0.76), vec3(0.92,0.66,0.35), fract(s1*71.3)) * smoothstep(0.32,0.05,d) * tw;
+            }
+            if(u_crt > 0.5){
+              col = mix(col, vec3(0.14,0.11,0.14), 0.10);
+              col += (h3(vec3(gl_FragCoord.xy*0.7, fract(u_time)*29.0))-0.5)*0.042;
+              col -= sin(gl_FragCoord.y*1.8)*0.018;
+            }
+            col *= clamp(1.0 - dot(v_uv*0.66, v_uv*0.66), 0.38, 1.04);
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `;
+        const mk = (t, s) => { const sh=gl.createShader(t); gl.shaderSource(sh,s); gl.compileShader(sh); return gl.getShaderParameter(sh,gl.COMPILE_STATUS)?sh:null; };
+        const v=mk(gl.VERTEX_SHADER,vs), f=mk(gl.FRAGMENT_SHADER,fs); if(!v||!f) return false;
+        glProg = gl.createProgram(); gl.attachShader(glProg,v); gl.attachShader(glProg,f); gl.linkProgram(glProg);
+        if(!gl.getProgramParameter(glProg,gl.LINK_STATUS)) return false;
+        const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b);
+        gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+        const l=gl.getAttribLocation(glProg,'a_pos'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
+        glU = { res:gl.getUniformLocation(glProg,'u_res'), time:gl.getUniformLocation(glProg,'u_time'), yaw:gl.getUniformLocation(glProg,'u_yaw'), pitch:gl.getUniformLocation(glProg,'u_pitch'), fov:gl.getUniformLocation(glProg,'u_fov'), crt:gl.getUniformLocation(glProg,'u_crt') };
+        return true;
+      } catch { return false; }
+    }
+    const webglOk = initWebGL();
+
+    // ==================== 2. 3D STACKED CUBE ARENA (4 x 3 x 4 VOXELS) ====================
+    // X = Longitude (0..3), Y = Altitude Deck (0=SUB-PLANE, 1=ECLIPTIC, 2=HIGH ORBIT), Z = Latitude (0..3)
+    const NX = 4, NY = 3, NZ = 4;
+    const CUBE = 2.55;
+    const DECK_NAMES = ['ALT -1 SUB', 'ALT 0 ECLIPTIC', 'ALT +1 HIGH'];
+
+    // Orbit ring path on Ecliptic plane (Y = 1) around center — planet advances every cycle!
+    const ORBIT_PATH = [
+      {x:1,y:1,z:1}, {x:2,y:1,z:1}, {x:2,y:1,z:2}, {x:1,y:1,z:2}
+    ];
+
+    let viewMode = '3d'; // '3d' | 'slice'
+    let phoneMode = false;
+    let t = 0;
+
+    const cam = {
+      yaw: 0.56, pitch: -0.34, targetYaw: 0.56, targetPitch: -0.34,
+      dist: 16.5, targetDist: 16.5, fov: 1.22
+    };
+
+    const state = {
+      cycle: 8,
+      orbitStep: 1, // Planet currently at (2, 1, 1)
+      activeDeck: 1, // Focused altitude layer (0, 1, 2) or -1 for ALL in 3D view
+      tool: 'move',  // 'move' | 'ping'
+      selectedId: 'cruiser',
+      banner: '3D CUBIC ARENA: SELECT ALTITUDE DECK · WARP ACROSS X/Y/Z CUBES',
+      pings: [],
+      revealed: new Set([
+        '0,1,3','1,1,3','2,1,3','1,2,2','0,0,2','2,1,1','1,1,2','2,1,2','1,1,1','3,1,2','2,2,1'
+      ]),
+      echoes: new Set(['3,2,0', '0,0,0']),
+      enemies: [
+        { x: 3, y: 2, z: 0, name: 'VOID STALKER', revealed: false },
+        { x: 0, y: 0, z: 0, name: 'RIFT BUOY', revealed: false }
+      ],
+      ships: [
+        { id: 'ark', name: 'ARK FLAGSHIP', role: 'KING // ALL-DECK COMMAND', x: 1, y: 1, z: 3, type: 'ark' },
+        { id: 'cruiser', name: 'RAIL-CRUISER', role: 'ROOK // 3D AXIS LANCE', x: 2, y: 1, z: 2, type: 'cruiser' },
+        { id: 'corvette', name: 'SCOUT CORVETTE', role: 'KNIGHT // 3D VERTICAL JUMP', x: 1, y: 2, z: 2, type: 'corvette' },
+        { id: 'carrier', name: 'PRISM CARRIER', role: 'BISHOP // 3D DIAG + SCAN', x: 0, y: 0, z: 2, type: 'carrier' }
+      ],
+      hitTargets: [],
+      hudBtns: []
+    };
+
+    function getPlanet() { return ORBIT_PATH[state.orbitStep % ORBIT_PATH.length]; }
+
+    function cubeCenter(x, y, z) {
+      return {
+        x: (x - (NX - 1) / 2) * CUBE,
+        y: (y - (NY - 1) / 2) * (CUBE * 0.92),
+        z: (z - (NZ - 1) / 2) * CUBE
+      };
+    }
+
+    function isGravityWell(x, y, z) {
+      const p = getPlanet();
+      const d = Math.abs(x - p.x) + Math.abs(y - p.y) + Math.abs(z - p.z);
+      return d === 1 || (Math.abs(x - p.x) <= 1 && Math.abs(z - p.z) <= 1 && y === p.y && !(x === p.x && z === p.z));
+    }
+
+    function getLegal3DMoves(ship) {
+      const p = getPlanet();
+      const blocked = (x, y, z) => (x === p.x && y === p.y && z === p.z) || state.ships.some(s => s.x === x && s.y === y && s.z === z);
+      const inB = (x, y, z) => x >= 0 && x < NX && y >= 0 && y < NY && z >= 0 && z < NZ;
+      const moves = [];
+      const add = (x, y, z, slingshot = false) => {
+        if (inB(x, y, z) && !blocked(x, y, z) && !moves.some(m => m.x === x && m.y === y && m.z === z)) {
+          moves.push({ x, y, z, slingshot });
+        }
+      };
+
+      if (ship.type === 'cruiser') {
+        // 3D Orthogonal Rook: straight lines in X, Z, AND vertical Y!
+        [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]].forEach(([dx,dy,dz]) => {
+          for (let s = 1; s <= 3; s++) {
+            const nx = ship.x + dx*s, ny = ship.y + dy*s, nz = ship.z + dz*s;
+            if (!inB(nx, ny, nz) || blocked(nx, ny, nz)) break;
+            add(nx, ny, nz, isGravityWell(ship.x, ship.y, ship.z) && s === 3);
+          }
+        });
+      } else if (ship.type === 'corvette') {
+        // 3D Knight + Vertical Shift: L-jumps on plane OR 1-step vertical + 1-step lateral!
+        [[1,0,2],[2,0,1],[-1,0,2],[-2,0,1],[1,0,-2],[2,0,-1],[-1,0,-2],[-2,0,-1],
+         [1,1,0],[-1,1,0],[0,1,1],[0,1,-1],[1,-1,0],[-1,-1,0],[0,-1,1],[0,-1,-1]].forEach(([dx,dy,dz]) => {
+          add(ship.x+dx, ship.y+dy, ship.z+dz);
+        });
+      } else if (ship.type === 'carrier') {
+        // 3D Diagonals (horizontal & vertical-diagonal)
+        [[1,0,1],[-1,0,1],[1,0,-1],[-1,0,-1],[1,1,1],[-1,1,-1],[1,-1,1],[-1,-1,-1],[0,1,1],[0,-1,-1]].forEach(([dx,dy,dz]) => {
+          for (let s = 1; s <= 2; s++) {
+            const nx = ship.x + dx*s, ny = ship.y + dy*s, nz = ship.z + dz*s;
+            if (!inB(nx, ny, nz) || blocked(nx, ny, nz)) break;
+            add(nx, ny, nz);
+          }
+        });
+      } else {
+        // Ark Flagship: 1 cube in any 3D direction (including straight up/down!)
+        for (let dx=-1; dx<=1; dx++) for (let dy=-1; dy<=1; dy++) for (let dz=-1; dz<=1; dz++) {
+          if (dx || dy || dz) add(ship.x+dx, ship.y+dy, ship.z+dz);
+        }
+      }
+      return moves;
+    }
+
+    // Gravity resolution when ending a cycle!
+    function resolveCycleAndGravity() {
+      state.cycle += 1;
+      state.orbitStep = (state.orbitStep + 1) % ORBIT_PATH.length;
+      const p = getPlanet();
+      let pulledNames = [];
+
+      for (const s of state.ships) {
+        // If ship shares cube with newly orbited planet or is in adjacent gravity well, pull 1 cube toward planet
+        const dx = p.x - s.x, dy = p.y - s.y, dz = p.z - s.z;
+        const manhattan = Math.abs(dx) + Math.abs(dy) + Math.abs(dz);
+        if (manhattan === 0) {
+          // Planet bumped ship outward to orbital margin
+          const nx = Math.max(0, Math.min(NX - 1, s.x + (s.x < 2 ? -1 : 1)));
+          s.x = nx;
+          pulledNames.push(`${s.name} SLUNG`);
+        } else if (manhattan === 2 && Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && Math.abs(dz) <= 1) {
+          // Diagonal gravity pull inward 1 axis
+          const candX = s.x + Math.sign(dx), candY = s.y + Math.sign(dy), candZ = s.z;
+          const free = !(candX === p.x && candY === p.y && candZ === p.z) && !state.ships.some(o => o !== s && o.x === candX && o.y === candY && o.z === candZ);
+          if (free) { s.x = candX; s.y = candY; pulledNames.push(s.name); }
+        }
+      }
+      state.banner = pulledNames.length
+        ? `CYCLE ${state.cycle}: PLANET ORBITED · GRAVITY PULLED ${pulledNames[0]}`
+        : `CYCLE ${state.cycle}: PLANET ADVANCED TO (${p.x+1}, ${p.y-1}, ${p.z+1})`;
+    }
+
+    // ==================== 3. 3D PROJECTION ====================
+    function getOrigin() {
+      const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
+      return { x: -sy * cp * cam.dist, y: -sp * cam.dist, z: -cy * cp * cam.dist };
+    }
+
+    function toCam(pt, orig) {
+      const dx = pt.x - orig.x, dy = pt.y - orig.y, dz = pt.z - orig.z;
+      const cy = Math.cos(-cam.yaw), sy = Math.sin(-cam.yaw);
+      const x1 = dx * cy + dz * sy, z1 = -dx * sy + dz * cy;
+      const cp = Math.cos(-cam.pitch), sp = Math.sin(-cam.pitch);
+      return { x: x1, y: dy * cp - z1 * sp, z: dy * sp + z1 * cp };
+    }
+
+    function proj(pt, orig, W, H) {
+      const c = toCam(pt, orig);
+      if (c.z <= 0.3) return null;
+      const s = (H * 0.5 * cam.fov) / c.z;
+      return { x: W * 0.5 + c.x * s, y: H * 0.5 - c.y * s, z: c.z, s };
+    }
+
+    function drawWireCube(cx, cy, cz, size, orig, W, H, strokeCol, fillCol, lineW = 1) {
+      const h = size * 0.46;
+      const v = [
+        {x:cx-h,y:cy-h,z:cz-h},{x:cx+h,y:cy-h,z:cz-h},{x:cx+h,y:cy+h,z:cz-h},{x:cx-h,y:cy+h,z:cz-h},
+        {x:cx-h,y:cy-h,z:cz+h},{x:cx+h,y:cy-h,z:cz+h},{x:cx+h,y:cy+h,z:cz+h},{x:cx-h,y:cy+h,z:cz+h}
+      ].map(p => proj(p, orig, W, H));
+      if (v.some(p => !p)) return null;
+
+      if (fillCol) {
+        // Fill bottom deck floor of the cube so TFT spatial slot reads clearly
+        ctx.fillStyle = fillCol;
+        ctx.beginPath();
+        ctx.moveTo(v[0].x, v[0].y); ctx.lineTo(v[1].x, v[1].y);
+        ctx.lineTo(v[5].x, v[5].y); ctx.lineTo(v[4].x, v[4].y);
+        ctx.closePath(); ctx.fill();
+      }
+
+      const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = lineW;
+      ctx.beginPath();
+      for (const [a, b] of edges) {
+        ctx.moveTo(v[a].x, v[a].y); ctx.lineTo(v[b].x, v[b].y);
+      }
+      ctx.stroke();
+      return proj({ x: cx, y: cy, z: cz }, orig, W, H);
+    }
+
+    function drawShipMarker(cx, cy, type, scale, selected) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      if (selected) {
+        ctx.strokeStyle = PAL.amber;
+        ctx.lineWidth = 2.2 / scale;
+        ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = 1.5;
+      if (type === 'corvette') {
+        ctx.fillStyle = PAL.cream;
+        ctx.beginPath(); ctx.moveTo(0,-13); ctx.lineTo(8,6); ctx.lineTo(0,11); ctx.lineTo(-9,6); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = PAL.ochre; ctx.fillRect(-3, -2, 6, 4);
+      } else if (type === 'cruiser') {
+        ctx.fillStyle = PAL.cream;
+        ctx.beginPath(); ctx.moveTo(-7,-12); ctx.lineTo(-2,-12); ctx.lineTo(-2,-3); ctx.lineTo(2,-3); ctx.lineTo(2,-12); ctx.lineTo(7,-12); ctx.lineTo(9,9); ctx.lineTo(-9,9); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = PAL.ochre; ctx.fillRect(-7, 1, 14, 4);
+      } else if (type === 'carrier') {
+        ctx.fillStyle = PAL.tealBright;
+        ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = PAL.cream;
+        ctx.beginPath(); ctx.moveTo(0,-14); ctx.lineTo(4,-4); ctx.lineTo(0,12); ctx.lineTo(-4,-4); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      } else {
+        ctx.fillStyle = PAL.cream;
+        ctx.beginPath(); ctx.moveTo(0,-14); ctx.lineTo(10,-4); ctx.lineTo(11,8); ctx.lineTo(-11,8); ctx.lineTo(-10,-4); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = PAL.ochre; ctx.fillRect(-8, -3, 16, 4);
+        ctx.fillStyle = PAL.magenta; ctx.fillRect(-5, 3, 10, 3.5);
+      }
+      ctx.restore();
+    }
+
+    // ==================== 4. VIEW 1: IN-SPACE 3D CUBIC ARENA ====================
+    function renderInSpace3D(W, H) {
+      const orig = getOrigin();
+      const selShip = state.ships.find(s => s.id === state.selectedId);
+      const legal = (state.tool === 'move' && selShip) ? getLegal3DMoves(selShip) : [];
+      const planet = getPlanet();
+      const planetPos = cubeCenter(planet.x, planet.y, planet.z);
+
+      // Far Cosmic Horror Monolith looming in deep background space
+      const monoW = { x: -16, y: 9 + Math.sin(t * 0.9) * 0.5, z: 24 };
+      const mp = proj(monoW, orig, W, H);
+      if (mp && mp.z > 2) {
+        const s = mp.s;
+        const g = ctx.createRadialGradient(mp.x, mp.y, s * 0.4, mp.x, mp.y, s * 5.2);
+        g.addColorStop(0, 'rgba(190,137,255,0.36)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(mp.x, mp.y, s * 5.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#120d1a'; ctx.strokeStyle = PAL.eldritch; ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(mp.x, mp.y - s * 3.8); ctx.lineTo(mp.x + s * 1.4, mp.y);
+        ctx.lineTo(mp.x, mp.y + s * 3.6); ctx.lineTo(mp.x - s * 1.4, mp.y); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      }
+
+      // Draw orbital trajectory ring connecting ORBIT_PATH on Ecliptic deck
+      ctx.save();
+      ctx.strokeStyle = 'rgba(229,170,86,0.52)';
+      ctx.setLineDash([5, 5]);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      const orbPts = [...ORBIT_PATH, ORBIT_PATH[0]].map(n => proj(cubeCenter(n.x, n.y, n.z), orig, W, H));
+      if (orbPts.every(Boolean)) {
+        orbPts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Depth-sort all cubes, ships, and planet so occlusion looks genuinely 3D!
+      const items = [];
+      for (let y = 0; y < NY; y++) {
+        for (let z = 0; z < NZ; z++) {
+          for (let x = 0; x < NX; x++) {
+            const c = cubeCenter(x, y, z);
+            const depth = toCam(c, orig).z;
+            if (depth <= 0.4) continue;
+            items.push({ kind: 'cube', x, y, z, c, depth });
+          }
+        }
+      }
+      items.sort((a, b) => b.depth - a.depth);
+
+      for (const it of items) {
+        const { x, y, z, c } = it;
+        const key = `${x},${y},${z}`;
+        const isDeck = state.activeDeck === -1 || state.activeDeck === y;
+        const isPlanet = x === planet.x && y === planet.y && z === planet.z;
+        const isWell = isGravityWell(x, y, z);
+        const legMove = legal.find(m => m.x === x && m.y === y && m.z === z);
+        const shipHere = state.ships.find(s => s.x === x && s.y === y && s.z === z);
+        const enemyHere = state.enemies.find(e => e.x === x && e.y === y && e.z === z && e.revealed);
+        const hasEcho = state.echoes.has(key) && !state.revealed.has(key);
+
+        // Cube styling based on vertical altitude deck & gameplay state
+        let strokeCol = isDeck ? 'rgba(99,180,174,0.28)' : 'rgba(234,222,198,0.06)';
+        let fillCol = null;
+        let lw = isDeck ? 1.1 : 0.7;
+
+        if (isWell && isDeck) {
+          strokeCol = 'rgba(207,116,58,0.46)';
+          fillCol = 'rgba(207,116,58,0.10)';
+        } else if (!state.revealed.has(key) && isDeck) {
+          fillCol = 'rgba(148,67,110,0.14)';
+        }
+        if (legMove) {
+          strokeCol = legMove.slingshot ? PAL.eldritch : PAL.amber;
+          fillCol = legMove.slingshot ? 'rgba(190,137,255,0.26)' : 'rgba(229,170,86,0.22)';
+          lw = 1.9;
+        }
+
+        const cp = drawWireCube(c.x, c.y, c.z, CUBE, orig, W, H, strokeCol, fillCol, lw);
+        if (!cp) continue;
+
+        // Register clickable cube (prioritize focused deck or legal moves)
+        if (isDeck || legMove) {
+          state.hitTargets.push({ kind: 'cube', x, y, z, sx: cp.x, sy: cp.y, r: Math.max(14, cp.s * 0.72), prio: legMove ? 3 : 1 });
+        }
+
+        // Animated gravity-well pull vector arrow pointing inward toward planet!
+        if (isWell && isDeck) {
+          const pp = proj(planetPos, orig, W, H);
+          if (pp) {
+            const vx = pp.x - cp.x, vy = pp.y - cp.y;
+            const len = Math.hypot(vx, vy) || 1;
+            const ux = vx / len, uy = vy / len;
+            const pulse = (t * 0.9) % 1;
+            const ax = cp.x + vx * (0.18 + pulse * 0.28);
+            const ay = cp.y + vy * (0.18 + pulse * 0.28);
+            ctx.strokeStyle = 'rgba(229,170,86,0.75)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(cp.x + ux * 4, cp.y + uy * 4);
+            ctx.lineTo(ax, ay);
+            ctx.stroke();
+            ctx.fillStyle = PAL.amber;
+            ctx.beginPath(); ctx.arc(ax, ay, 2.3, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+
+        // Planet inside its cube!
+        if (isPlanet) {
+          const rad = Math.max(12, cp.s * 0.92);
+          const pg = ctx.createRadialGradient(cp.x - rad * 0.3, cp.y - rad * 0.3, rad * 0.1, cp.x, cp.y, rad);
+          pg.addColorStop(0, '#f0c688'); pg.addColorStop(0.5, '#c96f3a'); pg.addColorStop(0.9, '#572a34'); pg.addColorStop(1, '#1b1320');
+          ctx.fillStyle = pg;
+          ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, 0, Math.PI * 2); ctx.fill();
+          // Tilted planet ring
+          ctx.save(); ctx.translate(cp.x, cp.y); ctx.rotate(-0.28);
+          ctx.strokeStyle = 'rgba(234,222,198,0.55)'; ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.ellipse(0, 0, rad * 1.65, rad * 0.34, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+          ctx.font = '700 9.5px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = PAL.amber;
+          ctx.fillText('GRAV WELL', cp.x, cp.y - rad - 5);
+        }
+
+        // Battleship sonar echo inside 3D fog cube
+        if (hasEcho) {
+          const pulse = 0.55 + 0.45 * Math.sin(t * 3.5 + x + y);
+          ctx.strokeStyle = `rgba(212,82,82,${pulse})`; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.arc(cp.x, cp.y, Math.max(9, cp.s * 0.42), 0, Math.PI * 2); ctx.stroke();
+          ctx.font = '700 12px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = PAL.crimson;
+          ctx.fillText('?', cp.x, cp.y + 4);
+        }
+
+        // Enemy ship revealed in 3D cube
+        if (enemyHere) {
+          const sz = Math.max(9, cp.s * 0.44);
+          ctx.fillStyle = PAL.crimson; ctx.strokeStyle = PAL.cream; ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.moveTo(cp.x, cp.y - sz); ctx.lineTo(cp.x + sz, cp.y + sz * 0.6); ctx.lineTo(cp.x - sz, cp.y + sz * 0.6); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        }
+
+        // Player Ship inside its 3D cube!
+        if (shipHere) {
+          const sc = Math.max(0.55, Math.min(1.25, cp.s * 0.042));
+          const bob = Math.sin(t * 2.4 + x + y) * 3;
+          // Vertical altitude drop-line to ecliptic reference
+          const refP = proj(cubeCenter(x, 1, z), orig, W, H);
+          if (refP && y !== 1) {
+            ctx.strokeStyle = y === 2 ? 'rgba(99,180,174,0.65)' : 'rgba(190,137,255,0.65)';
+            ctx.setLineDash([2, 3]); ctx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.moveTo(cp.x, cp.y + bob); ctx.lineTo(refP.x, refP.y); ctx.stroke();
+            ctx.setLineDash([]);
+          }
+          drawShipMarker(cp.x, cp.y + bob, shipHere.type, sc, shipHere.id === state.selectedId);
+          ctx.font = '700 9px ui-monospace, monospace'; ctx.textAlign = 'center';
+          ctx.fillStyle = y === 2 ? PAL.tealBright : (y === 0 ? PAL.eldritch : PAL.cream);
+          ctx.fillText(`Y${y - 1 >= 0 ? '+' : ''}${y - 1}`, cp.x, cp.y + bob + 16 * sc + 8);
+          state.hitTargets.push({ kind: 'ship', id: shipHere.id, sx: cp.x, sy: cp.y + bob, r: 19, prio: 4 });
+        }
+      }
+
+      // 3D Parabolic movement arcs from selected ship across X/Y/Z cubes!
+      if (selShip && state.tool === 'move') {
+        const s0 = cubeCenter(selShip.x, selShip.y, selShip.z);
+        for (const m of legal) {
+          const s1 = cubeCenter(m.x, m.y, m.z);
+          ctx.strokeStyle = m.y !== selShip.y ? 'rgba(99,180,174,0.85)' : 'rgba(229,170,86,0.72)';
+          ctx.lineWidth = m.y !== selShip.y ? 1.8 : 1.3;
+          ctx.beginPath();
+          let started = false;
+          for (let i = 0; i <= 10; i++) {
+            const u = i / 10;
+            const pt = proj({
+              x: s0.x + (s1.x - s0.x) * u,
+              y: s0.y + (s1.y - s0.y) * u + Math.sin(u * Math.PI) * 0.65,
+              z: s0.z + (s1.z - s0.z) * u
+            }, orig, W, H);
+            if (!pt) continue;
+            if (!started) { ctx.moveTo(pt.x, pt.y); started = true; } else ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.stroke();
+        }
+      }
+
+      // 3D Sonar Ping Expanding Spheres
+      for (const p of state.pings) {
+        const c = cubeCenter(p.x, p.y, p.z);
+        const cp = proj(c, orig, W, H);
+        if (!cp) continue;
+        const rad = cp.s * (0.4 + p.age * 3.1);
+        ctx.strokeStyle = `rgba(229,170,86,${Math.max(0, 1 - p.age)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+
+    // ==================== 5. VIEW 2: TACTICAL DECK SLICE (TFT PRECISION VIEW) ====================
+    function renderDeckSlice(W, H) {
+      const deck = state.activeDeck === -1 ? 1 : state.activeDeck;
+      const selShip = state.ships.find(s => s.id === state.selectedId);
+      const legal = (state.tool === 'move' && selShip) ? getLegal3DMoves(selShip) : [];
+      const planet = getPlanet();
+
+      // Subtle translucent dark schematic backing over live space
+      ctx.fillStyle = 'rgba(18,14,24,0.74)';
+      ctx.fillRect(0, 0, W, H);
+
+      const boardSz = Math.min(W - 110, H - 134, 260);
+      const cell = boardSz / NX;
+      const bx = (W - boardSz) * 0.5 - (W > 420 ? 32 : 0);
+      const by = (H - boardSz) * 0.5 - 4;
+
+      // Deck title
+      ctx.font = '700 11px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = PAL.amber;
+      ctx.fillText(`DECK SLICE: ${DECK_NAMES[deck]}  (▲ ABOVE · ▼ BELOW)`, bx + boardSz * 0.5, by - 10);
+
+      for (let z = 0; z < NZ; z++) {
+        for (let x = 0; x < NX; x++) {
+          const sx = bx + x * cell, sy = by + z * cell;
+          const key = `${x},${deck},${z}`;
+          const isRev = state.revealed.has(key);
+          const isWell = isGravityWell(x, deck, z);
+          const leg = legal.find(m => m.x === x && m.y === deck && m.z === z);
+
+          ctx.fillStyle = leg ? 'rgba(229,170,86,0.28)'
+            : isWell ? 'rgba(207,116,58,0.18)'
+            : isRev ? 'rgba(34,28,44,0.82)' : 'rgba(120,54,92,0.34)';
+          ctx.fillRect(sx, sy, cell, cell);
+          ctx.strokeStyle = leg ? PAL.amber : (isWell ? 'rgba(207,116,58,0.6)' : 'rgba(99,180,174,0.35)');
+          ctx.lineWidth = leg ? 2 : 1;
+          ctx.strokeRect(sx, sy, cell, cell);
+
+          ctx.font = '500 9px ui-monospace, monospace'; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(234,222,198,0.35)';
+          ctx.fillText(`${String.fromCharCode(65+x)}${z+1}`, sx + 4, sy + 11);
+
+          state.hitTargets.push({ kind: 'cube', x, y: deck, z, sx: sx + cell/2, sy: sy + cell/2, r: cell * 0.48, prio: leg ? 3 : 1 });
+
+          // Gravity arrows into planet on same slice
+          if (isWell && planet.y === deck) {
+            const tx = bx + (planet.x + 0.5) * cell, ty = by + (planet.z + 0.5) * cell;
+            const cx = sx + cell * 0.5, cy = sy + cell * 0.5;
+            ctx.strokeStyle = 'rgba(229,170,86,0.7)'; ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + (tx - cx) * 0.34, cy + (ty - cy) * 0.34); ctx.stroke();
+          }
+
+          // Planet on this deck (or ghost shadow if on another deck)
+          if (planet.x === x && planet.z === z) {
+            const cx = sx + cell * 0.5, cy = sy + cell * 0.5;
+            if (planet.y === deck) {
+              ctx.fillStyle = PAL.ochre; ctx.beginPath(); ctx.arc(cx, cy, cell * 0.32, 0, Math.PI * 2); ctx.fill();
+              ctx.strokeStyle = PAL.cream; ctx.lineWidth = 1.6;
+              ctx.beginPath(); ctx.ellipse(cx, cy, cell * 0.45, cell * 0.14, -0.3, 0, Math.PI * 2); ctx.stroke();
+            } else {
+              ctx.strokeStyle = 'rgba(207,116,58,0.45)'; ctx.setLineDash([3,3]);
+              ctx.beginPath(); ctx.arc(cx, cy, cell * 0.25, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+              ctx.font = '700 9px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(207,116,58,0.8)';
+              ctx.fillText(planet.y > deck ? '▲ WELL' : '▼ WELL', cx, cy + 3);
+            }
+          }
+
+          // Ghost ships on other vertical decks so you have full 3D awareness!
+          const otherShip = state.ships.find(s => s.x === x && s.z === z && s.y !== deck);
+          if (otherShip) {
+            ctx.font = '700 9px ui-monospace, monospace'; ctx.textAlign = 'right';
+            ctx.fillStyle = otherShip.y > deck ? PAL.tealBright : PAL.eldritch;
+            ctx.fillText(otherShip.y > deck ? '▲+1' : '▼-1', sx + cell - 4, sy + cell - 5);
+          }
+
+          // Echoes in fog
+          if (state.echoes.has(key) && !isRev) {
+            ctx.font = '700 15px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = PAL.crimson;
+            ctx.fillText('?', sx + cell * 0.5, sy + cell * 0.56);
+          }
+
+          // Ship on this deck
+          const ship = state.ships.find(s => s.x === x && s.y === deck && s.z === z);
+          if (ship) {
+            drawShipMarker(sx + cell * 0.5, sy + cell * 0.5, ship.type, 1.0, ship.id === state.selectedId);
+            state.hitTargets.push({ kind: 'ship', id: ship.id, sx: sx + cell * 0.5, sy: sy + cell * 0.5, r: cell * 0.44, prio: 4 });
+          }
+        }
+      }
+
+      // Vertical Cube Stack mini-diagram on right (on wide view)
+      if (W > 420) {
+        const rx = bx + boardSz + 26, ry = by + 18;
+        ctx.font = '700 10px ui-monospace, monospace'; ctx.textAlign = 'left'; ctx.fillStyle = PAL.cream;
+        ctx.fillText('3D ALTITUDE STACK', rx, ry);
+        [2, 1, 0].forEach((d, idx) => {
+          const y = ry + 18 + idx * 62;
+          const active = d === deck;
+          ctx.fillStyle = active ? 'rgba(229,170,86,0.22)' : 'rgba(28,24,38,0.8)';
+          ctx.strokeStyle = active ? PAL.amber : 'rgba(234,222,198,0.28)';
+          ctx.lineWidth = active ? 1.8 : 1;
+          ctx.beginPath(); ctx.roundRect(rx, y, 122, 48, 6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = active ? PAL.amber : PAL.cream;
+          ctx.fillText(DECK_NAMES[d], rx + 10, y + 20);
+          const count = state.ships.filter(s => s.y === d).length;
+          ctx.fillStyle = 'rgba(234,222,198,0.65)';
+          ctx.fillText(`${count} SHIP${count === 1 ? '' : 'S'}${planet.y === d ? ' · PLANET' : ''}`, rx + 10, y + 37);
+          state.hudBtns.push({ id: `deck_${d}`, x: rx, y, w: 122, h: 48 });
+        });
+      }
+    }
+
+    // ==================== 6. SHARED DIEGETIC OVERLAY HUD ====================
+    function renderHUD(W, H) {
+      // Top slim telemetry
+      ctx.fillStyle = 'rgba(18,14,24,0.74)';
+      ctx.fillRect(0, 0, W, 32);
+      ctx.strokeStyle = 'rgba(229,170,86,0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, 32); ctx.lineTo(W, 32); ctx.stroke();
+
+      const sel = state.ships.find(s => s.id === state.selectedId);
+      ctx.font = '700 11px ui-monospace, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = PAL.amber;
+      ctx.fillText(`CYC ${state.cycle}`, 12, 20);
+      if (sel && W > 320) {
+        ctx.fillStyle = PAL.cream;
+        ctx.fillText(`${sel.name} [X${sel.x+1} Y${sel.y-1>=0?'+':''}${sel.y-1} Z${sel.z+1}]`, 76, 20);
+      }
+      ctx.textAlign = 'right';
+      ctx.fillStyle = PAL.tealBright;
+      ctx.fillText(state.activeDeck === -1 ? 'ALL 3 DECKS' : DECK_NAMES[state.activeDeck], W - 12, 20);
+
+      // Vertical Altitude Elevator Pills on Left Edge (effortless thumb control for Y-axis cubes!)
+      const pillDefs = [
+        { id: 'deck_2', label: '+1' },
+        { id: 'deck_1', label: '0' },
+        { id: 'deck_0', label: '-1' },
+        ...(viewMode === '3d' ? [{ id: 'deck_-1', label: 'ALL' }] : [])
+      ];
+      pillDefs.forEach((p, idx) => {
+        const px = 10, py = 54 + idx * 36, pw = 34, ph = 28;
+        const val = parseInt(p.id.split('_')[1], 10);
+        const on = state.activeDeck === val;
+        ctx.fillStyle = on ? 'rgba(229,170,86,0.28)' : 'rgba(18,14,24,0.78)';
+        ctx.strokeStyle = on ? PAL.amber : 'rgba(234,222,198,0.28)';
+        ctx.lineWidth = on ? 1.6 : 1;
+        ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 5); ctx.fill(); ctx.stroke();
+        ctx.font = '700 10px ui-monospace, monospace'; ctx.textAlign = 'center';
+        ctx.fillStyle = on ? PAL.amber : PAL.cream;
+        ctx.fillText(p.label, px + pw * 0.5, py + 18);
+        state.hudBtns.push({ id: p.id, x: px, y: py, w: pw, h: ph });
+      });
+
+      // Status whisper
+      ctx.textAlign = 'center';
+      ctx.font = '600 10px ui-monospace, monospace';
+      ctx.fillStyle = 'rgba(229,170,86,0.92)';
+      ctx.fillText(state.banner, W * 0.5, H - 48);
+
+      // Minimal bottom thumb bar
+      const barW = Math.min(W - 20, 420);
+      const bx0 = (W - barW) * 0.5, by0 = H - 40, bh = 32;
+      const btns = [
+        { id: 'ping', label: '3D PING', active: state.tool === 'ping' },
+        { id: 'move', label: 'WARP CUBE', active: state.tool === 'move' },
+        { id: 'end', label: 'ORBIT & GRAV ▸', primary: true }
+      ];
+      const gap = 6, bw = (barW - gap * 2) / 3;
+      btns.forEach((b, i) => {
+        const x = bx0 + i * (bw + gap);
+        ctx.fillStyle = b.primary ? 'rgba(207,116,58,0.9)' : (b.active ? 'rgba(229,170,86,0.26)' : 'rgba(20,16,28,0.82)');
+        ctx.strokeStyle = b.primary ? PAL.cream : (b.active ? PAL.amber : 'rgba(234,222,198,0.32)');
+        ctx.lineWidth = b.primary || b.active ? 1.6 : 1;
+        ctx.beginPath(); ctx.roundRect(x, by0, bw, bh, 6); ctx.fill(); ctx.stroke();
+        ctx.font = `700 ${W < 280 ? 9 : 10.5}px ui-monospace, monospace`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = b.primary ? PAL.ink : (b.active ? PAL.amber : PAL.cream);
+        ctx.fillText(b.label, x + bw * 0.5, by0 + 20);
+        state.hudBtns.push({ id: b.id, x, y: by0, w: bw, h: bh });
+      });
+    }
+
+    // ==================== 7. EVENTS & LOOP ====================
+    function syncTopButtons() {
+      const styleBtn = (btn, on) => {
+        btn.style.background = on ? 'var(--primary)' : 'transparent';
+        btn.style.color = on ? 'var(--primary-foreground)' : 'var(--foreground)';
+        btn.style.borderColor = on ? 'var(--primary)' : 'var(--card-border)';
+      };
+      styleBtn(btnView3D, viewMode === '3d');
+      styleBtn(btnViewSlice, viewMode === 'slice');
+    }
+
+    btnView3D.addEventListener('click', () => { viewMode = '3d'; syncTopButtons(); });
+    btnViewSlice.addEventListener('click', () => {
+      viewMode = 'slice';
+      if (state.activeDeck === -1) state.activeDeck = 1;
+      syncTopButtons();
+    });
+    btnPhone.addEventListener('click', () => {
+      phoneMode = !phoneMode;
+      vpContainer.style.width = phoneMode ? '236px' : '100%';
+      btnPhone.textContent = phoneMode ? 'Full Bridge' : 'Phone 9:16';
+    });
+
+    let dragging = false, moved = 0, lx = 0, ly = 0;
+    hudCanvas.addEventListener('pointerdown', (e) => {
+      dragging = true; moved = 0; lx = e.clientX; ly = e.clientY;
+      hudCanvas.setPointerCapture(e.pointerId);
+    });
+    hudCanvas.addEventListener('pointermove', (e) => {
+      if (!dragging || viewMode !== '3d') return;
+      const dx = e.clientX - lx, dy = e.clientY - ly;
+      moved += Math.hypot(dx, dy); lx = e.clientX; ly = e.clientY;
+      cam.targetYaw += dx * 0.007;
+      cam.targetPitch = Math.max(-1.15, Math.min(0.85, cam.targetPitch + dy * 0.006));
+    });
+    hudCanvas.addEventListener('pointerup', (e) => {
+      dragging = false;
+      if (moved > 7) return;
+      const rect = hudCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+
+      // HUD buttons
+      for (let i = state.hudBtns.length - 1; i >= 0; i--) {
+        const b = state.hudBtns[i];
+        if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+          if (b.id.startsWith('deck_')) {
+            state.activeDeck = parseInt(b.id.split('_')[1], 10);
+            state.banner = state.activeDeck === -1 ? 'VIEWING ALL 3 VERTICAL ALTITUDE DECKS' : `LOCKED TO ${DECK_NAMES[state.activeDeck]}`;
+          } else if (b.id === 'ping') {
+            state.tool = 'ping'; state.banner = '3D SONAR PING ARMED: TAP ANY CUBE';
+          } else if (b.id === 'move') {
+            state.tool = 'move'; state.banner = 'WARP MODE: TAP A LIT CUBE (INCLUDING VERTICAL Y!)';
+          } else if (b.id === 'end') {
+            resolveCycleAndGravity();
+          }
+          return;
+        }
+      }
+
+      // Pick highest-priority 3D target (ships > legal cubes > regular cubes)
+      let best = null, bestScore = -1;
+      for (const trg of state.hitTargets) {
+        const d = Math.hypot(x - trg.sx, y - trg.sy);
+        if (d <= trg.r) {
+          const score = trg.prio * 100 - d;
+          if (score > bestScore) { bestScore = score; best = trg; }
+        }
+      }
+      if (!best) return;
+
+      if (best.kind === 'ship' && state.tool === 'move') {
+        state.selectedId = best.id;
+        const s = state.ships.find(sh => sh.id === best.id);
+        state.activeDeck = s.y;
+        state.banner = `${s.name} // ${s.role}`;
+        return;
+      }
+
+      if (best.kind === 'cube') {
+        if (state.tool === 'ping') {
+          state.pings.push({ x: best.x, y: best.y, z: best.z, age: 0 });
+          state.revealed.add(`${best.x},${best.y},${best.z}`);
+          let hit = null;
+          for (const en of state.enemies) {
+            const dist = Math.abs(en.x - best.x) + Math.abs(en.y - best.y) + Math.abs(en.z - best.z);
+            if (dist === 0) { en.revealed = true; hit = `3D CONTACT LOCKED: ${en.name}!`; }
+            else if (dist <= 2) { state.echoes.add(`${en.x},${en.y},${en.z}`); if (!hit) hit = 'SONAR ECHO DETECTED IN NEARBY CUBE'; }
+          }
+          state.banner = hit || `CUBE (${best.x+1}, Y${best.y-1>=0?'+':''}${best.y-1}, ${best.z+1}) CLEAR`;
+        } else {
+          const sel = state.ships.find(s => s.id === state.selectedId);
+          if (sel && getLegal3DMoves(sel).some(m => m.x === best.x && m.y === best.y && m.z === best.z)) {
+            sel.x = best.x; sel.y = best.y; sel.z = best.z;
+            state.revealed.add(`${sel.x},${sel.y},${sel.z}`);
+            state.activeDeck = sel.y;
+            state.banner = `${sel.name} WARPED TO ALT Y${sel.y-1>=0?'+':''}${sel.y-1} (${sel.x+1},${sel.z+1})`;
+          }
+        }
+      }
+    });
+
+    hudCanvas.addEventListener('wheel', (e) => {
+      if (viewMode !== '3d') return;
+      e.preventDefault();
+      cam.targetDist = Math.max(10.5, Math.min(24.0, cam.targetDist + e.deltaY * 0.012));
+    }, { passive: false });
+
+    function resize() {
+      const r = vpContainer.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+      if (hudCanvas.width !== w * dpr || hudCanvas.height !== h * dpr) {
+        hudCanvas.width = w * dpr; hudCanvas.height = h * dpr;
+        glCanvas.width = Math.round(w * Math.min(dpr, 1.5)); glCanvas.height = Math.round(h * Math.min(dpr, 1.5));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      return { w, h };
+    }
+
+    function loop() {
+      t += 0.016;
+      cam.yaw += (cam.targetYaw - cam.yaw) * 0.14;
+      cam.pitch += (cam.targetPitch - cam.pitch) * 0.14;
+      cam.dist += (cam.targetDist - cam.dist) * 0.12;
+      state.pings.forEach(p => p.age += 0.018);
+      state.pings = state.pings.filter(p => p.age < 1.15);
+      state.hitTargets.length = 0;
+      state.hudBtns.length = 0;
+
+      const { w: W, h: H } = resize();
+
+      if (webglOk && gl) {
+        gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+        gl.useProgram(glProg);
+        gl.uniform2f(glU.res, glCanvas.width, glCanvas.height);
+        gl.uniform1f(glU.time, t);
+        gl.uniform1f(glU.yaw, viewMode === '3d' ? cam.yaw : t * 0.05);
+        gl.uniform1f(glU.pitch, viewMode === '3d' ? cam.pitch : -0.1);
+        gl.uniform1f(glU.fov, cam.fov);
+        gl.uniform1f(glU.crt, crtToggle.checked ? 1.0 : 0.0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        ctx.clearRect(0, 0, W, H);
+      } else {
+        ctx.fillStyle = PAL.voidDark; ctx.fillRect(0, 0, W, H);
+      }
+
+      if (viewMode === '3d') renderInSpace3D(W, H);
+      else renderDeckSlice(W, H);
+      renderHUD(W, H);
+
+      requestAnimationFrame(loop);
+    }
+
+    syncTopButtons();
+    loop();
+  </script>
+</body>
+</html>

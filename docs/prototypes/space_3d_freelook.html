@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORBIT — 3D In-Space Perspective Prototype</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --foreground: #eadec6;
+      --muted-foreground: rgba(234, 222, 198, 0.72);
+      --card-border: rgba(229, 170, 86, 0.35);
+      --primary: #cf743a;
+      --primary-foreground: #120e17;
+    }
+    body {
+      background: #15111a !important;
+      padding: 12px 16px !important;
+      max-width: 960px;
+      margin: 0 auto !important;
+    }
+    .viewport-frame {
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(232, 220, 196, 0.18);
+    }
+    canvas {
+      display: block;
+      user-select: none;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-1 space-y-2 min-w-0">
+    <!-- Single compact control row -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--card-border)] text-xs">
+      <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+        <button id="btnCamera" class="px-2.5 py-1 rounded font-medium border border-[var(--card-border)] transition-colors">
+          View: Free-Look 360°
+        </button>
+        <button id="btnAspect" class="px-2.5 py-1 rounded font-medium border border-[var(--card-border)] transition-colors">
+          Frame: Full Bridge
+        </button>
+        <button id="btnReset" class="px-2 py-1 rounded border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
+          Recenter
+        </button>
+      </div>
+      <div class="flex items-center gap-3 text-[var(--muted-foreground)]">
+        <span class="hidden sm:inline">Drag to look around · Scroll to zoom</span>
+        <label class="flex items-center gap-1.5 cursor-pointer select-none">
+          <input id="crtToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+          <span>70s Dust/CRT</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- 3D Space Viewport (strictly 396px tall so full widget fits under 450px inline cap) -->
+    <div class="w-full flex justify-center min-w-0">
+      <div id="vpContainer" class="viewport-frame relative overflow-hidden rounded-xl bg-[#141019] transition-all duration-300" style="width:100%;height:396px;">
+        <canvas id="glCanvas" class="absolute inset-0 w-full h-full"></canvas>
+        <canvas id="hudCanvas" class="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const vpContainer = document.getElementById('vpContainer');
+    const glCanvas = document.getElementById('glCanvas');
+    const hudCanvas = document.getElementById('hudCanvas');
+    const ctx = hudCanvas.getContext('2d');
+
+    const btnCamera = document.getElementById('btnCamera');
+    const btnAspect = document.getElementById('btnAspect');
+    const btnReset = document.getElementById('btnReset');
+    const crtToggle = document.getElementById('crtToggle');
+
+    // Dusty 1970s/80s psychedelic sci-fi + cosmic horror palette
+    const PAL = {
+      voidDark: '#16121b',
+      teal: '#2f7274',
+      tealBright: '#63b4ae',
+      ochre: '#cf743a',
+      amber: '#e5aa56',
+      cream: '#eadec6',
+      magenta: '#94436e',
+      violet: '#6c4d94',
+      eldritch: '#be89ff',
+      crimson: '#d45252',
+      ink: '#120e17'
+    };
+
+    // ==================== 1. WEBGL 360° PSYCHEDELIC NEBULA SKYBOX ====================
+    let gl = null;
+    let glProg = null;
+    let glUniforms = {};
+
+    function initWebGL() {
+      try {
+        gl = glCanvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: false });
+        if (!gl) return false;
+
+        const vsSrc = `
+          attribute vec2 a_pos;
+          varying vec2 v_uv;
+          void main() {
+            v_uv = a_pos;
+            gl_Position = vec4(a_pos, 0.0, 1.0);
+          }
+        `;
+
+        const fsSrc = `
+          precision mediump float;
+          varying vec2 v_uv;
+          uniform vec2 u_res;
+          uniform float u_time;
+          uniform float u_yaw;
+          uniform float u_pitch;
+          uniform float u_fov;
+          uniform float u_crt;
+
+          float hash3(vec3 p) {
+            p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+            p *= 17.0;
+            return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+          }
+
+          float noise3(vec3 x) {
+            vec3 i = floor(x);
+            vec3 f = fract(x);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(
+              mix(mix(hash3(i + vec3(0,0,0)), hash3(i + vec3(1,0,0)), f.x),
+                  mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+              mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x),
+                  mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y),
+              f.z
+            );
+          }
+
+          float fbm(vec3 p) {
+            float v = 0.0;
+            float a = 0.5;
+            for (int i = 0; i < 4; i++) {
+              v += a * noise3(p);
+              p = p * 2.04 + vec3(1.7, 9.2, 4.1);
+              a *= 0.5;
+            }
+            return v;
+          }
+
+          void main() {
+            vec2 p = v_uv;
+            p.x *= u_res.x / max(u_res.y, 1.0);
+
+            // Build 3D camera ray matching JS camera projection
+            vec3 ray = normalize(vec3(p.x, p.y, u_fov));
+
+            // Pitch (X rotation) then Yaw (Y rotation)
+            float cp = cos(u_pitch), sp = sin(u_pitch);
+            vec3 r1 = vec3(ray.x, ray.y * cp - ray.z * sp, ray.y * sp + ray.z * cp);
+            float cy = cos(u_yaw), sy = sin(u_yaw);
+            vec3 dir = normalize(vec3(r1.x * cy + r1.z * sy, r1.y, -r1.x * sy + r1.z * cy));
+
+            // Subtle gravitational lensing near the cosmic horror monolith direction
+            vec3 monoDir = normalize(vec3(-0.32, 0.24, 0.91));
+            float mDot = dot(dir, monoDir);
+            if (mDot > 0.86) {
+              float pull = smoothstep(0.86, 0.995, mDot) * 0.14;
+              dir = normalize(mix(dir, monoDir, -pull * 0.45) + cross(dir, monoDir) * pull);
+            }
+
+            // Domain-warped 1970s psychedelic cosmic nebula
+            vec3 q = dir * 2.2 + vec3(u_time * 0.015, -u_time * 0.008, u_time * 0.01);
+            float n1 = fbm(q);
+            float n2 = fbm(q * 1.65 + vec3(n1 * 2.1, -n1 * 1.4, u_time * 0.012));
+
+            // Galactic dust band angled across the sky
+            float band = exp(-abs(dir.y * 1.35 + dir.x * 0.48 + (n1 - 0.5) * 0.65) * 3.1);
+
+            // Dusty faded 70s paperback palette (lifted charcoal blacks)
+            vec3 cVoid = vec3(0.095, 0.078, 0.112);
+            vec3 cTeal = vec3(0.18, 0.44, 0.45);
+            vec3 cOchre = vec3(0.80, 0.45, 0.22);
+            vec3 cPlum = vec3(0.56, 0.25, 0.42);
+            vec3 cViolet = vec3(0.41, 0.29, 0.56);
+
+            vec3 col = cVoid;
+            col = mix(col, cTeal, smoothstep(0.36, 0.78, n1) * 0.55);
+            col = mix(col, cPlum, smoothstep(0.42, 0.82, n2) * 0.52);
+            col += cOchre * band * smoothstep(0.32, 0.78, n2) * 0.62;
+            col += cViolet * smoothstep(0.55, 0.92, n1 * n2 * 1.9) * 0.5;
+
+            // Psychedelic Moebius ink-like contour ripples in the nebula
+            float ripple = abs(sin((n2 * 9.0 + band * 3.0) * 3.14159));
+            col += vec3(0.92, 0.82, 0.64) * smoothstep(0.95, 0.995, ripple) * band * 0.14;
+
+            // Eldritch pale-violet nebula halo behind the monolith
+            float halo = smoothstep(0.84, 0.992, mDot);
+            col += vec3(0.66, 0.44, 0.92) * halo * 0.42;
+
+            // Crisp 3D starfield layers
+            vec3 sg1 = dir * 130.0;
+            float s1 = hash3(floor(sg1));
+            if (s1 > 0.992) {
+              vec3 f1 = fract(sg1) - 0.5;
+              float d1 = length(f1);
+              float tw = 0.65 + 0.35 * sin(u_time * 2.5 + s1 * 400.0);
+              float star = smoothstep(0.32, 0.04, d1) * tw;
+              vec3 stCol = mix(vec3(0.95, 0.88, 0.76), vec3(0.92, 0.66, 0.35), fract(s1 * 91.7));
+              col += stCol * star * 1.15;
+            }
+            vec3 sg2 = dir * 240.0;
+            float s2 = hash3(floor(sg2));
+            if (s2 > 0.994) {
+              float d2 = length(fract(sg2) - 0.5);
+              col += vec3(0.76, 0.85, 0.86) * smoothstep(0.28, 0.05, d2) * 0.65;
+            }
+
+            // Dusty faded analog print lift + vignette + grain
+            if (u_crt > 0.5) {
+              col = mix(col, vec3(0.14, 0.11, 0.14), 0.10); // lifted dusty fade
+              float g = hash3(vec3(gl_FragCoord.xy * 0.7, fract(u_time) * 37.0)) - 0.5;
+              col += g * 0.045;
+              float scan = sin(gl_FragCoord.y * 1.8) * 0.022;
+              col -= scan;
+            }
+
+            float vig = 1.0 - dot(v_uv * 0.68, v_uv * 0.68);
+            col *= clamp(vig, 0.36, 1.05);
+
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `;
+
+        const compile = (type, src) => {
+          const sh = gl.createShader(type);
+          gl.shaderSource(sh, src);
+          gl.compileShader(sh);
+          if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+            console.warn(gl.getShaderInfoLog(sh));
+            return null;
+          }
+          return sh;
+        };
+
+        const vs = compile(gl.VERTEX_SHADER, vsSrc);
+        const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+        if (!vs || !fs) return false;
+
+        glProg = gl.createProgram();
+        gl.attachShader(glProg, vs);
+        gl.attachShader(glProg, fs);
+        gl.linkProgram(glProg);
+        if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) return false;
+
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(glProg, 'a_pos');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+        glUniforms = {
+          res: gl.getUniformLocation(glProg, 'u_res'),
+          time: gl.getUniformLocation(glProg, 'u_time'),
+          yaw: gl.getUniformLocation(glProg, 'u_yaw'),
+          pitch: gl.getUniformLocation(glProg, 'u_pitch'),
+          fov: gl.getUniformLocation(glProg, 'u_fov'),
+          crt: gl.getUniformLocation(glProg, 'u_crt')
+        };
+        return true;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    const webglReady = initWebGL();
+
+    // ==================== 2. 3D CAMERA & INTERACTIVE WORLD STATE ====================
+    const cam = {
+      mode: 'freelook', // 'freelook' (bridge 360 look) | 'orbit' (tactical orbit)
+      yaw: 0.0,         // radians
+      pitch: -0.14,     // slightly looking down at tactical holo-grid & ahead at monolith/planet
+      targetYaw: 0.0,
+      targetPitch: -0.14,
+      dist: 15.5,
+      targetDist: 15.5,
+      fov: 1.18
+    };
+
+    let isPhoneAspect = false;
+    let t = 0;
+
+    // 6x6 3D Holographic Sector Grid floating in front of the bridge
+    const GRID = 6;
+    const TILE = 1.95;
+    const GRID_Y = -2.8;
+    const GRID_Z_CENTER = 11.5;
+
+    function gridToWorld(gx, gy) {
+      return {
+        x: (gx - (GRID - 1) / 2) * TILE,
+        y: GRID_Y,
+        z: GRID_Z_CENTER + ((GRID - 1) / 2 - gy) * TILE
+      };
+    }
+
+    const game = {
+      cycle: 14,
+      alloys: 42,
+      aether: 18,
+      signal: 76,
+      dread: 36,
+      tool: 'move', // 'move' | 'ping'
+      selectedShipId: 'cruiser',
+      showAnomaly: false,
+      banner: 'DRAG SPACE TO LOOK 360° · TAP SHIPS OR PING FOG',
+      pings: [{ gx: 3, gy: 1, age: 0.35 }],
+      revealed: new Set(['0,4','1,4','2,4','0,5','1,5','2,5','3,5','1,3','2,3','3,3','2,2','4,4','5,0']),
+      echoes: new Set(['3,1','1,1','4,2']),
+      hiddenEnemies: [
+        { gx: 4, gy: 1, name: 'VOID STALKER', revealed: false },
+        { gx: 1, gy: 1, name: 'ECHO BUOY', revealed: false }
+      ],
+      ships: [
+        { id: 'ark', name: 'ARK FLAGSHIP', role: 'KING // 1-TILE AURA', gx: 2, gy: 5, type: 'ark', hp: '4/4' },
+        { id: 'cruiser', name: 'RAIL-CRUISER', role: 'ROOK // LINE LANCE', gx: 2, gy: 3, type: 'cruiser', hp: '3/3' },
+        { id: 'corvette', name: 'SCOUT CORVETTE', role: 'KNIGHT // WARP JUMP', gx: 1, gy: 4, type: 'corvette', hp: '2/2' },
+        { id: 'carrier', name: 'PRISM CARRIER', role: 'BISHOP // DIAG ARC', gx: 3, gy: 4, type: 'carrier', hp: '3/3' }
+      ],
+      clickableTargets: [] // populated every frame for accurate 3D picking
+    };
+
+    function getLegalMoves(ship) {
+      const moves = [];
+      const occ = (x, y) => game.ships.some(s => s.gx === x && s.gy === y);
+      const inB = (x, y) => x >= 0 && x < GRID && y >= 0 && y < GRID;
+      if (ship.type === 'corvette') {
+        [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]].forEach(([dx,dy]) => {
+          if (inB(ship.gx+dx, ship.gy+dy) && !occ(ship.gx+dx, ship.gy+dy)) moves.push({ gx: ship.gx+dx, gy: ship.gy+dy });
+        });
+      } else if (ship.type === 'cruiser') {
+        [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy]) => {
+          for (let s = 1; s <= 3; s++) {
+            const nx = ship.gx + dx*s, ny = ship.gy + dy*s;
+            if (!inB(nx, ny) || occ(nx, ny)) break;
+            moves.push({ gx: nx, gy: ny });
+          }
+        });
+      } else if (ship.type === 'carrier') {
+        [[1,1],[-1,1],[1,-1],[-1,-1]].forEach(([dx,dy]) => {
+          for (let s = 1; s <= 3; s++) {
+            const nx = ship.gx + dx*s, ny = ship.gy + dy*s;
+            if (!inB(nx, ny) || occ(nx, ny)) break;
+            moves.push({ gx: nx, gy: ny });
+          }
+        });
+      } else {
+        for (let dx=-1; dx<=1; dx++) for (let dy=-1; dy<=1; dy++) {
+          if ((dx||dy) && inB(ship.gx+dx, ship.gy+dy) && !occ(ship.gx+dx, ship.gy+dy)) moves.push({ gx: ship.gx+dx, gy: ship.gy+dy });
+        }
+      }
+      return moves;
+    }
+
+    // ==================== 3. 3D MATH & PROJECTION ENGINE ====================
+    function getCameraOrigin() {
+      if (cam.mode === 'freelook') {
+        return { x: 0, y: 1.5, z: -2.0 + (15.5 - cam.dist) * 0.45 };
+      }
+      // Orbit around center of tactical grid
+      const cx = 0, cy = GRID_Y + 0.8, cz = GRID_Z_CENTER;
+      const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      const sy = Math.sin(cam.yaw), cyw = Math.cos(cam.yaw);
+      return {
+        x: cx - sy * cp * cam.dist,
+        y: cy - sp * cam.dist,
+        z: cz - cyw * cp * cam.dist
+      };
+    }
+
+    function worldToCam(p, origin) {
+      const dx = p.x - origin.x;
+      const dy = p.y - origin.y;
+      const dz = p.z - origin.z;
+      // Inverse yaw (-yaw), then inverse pitch (-pitch)
+      const cy = Math.cos(-cam.yaw), sy = Math.sin(-cam.yaw);
+      const x1 = dx * cy + dz * sy;
+      const z1 = -dx * sy + dz * cy;
+      const cp = Math.cos(-cam.pitch), sp = Math.sin(-cam.pitch);
+      const y2 = dy * cp - z1 * sp;
+      const z2 = dy * sp + z1 * cp;
+      return { x: x1, y: y2, z: z2 };
+    }
+
+    function project(p, origin, W, H) {
+      const c = worldToCam(p, origin);
+      if (c.z <= 0.25) return null;
+      const scale = (H * 0.5 * cam.fov) / c.z;
+      return {
+        x: W * 0.5 + c.x * scale,
+        y: H * 0.5 - c.y * scale,
+        z: c.z,
+        s: scale
+      };
+    }
+
+    // 3D Low-poly shaded mesh drawer (faceted Moebius / Chris Foss hard-surface look)
+    function buildBoxPolys(cx, cy, cz, sx, sy, sz, colorTop, colorSide, colorFront, rotY = 0) {
+      const hw = sx / 2, hh = sy / 2, hd = sz / 2;
+      const raw = [
+        [-hw,-hh,-hd],[hw,-hh,-hd],[hw,hh,-hd],[-hw,hh,-hd],
+        [-hw,-hh,hd],[hw,-hh,hd],[hw,hh,hd],[-hw,hh,hd]
+      ];
+      const cyr = Math.cos(rotY), syr = Math.sin(rotY);
+      const v = raw.map(([x,y,z]) => ({
+        x: cx + x * cyr + z * syr,
+        y: cy + y,
+        z: cz - x * syr + z * cyr
+      }));
+      return [
+        { pts: [v[3],v[2],v[6],v[7]], col: colorTop },   // top
+        { pts: [v[0],v[1],v[5],v[4]], col: '#2c2230' },  // bottom
+        { pts: [v[0],v[3],v[2],v[1]], col: colorFront }, // near
+        { pts: [v[4],v[5],v[6],v[7]], col: colorFront }, // far
+        { pts: [v[0],v[4],v[7],v[3]], col: colorSide },  // left
+        { pts: [v[1],v[2],v[6],v[5]], col: colorSide }   // right
+      ];
+    }
+
+    function draw3DShipMesh(ship, origin, W, H, isSelected) {
+      const base = gridToWorld(ship.gx, ship.gy);
+      const bob = Math.sin(t * 2.1 + ship.gx * 1.3 + ship.gy) * 0.11;
+      const sy = base.y + 0.58 + bob;
+      let polys = [];
+
+      if (ship.type === 'cruiser') {
+        polys = [
+          ...buildBoxPolys(base.x, sy, base.z, 0.72, 0.34, 1.12, PAL.cream, '#9b8d79', PAL.ochre),
+          ...buildBoxPolys(base.x - 0.22, sy + 0.08, base.z + 0.52, 0.16, 0.16, 0.55, PAL.cream, '#7a6d5f', PAL.amber),
+          ...buildBoxPolys(base.x + 0.22, sy + 0.08, base.z + 0.52, 0.16, 0.16, 0.55, PAL.cream, '#7a6d5f', PAL.amber),
+          ...buildBoxPolys(base.x, sy + 0.26, base.z - 0.15, 0.38, 0.22, 0.42, PAL.ochre, '#864222', PAL.tealBright)
+        ];
+      } else if (ship.type === 'corvette') {
+        polys = [
+          ...buildBoxPolys(base.x, sy, base.z + 0.18, 0.36, 0.22, 0.92, PAL.cream, '#9c907d', PAL.ochre, 0.12),
+          ...buildBoxPolys(base.x + 0.24, sy - 0.04, base.z - 0.18, 0.46, 0.12, 0.34, PAL.ochre, '#7a3f1f', PAL.amber, 0.12),
+          ...buildBoxPolys(base.x - 0.22, sy - 0.04, base.z - 0.25, 0.32, 0.12, 0.28, PAL.tealBright, '#225154', PAL.cream, 0.12)
+        ];
+      } else if (ship.type === 'carrier') {
+        polys = [
+          ...buildBoxPolys(base.x, sy, base.z, 0.96, 0.18, 0.96, PAL.tealBright, '#225254', PAL.teal, t * 0.25),
+          ...buildBoxPolys(base.x, sy + 0.18, base.z, 0.36, 0.48, 0.52, PAL.cream, '#9b8f7c', PAL.amber, 0)
+        ];
+      } else {
+        // Ark Flagship (towering brutalist command vessel)
+        polys = [
+          ...buildBoxPolys(base.x, sy + 0.06, base.z, 0.88, 0.42, 1.24, PAL.cream, '#958875', PAL.ochre),
+          ...buildBoxPolys(base.x, sy + 0.44, base.z - 0.1, 0.52, 0.42, 0.56, PAL.ochre, '#7d3f22', PAL.magenta),
+          ...buildBoxPolys(base.x, sy + 0.78, base.z - 0.1, 0.16, 0.32, 0.16, PAL.amber, PAL.amber, PAL.cream)
+        ];
+      }
+
+      // Depth-sort faces of this ship
+      const projectedFaces = [];
+      for (const poly of polys) {
+        const p2 = poly.pts.map(pt => project(pt, origin, W, H));
+        if (p2.some(v => !v)) continue;
+        const avgZ = p2.reduce((a, b) => a + b.z, 0) / p2.length;
+        projectedFaces.push({ p2, col: poly.col, avgZ });
+      }
+      projectedFaces.sort((a, b) => b.avgZ - a.avgZ);
+
+      // Selection ring on the holo-grid under ship
+      const baseP = project(base, origin, W, H);
+      if (baseP) {
+        if (isSelected) {
+          ctx.strokeStyle = PAL.amber;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(baseP.x, baseP.y, baseP.s * 0.62, baseP.s * 0.28, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        // Subtle vertical tether beam to grid
+        const shipCenterP = project({ x: base.x, y: sy, z: base.z }, origin, W, H);
+        if (shipCenterP) {
+          ctx.strokeStyle = isSelected ? 'rgba(229,170,86,0.65)' : 'rgba(99,180,174,0.35)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(baseP.x, baseP.y); ctx.lineTo(shipCenterP.x, shipCenterP.y); ctx.stroke();
+
+          // Warm engine glow
+          const engP = project({ x: base.x, y: sy, z: base.z - 0.58 }, origin, W, H);
+          if (engP) {
+            const g = ctx.createRadialGradient(engP.x, engP.y, 1, engP.x, engP.y, Math.max(6, engP.s * 0.4));
+            g.addColorStop(0, 'rgba(229,170,86,0.9)');
+            g.addColorStop(1, 'rgba(229,170,86,0)');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(engP.x, engP.y, Math.max(6, engP.s * 0.4), 0, Math.PI * 2); ctx.fill();
+          }
+
+          game.clickableTargets.push({ kind: 'ship', id: ship.id, x: shipCenterP.x, y: shipCenterP.y, r: Math.max(18, shipCenterP.s * 0.65) });
+        }
+      }
+
+      for (const f of projectedFaces) {
+        ctx.fillStyle = f.col;
+        ctx.strokeStyle = 'rgba(18,14,23,0.75)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        f.p2.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // ==================== 4. CELESTIAL BODIES & COSMIC HORROR IN 3D SPACE ====================
+    function drawCelestialBodies(origin, W, H) {
+      // A) Cracked Burnt-Ochre Ringed Gas Giant (far right-ahead in 3D space)
+      const planetPos = { x: 26, y: 12, z: 46 };
+      const pp = project(planetPos, origin, W, H);
+      if (pp && pp.z > 2) {
+        const rad = Math.min(180, pp.s * 7.8);
+        // Back half of ring
+        ctx.save();
+        ctx.translate(pp.x, pp.y);
+        ctx.rotate(-0.32);
+        ctx.strokeStyle = 'rgba(234,222,198,0.28)';
+        ctx.lineWidth = Math.max(2, rad * 0.08);
+        ctx.beginPath(); ctx.ellipse(0, 0, rad * 1.78, rad * 0.34, 0, Math.PI, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+
+        // Planet sphere
+        const pg = ctx.createRadialGradient(pp.x - rad * 0.35, pp.y - rad * 0.3, rad * 0.1, pp.x, pp.y, rad);
+        pg.addColorStop(0, '#ecc080');
+        pg.addColorStop(0.45, '#c96f3a');
+        pg.addColorStop(0.84, '#5a2d36');
+        pg.addColorStop(1, '#1b1420');
+        ctx.save();
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, rad, 0, Math.PI * 2);
+        ctx.fillStyle = pg; ctx.fill();
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(234,222,198,0.18)';
+        ctx.lineWidth = Math.max(2, rad * 0.09);
+        for (let i = -2; i <= 2; i++) {
+          ctx.beginPath();
+          ctx.moveTo(pp.x - rad - 10, pp.y + i * rad * 0.3);
+          ctx.quadraticCurveTo(pp.x, pp.y + i * rad * 0.3 + rad * 0.14, pp.x + rad + 10, pp.y + i * rad * 0.3 - rad * 0.12);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Front half of ring
+        ctx.save();
+        ctx.translate(pp.x, pp.y);
+        ctx.rotate(-0.32);
+        ctx.strokeStyle = 'rgba(234,222,198,0.44)';
+        ctx.lineWidth = Math.max(2, rad * 0.06);
+        ctx.beginPath(); ctx.ellipse(0, 0, rad * 1.78, rad * 0.34, 0, 0, Math.PI); ctx.stroke();
+        ctx.strokeStyle = 'rgba(207,116,58,0.34)';
+        ctx.lineWidth = Math.max(3, rad * 0.12);
+        ctx.beginPath(); ctx.ellipse(0, 0, rad * 1.56, rad * 0.29, 0, 0, Math.PI); ctx.stroke();
+        ctx.restore();
+      }
+
+      // B) Colossal Cosmic Horror Obsidian Monolith (floating ahead-left in 3D space)
+      const monoPos = { x: -13.5, y: 9.8 + Math.sin(t * 0.9) * 0.55, z: 38.0 };
+      const mp = project(monoPos, origin, W, H);
+      if (mp && mp.z > 2) {
+        const s = mp.s;
+        // Eldritch pulsing halo
+        const hg = ctx.createRadialGradient(mp.x, mp.y, s * 0.5, mp.x, mp.y, s * 6.8);
+        hg.addColorStop(0, 'rgba(190,137,255,0.42)');
+        hg.addColorStop(0.5, 'rgba(148,67,110,0.18)');
+        hg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = hg;
+        ctx.beginPath(); ctx.arc(mp.x, mp.y, s * 6.8, 0, Math.PI * 2); ctx.fill();
+
+        // Orbiting impossible golden-violet geometric rings in 3D
+        ctx.save();
+        ctx.translate(mp.x, mp.y);
+        ctx.rotate(t * 0.22);
+        ctx.strokeStyle = 'rgba(229,170,86,0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.ellipse(0, 0, s * 4.4, s * 1.45, 0.45, 0, Math.PI * 2); ctx.stroke();
+        ctx.rotate(-t * 0.38);
+        ctx.strokeStyle = 'rgba(190,137,255,0.58)';
+        ctx.beginPath(); ctx.ellipse(0, 0, s * 3.6, s * 1.2, -0.65, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+
+        // True 3D rotating obsidian double-pyramid monolith
+        const ang = t * 0.35;
+        const r = 1.75;
+        const ringPts = [0, 1, 2, 3].map(i => {
+          const a = ang + (i * Math.PI) / 2;
+          return { x: monoPos.x + Math.cos(a) * r, y: monoPos.y + 0.4, z: monoPos.z + Math.sin(a) * r };
+        });
+        const topV = { x: monoPos.x, y: monoPos.y + 5.2, z: monoPos.z };
+        const botV = { x: monoPos.x, y: monoPos.y - 4.6, z: monoPos.z };
+
+        const faces = [];
+        for (let i = 0; i < 4; i++) {
+          const a = ringPts[i], b = ringPts[(i + 1) % 4];
+          faces.push({ pts: [topV, a, b], col: i % 2 === 0 ? '#120d1a' : '#1e162a' });
+          faces.push({ pts: [botV, b, a], col: i % 2 === 0 ? '#181122' : '#0e0a14' });
+        }
+        const pf = faces.map(f => {
+          const p2 = f.pts.map(pt => project(pt, origin, W, H));
+          if (p2.some(v => !v)) return null;
+          return { p2, col: f.col, avgZ: (p2[0].z + p2[1].z + p2[2].z) / 3 };
+        }).filter(Boolean).sort((a, b) => b.avgZ - a.avgZ);
+
+        for (const f of pf) {
+          ctx.fillStyle = f.col;
+          ctx.strokeStyle = PAL.eldritch;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(f.p2[0].x, f.p2[0].y);
+          ctx.lineTo(f.p2[1].x, f.p2[1].y);
+          ctx.lineTo(f.p2[2].x, f.p2[2].y);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        }
+
+        // Glowing eye fissure
+        const pulse = 0.65 + 0.35 * Math.sin(t * 2.4);
+        ctx.fillStyle = `rgba(229,170,86,${pulse})`;
+        ctx.beginPath(); ctx.arc(mp.x, mp.y, Math.max(3, s * 0.48), 0, Math.PI * 2); ctx.fill();
+
+        // Diegetic target callout bracket on monolith
+        ctx.strokeStyle = 'rgba(190,137,255,0.65)';
+        ctx.lineWidth = 1.2;
+        const br = Math.max(20, s * 2.7);
+        ctx.strokeRect(mp.x - br, mp.y - br * 1.2, br * 2, br * 2.4);
+        ctx.font = '700 10px ui-monospace, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = PAL.eldritch;
+        ctx.fillText('ANOMALY // SINGING MONOLITH', mp.x + br + 6, mp.y - br * 0.7);
+        ctx.fillStyle = 'rgba(234,222,198,0.65)';
+        ctx.fillText('TAP TO INSPECT SIGNAL', mp.x + br + 6, mp.y - br * 0.7 + 13);
+
+        game.clickableTargets.push({ kind: 'monolith', x: mp.x, y: mp.y, r: br * 1.3 });
+      }
+
+      // C) Distant Binary Sun + Wreckage Beacon behind you (rewards looking 360°!)
+      const behindSun = { x: -16, y: 14, z: -34 };
+      const bp = project(behindSun, origin, W, H);
+      if (bp && bp.z > 2) {
+        const r = Math.min(95, bp.s * 5.2);
+        const sg = ctx.createRadialGradient(bp.x, bp.y, r * 0.1, bp.x, bp.y, r);
+        sg.addColorStop(0, '#fff2cf');
+        sg.addColorStop(0.35, 'rgba(229,170,86,0.85)');
+        sg.addColorStop(0.7, 'rgba(207,116,58,0.35)');
+        sg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath(); ctx.arc(bp.x, bp.y, r, 0, Math.PI * 2); ctx.fill();
+
+        ctx.font = '700 10px ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = PAL.amber;
+        ctx.fillText('SOL-IX HOME BEACON // BEARING 195°', bp.x, bp.y + r * 0.65);
+      }
+
+      // D) Distant Eldritch Ring Station to the West (-X) so 360° look feels alive everywhere
+      const westBeacon = { x: -38, y: 4, z: 6 };
+      const wp = project(westBeacon, origin, W, H);
+      if (wp && wp.z > 2) {
+        const rw = Math.max(14, wp.s * 3.1);
+        ctx.save();
+        ctx.translate(wp.x, wp.y);
+        ctx.rotate(t * 0.15);
+        ctx.strokeStyle = PAL.tealBright;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, rw, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = PAL.amber;
+        ctx.beginPath(); ctx.moveTo(-rw * 1.3, 0); ctx.lineTo(rw * 1.3, 0); ctx.stroke();
+        ctx.restore();
+        ctx.font = '700 10px ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = PAL.tealBright;
+        ctx.fillText('RELAY GATE // 270° W', wp.x, wp.y + rw + 14);
+      }
+    }
+
+    // ==================== 5. 3D HOLOGRAPHIC SECTOR BOARD IN SPACE ====================
+    function draw3DSectorGrid(origin, W, H) {
+      const selectedShip = game.ships.find(s => s.id === game.selectedShipId);
+      const legalMoves = (game.tool === 'move' && selectedShip) ? getLegalMoves(selectedShip) : [];
+
+      // Draw each 3D tile
+      for (let gy = 0; gy < GRID; gy++) {
+        for (let gx = 0; gx < GRID; gx++) {
+          const c = gridToWorld(gx, gy);
+          const h = TILE * 0.48;
+          const corners = [
+            { x: c.x - h, y: c.y, z: c.z - h },
+            { x: c.x + h, y: c.y, z: c.z - h },
+            { x: c.x + h, y: c.y, z: c.z + h },
+            { x: c.x - h, y: c.y, z: c.z + h }
+          ].map(pt => project(pt, origin, W, H));
+          if (corners.some(v => !v)) continue;
+
+          const key = `${gx},${gy}`;
+          const isRev = game.revealed.has(key);
+          const isLegal = legalMoves.some(m => m.gx === gx && m.gy === gy);
+
+          ctx.beginPath();
+          corners.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+          ctx.closePath();
+
+          if (isLegal) {
+            ctx.fillStyle = 'rgba(229,170,86,0.28)';
+          } else if (isRev) {
+            ctx.fillStyle = ((gx + gy) % 2 === 0) ? 'rgba(47,114,116,0.16)' : 'rgba(30,24,40,0.28)';
+          } else {
+            ctx.fillStyle = ((gx + gy) % 2 === 0) ? 'rgba(148,67,110,0.22)' : 'rgba(84,48,108,0.26)';
+          }
+          ctx.fill();
+
+          ctx.strokeStyle = isLegal ? 'rgba(229,170,86,0.85)' : (isRev ? 'rgba(99,180,174,0.34)' : 'rgba(234,222,198,0.14)');
+          ctx.lineWidth = isLegal ? 1.6 : 1;
+          ctx.stroke();
+
+          // Register tile pick target at projected center
+          const cp = project(c, origin, W, H);
+          if (cp) {
+            game.clickableTargets.push({ kind: 'tile', gx, gy, x: cp.x, y: cp.y, r: Math.max(12, cp.s * 0.72) });
+
+            // Fog cloud glyph or Battleship sonar echo
+            if (!isRev && game.echoes.has(key)) {
+              const pulse = 0.55 + 0.45 * Math.sin(t * 3.2 + gx);
+              ctx.strokeStyle = `rgba(212,82,82,${pulse})`;
+              ctx.lineWidth = 1.8;
+              ctx.beginPath();
+              ctx.ellipse(cp.x, cp.y - cp.s * 0.25, cp.s * 0.48, cp.s * 0.25, 0, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.font = `700 ${Math.max(11, Math.round(cp.s * 0.45))}px ui-monospace, monospace`;
+              ctx.textAlign = 'center';
+              ctx.fillStyle = PAL.crimson;
+              ctx.fillText('?', cp.x, cp.y - cp.s * 0.16);
+            }
+          }
+        }
+      }
+
+      // 3D Parabolic Chess Warp Arcs from selected ship to legal destinations!
+      if (selectedShip && game.tool === 'move') {
+        const start = gridToWorld(selectedShip.gx, selectedShip.gy);
+        for (const m of legalMoves) {
+          const end = gridToWorld(m.gx, m.gy);
+          ctx.strokeStyle = 'rgba(229,170,86,0.72)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          let started = false;
+          for (let i = 0; i <= 12; i++) {
+            const u = i / 12;
+            const arcH = Math.sin(u * Math.PI) * (selectedShip.type === 'corvette' ? 1.55 : 0.45);
+            const pt = project({
+              x: start.x + (end.x - start.x) * u,
+              y: GRID_Y + 0.45 + arcH,
+              z: start.z + (end.z - start.z) * u
+            }, origin, W, H);
+            if (!pt) continue;
+            if (!started) { ctx.moveTo(pt.x, pt.y); started = true; }
+            else ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.stroke();
+        }
+      }
+
+      // 3D Expanding Battleship Sonar Ping Rings
+      for (const ping of game.pings) {
+        const c = gridToWorld(ping.gx, ping.gy);
+        const rad = 0.5 + ping.age * 4.4;
+        const alpha = Math.max(0, 1 - ping.age);
+        ctx.strokeStyle = `rgba(229,170,86,${alpha * 0.92})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i <= 28; i++) {
+          const a = (i / 28) * Math.PI * 2;
+          const pt = project({ x: c.x + Math.cos(a) * rad, y: GRID_Y + 0.25, z: c.z + Math.sin(a) * rad }, origin, W, H);
+          if (!pt) continue;
+          if (!started) { ctx.moveTo(pt.x, pt.y); started = true; }
+          else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.stroke();
+      }
+
+      // Revealed enemy ships in 3D
+      for (const en of game.hiddenEnemies) {
+        if (!en.revealed) continue;
+        const c = gridToWorld(en.gx, en.gy);
+        const p = project({ x: c.x, y: GRID_Y + 0.65, z: c.z }, origin, W, H);
+        if (!p) continue;
+        const sz = Math.max(10, p.s * 0.48);
+        ctx.fillStyle = PAL.crimson;
+        ctx.strokeStyle = PAL.cream;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y - sz); ctx.lineTo(p.x + sz, p.y + sz * 0.6); ctx.lineTo(p.x - sz, p.y + sz * 0.6);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.font = '700 10px ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = PAL.crimson;
+        ctx.fillText(en.name, p.x, p.y - sz - 5);
+      }
+
+      // Draw 3D ships sorted far-to-near
+      const sortedShips = [...game.ships].sort((a, b) => {
+        const za = worldToCam(gridToWorld(a.gx, a.gy), origin).z;
+        const zb = worldToCam(gridToWorld(b.gx, b.gy), origin).z;
+        return zb - za;
+      });
+      for (const s of sortedShips) {
+        draw3DShipMesh(s, origin, W, H, s.id === game.selectedShipId);
+      }
+    }
+
+    // ==================== 6. DIEGETIC 1970s BRIDGE VISOR / MOBILE HUD ====================
+    const hudHitboxes = [];
+
+    function drawBridgeHUD(W, H) {
+      hudHitboxes.length = 0;
+
+      // Curved subtle cockpit glass corner brackets (leaves 85%+ open space!)
+      ctx.strokeStyle = 'rgba(229,170,86,0.34)';
+      ctx.lineWidth = 1.5;
+      const m = 12, bl = 20;
+      [[m,m,1,1],[W-m,m,-1,1],[m,H-m,1,-1],[W-m,H-m,-1,-1]].forEach(([x,y,dx,dy]) => {
+        ctx.beginPath(); ctx.moveTo(x, y + dy*bl); ctx.lineTo(x, y); ctx.lineTo(x + dx*bl, y); ctx.stroke();
+      });
+
+      // Center delicate analog bridge reticle
+      ctx.strokeStyle = 'rgba(234,222,198,0.22)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(W * 0.5, H * 0.5, 14, 0, Math.PI * 2);
+      ctx.moveTo(W * 0.5 - 24, H * 0.5); ctx.lineTo(W * 0.5 - 16, H * 0.5);
+      ctx.moveTo(W * 0.5 + 16, H * 0.5); ctx.lineTo(W * 0.5 + 24, H * 0.5);
+      ctx.stroke();
+
+      // TOP LIVE 360° COMPASS HEADING TAPE (moves smoothly as you look around!)
+      const degRaw = ((cam.yaw * 180 / Math.PI) % 360 + 360) % 360;
+      const pitchDeg = Math.round(cam.pitch * 180 / Math.PI);
+      const tapeW = Math.min(260, W - 40);
+      const tapeX = (W - tapeW) * 0.5;
+      ctx.fillStyle = 'rgba(18,14,24,0.68)';
+      ctx.fillRect(tapeX, 10, tapeW, 24);
+      ctx.strokeStyle = 'rgba(229,170,86,0.4)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(tapeX, 10, tapeW, 24);
+
+      ctx.save();
+      ctx.beginPath(); ctx.rect(tapeX + 2, 10, tapeW - 4, 24); ctx.clip();
+      ctx.font = '700 10px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      const pxPerDeg = 2.6;
+      const startDeg = Math.floor((degRaw - 60) / 15) * 15;
+      for (let d = startDeg; d <= degRaw + 60; d += 15) {
+        const nd = ((d % 360) + 360) % 360;
+        const x = W * 0.5 + (d - degRaw) * pxPerDeg;
+        ctx.strokeStyle = 'rgba(234,222,198,0.4)';
+        ctx.beginPath(); ctx.moveTo(x, 28); ctx.lineTo(x, 34); ctx.stroke();
+        const lbl = nd === 0 ? 'N' : nd === 90 ? 'E' : nd === 180 ? 'S' : nd === 270 ? 'W' : String(nd).padStart(3,'0');
+        ctx.fillStyle = (nd % 90 === 0) ? PAL.amber : 'rgba(234,222,198,0.65)';
+        ctx.fillText(lbl, x, 24);
+      }
+      ctx.restore();
+
+      // Heading caret
+      ctx.fillStyle = PAL.amber;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5, 34); ctx.lineTo(W * 0.5 - 4, 39); ctx.lineTo(W * 0.5 + 4, 39);
+      ctx.closePath(); ctx.fill();
+
+      // Top-left & Top-right slim diegetic telemetry (compact so it never crowds space)
+      ctx.font = '700 11px ui-monospace, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = PAL.amber;
+      ctx.fillText(`CYC ${game.cycle}`, 18, 25);
+      if (W > 360) {
+        ctx.fillStyle = PAL.cream;
+        ctx.fillText(`AL ${game.alloys}  AE ${game.aether}`, 18, 41);
+      }
+      ctx.textAlign = 'right';
+      ctx.fillStyle = PAL.eldritch;
+      ctx.fillText(`DREAD ${game.dread}%`, W - 18, 25);
+      if (W > 360) {
+        ctx.fillStyle = 'rgba(234,222,198,0.65)';
+        ctx.fillText(`HDG ${String(Math.round(degRaw)).padStart(3,'0')}°  EL ${pitchDeg >= 0 ? '+' : ''}${pitchDeg}°`, W - 18, 41);
+      }
+
+      // Subtle floating status whisper above bottom dock
+      ctx.textAlign = 'center';
+      ctx.font = '600 10px ui-monospace, monospace';
+      ctx.fillStyle = 'rgba(229,170,86,0.9)';
+      ctx.fillText(game.banner, W * 0.5, H - 56);
+
+      // MINIMAL TRANSLUCENT BOTTOM THUMB BAR (leaves open space!)
+      const barW = Math.min(W - 24, 420);
+      const barX = (W - barW) * 0.5;
+      const barY = H - 46;
+      const barH = 36;
+      const btns = [
+        { id: 'ping', label: 'SCAN PING', active: game.tool === 'ping' },
+        { id: 'move', label: 'WARP MOVE', active: game.tool === 'move' },
+        { id: 'anom', label: 'ANOMALY', active: game.showAnomaly },
+        { id: 'end',  label: 'END CYCLE', primary: true }
+      ];
+      const gap = 6;
+      const bw = (barW - gap * (btns.length - 1)) / btns.length;
+      btns.forEach((b, i) => {
+        const bx = barX + i * (bw + gap);
+        ctx.fillStyle = b.primary
+          ? 'rgba(207,116,58,0.88)'
+          : (b.active ? 'rgba(229,170,86,0.28)' : 'rgba(20,16,28,0.78)');
+        ctx.strokeStyle = b.primary ? PAL.cream : (b.active ? PAL.amber : 'rgba(234,222,198,0.32)');
+        ctx.lineWidth = b.active || b.primary ? 1.6 : 1;
+        ctx.beginPath(); ctx.roundRect(bx, barY, bw, barH, 6); ctx.fill(); ctx.stroke();
+
+        ctx.font = `700 ${W < 300 ? 9 : 11}px ui-monospace, monospace`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = b.primary ? PAL.ink : (b.active ? PAL.amber : PAL.cream);
+        ctx.fillText(b.label, bx + bw * 0.5, barY + 22);
+        hudHitboxes.push({ id: b.id, x: bx, y: barY, w: bw, h: barH });
+      });
+
+      // Diegetic Anomaly Overlay Card (when inspecting the Cosmic Horror Monolith)
+      if (game.showAnomaly) {
+        const cw = Math.min(W - 36, 320), ch = 176;
+        const cx = (W - cw) * 0.5, cy = (H - ch) * 0.5 - 10;
+        ctx.fillStyle = 'rgba(20,14,28,0.92)';
+        ctx.strokeStyle = PAL.eldritch;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.roundRect(cx, cy, cw, ch, 8); ctx.fill(); ctx.stroke();
+
+        ctx.textAlign = 'left';
+        ctx.font = '700 12px ui-monospace, monospace';
+        ctx.fillStyle = PAL.eldritch;
+        ctx.fillText('SIGNAL // SINGING MONOLITH', cx + 14, cy + 24);
+        ctx.font = '500 11px ui-sans-serif, system-ui, sans-serif';
+        ctx.fillStyle = PAL.cream;
+        ctx.fillText('A 1974 analog carrier wave echoes your', cx + 14, cy + 48);
+        ctx.fillText('own bridge telemetry back from the rift.', cx + 14, cy + 65);
+
+        const c1 = { id: 'choiceA', x: cx + 14, y: cy + 84, w: cw - 28, h: 34 };
+        const c2 = { id: 'choiceB', x: cx + 14, y: cy + 126, w: cw - 28, h: 34 };
+        [
+          { r: c1, fill: 'rgba(190,137,255,0.22)', stroke: PAL.eldritch, txt: '[A] DECODE WAVE  (+6 AE, +6% DREAD)' },
+          { r: c2, fill: 'rgba(47,114,116,0.3)', stroke: PAL.tealBright, txt: '[B] QUARANTINE   (-10% DREAD)' }
+        ].forEach(opt => {
+          ctx.fillStyle = opt.fill; ctx.strokeStyle = opt.stroke; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.roundRect(opt.r.x, opt.r.y, opt.r.w, opt.r.h, 5); ctx.fill(); ctx.stroke();
+          ctx.font = '700 10.5px ui-monospace, monospace';
+          ctx.fillStyle = PAL.cream;
+          ctx.fillText(opt.txt, opt.r.x + 10, opt.r.y + 21);
+          hudHitboxes.push(opt.r);
+        });
+      }
+    }
+
+    // Fallback 2D spherical nebula backdrop if WebGL unavailable
+    function drawFallbackSky(W, H) {
+      const g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, '#16121b'); g.addColorStop(0.5, '#251a2d'); g.addColorStop(1, '#1a242b');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+
+    // ==================== 7. RESIZE & INTERACTION ====================
+    function resize() {
+      const rect = vpContainer.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.round(rect.width));
+      const h = Math.max(1, Math.round(rect.height));
+      if (hudCanvas.width !== w * dpr || hudCanvas.height !== h * dpr) {
+        hudCanvas.width = w * dpr; hudCanvas.height = h * dpr;
+        glCanvas.width = Math.round(w * Math.min(dpr, 1.5));
+        glCanvas.height = Math.round(h * Math.min(dpr, 1.5));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      return { w, h };
+    }
+
+    let dragging = false;
+    let dragMoved = 0;
+    let lastX = 0, lastY = 0;
+
+    hudCanvas.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      dragMoved = 0;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      hudCanvas.setPointerCapture(e.pointerId);
+    });
+
+    hudCanvas.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      dragMoved += Math.hypot(dx, dy);
+      lastX = e.clientX;
+      lastY = e.clientY;
+      const sign = cam.mode === 'freelook' ? -1 : 1;
+      cam.targetYaw += dx * 0.0065 * sign;
+      cam.targetPitch = Math.max(-1.15, Math.min(1.05, cam.targetPitch + dy * 0.0055 * sign));
+    });
+
+    hudCanvas.addEventListener('pointerup', (e) => {
+      dragging = false;
+      if (dragMoved > 7) return; // was a look-around drag, not a tap
+
+      const rect = hudCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+
+      // 1. Check HUD hitboxes first
+      for (let i = hudHitboxes.length - 1; i >= 0; i--) {
+        const b = hudHitboxes[i];
+        if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+          if (b.id === 'ping') { game.tool = 'ping'; game.banner = 'PING ARMED: TAP ANY FOG SECTOR IN 3D SPACE'; }
+          else if (b.id === 'move') { game.tool = 'move'; game.banner = 'WARP MODE: TAP A SHIP OR LIT 3D TILE'; }
+          else if (b.id === 'anom') { game.showAnomaly = !game.showAnomaly; }
+          else if (b.id === 'end') {
+            game.cycle += 1; game.alloys += 4; game.aether += 2;
+            game.dread = Math.min(100, game.dread + 4);
+            game.banner = `CYCLE ${game.cycle} RESOLVED (+4 AL, +2 AE)`;
+          } else if (b.id === 'choiceA') {
+            game.aether += 6; game.dread = Math.min(100, game.dread + 6);
+            game.showAnomaly = false; game.banner = 'DECODED 1974 CARRIER WAVE (+6 AETHER)';
+          } else if (b.id === 'choiceB') {
+            game.dread = Math.max(0, game.dread - 10);
+            game.showAnomaly = false; game.banner = 'QUARANTINE FIELD ACTIVE (-10% DREAD)';
+          }
+          return;
+        }
+      }
+
+      if (game.showAnomaly) { game.showAnomaly = false; return; }
+
+      // 2. Check 3D targets (Monolith -> Ships -> Grid Tiles)
+      const hitMono = game.clickableTargets.find(t => t.kind === 'monolith' && Math.hypot(x - t.x, y - t.y) <= t.r);
+      if (hitMono) { game.showAnomaly = true; return; }
+
+      const hitShip = game.clickableTargets.find(t => t.kind === 'ship' && Math.hypot(x - t.x, y - t.y) <= t.r);
+      if (hitShip && game.tool === 'move') {
+        game.selectedShipId = hitShip.id;
+        const s = game.ships.find(sh => sh.id === hitShip.id);
+        game.banner = `${s.name} // ${s.role}`;
+        return;
+      }
+
+      // Closest tile hit
+      let bestTile = null, bestD = Infinity;
+      for (const trg of game.clickableTargets) {
+        if (trg.kind !== 'tile') continue;
+        const d = Math.hypot(x - trg.x, y - trg.y);
+        if (d <= trg.r && d < bestD) { bestD = d; bestTile = trg; }
+      }
+      if (bestTile) {
+        if (game.tool === 'ping') {
+          game.pings.push({ gx: bestTile.gx, gy: bestTile.gy, age: 0 });
+          let found = null;
+          for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+            const nx = bestTile.gx + dx, ny = bestTile.gy + dy;
+            if (nx < 0 || nx >= GRID || ny < 0 || ny >= GRID) continue;
+            if (dx === 0 && dy === 0) game.revealed.add(`${nx},${ny}`);
+            const en = game.hiddenEnemies.find(e => e.gx === nx && e.gy === ny);
+            if (en) {
+              if (dx === 0 && dy === 0) { en.revealed = true; game.echoes.delete(`${nx},${ny}`); found = `3D LOCK: ${en.name}!`; }
+              else { game.echoes.add(`${nx},${ny}`); if (!found) found = 'SONAR ECHO DETECTED IN ADJACENT FOG'; }
+            }
+          }
+          game.banner = found || `SECTOR ${String.fromCharCode(65 + bestTile.gx)}${bestTile.gy + 1} CLEAR`;
+        } else {
+          const sel = game.ships.find(s => s.id === game.selectedShipId);
+          if (sel && getLegalMoves(sel).some(m => m.gx === bestTile.gx && m.gy === bestTile.gy)) {
+            sel.gx = bestTile.gx; sel.gy = bestTile.gy;
+            game.revealed.add(`${sel.gx},${sel.gy}`);
+            game.banner = `${sel.name} WARPED TO ${String.fromCharCode(65 + sel.gx)}${sel.gy + 1}`;
+          }
+        }
+      }
+    });
+
+    hudCanvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      cam.targetDist = Math.max(8.5, Math.min(24.0, cam.targetDist + e.deltaY * 0.012));
+    }, { passive: false });
+
+    // Top control buttons
+    btnCamera.addEventListener('click', () => {
+      cam.mode = cam.mode === 'freelook' ? 'orbit' : 'freelook';
+      btnCamera.textContent = cam.mode === 'freelook' ? 'View: Free-Look 360°' : 'View: Tactical Orbit';
+      if (cam.mode === 'orbit') { cam.targetPitch = -0.42; cam.targetDist = 14.0; }
+      else { cam.targetPitch = -0.14; cam.targetDist = 15.5; }
+    });
+
+    btnAspect.addEventListener('click', () => {
+      isPhoneAspect = !isPhoneAspect;
+      btnAspect.textContent = isPhoneAspect ? 'Frame: Phone 9:16' : 'Frame: Full Bridge';
+      vpContainer.style.width = isPhoneAspect ? '234px' : '100%';
+    });
+
+    btnReset.addEventListener('click', () => {
+      cam.targetYaw = 0;
+      cam.targetPitch = cam.mode === 'freelook' ? -0.14 : -0.42;
+      cam.targetDist = cam.mode === 'freelook' ? 15.5 : 14.0;
+    });
+
+    // ==================== 8. MAIN RENDER LOOP ====================
+    function frame() {
+      t += 0.016;
+      cam.yaw += (cam.targetYaw - cam.yaw) * 0.14;
+      cam.pitch += (cam.targetPitch - cam.pitch) * 0.14;
+      cam.dist += (cam.targetDist - cam.dist) * 0.12;
+
+      game.pings.forEach(p => p.age += 0.016);
+      game.pings = game.pings.filter(p => p.age < 1.2);
+      game.clickableTargets.length = 0;
+
+      const { w: W, h: H } = resize();
+
+      if (webglReady && gl) {
+        gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+        gl.useProgram(glProg);
+        gl.uniform2f(glUniforms.res, glCanvas.width, glCanvas.height);
+        gl.uniform1f(glUniforms.time, t);
+        gl.uniform1f(glUniforms.yaw, cam.yaw);
+        gl.uniform1f(glUniforms.pitch, cam.pitch);
+        gl.uniform1f(glUniforms.fov, cam.fov);
+        gl.uniform1f(glUniforms.crt, crtToggle.checked ? 1.0 : 0.0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        ctx.clearRect(0, 0, W, H);
+      } else {
+        drawFallbackSky(W, H);
+      }
+
+      const origin = getCameraOrigin();
+      drawCelestialBodies(origin, W, H);
+      draw3DSectorGrid(origin, W, H);
+      drawBridgeHUD(W, H);
+
+      requestAnimationFrame(frame);
+    }
+
+    frame();
+  </script>
+</body>
+</html>

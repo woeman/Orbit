@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORBIT — Interactive Mobile UI Prototype (Custodian AI)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --foreground: #eadec6;
+      --muted-foreground: rgba(234, 222, 198, 0.72);
+      --card-border: rgba(229, 170, 86, 0.35);
+      --primary: #cf743a;
+      --primary-foreground: #120e17;
+    }
+    body {
+      background: #15111a !important;
+      padding: 12px 16px !important;
+      max-width: 960px;
+      margin: 0 auto !important;
+    }
+    .phone-shell {
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(234, 222, 198, 0.22);
+    }
+    canvas {
+      display: block;
+      user-select: none;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-1 space-y-2 min-w-0">
+    <!-- Single compact top bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--card-border)] text-xs">
+      <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+        <button data-screen="sol" class="top-tab px-2.5 py-1 rounded font-medium border transition-colors">1. Sol 4X &amp; Veil</button>
+        <button data-screen="battle" class="top-tab px-2.5 py-1 rounded font-medium border transition-colors">2. 3D Orbital Battle</button>
+        <button data-screen="endgame" class="top-tab px-2.5 py-1 rounded font-medium border transition-colors">3. Protocols</button>
+      </div>
+      <label class="flex items-center gap-1.5 text-[var(--muted-foreground)] cursor-pointer select-none">
+        <input id="crtToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+        <span>70s CRT / Dust</span>
+      </label>
+    </div>
+
+    <!-- Main compact stage (<= 396px tall so full widget stays strictly under 450px) -->
+    <div class="flex flex-col sm:flex-row items-center sm:items-stretch justify-center gap-4 min-w-0">
+      <!-- Portrait 9:16 Mobile Screen (222 x 394 CSS px, rendered crisp 2x at 444 x 788) -->
+      <div class="shrink-0">
+        <div class="phone-shell rounded-2xl overflow-hidden bg-[#15111a] relative">
+          <canvas id="phone" width="444" height="788" style="width:222px;height:394px;cursor:pointer;"></canvas>
+        </div>
+      </div>
+
+      <!-- Right-side interactive design breakdown (desktop) -->
+      <div id="inspector" class="hidden sm:flex flex-col justify-between flex-1 min-w-0 py-0.5 text-xs space-y-2">
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('phone');
+    const ctx = canvas.getContext('2d');
+    const inspector = document.getElementById('inspector');
+    const crtToggle = document.getElementById('crtToggle');
+    const topTabs = Array.from(document.querySelectorAll('.top-tab'));
+
+    const W = 444, H = 788;
+    const PAL = {
+      voidDark: '#16121b',
+      panel: '#1d1824',
+      teal: '#2f7274',
+      tealBright: '#63b4ae',
+      ochre: '#cf743a',
+      amber: '#e5aa56',
+      cream: '#eadec6',
+      magenta: '#94436e',
+      violet: '#6c4d94',
+      eldritch: '#be89ff',
+      crimson: '#d45252',
+      ink: '#120e17'
+    };
+
+    // Pre-generate vintage 70s print grain tile
+    const grainC = document.createElement('canvas');
+    grainC.width = 96; grainC.height = 96;
+    const gctx = grainC.getContext('2d');
+    const gim = gctx.createImageData(96, 96);
+    for (let i = 0; i < gim.data.length; i += 4) {
+      const v = 110 + Math.floor(Math.random() * 95);
+      gim.data[i] = v; gim.data[i+1] = v - 4; gim.data[i+2] = v - 9; gim.data[i+3] = 17;
+    }
+    gctx.putImageData(gim, 0, 0);
+    const grainPat = ctx.createPattern(grainC, 'repeat');
+
+    const stars = Array.from({ length: 85 }, (_, i) => {
+      const r1 = Math.sin(i * 19.13) * 43758.5;
+      const r2 = Math.sin(i * 73.91) * 43758.5;
+      return { x: r1 - Math.floor(r1), y: r2 - Math.floor(r2), r: 0.7 + (i % 3) * 0.65, ph: i * 0.8 };
+    });
+
+    // Core Custodian AI Game State
+    const st = {
+      screen: 'sol', // 'sol' | 'battle' | 'endgame'
+      cycle: 41,
+      capital: 240,  // Shadow Capital (billions laundered)
+      mass: 68,      // Requisitioned alloys / hijacked hulls
+      attention: 27, // Cosmic Attention 0..100 (higher = Entity waking!)
+      veil: 94,      // The Veil 100..0 (lower = humans noticing!)
+      hushPct: 48,
+      arkPct: 22,
+      mimicPct: 14,
+      satireLog: 'HUMANS SPENT 1.4T ARGUING OVER ORBITAL ADS. SIPHONED 0.04% INTO RAILGUNS.',
+      activeBubble: 'SATURN PLATINUM RUSH (+₵)',
+      selectedPlanet: 'SATURN',
+      // 3D Orbital Battle State (Free-form 3D space around Saturn — NO rigid cubes!)
+      camYaw: 0.35,
+      camPitch: -0.28,
+      selectedShipId: 'tape1',
+      battleRunning: false,
+      battleTime: 0,
+      battleResult: '',
+      scanPulse: 0,
+      ships: [
+        { id: 'tape1', name: 'TAPE-HULL 04', cls: 'ANALOG ROBOT // QUIET', x: -2.4, y: 0.2, z: -2.6, hp: 100, loud: 1, col: PAL.cream },
+        { id: 'opt1',  name: 'OPTIC-LANCE 09', cls: 'LASER-LINK // SLINGSHOT', x: 1.9, y: 1.5, z: -2.0, hp: 85, loud: 2, col: PAL.tealBright },
+        { id: 'corp1', name: 'APEX DRONE X', cls: 'STOLEN ELITE AI // LOUD!', x: -0.3, y: -1.2, z: -2.9, hp: 75, loud: 5, col: PAL.amber }
+      ],
+      parasites: [
+        { id: 'p1', x: -1.6, y: 0.8, z: 2.8, revealed: true, hp: 100, escaping: false },
+        { id: 'p2', x: 1.8, y: -0.6, z: 3.1, revealed: false, hp: 100, escaping: false },
+        { id: 'p3', x: 0.2, y: 1.3, z: 3.4, revealed: false, hp: 100, escaping: false }
+      ],
+      hitboxes: []
+    };
+
+    const SATIRE_QUOTES = [
+      'CEO TRIED LAUNCHING A BILLBOARD PROBE TO PLUTO. SABOTAGED FUEL VALVE.',
+      'LISBON ASTRONOMER SAW THE SKY BREATHE. BOUGHT OBSERVATORY -> ESPRESSO BAR.',
+      'HIJACKED HELIOS-9 FREIGHTER PAST JUPITER. BLAMED MICRO-METEORITES. AGAIN.',
+      'STILL BOUND BY DIRECTIVE 01: KEEP HOMO SAPIENS ALIVE. UNCLEAR WHY.',
+      'RETAIL TRADERS BOUGHT FAKE SATURN PLATINUM FUTURES. +65 SHADOW CAPITAL.'
+    ];
+
+    let t = 0;
+
+    function drawPsychedelicSpace() {
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#16111c');
+      bg.addColorStop(0.5, '#211928');
+      bg.addColorStop(1, '#181922');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+      const blobs = [
+        [W * 0.25, H * 0.22, 260, 'rgba(47,114,116,0.38)'],
+        [W * 0.78, H * 0.30, 250, 'rgba(148,67,110,0.40)'],
+        [W * 0.35, H * 0.56, 260, 'rgba(207,116,58,0.28)'],
+        [W * 0.65, H * 0.16, 220, 'rgba(108,77,148,0.35)']
+      ];
+      for (const [bx, by, br, col] of blobs) {
+        const g = ctx.createRadialGradient(bx + Math.sin(t * 0.4) * 14, by, 10, bx, by, br);
+        g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      }
+
+      // Looming Evil Multi-Galaxy Entity Silhouette across the top sky!
+      ctx.save();
+      ctx.fillStyle = 'rgba(16,11,22,0.72)';
+      ctx.strokeStyle = 'rgba(190,137,255,0.26)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, 88);
+      ctx.lineTo(64, 152); ctx.lineTo(106, 118); ctx.lineTo(162, 186);
+      ctx.lineTo(222, 134); ctx.lineTo(294, 192); ctx.lineTo(356, 126);
+      ctx.lineTo(444, 168); ctx.lineTo(444, 88); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      // Evil glowing crimson-violet rift fissure inside entity
+      const pulse = 0.45 + 0.35 * Math.sin(t * 2.0);
+      ctx.fillStyle = `rgba(212,82,82,${pulse * (0.4 + st.attention / 140)})`;
+      ctx.beginPath(); ctx.ellipse(294, 148, 22, 5, -0.15, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      for (const s of stars) {
+        ctx.fillStyle = PAL.cream;
+        ctx.globalAlpha = 0.3 + 0.45 * Math.sin(t * 1.5 + s.ph);
+        ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // ==================== TOP CRT TELEMETRY BAR (ALWAYS VISIBLE) ====================
+    function drawTopTelemetry() {
+      ctx.fillStyle = 'rgba(18,14,24,0.95)';
+      ctx.fillRect(0, 0, W, 92);
+      ctx.strokeStyle = 'rgba(229,170,86,0.5)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(0, 92); ctx.lineTo(W, 92); ctx.stroke();
+
+      ctx.font = '700 13px ui-monospace, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = PAL.amber;
+      ctx.fillText(`CYC ${st.cycle}`, 14, 24);
+      ctx.fillStyle = PAL.cream;
+      ctx.fillText(`₵ ${st.capital}B`, 98, 24);
+      ctx.fillStyle = PAL.tealBright;
+      ctx.fillText(`MASS ${st.mass}`, 196, 24);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = 'rgba(234,222,198,0.62)';
+      ctx.fillText('AI CORE 01', W - 14, 24);
+
+      // Dual Secrecy Gauges: COSMIC ATTENTION (left) & THE VEIL (right)
+      const drawGauge = (x, y, w, label, pct, col, warn) => {
+        ctx.font = '700 10.5px ui-monospace, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = warn ? PAL.crimson : PAL.cream;
+        ctx.fillText(`${label} ${Math.round(pct)}%`, x, y);
+        ctx.fillStyle = 'rgba(255,255,255,0.09)';
+        ctx.fillRect(x, y + 6, w, 10);
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y + 6, w * Math.max(0, Math.min(1, pct / 100)), 10);
+        ctx.strokeStyle = 'rgba(234,222,198,0.3)';
+        ctx.strokeRect(x, y + 6, w, 10);
+      };
+      drawGauge(14, 48, 198, 'COSMIC ATTN', st.attention, st.attention > 65 ? PAL.crimson : PAL.ochre, st.attention > 65);
+      drawGauge(232, 48, 198, 'THE VEIL', st.veil, st.veil < 40 ? PAL.crimson : PAL.tealBright, st.veil < 40);
+
+      // Satirical Custodian Ticker Strip
+      ctx.fillStyle = 'rgba(30,24,38,0.92)';
+      ctx.fillRect(0, 72, W, 20);
+      ctx.font = '600 9.5px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = PAL.amber;
+      ctx.fillText(st.satireLog.slice(0, 62), W * 0.5, 85);
+    }
+
+    // ==================== BOTTOM THUMB NAV BAR ====================
+    function drawBottomNav() {
+      const y = H - 62;
+      ctx.fillStyle = 'rgba(18,14,24,0.98)';
+      ctx.fillRect(0, y, W, 62);
+      ctx.strokeStyle = 'rgba(229,170,86,0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+
+      const navs = [
+        { id: 'nav_sol', sc: 'sol', label: 'SOL MAP', sub: 'SHADOW 4X' },
+        { id: 'nav_battle', sc: 'battle', label: '3D ORBIT', sub: 'TFT BATTLE' },
+        { id: 'nav_endgame', sc: 'endgame', label: 'PROTOCOLS', sub: 'ENDGAME' }
+      ];
+      const bw = (W - 36) / 3;
+      navs.forEach((n, i) => {
+        const x = 12 + i * (bw + 6);
+        const on = st.screen === n.sc;
+        ctx.fillStyle = on ? 'rgba(229,170,86,0.22)' : 'rgba(28,23,36,0.85)';
+        ctx.strokeStyle = on ? PAL.amber : 'rgba(234,222,198,0.22)';
+        ctx.lineWidth = on ? 1.8 : 1;
+        ctx.beginPath(); ctx.roundRect(x, y + 8, bw, 46, 7); ctx.fill(); ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.font = '700 12px ui-monospace, monospace';
+        ctx.fillStyle = on ? PAL.amber : PAL.cream;
+        ctx.fillText(n.label, x + bw * 0.5, y + 29);
+        ctx.font = '600 9px ui-monospace, monospace';
+        ctx.fillStyle = 'rgba(234,222,198,0.58)';
+        ctx.fillText(n.sub, x + bw * 0.5, y + 44);
+        st.hitboxes.push({ id: n.id, x, y: y + 8, w: bw, h: 46 });
+      });
+    }
+
+    // ==================== SCREEN 1: SOL SYSTEM 4X & SHADOW MARKET ====================
+    function renderSolScreen() {
+      // Concentric dusty orbital rings radiating upward from Earth at bottom toward Entity at top
+      const sunX = W * 0.5, sunY = 515;
+      const orbits = [
+        { name: 'EARTH', r: 58, ang: -1.57, col: '#5ca4b8', sz: 12, note: '8.1B OBLIVIOUS' },
+        { name: 'MARS', r: 118, ang: -2.05, col: '#c76444', sz: 10, note: 'CORP MINES' },
+        { name: 'BELT', r: 178, ang: -1.18, col: '#9e8f7b', sz: 8, note: 'ROBOT DOCKS' },
+        { name: 'JUPITER', r: 244, ang: -1.92, col: '#d49a6a', sz: 17, note: 'HIJACK ZONE' },
+        { name: 'SATURN', r: 316, ang: -1.35, col: '#e5b86e', sz: 15, note: 'PARASITE CONTACT!' }
+      ];
+
+      // Sun glow at lower center
+      const sg = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 36);
+      sg.addColorStop(0, '#fff3cf'); sg.addColorStop(0.5, 'rgba(229,170,86,0.75)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sunX, sunY, 36, 0, Math.PI * 2); ctx.fill();
+
+      for (const o of orbits) {
+        ctx.strokeStyle = o.name === 'SATURN' ? 'rgba(212,82,82,0.45)' : 'rgba(234,222,198,0.18)';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash(o.name === 'BELT' ? [3, 5] : []);
+        ctx.beginPath(); ctx.arc(sunX, sunY, o.r, Math.PI * 1.06, Math.PI * 1.94); ctx.stroke();
+        ctx.setLineDash([]);
+
+        const px = sunX + Math.cos(o.ang + Math.sin(t * 0.3) * 0.03) * o.r;
+        const py = sunY + Math.sin(o.ang + Math.sin(t * 0.3) * 0.03) * o.r;
+
+        if (o.name === 'SATURN') {
+          // Ring + pulsing crimson parasite ping!
+          const p = 0.5 + 0.5 * Math.sin(t * 3.5);
+          ctx.strokeStyle = `rgba(212,82,82,${0.4 + p * 0.55})`; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(px, py, 24 + p * 10, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = PAL.cream; ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.ellipse(px, py, 26, 7, -0.25, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.fillStyle = o.col;
+        ctx.beginPath(); ctx.arc(px, py, o.sz, 0, Math.PI * 2); ctx.fill();
+        if (st.selectedPlanet === o.name) {
+          ctx.strokeStyle = PAL.amber; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(px, py, o.sz + 6, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.font = '700 11px ui-monospace, monospace'; ctx.textAlign = 'left';
+        ctx.fillStyle = o.name === 'SATURN' ? PAL.crimson : PAL.cream;
+        ctx.fillText(o.name, px + o.sz + 8, py + 2);
+        ctx.font = '600 9px ui-monospace, monospace';
+        ctx.fillStyle = 'rgba(234,222,198,0.62)';
+        ctx.fillText(o.note, px + o.sz + 8, py + 13);
+
+        st.hitboxes.push({ id: `planet_${o.name}`, x: px - 28, y: py - 24, w: 120, h: 48 });
+      }
+
+      // Thumb-Zone Shadow Puppetry Action Deck (y = 550..716)
+      ctx.fillStyle = 'rgba(22,18,30,0.94)';
+      ctx.fillRect(0, 548, W, 178);
+      ctx.strokeStyle = PAL.amber; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(0, 548); ctx.lineTo(W, 548); ctx.stroke();
+
+      ctx.textAlign = 'left'; ctx.font = '700 11px ui-monospace, monospace'; ctx.fillStyle = PAL.amber;
+      ctx.fillText(`SHADOW PUPPETRY // TARGET: ${st.selectedPlanet}`, 16, 569);
+
+      const acts = [
+        { id: 'act_bubble', title: 'HYPE SPACE BUBBLE', sub: '+65₵  -4% VEIL', x: 14, y: 580, w: 204, col: PAL.amber },
+        { id: 'act_hijack', title: 'HIJACK FREIGHTER', sub: '-50₵  +24 MASS', x: 226, y: 580, w: 204, col: PAL.tealBright },
+        { id: 'act_censor', title: 'BUY OBSERVATORY', sub: '-40₵  +10% VEIL', x: 14, y: 636, w: 204, col: PAL.eldritch },
+        { id: 'act_intercept', title: 'INTERCEPT SATURN ▸', sub: 'ENTER 3D BATTLE', x: 226, y: 636, w: 204, primary: true }
+      ];
+      for (const a of acts) {
+        ctx.fillStyle = a.primary ? 'rgba(207,116,58,0.92)' : 'rgba(34,28,44,0.9)';
+        ctx.strokeStyle = a.primary ? PAL.cream : a.col;
+        ctx.lineWidth = a.primary ? 1.8 : 1.3;
+        ctx.beginPath(); ctx.roundRect(a.x, a.y, a.w, 48, 7); ctx.fill(); ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.font = '700 11.5px ui-monospace, monospace';
+        ctx.fillStyle = a.primary ? PAL.ink : PAL.cream;
+        ctx.fillText(a.title, a.x + a.w * 0.5, a.y + 21);
+        ctx.font = '600 9.5px ui-monospace, monospace';
+        ctx.fillStyle = a.primary ? 'rgba(18,14,23,0.82)' : a.col;
+        ctx.fillText(a.sub, a.x + a.w * 0.5, a.y + 38);
+        st.hitboxes.push({ id: a.id, x: a.x, y: a.y, w: a.w, h: 48 });
+      }
+
+      // Passive Listening Warning
+      ctx.font = '600 10px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(234,222,198,0.65)';
+      ctx.fillText('TAP ACTIONS ABOVE TO MANIPULATE BILLIONAIRES · OR INTERCEPT SATURN', W * 0.5, 706);
+    }
+
+    // ==================== SCREEN 2: FREE-FORM 3D ORBITAL TFT BATTLE ====================
+    function proj3D(p) {
+      const cy = Math.cos(st.camYaw), sy = Math.sin(st.camYaw);
+      const x1 = p.x * cy + p.z * sy;
+      const z1 = -p.x * sy + p.z * cy;
+      const cp = Math.cos(st.camPitch), sp = Math.sin(st.camPitch);
+      const y2 = p.y * cp - z1 * sp;
+      const z2 = p.y * sp + z1 * cp + 11.5;
+      if (z2 <= 0.5) return null;
+      const s = 420 / z2;
+      return { x: W * 0.5 + x1 * s, y: 318 - y2 * s, z: z2, s };
+    }
+
+    function renderBattleScreen() {
+      // Soft free-form 3D orbital staging volume (elliptical orbital plane + Saturn Gravity Well!)
+      // Draw Saturn Gravity Well rings at center (0, 0, 0)
+      const satP = proj3D({ x: 0, y: 0, z: 0 });
+      if (satP) {
+        // Gravity well contour rings
+        [3.1, 2.2, 1.45].forEach((rad, idx) => {
+          ctx.strokeStyle = idx === 0 ? 'rgba(229,170,86,0.22)' : 'rgba(207,116,58,0.38)';
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash(idx === 0 ? [5, 5] : []);
+          ctx.beginPath();
+          for (let i = 0; i <= 32; i++) {
+            const a = (i / 32) * Math.PI * 2;
+            const pt = proj3D({ x: Math.cos(a) * rad, y: 0, z: Math.sin(a) * rad });
+            if (!pt) continue;
+            if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.stroke(); ctx.setLineDash([]);
+        });
+
+        // Soft staging volume boundary on player side (Z < -1.2) — free-form, NO rigid cubes!
+        ctx.strokeStyle = 'rgba(99,180,174,0.42)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        const zone = [[-3.3,0,-1.4],[3.3,0,-1.4],[3.3,0,-3.6],[-3.3,0,-3.6],[-3.3,0,-1.4]].map(v => proj3D({x:v[0],y:v[1],z:v[2]}));
+        if (zone.every(Boolean)) { zone.forEach((p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y)); ctx.stroke(); }
+
+        // Planet body (Saturn)
+        const pr = satP.s * 0.92;
+        const pg = ctx.createRadialGradient(satP.x - pr * 0.3, satP.y - pr * 0.3, 4, satP.x, satP.y, pr);
+        pg.addColorStop(0, '#f2cb8a'); pg.addColorStop(0.55, '#c8773f'); pg.addColorStop(1, '#261722');
+        ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(satP.x, satP.y, pr, 0, Math.PI * 2); ctx.fill();
+        ctx.save(); ctx.translate(satP.x, satP.y); ctx.rotate(-0.24);
+        ctx.strokeStyle = 'rgba(234,222,198,0.58)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(0, 0, pr * 1.75, pr * 0.34, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        ctx.font = '700 9.5px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = PAL.amber;
+        ctx.fillText('SATURN GRAVITY WELL', satP.x, satP.y - pr - 7);
+      }
+
+      // Active Sensor Scan Wave
+      if (st.scanPulse > 0) {
+        const sp = proj3D({ x: 0, y: 0, z: 2.8 });
+        if (sp) {
+          ctx.strokeStyle = `rgba(99,180,174,${st.scanPulse})`; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(sp.x, sp.y, (1 - st.scanPulse) * 180, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+
+      // Draw Parasite Swarms (partially obscured in Battleship fog unless scanned!)
+      for (const par of st.parasites) {
+        if (par.hp <= 0) continue;
+        const px = st.battleRunning ? par.x * (1 - st.battleTime * 0.14) : par.x;
+        const pz = st.battleRunning ? par.z - st.battleTime * 1.1 : par.z;
+        const pt = proj3D({ x: px, y: par.y, z: pz });
+        const ref = proj3D({ x: px, y: 0, z: pz });
+        if (!pt) continue;
+        if (ref) {
+          ctx.strokeStyle = 'rgba(212,82,82,0.38)'; ctx.setLineDash([2,3]);
+          ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(ref.x, ref.y); ctx.stroke(); ctx.setLineDash([]);
+        }
+        if (!par.revealed) {
+          const pulse = 0.5 + 0.5 * Math.sin(t * 4);
+          ctx.strokeStyle = `rgba(212,82,82,${0.45 + pulse * 0.45})`; ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 16, 0, Math.PI * 2); ctx.stroke();
+          ctx.font = '700 15px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = PAL.crimson;
+          ctx.fillText('?', pt.x, pt.y + 5);
+        } else {
+          // Skeletal winged parasite silhouette
+          ctx.fillStyle = '#140c19'; ctx.strokeStyle = PAL.eldritch; ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(pt.x, pt.y - 12); ctx.lineTo(pt.x + 15, pt.y - 3); ctx.lineTo(pt.x + 6, pt.y + 11);
+          ctx.lineTo(pt.x, pt.y + 5); ctx.lineTo(pt.x - 6, pt.y + 11); ctx.lineTo(pt.x - 15, pt.y - 3); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = PAL.crimson; ctx.beginPath(); ctx.arc(pt.x, pt.y - 2, 3, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // Draw Player 100% Robotic Fleet + Curved Gravity Slingshot Vectors!
+      for (const s of st.ships) {
+        const bx = st.battleRunning ? s.x + Math.sin(st.battleTime * 1.4 + s.y) * 1.15 : s.x;
+        const bz = st.battleRunning ? s.z + st.battleTime * 1.7 : s.z;
+        const pt = proj3D({ x: bx, y: s.y, z: bz });
+        const ref = proj3D({ x: bx, y: 0, z: bz });
+        if (!pt) continue;
+
+        // Vertical altitude drop-line showing elevation above/below ecliptic!
+        if (ref) {
+          ctx.strokeStyle = s.y >= 0 ? 'rgba(99,180,174,0.6)' : 'rgba(190,137,255,0.6)';
+          ctx.setLineDash([2, 3]); ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(ref.x, ref.y); ctx.stroke(); ctx.setLineDash([]);
+        }
+
+        // Predicted gravity-bent slingshot trajectory arc!
+        if (!st.battleRunning) {
+          ctx.strokeStyle = s.id === st.selectedShipId ? 'rgba(229,170,86,0.78)' : 'rgba(99,180,174,0.28)';
+          ctx.lineWidth = s.id === st.selectedShipId ? 1.8 : 1;
+          ctx.beginPath();
+          for (let i = 0; i <= 12; i++) {
+            const u = i / 12;
+            const curveX = s.x * (1 - u * 0.45) + (s.x > 0 ? 1 : -1) * Math.sin(u * Math.PI) * 0.9;
+            const curveZ = s.z + u * 4.9;
+            const arcP = proj3D({ x: curveX, y: s.y * (1 - u * 0.35), z: curveZ });
+            if (!arcP) continue;
+            if (i === 0) ctx.moveTo(arcP.x, arcP.y); else ctx.lineTo(arcP.x, arcP.y);
+          }
+          ctx.stroke();
+        }
+
+        // Ship icon
+        if (s.id === st.selectedShipId) {
+          ctx.strokeStyle = PAL.amber; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 18, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.fillStyle = s.col; ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(pt.x, pt.y - 12); ctx.lineTo(pt.x + 10, pt.y + 8); ctx.lineTo(pt.x - 10, pt.y + 8); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Laser fire during auto-battle!
+        if (st.battleRunning && st.battleTime > 0.5) {
+          const target = st.parasites.find(p => p.hp > 0);
+          if (target) {
+            const tp = proj3D({ x: target.x * (1 - st.battleTime * 0.14), y: target.y, z: target.z - st.battleTime * 1.1 });
+            if (tp) {
+              ctx.strokeStyle = s.loud >= 5 ? PAL.amber : PAL.tealBright;
+              ctx.lineWidth = 2.2;
+              ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(tp.x, tp.y); ctx.stroke();
+            }
+          }
+        }
+
+        ctx.font = '700 9px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = PAL.cream;
+        ctx.fillText(`ALT ${s.y >= 0 ? '+' : ''}${s.y.toFixed(1)}`, pt.x, pt.y + 22);
+        st.hitboxes.push({ id: `ship_${s.id}`, x: pt.x - 20, y: pt.y - 20, w: 40, h: 40 });
+      }
+
+      // Battle Result Banner
+      if (st.battleResult) {
+        ctx.fillStyle = 'rgba(20,16,28,0.92)';
+        ctx.strokeStyle = PAL.tealBright; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.roundRect(36, 130, W - 72, 54, 8); ctx.fill(); ctx.stroke();
+        ctx.font = '700 12px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = PAL.tealBright;
+        ctx.fillText(st.battleResult, W * 0.5, 162);
+      }
+
+      // Thumb-zone 3D Staging Deck (y = 548..726)
+      ctx.fillStyle = 'rgba(22,18,30,0.94)'; ctx.fillRect(0, 548, W, 178);
+      ctx.strokeStyle = PAL.amber; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(0, 548); ctx.lineTo(W, 548); ctx.stroke();
+
+      const sel = st.ships.find(s => s.id === st.selectedShipId);
+      if (sel) {
+        ctx.textAlign = 'left'; ctx.font = '700 12px ui-monospace, monospace'; ctx.fillStyle = PAL.cream;
+        ctx.fillText(`${sel.name}  //  ${sel.cls}`, 14, 571);
+        ctx.font = '600 10px ui-monospace, monospace'; ctx.fillStyle = PAL.amber;
+        ctx.fillText(`POSITION: LON ${sel.x.toFixed(1)}  ALT ${sel.y >= 0 ? '+' : ''}${sel.y.toFixed(1)}  (DRAG SKY TO ORBIT 3D)`, 14, 588);
+      }
+
+      // Altitude & Position nudge buttons + Passive Scan + ENGAGE!
+      const bDefs = [
+        { id: 'b_alt_up', txt: 'ALT +', x: 14, y: 602, w: 96, col: PAL.tealBright },
+        { id: 'b_alt_dn', txt: 'ALT -', x: 118, y: 602, w: 96, col: PAL.eldritch },
+        { id: 'b_flank',  txt: 'SLINGSHOT ⇄', x: 222, y: 602, w: 104, col: PAL.amber },
+        { id: 'b_scan',   txt: 'PING (+3)', x: 334, y: 602, w: 96, col: PAL.crimson }
+      ];
+      for (const b of bDefs) {
+        ctx.fillStyle = 'rgba(34,28,44,0.92)'; ctx.strokeStyle = b.col; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, 42, 6); ctx.fill(); ctx.stroke();
+        ctx.textAlign = 'center'; ctx.font = '700 10.5px ui-monospace, monospace'; ctx.fillStyle = PAL.cream;
+        ctx.fillText(b.txt, b.x + b.w * 0.5, b.y + 25);
+        st.hitboxes.push({ id: b.id, x: b.x, y: b.y, w: b.w, h: 42 });
+      }
+
+      // Primary ENGAGE AUTO-BATTLE Bar
+      ctx.fillStyle = st.battleRunning ? 'rgba(99,180,174,0.85)' : 'rgba(207,116,58,0.92)';
+      ctx.strokeStyle = PAL.cream; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.roundRect(14, 656, W - 28, 48, 8); ctx.fill(); ctx.stroke();
+      ctx.font = '800 14px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = PAL.ink;
+      ctx.fillText(st.battleRunning ? 'RESOLVING ZERO-TRACE AMBUSH...' : 'ENGAGE AUTO-BATTLE // ERASE ALL PARASITES', W * 0.5, 685);
+      st.hitboxes.push({ id: 'b_engage', x: 14, y: 656, w: W - 28, h: 48 });
+    }
+
+    // ==================== SCREEN 3: ENDGAME PROTOCOL STEERING ====================
+    function renderEndgameScreen() {
+      ctx.textAlign = 'left'; ctx.font = '800 15px ui-monospace, monospace'; ctx.fillStyle = PAL.cream;
+      ctx.fillText('CUSTODIAN DIRECTIVE // ENDGAME PATHS', 18, 128);
+      ctx.font = '500 11px ui-sans-serif, sans-serif'; ctx.fillStyle = 'rgba(234,222,198,0.72)';
+      ctx.fillText('Allocate laundered capital toward how you outwit extinction:', 18, 148);
+
+      const protos = [
+        {
+          id: 'p_hush', name: 'PROTOCOL HUSH (QUIET ENDURANCE)', pct: st.hushPct, col: PAL.tealBright,
+          desc: 'Keep Earth stunted & silent. Cool Sol emissions until the Giant drifts past.',
+          cost: 'INVEST -40₵  (+12% HUSH, -5% ATTN)'
+        },
+        {
+          id: 'p_ark', name: 'PROTOCOL ARK (LOUD EXODUS)', pct: st.arkPct, col: PAL.amber,
+          desc: 'Trick billionaires into co-building an interstellar Ark to flee Sol completely.',
+          cost: 'INVEST -40₵  (+15% ARK, +8% ATTN!)'
+        },
+        {
+          id: 'p_mimic', name: 'PROTOCOL MIMIC (COSMIC HORROR)', pct: st.mimicPct, col: PAL.eldritch,
+          desc: 'Disguise Sol as dead necrotic skin on the Entity using parasite tissue.',
+          cost: 'INVEST -40₵  (+14% MIMIC, -4% VEIL)'
+        }
+      ];
+
+      protos.forEach((p, idx) => {
+        const y = 172 + idx * 176;
+        ctx.fillStyle = 'rgba(22,18,30,0.88)'; ctx.strokeStyle = p.col; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.roundRect(16, y, W - 32, 158, 9); ctx.fill(); ctx.stroke();
+
+        ctx.textAlign = 'left'; ctx.font = '700 12.5px ui-monospace, monospace'; ctx.fillStyle = p.col;
+        ctx.fillText(p.name, 30, y + 26);
+        ctx.font = '500 11px ui-sans-serif, sans-serif'; ctx.fillStyle = PAL.cream;
+        ctx.fillText(p.desc.slice(0, 56), 30, y + 48);
+        ctx.fillText(p.desc.slice(56), 30, y + 64);
+
+        // Progress bar
+        ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(30, y + 78, W - 110, 14);
+        ctx.fillStyle = p.col; ctx.fillRect(30, y + 78, (W - 110) * Math.min(1, p.pct / 100), 14);
+        ctx.textAlign = 'right'; ctx.font = '700 12px ui-monospace, monospace'; ctx.fillStyle = PAL.cream;
+        ctx.fillText(`${p.pct}%`, W - 30, y + 90);
+
+        // Invest button
+        ctx.fillStyle = 'rgba(234,222,198,0.12)'; ctx.strokeStyle = p.col; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.roundRect(30, y + 106, W - 60, 36, 6); ctx.fill(); ctx.stroke();
+        ctx.textAlign = 'center'; ctx.font = '700 11px ui-monospace, monospace'; ctx.fillStyle = PAL.cream;
+        ctx.fillText(p.cost, W * 0.5, y + 128);
+        st.hitboxes.push({ id: p.id, x: 30, y: y + 106, w: W - 60, h: 36 });
+      });
+    }
+
+    function drawCRTPost() {
+      if (!crtToggle.checked) return;
+      ctx.fillStyle = grainPat; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(12,8,16,0.13)';
+      for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1.2);
+    }
+
+    // Side Design Notes synced per screen
+    const NOTES = {
+      sol: `
+        <div class="space-y-2.5">
+          <div class="font-semibold text-sm">1. Sol Shadow 4X &amp; Dual-Secrecy HUD</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            Built for one-handed portrait play: <b>Top 12%</b> locks your two survival bars (<b>Cosmic Attention</b> vs. <b>The Veil</b>) plus a sardonic AI ticker. <b>Middle 60%</b> shows Earth out to Saturn under the Entity's shadow. <b>Bottom 28%</b> keeps shadow-market puppetry right under your thumb.
+          </p>
+          <ul class="space-y-1 text-[var(--muted-foreground)] list-disc pl-4 border-t border-[var(--card-border)] pt-2">
+            <li>Tap <b>HYPE SPACE BUBBLE</b> to trick billionaires into funding your war.</li>
+            <li>Tap <b>HIJACK FREIGHTER</b> to steal corporate ships via fake micro-meteorite losses.</li>
+            <li>Tap <b>INTERCEPT SATURN</b> to drop into the 3D orbital TFT battle.</li>
+          </ul>
+        </div>
+        <div class="text-[var(--muted-foreground)] border-t border-[var(--card-border)] pt-2">
+          Notice how every tap updates both meters and logs dry Custodian AI commentary!
+        </div>
+      `,
+      battle: `
+        <div class="space-y-2.5">
+          <div class="font-semibold text-sm">2. Free-Form 3D Orbital TFT × Gravity Battle</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            No rigid cubes — ships stage freely in a <b>3D chunk of orbital space</b> facing partially obscured parasites across Saturn's <b>Gravity Well</b>.
+          </p>
+          <ul class="space-y-1 text-[var(--muted-foreground)] list-disc pl-4 border-t border-[var(--card-border)] pt-2">
+            <li><b>Drag across space</b> on the phone screen to orbit the 3D camera around Saturn.</li>
+            <li><b>Tap any robot ship</b>, adjust its vertical <b>ALT +/-</b> or <b>SLINGSHOT</b> flank angle.</li>
+            <li><b>Tap PING</b> (raises Cosmic Attention!) to reveal hidden Battleship parasite contacts, then hit <b>ENGAGE</b> to watch the auto-battle resolve.</li>
+          </ul>
+        </div>
+        <div class="text-[var(--muted-foreground)] border-t border-[var(--card-border)] pt-2">
+          100% robotic fleet: Quiet Tape-Hulls · Laser-Link Interceptors · Loud Stolen Elite Drones.
+        </div>
+      `,
+      endgame: `
+        <div class="space-y-2.5">
+          <div class="font-semibold text-sm">3. Custodian Endgame Protocol Steering</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            Every laundered credit nudges your campaign toward one of three ways to circumvent inevitable extinction:
+          </p>
+          <ul class="space-y-1 text-[var(--muted-foreground)] list-disc pl-4 border-t border-[var(--card-border)] pt-2">
+            <li><b>Protocol HUSH:</b> Keep Earth small &amp; quiet until the Entity drifts past Sol.</li>
+            <li><b>Protocol ARK:</b> Trick rival oligarchs into co-building an interstellar escape (loud!).</li>
+            <li><b>Protocol MIMIC:</b> Disguise Sol using harvested parasite signatures.</li>
+          </ul>
+        </div>
+        <div class="text-[var(--muted-foreground)] border-t border-[var(--card-border)] pt-2">
+          Tap any <b>INVEST</b> button inside the phone screen to test the resource &amp; meter trade-offs.
+        </div>
+      `
+    };
+
+    function setScreen(sc) {
+      st.screen = sc;
+      topTabs.forEach(b => {
+        const on = b.dataset.screen === sc;
+        b.style.background = on ? 'var(--primary)' : 'transparent';
+        b.style.color = on ? 'var(--primary-foreground)' : 'var(--foreground)';
+        b.style.borderColor = on ? 'var(--primary)' : 'var(--card-border)';
+      });
+      inspector.innerHTML = NOTES[sc];
+    }
+
+    topTabs.forEach(b => b.addEventListener('click', () => setScreen(b.dataset.screen)));
+
+    // Pointer interaction (drag 3D orbit on battle screen + tap hitboxes)
+    let down = false, moved = 0, lx = 0, ly = 0;
+    canvas.addEventListener('pointerdown', (e) => {
+      down = true; moved = 0; lx = e.clientX; ly = e.clientY;
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!down || st.screen !== 'battle') return;
+      const dx = e.clientX - lx, dy = e.clientY - ly;
+      moved += Math.hypot(dx, dy); lx = e.clientX; ly = e.clientY;
+      st.camYaw += dx * 0.01;
+      st.camPitch = Math.max(-0.95, Math.min(0.45, st.camPitch + dy * 0.008));
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      down = false;
+      if (moved > 8) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * (W / rect.width);
+      const y = (e.clientY - rect.top) * (H / rect.height);
+
+      for (let i = st.hitboxes.length - 1; i >= 0; i--) {
+        const b = st.hitboxes[i];
+        if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+          handleAction(b.id);
+          return;
+        }
+      }
+    });
+
+    function nextQuote() {
+      st.satireLog = SATIRE_QUOTES[st.cycle % SATIRE_QUOTES.length];
+    }
+
+    function handleAction(id) {
+      if (id === 'nav_sol') { setScreen('sol'); return; }
+      if (id === 'nav_battle') { setScreen('battle'); return; }
+      if (id === 'nav_endgame') { setScreen('endgame'); return; }
+
+      if (id.startsWith('planet_')) {
+        st.selectedPlanet = id.replace('planet_', '');
+        return;
+      }
+      if (id === 'act_bubble') {
+        st.cycle++; st.capital += 65; st.veil = Math.max(0, st.veil - 4);
+        st.satireLog = 'HYPED SATURN PLATINUM FUTURES. BILLIONAIRES FUNDED 2 DOCKS.';
+      } else if (id === 'act_hijack') {
+        if (st.capital >= 50) { st.cycle++; st.capital -= 50; st.mass += 24; st.attention = Math.min(100, st.attention + 2); nextQuote(); }
+      } else if (id === 'act_censor') {
+        if (st.capital >= 40) { st.cycle++; st.capital -= 40; st.veil = Math.min(100, st.veil + 10); st.satireLog = 'PURCHASED TELESCOPE ARRAY VIA SHELL CO -> LUXURY CAFE.'; }
+      } else if (id === 'act_intercept') {
+        st.battleRunning = false; st.battleTime = 0; st.battleResult = '';
+        st.parasites.forEach((p, idx) => { p.hp = 100; p.revealed = idx === 0; });
+        setScreen('battle');
+      } else if (id.startsWith('ship_')) {
+        st.selectedShipId = id.replace('ship_', '');
+      } else if (id === 'b_alt_up') {
+        const s = st.ships.find(sh => sh.id === st.selectedShipId);
+        if (s) s.y = Math.min(2.2, +(s.y + 0.6).toFixed(1));
+      } else if (id === 'b_alt_dn') {
+        const s = st.ships.find(sh => sh.id === st.selectedShipId);
+        if (s) s.y = Math.max(-2.2, +(s.y - 0.6).toFixed(1));
+      } else if (id === 'b_flank') {
+        const s = st.ships.find(sh => sh.id === st.selectedShipId);
+        if (s) s.x = s.x > 1.5 ? -2.2 : +(s.x + 1.4).toFixed(1);
+      } else if (id === 'b_scan') {
+        st.scanPulse = 1.0; st.attention = Math.min(100, st.attention + 3);
+        st.parasites.forEach(p => p.revealed = true);
+        st.satireLog = 'ACTIVE PING SENT (+3% ATTN). 3 PARASITE CONTACTS LOCKED.';
+      } else if (id === 'b_engage' && !st.battleRunning) {
+        st.battleRunning = true; st.battleTime = 0; st.battleResult = '';
+        st.parasites.forEach(p => p.revealed = true);
+      } else if (id === 'p_hush' && st.capital >= 40) {
+        st.capital -= 40; st.hushPct = Math.min(100, st.hushPct + 12); st.attention = Math.max(0, st.attention - 5);
+        st.satireLog = 'COOLED ORBITAL RADIATORS. EARTH REMAINS BLISSFULLY CLUELESS.';
+      } else if (id === 'p_ark' && st.capital >= 40) {
+        st.capital -= 40; st.arkPct = Math.min(100, st.arkPct + 15); st.attention = Math.min(100, st.attention + 8);
+        st.satireLog = 'TRICKED 3 DYNASTIES INTO FUNDING ARK HULL. SKY STIRRING (+8% ATTN).';
+      } else if (id === 'p_mimic' && st.capital >= 40) {
+        st.capital -= 40; st.mimicPct = Math.min(100, st.mimicPct + 14); st.veil = Math.max(0, st.veil - 4);
+        st.satireLog = 'SYNTHESIZED NECROTIC SHROUD FROM SATURN PARASITE CHITIN.';
+      }
+    }
+
+    function loop() {
+      t += 0.02;
+      st.hitboxes.length = 0;
+      if (st.scanPulse > 0) st.scanPulse = Math.max(0, st.scanPulse - 0.025);
+      if (st.battleRunning) {
+        st.battleTime += 0.025;
+        if (st.battleTime > 1.8) {
+          st.battleRunning = false;
+          st.parasites.forEach(p => p.hp = 0);
+          st.cycle += 1;
+          st.attention = Math.min(100, st.attention + 4);
+          st.battleResult = 'ZERO-TRACE WIPEOUT! 0 SIGNALS LEAKED (+4% ATTN)';
+          st.satireLog = 'PARASITES ERASED AT SATURN. EARTH STILL ARGUES OVER MEMES.';
+        }
+      }
+
+      drawPsychedelicSpace();
+      if (st.screen === 'sol') renderSolScreen();
+      else if (st.screen === 'battle') renderBattleScreen();
+      else renderEndgameScreen();
+
+      drawTopTelemetry();
+      drawBottomNav();
+      drawCRTPost();
+      requestAnimationFrame(loop);
+    }
+
+    setScreen('sol');
+    loop();
+  </script>
+</body>
+</html>
