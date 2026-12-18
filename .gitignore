@@ -22,3 +22,6 @@
 # Headless .NET tools
 Tools/**/bin/
 Tools/**/obj/
+
+# Keep the headless checker project (Unity regenerates the others)
+!Tools/**/*.csproj
