@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ORBIT — Variant C: Tilted 3D Diorama</title>
+<style>
+  :root {
+    --bg: #151118;
+    --panel: #1e1822;
+    --panel-2: #28202c;
+    --border: rgba(232, 172, 84, 0.34);
+    --amber: #e8ac54;
+    --ochre: #cf743a;
+    --teal: #337b78;
+    --teal-hi: #66bfb8;
+    --magenta: #98456e;
+    --magenta-hi: #d46fa0;
+    --cream: #ebe0c9;
+    --muted: #a6988d;
+    --danger: #df5454;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: radial-gradient(circle at 50% 20%, #241928, #0c090e);
+    color: var(--cream);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .phone {
+    width: min(100vw, 430px);
+    height: min(100dvh, 860px);
+    aspect-ratio: 9 / 16;
+    max-height: 100dvh;
+    background: var(--bg);
+    border: 1px solid rgba(235,224,201,0.16);
+    border-radius: 22px;
+    box-shadow: 0 24px 62px rgba(0,0,0,0.68);
+    display: flex; flex-direction: column; overflow: hidden; position: relative;
+  }
+  @media (max-width: 480px) {
+    .phone { width: 100vw; height: 100dvh; border-radius: 0; border: none; aspect-ratio: auto; }
+  }
+  .variant-bar {
+    padding: 7px 12px; background: #100c13; border-bottom: 1px solid var(--border);
+    font-size: 10px; color: var(--amber);
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-shrink: 0;
+  }
+  .variant-bar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-btn {
+    background: transparent; border: 1px solid var(--border); color: var(--cream);
+    font: inherit; font-size: 9px; padding: 2px 7px; border-radius: 4px; cursor: pointer;
+  }
+  .tele {
+    padding: 8px 12px 6px; background: #1a141e;
+    border-bottom: 1px solid rgba(235,224,201,0.12); flex-shrink: 0;
+  }
+  .tele-row {
+    display: flex; justify-content: space-between; font-size: 10.5px; margin-bottom: 5px;
+  }
+  .attn-track {
+    height: 7px; background: rgba(255,255,255,0.08); border: 1px solid var(--border);
+    border-radius: 4px; overflow: hidden;
+  }
+  .attn-fill {
+    height: 100%; width: 15%;
+    background: linear-gradient(90deg, var(--teal-hi), var(--amber) 55%, var(--danger));
+    transition: width 0.35s ease;
+  }
+  .mode-bar {
+    display: flex; gap: 6px; padding: 6px 12px; background: #16111a;
+    border-bottom: 1px solid rgba(235,224,201,0.1); flex-shrink: 0;
+  }
+  .mode-btn {
+    flex: 1; padding: 6px; border-radius: 6px; font: inherit; font-size: 10px; font-weight: 800;
+    border: 1px solid rgba(235,224,201,0.2); background: var(--panel); color: var(--muted); cursor: pointer;
+  }
+  .mode-btn.q-on { border-color: var(--teal-hi); color: var(--cream); background: rgba(51,123,120,0.3); }
+  .mode-btn.l-on { border-color: var(--amber); color: var(--amber); background: rgba(207,116,58,0.28); }
+  .stage { flex: 1; position: relative; min-height: 0; overflow: hidden; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  .cam-hint {
+    position: absolute; top: 8px; left: 10px; right: 10px;
+    display: flex; justify-content: space-between; pointer-events: none;
+    font-size: 9px; color: rgba(235,224,201,0.68);
+  }
+  .alt-pills {
+    position: absolute; right: 9px; top: 32px; display: flex; flex-direction: column; gap: 4px;
+  }
+  .alt-btn {
+    padding: 4px 6px; border-radius: 5px; font: inherit; font-size: 9px; font-weight: 700;
+    background: rgba(21,17,24,0.82); border: 1px solid rgba(232,172,84,0.35); color: var(--cream); cursor: pointer;
+  }
+  .log {
+    padding: 5px 12px; background: #110d14; border-top: 1px solid rgba(232,172,84,0.28);
+    font-size: 10px; color: var(--amber); text-align: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0;
+  }
+  .dock {
+    padding: 9px 11px 12px; background: linear-gradient(180deg, #1d1721, #130f16);
+    border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 7px; flex-shrink: 0;
+  }
+  .ships { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .sh {
+    background: var(--panel-2); border: 1px solid rgba(235,224,201,0.18); border-radius: 7px;
+    padding: 5px 3px; text-align: center; color: var(--cream); font: inherit; cursor: pointer;
+  }
+  .sh.sel { border-color: var(--amber); background: rgba(232,172,84,0.18); }
+  .sh.dead { opacity: 0.32; pointer-events: none; }
+  .sh b { display: block; font-size: 9.5px; }
+  .sh span { display: block; font-size: 8px; color: var(--teal-hi); }
+  .desc { font-size: 9.5px; color: var(--muted); padding: 0 2px; }
+  .cmds { display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: 6px; }
+  .cmd {
+    padding: 11px 6px; border-radius: 8px; font: inherit; font-size: 10.5px; font-weight: 800;
+    border: 1px solid rgba(235,224,201,0.28); background: var(--panel-2); color: var(--cream); cursor: pointer;
+  }
+  .cmd.armed { border-color: var(--teal-hi); background: rgba(51,123,120,0.34); color: var(--teal-hi); }
+  .cmd.end { background: var(--ochre); border-color: var(--cream); color: #141016; }
+  .cmd.loud { background: linear-gradient(135deg, var(--ochre), var(--magenta)); border-color: var(--amber); color: var(--cream); }
+  .overlay {
+    position: absolute; inset: 0; background: rgba(14,10,17,0.88);
+    display: none; align-items: center; justify-content: center; padding: 20px; z-index: 12;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    background: #1f1823; border: 1.5px solid var(--amber); border-radius: 12px;
+    padding: 18px; text-align: center; width: 100%; max-width: 300px;
+  }
+  .modal h2 { margin: 0 0 8px; font-size: 14px; color: var(--amber); }
+  .modal p { margin: 0 0 14px; font-size: 11px; color: var(--cream); line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="variant-bar">
+    <span><b>VARIANT C</b> · Tilted 3D Diorama — rotatable low-poly fleet above curved horizon</span>
+    <button class="mini-btn" id="btnReset">RESET</button>
+  </div>
+
+  <div class="tele">
+    <div class="tele-row">
+      <span>TURN <b id="lblTurn">01</b> · <span id="lblRem">2 PARASITES</span></span>
+      <span>COSMIC ATTN <b id="lblAttn" style="color:var(--amber)">15%</b></span>
+    </div>
+    <div class="attn-track"><div class="attn-fill" id="attnFill"></div></div>
+  </div>
+
+  <div class="mode-bar">
+    <button class="mode-btn q-on" id="btnQuiet">QUIET // STEALTH</button>
+    <button class="mode-btn" id="btnLoud">LOUD // 3D TFT AUTO</button>
+  </div>
+
+  <div class="stage">
+    <canvas id="c3d"></canvas>
+    <div class="cam-hint">
+      <span>DRAG SKY TO ROTATE 3D CAMERA</span>
+      <span id="lblCam">YAW 018°</span>
+    </div>
+    <div class="alt-pills">
+      <button class="alt-btn" id="btnAltUp">ALT ▲</button>
+      <button class="alt-btn" id="btnAltDn">ALT ▼</button>
+    </div>
+    <div class="overlay" id="overlay">
+      <div class="modal">
+        <h2 id="ovTitle">HORIZON SECURED</h2>
+        <p id="ovBody"></p>
+        <button class="cmd end" style="width:100%" id="btnOvReset">RE-DEPLOY FLEET</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="log" id="log">DRAG TO ROTATE 3D DIORAMA · TAP ANCHOR NODES TO POSITION FLEET</div>
+
+  <div class="dock">
+    <div class="ships" id="ships"></div>
+    <div class="desc" id="desc"></div>
+    <div class="cmds">
+      <button class="cmd" id="btnPing">PING</button>
+      <button class="cmd" id="btnFire">STRIKE</button>
+      <button class="cmd end" id="btnEnd">END TURN ↻</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c3d');
+  const ctx = canvas.getContext('2d');
+  const lblTurn = document.getElementById('lblTurn');
+  const lblRem = document.getElementById('lblRem');
+  const lblAttn = document.getElementById('lblAttn');
+  const attnFill = document.getElementById('attnFill');
+  const lblCam = document.getElementById('lblCam');
+  const logEl = document.getElementById('log');
+  const shipsEl = document.getElementById('ships');
+  const descEl = document.getElementById('desc');
+  const btnQuiet = document.getElementById('btnQuiet');
+  const btnLoud = document.getElementById('btnLoud');
+  const btnPing = document.getElementById('btnPing');
+  const btnFire = document.getElementById('btnFire');
+  const btnEnd = document.getElementById('btnEnd');
+  const overlay = document.getElementById('overlay');
+  const ovTitle = document.getElementById('ovTitle');
+  const ovBody = document.getElementById('ovBody');
+
+  const PAL = {
+    teal: '#337b78', tealHi: '#66bfb8', ochre: '#cf743a',
+    amber: '#e8ac54', mag: '#98456e', magHi: '#d46fa0', cream: '#ebe0c9', danger: '#df5454'
+  };
+
+  const stars = Array.from({ length: 90 }, (_, i) => {
+    const a = Math.sin(i * 19.7) * 43758.5, b = Math.sin(i * 73.1) * 43758.5;
+    return { x: a - Math.floor(a), y: (b - Math.floor(b)) * 0.62, r: 0.6 + (i % 3) * 0.55, ph: i };
+  });
+
+  // Smooth orbital staging waypoints curving over the planet horizon (zero cubes/voxels!)
+  const NODES = [
+    { id: 0, x: -2.6, z: -2.0 }, { id: 1, x: -0.9, z: -2.3 }, { id: 2, x: 0.9, z: -2.3 }, { id: 3, x: 2.6, z: -2.0 },
+    { id: 4, x: -2.8, z: -0.3 }, { id: 5, x: -1.1, z: -0.5 }, { id: 6, x: 1.1, z: -0.5 }, { id: 7, x: 2.8, z: -0.3 },
+    { id: 8, x: -2.3, z: 1.5 },  { id: 9, x: -0.7, z: 1.7 },  { id: 10, x: 0.7, z: 1.7 }, { id: 11, x: 2.3, z: 1.5 }
+  ];
+
+  let st = null;
+  let cam = { yaw: 0.32, pitch: -0.34, tYaw: 0.32, tPitch: -0.34, dist: 9.8 };
+  let time = 0;
+
+  function makeState() {
+    return {
+      turn: 1, mode: 'quiet', tool: 'move', attention: 15, ap: 2,
+      selectedId: 'tape',
+      moonPhase: -1.6, // Sweeps smoothly across the curved horizon!
+      loudPlaying: false, loudTimer: 0,
+      pings: [], beams: [], hits: [],
+      ships: [
+        { id: 'tape', name: 'TAPE-04', role: 'ANCHOR', syn: 'WALL', rule: 'Short 2.1u glide; anchored against moon gravity drift', x: -0.9, y: 0.2, z: -2.3, hp: 3, range: 2.2, fire: 3.3 },
+        { id: 'optic', name: 'OPTIC-09', role: 'LANCE', syn: 'SNIPER', rule: 'Long 4.0u horizontal dash + high-altitude beam pierce', x: 0.9, y: 0.9, z: -2.3, hp: 2, range: 4.0, fire: 5.0 },
+        { id: 'skiff', name: 'VOYAGER-K', role: 'SLINGSHOT', syn: 'FLANK', rule: 'Arc-leaps 3.4u across horizon & reveals fog nearby', x: -2.6, y: 0.5, z: -2.0, hp: 2, range: 3.4, fire: 3.1 },
+        { id: 'ark', name: 'ARK-M1', role: 'CARRIER', syn: 'RELAY', rule: '1.9u hover; boosts adjacent & altitude-paired synergies', x: 2.6, y: 0.2, z: -2.0, hp: 3, range: 2.0, fire: 3.0 }
+      ],
+      enemies: [
+        { id: 'e1', name: 'SPIRE-MITE', x: -1.9, y: 0.7, z: 1.6, hp: 2, revealed: false, sig: 4 },
+        { id: 'e2', name: 'VOID-LEECH', x: 1.6, y: 0.3, z: 1.7, hp: 3, revealed: false, sig: 6 }
+      ],
+      log: 'DRAG TO ROTATE 3D DIORAMA · TAP NODES TO MOVE · PING FAR HORIZON'
+    };
+  }
+
+  function moonPos() {
+    return { x: Math.sin(st.moonPhase) * 2.5, y: -0.35 + Math.cos(st.moonPhase) * 0.25, z: Math.cos(st.moonPhase) * 0.5 };
+  }
+
+  // Curved planetary surface height under (x, z)
+  function horizonSurfaceY(x, z) {
+    return -1.45 - (x * x + z * z) * 0.085;
+  }
+
+  function dist3(a, b) { return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); }
+
+  function getSynergies() {
+    const alive = st.ships.filter(s => s.hp > 0);
+    const links = [];
+    for (let i = 0; i < alive.length; i++) {
+      for (let j = i + 1; j < alive.length; j++) {
+        const a = alive[i], b = alive[j];
+        if (Math.hypot(a.x - b.x, a.z - b.z) < 2.2) {
+          links.push({ a, b, col: Math.abs(a.y - b.y) > 0.5 ? PAL.tealHi : PAL.amber });
+        }
+      }
+    }
+    return links;
+  }
+
+  function project(p, W, H) {
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+    const x1 = p.x * cy + p.z * sy;
+    const z1 = -p.x * sy + p.z * cy;
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const y2 = p.y * cp - z1 * sp;
+    const z2 = p.y * sp + z1 * cp + cam.dist;
+    if (z2 <= 0.6) return null;
+    const f = (Math.min(W, H) * 1.18) / z2;
+    return { x: W * 0.5 + x1 * f, y: H * 0.50 - y2 * f, z: z2, s: f };
+  }
+
+  // Smooth low-poly triangular ship meshes (ZERO cubes or blocky primitives!)
+  function buildShipTriangles(ship) {
+    const bob = Math.sin(time * 2.2 + ship.x * 1.7) * 0.07;
+    const cx = ship.x, cy = ship.y + bob, cz = ship.z;
+    const yaw = st.loudPlaying ? Math.sin(time * 3 + cx) * 0.3 : 0;
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const pt = (lx, ly, lz) => ({ x: cx + lx * c + lz * s, y: cy + ly, z: cz - lx * s + lz * c });
+
+    if (ship.id === 'optic') {
+      // Sleek tapered delta rail-needle (pure pyramids/wings)
+      const nose = pt(0, 0.02, 0.52), top = pt(0, 0.14, -0.1), bot = pt(0, -0.09, -0.1);
+      const lWing = pt(-0.34, -0.02, -0.32), rWing = pt(0.34, -0.02, -0.32), tail = pt(0, 0.02, -0.38);
+      return [
+        { v: [nose, lWing, top], col: PAL.tealHi },
+        { v: [nose, top, rWing], col: PAL.cream },
+        { v: [top, lWing, tail], col: PAL.teal },
+        { v: [top, tail, rWing], col: '#4a8e8a' },
+        { v: [nose, bot, lWing], col: '#1f494a' },
+        { v: [nose, rWing, bot], col: '#295b5c' }
+      ];
+    }
+    if (ship.id === 'skiff') {
+      // Swept forward-crescent slingshot dart
+      const nose = pt(0, 0.04, 0.44), crest = pt(0, 0.16, -0.05);
+      const lw = pt(-0.42, 0.06, -0.22), rw = pt(0.42, 0.06, -0.22), tail = pt(0, -0.06, -0.32);
+      return [
+        { v: [nose, lw, crest], col: PAL.amber },
+        { v: [nose, crest, rw], col: PAL.cream },
+        { v: [crest, lw, tail], col: PAL.ochre },
+        { v: [crest, tail, rw], col: '#a85a2c' }
+      ];
+    }
+    if (ship.id === 'ark') {
+      // Octagonal saucer/ringed drone carrier (smooth triangular fan!)
+      const tris = [];
+      const top = pt(0, 0.18, 0), bot = pt(0, -0.10, 0);
+      const N = 8;
+      for (let i = 0; i < N; i++) {
+        const a0 = (i / N) * Math.PI * 2 + time * 0.4;
+        const a1 = ((i + 1) / N) * Math.PI * 2 + time * 0.4;
+        const p0 = pt(Math.cos(a0) * 0.36, 0, Math.sin(a0) * 0.36);
+        const p1 = pt(Math.cos(a1) * 0.36, 0, Math.sin(a1) * 0.36);
+        tris.push({ v: [top, p0, p1], col: i % 2 === 0 ? PAL.cream : PAL.magHi });
+        tris.push({ v: [bot, p1, p0], col: '#3b2434' });
+      }
+      return tris;
+    }
+    // TAPE-04: Tapered faceted hexagonal patrol hull (smooth chamfered diamond hull)
+    const fTip = pt(0, 0, 0.42), rTip = pt(0, 0, -0.40);
+    const lM = pt(-0.28, 0.02, 0.04), rM = pt(0.28, 0.02, 0.04);
+    const tM = pt(0, 0.18, -0.02), bM = pt(0, -0.12, 0);
+    return [
+      { v: [fTip, lM, tM], col: PAL.cream },
+      { v: [fTip, tM, rM], col: '#d8cab0' },
+      { v: [tM, lM, rTip], col: PAL.ochre },
+      { v: [tM, rTip, rM], col: '#a6572b' },
+      { v: [fTip, bM, lM], col: '#5a4a44' },
+      { v: [fTip, rM, bM], col: '#6e5c52' }
+    ];
+  }
+
+  function buildParasiteTriangles(e) {
+    const bob = Math.cos(time * 2.6 + e.x) * 0.09;
+    const cx = e.x, cy = e.y + bob, cz = e.z;
+    const pt = (x, y, z) => ({ x: cx + x, y: cy + y, z: cz + z });
+    const coreTop = pt(0, 0.24, 0), coreBot = pt(0, -0.22, 0);
+    const f = pt(0, 0, -0.42), l = pt(-0.46, 0.14, 0.14), r = pt(0.46, 0.14, 0.14), bk = pt(0, -0.04, 0.38);
+    return [
+      { v: [coreTop, f, l], col: '#241428' },
+      { v: [coreTop, r, f], col: '#311a34' },
+      { v: [coreTop, l, bk], col: PAL.mag },
+      { v: [coreTop, bk, r], col: '#692a4a' },
+      { v: [coreBot, l, f], col: '#140c18' },
+      { v: [coreBot, f, r], col: '#1a0e20' }
+    ];
+  }
+
+  function checkEnd() {
+    const aliveE = st.enemies.filter(e => e.hp > 0);
+    if (aliveE.length === 0) {
+      ovTitle.textContent = 'HORIZON SILENCED';
+      ovBody.textContent = `Erased all parasites above the limb in ${st.turn} turns (${st.attention}% Cosmic Attention).`;
+      overlay.classList.add('show');
+      return true;
+    }
+    if (st.attention >= 100) {
+      ovTitle.textContent = 'COSMIC ATTENTION 100%';
+      ovBody.textContent = 'The crimson eclipse opens over the horizon. The Entity has located Sol.';
+      overlay.classList.add('show');
+      return true;
+    }
+    const sig = aliveE.find(e => e.sig <= 0);
+    if (sig) {
+      ovTitle.textContent = 'SIGNAL LEAKED TO HOST';
+      ovBody.textContent = `${sig.name} transmitted Earth's orbital parameters across the void.`;
+      overlay.classList.add('show');
+      return true;
+    }
+    return false;
+  }
+
+  function advanceHorizonAndGravity() {
+    st.turn += 1;
+    st.ap = 2;
+    st.moonPhase += 0.72;
+    const m = moonPos();
+    let pulled = [];
+
+    for (const s of st.ships) {
+      if (s.hp <= 0 || s.id === 'tape') continue;
+      const d = Math.hypot(s.x - m.x, s.z - m.z);
+      if (d < 2.2) {
+        // Gravity bends ship position smoothly toward orbiting moon!
+        s.x += (m.x - s.x) * 0.28;
+        s.z += (m.z - s.z) * 0.24;
+        pulled.push(s.name);
+      }
+    }
+    for (const e of st.enemies) {
+      if (e.hp <= 0) continue;
+      e.sig -= 1;
+      e.z -= 0.25; // Parasites creep closer across the curved horizon!
+    }
+    st.log = pulled.length
+      ? `MOON SWEPT HORIZON · GRAVITY BENT ${pulled.join(', ')}`
+      : `TURN ${st.turn}: MOON ORBITED · GRAVITY CURRENTS SHIFTED`;
+    syncUI();
+    checkEnd();
+  }
+
+  function triggerLoudBattle() {
+    const syns = getSynergies();
+    const aliveE = st.enemies.filter(e => e.hp > 0);
+    st.loudPlaying = true;
+    st.loudTimer = 1.45;
+    st.attention = Math.min(100, st.attention + 21 + syns.length * 4);
+    aliveE.forEach(e => e.revealed = true);
+    st.beams = [];
+    const bonus = syns.length > 0 ? 1 : 0;
+    for (const s of st.ships) {
+      if (s.hp <= 0) continue;
+      const tgt = aliveE.find(e => e.hp > 0);
+      if (!tgt) break;
+      const dmg = (s.id === 'optic' ? 2 : 1) + bonus;
+      st.beams.push({ a: { ...s }, b: { ...tgt }, col: syns.length ? PAL.amber : PAL.magHi, age: 0 });
+      tgt.hp = Math.max(0, tgt.hp - dmg);
+    }
+    st.log = `LOUD 3D AUTO-CLASH! ${syns.length} SYNERGY LINKS · COSMIC ATTN SURGED!`;
+    syncUI();
+  }
+
+  function render() {
+    time += 0.02;
+    cam.yaw += (cam.tYaw - cam.yaw) * 0.14;
+    cam.pitch += (cam.tPitch - cam.pitch) * 0.14;
+    if (st.loudPlaying) {
+      st.loudTimer -= 0.02;
+      if (st.loudTimer <= 0) {
+        st.loudPlaying = false;
+        if (!checkEnd()) advanceHorizonAndGravity();
+      }
+    }
+    st.pings.forEach(p => p.age += 0.022);
+    st.pings = st.pings.filter(p => p.age < 1.15);
+    st.beams.forEach(b => b.age += 0.02);
+    st.beams = st.beams.filter(b => b.age < 1.15);
+    st.hits = [];
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // 1. Dusty psychedelic deep sky + cosmic horror eclipse reacting to Attention!
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#120d16');
+    sky.addColorStop(0.55, st.attention > 55 ? '#2d1627' : '#211826');
+    sky.addColorStop(1, '#1a151c');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+    for (const s of stars) {
+      ctx.fillStyle = PAL.cream;
+      ctx.globalAlpha = 0.25 + 0.45 * Math.sin(time * 1.4 + s.ph);
+      ctx.beginPath(); ctx.arc(((s.x - cam.yaw * 0.15) % 1 + 1) % 1 * W, s.y * H, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Looming Eldritch Horizon Veil in upper sky
+    const ex = W * 0.5 - Math.sin(cam.yaw) * 70, ey = H * 0.16;
+    const eg = ctx.createRadialGradient(ex, ey, 8, ex, ey, W * 0.52);
+    eg.addColorStop(0, `rgba(152, 69, 110, ${0.24 + st.attention * 0.004})`);
+    eg.addColorStop(0.55, 'rgba(51, 123, 120, 0.16)');
+    eg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = eg; ctx.fillRect(0, 0, W, H * 0.65);
+
+    // 2. Massive Curved Dusty Burnt-Ochre Planetary Horizon below the fleet!
+    const pRad = W * 1.45;
+    const pCx = W * 0.5, pCy = H * 0.78 + pRad + cam.pitch * 90;
+    // Atmospheric teal-amber limb glow
+    const atm = ctx.createRadialGradient(pCx, pCy, pRad * 0.96, pCx, pCy, pRad * 1.09);
+    atm.addColorStop(0, 'rgba(102,191,184,0.42)');
+    atm.addColorStop(0.4, 'rgba(232,172,84,0.22)');
+    atm.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = atm; ctx.beginPath(); ctx.arc(pCx, pCy, pRad * 1.09, 0, Math.PI * 2); ctx.fill();
+
+    // Smooth curved planet globe
+    const pg = ctx.createRadialGradient(pCx - W * 0.25, pCy - pRad * 0.92, 20, pCx, pCy, pRad);
+    pg.addColorStop(0, '#dba05e');
+    pg.addColorStop(0.35, '#9d5331');
+    pg.addColorStop(0.75, '#3b2129');
+    pg.addColorStop(1, '#150f17');
+    ctx.save();
+    ctx.beginPath(); ctx.arc(pCx, pCy, pRad, 0, Math.PI * 2); ctx.fillStyle = pg; ctx.fill();
+    ctx.clip();
+    // Subtle curved cloud bands along the planet limb
+    ctx.strokeStyle = 'rgba(235,224,201,0.12)'; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.arc(pCx, pCy + 24, pRad - 12, Math.PI * 1.25, Math.PI * 1.75); ctx.stroke();
+    ctx.strokeStyle = 'rgba(51,123,120,0.16)'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(pCx, pCy + 48, pRad - 28, Math.PI * 1.25, Math.PI * 1.75); ctx.stroke();
+    ctx.restore();
+
+    // 3. Smooth curved orbital contour arcs hovering over the horizon (NO square grids!)
+    for (let ring = 1; ring <= 3; ring++) {
+      const r = ring * 1.25;
+      ctx.strokeStyle = 'rgba(232,172,84,0.16)'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i <= 32; i++) {
+        const a = (i / 32) * Math.PI * 2;
+        const px = Math.cos(a) * r, pz = Math.sin(a) * r;
+        const pr = project({ x: px, y: horizonSurfaceY(px, pz) + 0.5, z: pz }, W, H);
+        if (!pr) continue;
+        if (!started) { ctx.moveTo(pr.x, pr.y); started = true; } else ctx.lineTo(pr.x, pr.y);
+      }
+      ctx.stroke();
+    }
+
+    // Orbiting Moonlet + Curved Gravity-Stream Ribbons!
+    const m = moonPos();
+    const mp = project(m, W, H);
+    if (mp) {
+      // Curved gravity stream lines pulling into moon
+      for (let k = 0; k < 4; k++) {
+        const a = time * 0.5 + (k * Math.PI) / 2;
+        const p0 = project({ x: m.x + Math.cos(a) * 1.7, y: m.y + 0.35, z: m.z + Math.sin(a) * 1.7 }, W, H);
+        if (p0) {
+          ctx.strokeStyle = 'rgba(207,116,58,0.45)'; ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.quadraticCurveTo((p0.x + mp.x) * 0.5, mp.y - 16, mp.x, mp.y); ctx.stroke();
+        }
+      }
+      const mr = Math.max(10, mp.s * 0.36);
+      const mg = ctx.createRadialGradient(mp.x - mr * 0.3, mp.y - mr * 0.3, 2, mp.x, mp.y, mr);
+      mg.addColorStop(0, '#e3d2bc'); mg.addColorStop(0.65, '#8c6958'); mg.addColorStop(1, '#291c22');
+      ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mp.x, mp.y, mr, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = PAL.amber; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.font = '700 8px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = PAL.amber;
+      ctx.fillText('MOON GRAV', mp.x, mp.y - mr - 5);
+    }
+
+    // 4. Smooth Orbital Waypoint Discs (hovering gently above horizon)
+    const sel = st.ships.find(s => s.id === st.selectedId && s.hp > 0);
+    for (const nd of NODES) {
+      const ny = horizonSurfaceY(nd.x, nd.z) + 0.52;
+      const np = project({ x: nd.x, y: ny, z: nd.z }, W, H);
+      if (!np) continue;
+      const inMove = sel && st.tool === 'move' && Math.hypot(nd.x - sel.x, nd.z - sel.z) <= sel.range;
+      ctx.strokeStyle = inMove ? 'rgba(232,172,84,0.75)' : 'rgba(102,191,184,0.25)';
+      ctx.fillStyle = inMove ? 'rgba(232,172,84,0.18)' : 'rgba(25,20,30,0.35)';
+      ctx.lineWidth = inMove ? 1.6 : 1;
+      ctx.beginPath(); ctx.ellipse(np.x, np.y, np.s * 0.28, np.s * 0.13, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      st.hits.push({ kind: 'node', node: nd, x: np.x, y: np.y, r: Math.max(15, np.s * 0.36), prio: inMove ? 2 : 1 });
+    }
+
+    // LOUD mode 3D Synergy Energy Tethers
+    if (st.mode === 'loud') {
+      for (const lnk of getSynergies()) {
+        const pa = project(lnk.a, W, H), pb = project(lnk.b, W, H);
+        if (pa && pb) {
+          ctx.strokeStyle = lnk.col; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+    }
+
+    // 5. Collect and depth-sort all smooth low-poly 3D triangles!
+    const allTris = [];
+    for (const s of st.ships) {
+      if (s.hp <= 0) continue;
+      const sp = project(s, W, H);
+      const baseP = project({ x: s.x, y: horizonSurfaceY(s.x, s.z) + 0.52, z: s.z }, W, H);
+      if (sp && baseP) {
+        // Elevation tether down to curved horizon
+        ctx.strokeStyle = s.id === st.selectedId ? 'rgba(232,172,84,0.75)' : 'rgba(102,191,184,0.45)';
+        ctx.setLineDash([2, 3]); ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(sp.x, sp.y); ctx.lineTo(baseP.x, baseP.y); ctx.stroke(); ctx.setLineDash([]);
+        st.hits.push({ kind: 'ship', id: s.id, x: sp.x, y: sp.y, r: 22, prio: 4 });
+      }
+      for (const tri of buildShipTriangles(s)) {
+        const pv = tri.v.map(v => project(v, W, H));
+        if (pv.some(p => !p)) continue;
+        allTris.push({ pv, col: tri.col, stroke: s.id === st.selectedId ? PAL.amber : 'rgba(18,13,22,0.7)', z: (pv[0].z + pv[1].z + pv[2].z) / 3 });
+      }
+    }
+
+    // Soft swirling magenta nebula fog banks on the far horizon (QUIET mode)
+    if (st.mode === 'quiet') {
+      for (const e of st.enemies) {
+        if (e.hp <= 0 || e.revealed) continue;
+        const fp = project(e, W, H);
+        if (!fp) continue;
+        const fr = Math.max(24, fp.s * 0.9);
+        const fg = ctx.createRadialGradient(fp.x, fp.y, 4, fp.x, fp.y, fr);
+        fg.addColorStop(0, 'rgba(152,69,110,0.45)'); fg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(fp.x, fp.y, fr, 0, Math.PI * 2); ctx.fill();
+        ctx.font = '700 10px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(212,111,160,0.65)';
+        ctx.fillText('FOG?', fp.x, fp.y + 4);
+        st.hits.push({ kind: 'fog', enemy: e, x: fp.x, y: fp.y, r: 28, prio: 3 });
+      }
+    }
+
+    // Revealed low-poly skeletal parasites
+    for (const e of st.enemies) {
+      if (e.hp <= 0 || (!e.revealed && st.mode === 'quiet')) continue;
+      const ep = project(e, W, H);
+      if (ep) {
+        st.hits.push({ kind: 'enemy', enemy: e, x: ep.x, y: ep.y, r: 24, prio: 4 });
+      }
+      for (const tri of buildParasiteTriangles(e)) {
+        const pv = tri.v.map(v => project(v, W, H));
+        if (pv.some(p => !p)) continue;
+        allTris.push({ pv, col: tri.col, stroke: PAL.magHi, z: (pv[0].z + pv[1].z + pv[2].z) / 3 });
+      }
+    }
+
+    allTris.sort((a, b) => b.z - a.z);
+    for (const tr of allTris) {
+      ctx.fillStyle = tr.col; ctx.strokeStyle = tr.stroke; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(tr.pv[0].x, tr.pv[0].y); ctx.lineTo(tr.pv[1].x, tr.pv[1].y); ctx.lineTo(tr.pv[2].x, tr.pv[2].y);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+
+    // Labels for ships & visible enemies
+    ctx.font = '700 8.5px ui-monospace, monospace'; ctx.textAlign = 'center';
+    for (const s of st.ships) {
+      if (s.hp <= 0) continue;
+      const sp = project(s, W, H);
+      if (!sp) continue;
+      ctx.fillStyle = s.id === st.selectedId ? PAL.amber : PAL.cream;
+      ctx.fillText(`${s.name} Y+${s.y.toFixed(1)}`, sp.x, sp.y - 16);
+    }
+    for (const e of st.enemies) {
+      if (e.hp <= 0 || (!e.revealed && st.mode === 'quiet')) continue;
+      const ep = project(e, W, H);
+      if (!ep) continue;
+      ctx.fillStyle = PAL.danger;
+      ctx.fillText(`${e.name} SIG:${e.sig} HP:${e.hp}`, ep.x, ep.y - 18);
+    }
+
+    // 3D Expanding Spherical Ping Shells
+    for (const p of st.pings) {
+      const pp = project(p, W, H);
+      if (!pp) continue;
+      ctx.strokeStyle = `rgba(102,191,184,${Math.max(0, 1 - p.age)})`; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(pp.x, pp.y, pp.s * (0.3 + p.age * 2.2), 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // 3D Beams
+    for (const b of st.beams) {
+      const pa = project(b.a, W, H), pb = project(b.b, W, H);
+      if (!pa || !pb) continue;
+      ctx.strokeStyle = b.col; ctx.globalAlpha = Math.max(0, 1 - b.age); ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    const yawDeg = (((Math.round(cam.yaw * 180 / Math.PI)) % 360) + 360) % 360;
+    lblCam.textContent = `YAW ${String(yawDeg).padStart(3, '0')}°`;
+
+    requestAnimationFrame(render);
+  }
+
+  let drag = false, moved = 0, lx = 0, ly = 0;
+  canvas.addEventListener('pointerdown', (e) => {
+    drag = true; moved = 0; lx = e.clientX; ly = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - lx, dy = e.clientY - ly;
+    moved += Math.hypot(dx, dy); lx = e.clientX; ly = e.clientY;
+    cam.tYaw += dx * 0.009;
+    cam.tPitch = Math.max(-0.82, Math.min(0.08, cam.tPitch + dy * 0.006));
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    drag = false;
+    if (moved > 8 || st.loudPlaying) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+
+    // Pick best target
+    let best = null, bestScore = -1;
+    for (const h of st.hits) {
+      const d = Math.hypot(x - h.x, y - h.y);
+      if (d <= h.r) {
+        const sc = h.prio * 100 - d;
+        if (sc > bestScore) { bestScore = sc; best = h; }
+      }
+    }
+
+    if (st.tool === 'ping') {
+      const targetPt = best && best.kind === 'fog' ? best.enemy : (best && best.kind === 'node' ? { x: best.node.x, y: 0.4, z: best.node.z } : { x: 0, y: 0.5, z: 1.6 });
+      st.pings.push({ x: targetPt.x, y: targetPt.y, z: targetPt.z, age: 0 });
+      st.attention = Math.min(100, st.attention + 4);
+      st.tool = 'move';
+      let found = null;
+      for (const en of st.enemies) {
+        if (en.hp > 0 && Math.hypot(en.x - targetPt.x, en.z - targetPt.z) < 2.2) { en.revealed = true; found = en; }
+      }
+      st.log = found ? `3D SCAN LOCK: ${found.name} OVER FAR HORIZON (+4% ATTN)` : 'HORIZON SCAN CLEAR (+4% ATTN)';
+      syncUI(); checkEnd(); return;
+    }
+
+    if (!best) return;
+    const sel = st.ships.find(s => s.id === st.selectedId && s.hp > 0);
+
+    if (st.tool === 'fire' && sel && best.kind === 'enemy') {
+      const en = best.enemy;
+      if (dist3(sel, en) > sel.fire) { st.log = `${sel.name} OUT OF BEAM RANGE`; syncUI(); return; }
+      const dmg = (sel.id === 'optic' && sel.y > 0.7) ? 2 : 1;
+      en.hp = Math.max(0, en.hp - dmg);
+      st.beams.push({ a: { ...sel }, b: { ...en }, col: PAL.tealHi, age: 0 });
+      st.attention = Math.min(100, st.attention + 5);
+      st.ap = Math.max(0, st.ap - 1);
+      st.tool = 'move';
+      st.log = en.hp === 0 ? `${en.name} ERASED SILENTLY (+5% ATTN)` : `HIT ${en.name} FOR ${dmg} DMG (+5% ATTN)`;
+      syncUI(); checkEnd(); return;
+    }
+
+    if (best.kind === 'ship') {
+      st.selectedId = best.id;
+      const sh = st.ships.find(s => s.id === best.id);
+      st.log = `${sh.name}: ${sh.rule}`;
+      syncUI(); return;
+    }
+
+    if (best.kind === 'node' && sel) {
+      const nd = best.node;
+      if (Math.hypot(nd.x - sel.x, nd.z - sel.z) <= sel.range) {
+        if (st.mode === 'quiet' && st.ap <= 0) { st.log = '0 ACTIONS LEFT — TAP END TURN'; syncUI(); return; }
+        sel.x = nd.x; sel.z = nd.z;
+        if (sel.id === 'skiff') {
+          st.pings.push({ x: sel.x, y: sel.y, z: sel.z, age: 0 });
+          st.enemies.forEach(en => { if (en.hp > 0 && Math.hypot(en.x - sel.x, en.z - sel.z) < 2.2) en.revealed = true; });
+        }
+        if (st.mode === 'quiet') st.ap -= 1;
+        st.log = `${sel.name} GLIDED OVER HORIZON`;
+        syncUI();
+      } else {
+        st.log = `NODE BEYOND ${sel.name} GLIDE RANGE`; syncUI();
+      }
+    }
+  });
+
+  function syncUI() {
+    lblTurn.textContent = String(st.turn).padStart(2, '0');
+    const rem = st.enemies.filter(e => e.hp > 0).length;
+    lblRem.textContent = `${rem} PARASITE${rem === 1 ? '' : 'S'}`;
+    lblAttn.textContent = `${st.attention}%`;
+    lblAttn.style.color = st.attention > 65 ? PAL.danger : PAL.amber;
+    attnFill.style.width = `${st.attention}%`;
+    logEl.textContent = st.log;
+
+    btnQuiet.className = `mode-btn ${st.mode === 'quiet' ? 'q-on' : ''}`;
+    btnLoud.className = `mode-btn ${st.mode === 'loud' ? 'l-on' : ''}`;
+    btnPing.className = `cmd ${st.tool === 'ping' ? 'armed' : ''}`;
+    btnFire.className = `cmd ${st.tool === 'fire' ? 'armed' : ''}`;
+    btnFire.disabled = st.mode === 'loud';
+    btnFire.style.opacity = st.mode === 'loud' ? '0.4' : '1';
+    btnEnd.className = `cmd ${st.mode === 'loud' ? 'loud' : 'end'}`;
+    btnEnd.textContent = st.mode === 'loud' ? 'ENGAGE LOUD ✦' : 'END TURN ↻';
+
+    shipsEl.innerHTML = '';
+    for (const s of st.ships) {
+      const b = document.createElement('button');
+      b.className = `sh ${s.id === st.selectedId ? 'sel' : ''} ${s.hp <= 0 ? 'dead' : ''}`;
+      b.innerHTML = `<b>${s.name}</b><span>${st.mode === 'loud' ? s.syn : s.role}</span>`;
+      b.onclick = () => { st.selectedId = s.id; st.tool = 'move'; st.log = `${s.name}: ${s.rule}`; syncUI(); };
+      shipsEl.appendChild(b);
+    }
+    const sel = st.ships.find(s => s.id === st.selectedId);
+    descEl.textContent = sel ? `${sel.name} — ${sel.rule}` : '';
+  }
+
+  document.getElementById('btnAltUp').onclick = () => {
+    const s = st.ships.find(sh => sh.id === st.selectedId);
+    if (s) { s.y = Math.min(1.4, +(s.y + 0.35).toFixed(2)); st.log = `${s.name} CLIMBED TO ALT +${s.y.toFixed(1)}`; syncUI(); }
+  };
+  document.getElementById('btnAltDn').onclick = () => {
+    const s = st.ships.find(sh => sh.id === st.selectedId);
+    if (s) { s.y = Math.max(-0.1, +(s.y - 0.35).toFixed(2)); st.log = `${s.name} DROPPED TO ALT +${s.y.toFixed(1)}`; syncUI(); }
+  };
+  btnQuiet.onclick = () => { st.mode = 'quiet'; st.tool = 'move'; st.log = 'QUIET STEALTH: PING FAR HORIZON & SILENTLY STRIKE'; syncUI(); };
+  btnLoud.onclick = () => { st.mode = 'loud'; st.tool = 'move'; st.log = 'LOUD 3D TFT: POSITION SHIPS FOR SYNERGY TETHERS · THEN ENGAGE'; syncUI(); };
+  btnPing.onclick = () => { st.tool = st.tool === 'ping' ? 'move' : 'ping'; st.log = st.tool === 'ping' ? 'PING ARMED: TAP FAR FOG BANK TO SCAN (+4% ATTN)' : 'MOVE MODE'; syncUI(); };
+  btnFire.onclick = () => { st.tool = st.tool === 'fire' ? 'move' : 'fire'; st.log = st.tool === 'fire' ? 'STRIKE ARMED: TAP A REVEALED PARASITE IN 3D SPACE' : 'MOVE MODE'; syncUI(); };
+  btnEnd.onclick = () => { if (st.loudPlaying) return; if (st.mode === 'loud') triggerLoudBattle(); else advanceHorizonAndGravity(); };
+  document.getElementById('btnReset').onclick = () => { overlay.classList.remove('show'); st = makeState(); syncUI(); };
+  document.getElementById('btnOvReset').onclick = () => { overlay.classList.remove('show'); st = makeState(); syncUI(); };
+
+  st = makeState();
+  syncUI();
+  render();
+})();
+</script>
+</body>
+</html>
