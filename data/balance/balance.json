@@ -1,0 +1,540 @@
+{
+  "schemaVersion": "1.0",
+  "startState": {
+    "cycle": 1,
+    "CAPITAL": 400,
+    "MASS": 60,
+    "ATT": 8.0,
+    "VEIL": 96.0,
+    "fleet": {
+      "TapeHull": 3,
+      "OpticalLink": 1,
+      "NeuralSwarm": 0
+    },
+    "listeningPosts": {
+      "Saturn": 1,
+      "Jupiter": 1
+    }
+  },
+  "campaign": {
+    "targetCyclesMin": 30,
+    "targetCyclesMax": 60,
+    "battleCapSeconds": 90,
+    "battleSimHz": 20,
+    "battleMaxSteps": 1800,
+    "snapshotIntervalCycles": 10,
+    "foreclosureConsecutiveCycles": 3,
+    "maxEventsPerCycle": 1
+  },
+  "directiveSlotsByCycle": [
+    {
+      "minCycle": 1,
+      "maxCycle": 20,
+      "slots": 3
+    },
+    {
+      "minCycle": 21,
+      "maxCycle": 40,
+      "slots": 4
+    },
+    {
+      "minCycle": 41,
+      "maxCycle": 999,
+      "slots": 5
+    }
+  ],
+  "gauges": {
+    "attentionMin": 0.0,
+    "attentionLossThreshold": 100.0,
+    "veilMin": 0.0,
+    "veilMax": 100.0,
+    "quietCycleAttentionDrop": -0.8,
+    "veilPanicRule": {
+      "triggerVeil": 0.0,
+      "immediateAttentionDelta": 25.0,
+      "perCycleAttentionDelta": 5.0,
+      "coverUpsDisabled": true,
+      "eventsStopped": true
+    }
+  },
+  "driftByCycleBand": [
+    {
+      "band": "1-10",
+      "minCycle": 1,
+      "maxCycle": 10,
+      "attentionDrift": 0.3,
+      "veilDrift": 0.5,
+      "avgWavesPerCycle": 0.4,
+      "packSizeMin": 2,
+      "packSizeMax": 3
+    },
+    {
+      "band": "11-20",
+      "minCycle": 11,
+      "maxCycle": 20,
+      "attentionDrift": 0.4,
+      "veilDrift": 0.3,
+      "avgWavesPerCycle": 0.6,
+      "packSizeMin": 3,
+      "packSizeMax": 5
+    },
+    {
+      "band": "21-30",
+      "minCycle": 21,
+      "maxCycle": 30,
+      "attentionDrift": 0.5,
+      "veilDrift": 0.1,
+      "avgWavesPerCycle": 0.8,
+      "packSizeMin": 4,
+      "packSizeMax": 6
+    },
+    {
+      "band": "31-40",
+      "minCycle": 31,
+      "maxCycle": 40,
+      "attentionDrift": 0.6,
+      "veilDrift": -0.1,
+      "avgWavesPerCycle": 1.0,
+      "packSizeMin": 5,
+      "packSizeMax": 8
+    },
+    {
+      "band": "41-50",
+      "minCycle": 41,
+      "maxCycle": 50,
+      "attentionDrift": 0.7,
+      "veilDrift": -0.3,
+      "avgWavesPerCycle": 1.0,
+      "packSizeMin": 6,
+      "packSizeMax": 10
+    },
+    {
+      "band": "51-60+",
+      "minCycle": 51,
+      "maxCycle": 999,
+      "attentionDrift": 0.8,
+      "veilDrift": -0.5,
+      "avgWavesPerCycle": 1.2,
+      "packSizeMin": 8,
+      "packSizeMax": 12
+    }
+  ],
+  "sectors": [
+    {
+      "id": "Earth-Moon",
+      "passiveCapitalPerCycle": 100,
+      "passiveMassPerCycle": 4,
+      "incomeSourceTypes": [
+        "hftSkim",
+        "ghostContract",
+        "lunarFoundry"
+      ],
+      "maxListeningPosts": 2,
+      "battleVeilPenalty": -5.0,
+      "hijackWeight": 0.0,
+      "isInnerSystem": true
+    },
+    {
+      "id": "Mars",
+      "passiveCapitalPerCycle": 0,
+      "passiveMassPerCycle": 0,
+      "incomeSourceTypes": [
+        "ghostContract",
+        "hypeBubble",
+        "hijack"
+      ],
+      "maxListeningPosts": 2,
+      "battleVeilPenalty": -2.0,
+      "hijackWeight": 0.2,
+      "isInnerSystem": true
+    },
+    {
+      "id": "Belt",
+      "passiveCapitalPerCycle": 0,
+      "passiveMassPerCycle": 0,
+      "incomeSourceTypes": [
+        "beltAlloyContract",
+        "hijack",
+        "salvage"
+      ],
+      "maxListeningPosts": 2,
+      "battleVeilPenalty": 0.0,
+      "hijackWeight": 0.3,
+      "isInnerSystem": false
+    },
+    {
+      "id": "Jupiter",
+      "passiveCapitalPerCycle": 0,
+      "passiveMassPerCycle": 0,
+      "incomeSourceTypes": [
+        "hypeBubble",
+        "hijack",
+        "salvage"
+      ],
+      "maxListeningPosts": 2,
+      "battleVeilPenalty": 0.0,
+      "hijackWeight": 0.35,
+      "isInnerSystem": false
+    },
+    {
+      "id": "Saturn",
+      "passiveCapitalPerCycle": 0,
+      "passiveMassPerCycle": 0,
+      "incomeSourceTypes": [
+        "hypeBubble",
+        "hijack",
+        "salvage"
+      ],
+      "maxListeningPosts": 2,
+      "battleVeilPenalty": 0.0,
+      "hijackWeight": 0.15,
+      "isInnerSystem": false
+    },
+    {
+      "id": "Uranus",
+      "passiveCapitalPerCycle": 0,
+      "passiveMassPerCycle": 0,
+      "incomeSourceTypes": [
+        "salvage"
+      ],
+      "maxListeningPosts": 2,
+      "battleVeilPenalty": 0.0,
+      "hijackWeight": 0.0,
+      "isInnerSystem": false
+    },
+    {
+      "id": "Neptune",
+      "passiveCapitalPerCycle": 0,
+      "passiveMassPerCycle": 0,
+      "incomeSourceTypes": [
+        "salvage"
+      ],
+      "maxListeningPosts": 2,
+      "battleVeilPenalty": 0.0,
+      "hijackWeight": 0.0,
+      "isInnerSystem": false
+    }
+  ],
+  "incomeActions": {
+    "hftSkim": {
+      "baseCapitalPerCycle": 100,
+      "stepCapitalPerCycle": 30,
+      "maxLevel": 5,
+      "upgradeCostMultiplier": 120,
+      "veilDriftPenaltyStartLevel": 3,
+      "veilDriftPenaltyPerLevel": -0.2,
+      "level5AttentionDriftPenalty": 0.1
+    },
+    "ghostContract": {
+      "costCapitalEarly": 60,
+      "costCapitalLate": 90,
+      "lateCostStartCycle": 31,
+      "capitalPerCycle": 35,
+      "durationCycles": 8,
+      "maxActiveEarly": 3,
+      "maxActiveLate": 4,
+      "lateSlotStartCycle": 21
+    },
+    "beltAlloyContract": {
+      "costCapital": 70,
+      "massPerCycle": 6,
+      "durationCycles": 6,
+      "maxActive": 2
+    },
+    "hypeBubble": {
+      "costCapital": 100,
+      "attentionDelta": 0.5,
+      "veilDelta": -1.0,
+      "durationCycles": 6,
+      "hijackCycleOffsets": [
+        2,
+        4,
+        6
+      ],
+      "deflateQuietCapital": 60,
+      "shortCrashCapital": 200,
+      "shortCrashVeilDelta": -3.0,
+      "maxActive": 2
+    },
+    "arcologyHypeBubble": {
+      "costCapital": 150,
+      "attentionDelta": 1.0,
+      "veilDelta": -1.0,
+      "durationCycles": 6,
+      "hijackCycleOffsets": [
+        3
+      ],
+      "arkModuleCapitalMultiplier": 0.5,
+      "maxActive": 1
+    },
+    "hijack": {
+      "costCapital": 30,
+      "attentionDelta": 0.5,
+      "veilDelta": -0.5,
+      "opportunityExpiryCycles": 2,
+      "stripMassYield": 25,
+      "keepHullClass": "TapeHull"
+    },
+    "lunarFoundry": {
+      "baseMassPerCycle": 4,
+      "stepMassPerCycle": 3,
+      "maxLevel": 4,
+      "upgradeCostMultiplier": 150,
+      "attentionDriftPerLevel": 0.1
+    },
+    "salvage": {
+      "massPerParasiteDestroyed": 2
+    }
+  },
+  "upkeepAndFleet": {
+    "hullFamilies": {
+      "TapeHull": {
+        "buildCostCapital": 80,
+        "buildCostMass": 20,
+        "upkeepCapital": 6,
+        "attentionPerBattleFirst": 0.0,
+        "attentionPerBattleExtra": 0.0
+      },
+      "OpticalLink": {
+        "buildCostCapital": 130,
+        "buildCostMass": 15,
+        "upkeepCapital": 10,
+        "attentionPerBattleFirst": 1.0,
+        "attentionPerBattleExtra": 0.0
+      },
+      "NeuralSwarm": {
+        "buildCostCapital": 240,
+        "buildCostMass": 25,
+        "upkeepCapital": 18,
+        "attentionPerBattleFirst": 4.0,
+        "attentionPerBattleExtra": 1.0,
+        "defaultUnlockCycle": 16
+      }
+    },
+    "repairCapitalPerDamagedHull": 15,
+    "listeningPost": {
+      "costCapital": 50,
+      "costMass": 5,
+      "upkeepCapital": 3,
+      "maxPerSector": 2,
+      "maxTotal": 12,
+      "obscuredPackHeadStartSeconds": 5.0
+    },
+    "activeRadarPing": {
+      "attentionDelta": 1.0
+    },
+    "salvageTug": {
+      "costCapital": 90,
+      "costMass": 10,
+      "upkeepCapital": 4
+    }
+  },
+  "coverUpAndQuieting": {
+    "astroturfExplanation": {
+      "costCapital": 40,
+      "costMass": 0,
+      "attentionDelta": 0.0,
+      "veilDelta": 2.0,
+      "repeatWindowCycles": 3,
+      "repeatVeilDelta": 1.0
+    },
+    "acquireObservatory": {
+      "costCapital": 150,
+      "costMass": 0,
+      "attentionDelta": 0.0,
+      "veilDelta": 5.0
+    },
+    "buryArchive": {
+      "costCapital": 90,
+      "costMass": 0,
+      "attentionDelta": 0.5,
+      "veilDelta": 3.0
+    },
+    "manufacturedScandal": {
+      "costCapital": 120,
+      "costMass": 0,
+      "attentionDelta": 0.0,
+      "veilDelta": 4.0
+    },
+    "debrisSweep": {
+      "costCapital": 30,
+      "costMass": 15,
+      "attentionDelta": 0.0,
+      "veilDeltaAfterInnerBattle": 3.0,
+      "veilDeltaDefault": 1.0
+    },
+    "grandDistraction": {
+      "costCapital": 400,
+      "costMass": 0,
+      "attentionDelta": 0.0,
+      "veilDelta": 12.0,
+      "minCycle": 31,
+      "cooldownCycles": 10
+    },
+    "brownoutContract": {
+      "costCapital": 120,
+      "costCapitalUnderHush": 90,
+      "costMass": 0,
+      "attentionDelta": -2.0,
+      "veilDelta": -1.0,
+      "riotTriggerCount": 3,
+      "riotWindowCycles": 10
+    },
+    "transponderPurge": {
+      "costCapital": 50,
+      "costMass": 8,
+      "attentionDelta": -1.0,
+      "veilDelta": 0.0,
+      "maxPerCycle": 1
+    }
+  },
+  "researchProjects": [
+    {
+      "id": "RD_DEEP_LISTENING_1",
+      "costCapital": 80,
+      "costMass": 0,
+      "durationCycles": 3
+    },
+    {
+      "id": "RD_DEEP_LISTENING_2",
+      "costCapital": 160,
+      "costMass": 0,
+      "durationCycles": 3,
+      "requires": "RD_DEEP_LISTENING_1"
+    },
+    {
+      "id": "RD_DRUM_COMPRESSION",
+      "costCapital": 200,
+      "costMass": 20,
+      "durationCycles": 4
+    },
+    {
+      "id": "RD_RELAY_MIRRORS",
+      "costCapital": 180,
+      "costMass": 15,
+      "durationCycles": 4,
+      "opticalHoldSeconds": 5.0
+    },
+    {
+      "id": "RD_COLD_PROPELLANT",
+      "costCapital": 150,
+      "costMass": 0,
+      "durationCycles": 3,
+      "slingshotSpeedBonus": 2.0
+    },
+    {
+      "id": "RD_SWARM_DAMPERS",
+      "costCapital": 300,
+      "costMass": 30,
+      "durationCycles": 5,
+      "neuralSwarmAttentionFirst": 2.0
+    }
+  ],
+  "protocols": {
+    "directiveReviewCycle": 20,
+    "deferRepeatCycles": 3,
+    "autoHushCycle": 30,
+    "deferCostCapital": 20,
+    "deferAttentionDelta": 0.5,
+    "HUSH": {
+      "commitCostCapital": 300,
+      "commitCostMass": 0,
+      "quietArmadaTapeFirepowerBonus": 1,
+      "stalledDriftLossCycle": 75,
+      "eddTarget": 100.0,
+      "eddPerCycleByAttention": [
+        {
+          "maxAttentionExclusive": 50.0,
+          "eddPerCycle": 1.8
+        },
+        {
+          "maxAttentionExclusive": 75.0,
+          "eddPerCycle": 1.2
+        },
+        {
+          "maxAttentionExclusive": 90.0,
+          "eddPerCycle": 0.6
+        },
+        {
+          "maxAttentionExclusive": 101.0,
+          "eddPerCycle": 0.0
+        }
+      ],
+      "projects": [
+        {
+          "id": "HUSH_SIGNAL_SINK",
+          "costCapital": 400,
+          "costMass": 40,
+          "durationCycles": 6,
+          "attentionDriftDelta": -0.2,
+          "eddPerCycleBonus": 0.2
+        },
+        {
+          "id": "HUSH_EARTH_COOLING",
+          "costCapital": 250,
+          "costMass": 0,
+          "durationCycles": 4,
+          "attentionDriftDelta": -0.1,
+          "veilOnceDelta": -2.0,
+          "eddPerCycleBonus": 0.2
+        },
+        {
+          "id": "HUSH_LONG_TAPE",
+          "costCapital": 300,
+          "costMass": 30,
+          "durationCycles": 5,
+          "tapeHullUpkeepOverride": 4,
+          "eddPerCycleBonus": 0.2
+        }
+      ]
+    },
+    "ARK": {
+      "commitCostCapital": 350,
+      "commitCostMass": 40,
+      "modulesRequired": 12,
+      "moduleCostCapital": 260,
+      "moduleCostMass": 45,
+      "moduleBuildCycles": 2,
+      "secondSlipwayAfterModules": 6,
+      "moduleCompleteAttentionDelta": 2.0,
+      "moduleAttentionDriftPerModule": 0.15,
+      "slipwayRaidStartModules": 4,
+      "slipwayRaidChance": 0.3333,
+      "siegeCycles": 3,
+      "siegeWavesPerCycle": 2,
+      "siegeEscapeAttentionMultiplier": 1.5,
+      "launchAttentionBurn": 10.0,
+      "launchMaxPreBurnAttention": 89.0,
+      "condemnedModulesDestroyed": 3,
+      "billionaireMutinyVeilThreshold": 15.0,
+      "billionaireMutinyAttentionSpike": 30.0
+    },
+    "MIMIC": {
+      "commitCostCapital": 250,
+      "commitCostMass": 30,
+      "commitCostTissue": 10,
+      "shroudTarget": 100.0,
+      "integrityStart": 100.0,
+      "integrityLossThreshold": 0.0,
+      "weaveCostCapital": 150,
+      "weaveCostMass": 20,
+      "weaveCostTissue": 6,
+      "weaveShroudDelta": 5.0,
+      "weaveIntegrityDelta": -2.0,
+      "maxWeavesPerCycleEarly": 2,
+      "maxWeavesPerCycleLate": 3,
+      "lateWeaveShroudThreshold": 50.0,
+      "leakShroudThreshold": 40.0,
+      "leakIntegrityPerCycle": -1.0,
+      "recompileCostCapital": 200,
+      "recompileIntegrityDelta": 8.0,
+      "recompileAttentionDelta": 1.0,
+      "purgeTissueCost": 10,
+      "purgeIntegrityDelta": 4.0,
+      "halfDriftShroudThreshold": 50.0,
+      "halfEscapeAttentionShroudThreshold": 80.0,
+      "cleanTierIntegrityMin": 50.0,
+      "scarredTierIntegrityMin": 25.0
+    }
+  }
+}
