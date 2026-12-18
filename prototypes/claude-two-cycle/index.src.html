@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ORBIT · two-cycle prototype</title>
+<style>
+  :root { --void:#16121b; --ink:#120e17; --teal:#2f7274; --teal2:#63b4ae; --ochre:#cf743a; --mag:#94436e; --violet:#6c4d94; --glow:#be89ff; --amber:#e5aa56; --cream:#eadec6; --red:#d45252; --dim:#7d6f62; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--ink); color: var(--cream); font: 14px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  #app { max-width: 540px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; background: var(--void); }
+  header { padding: 10px 12px 6px; border-bottom: 1px solid #2a2230; position: sticky; top: 0; background: var(--void); z-index: 5; }
+  .title { color: var(--amber); letter-spacing: .12em; font-size: 12px; display: flex; justify-content: space-between; }
+  .gauges { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 6px; }
+  .g { background: #1e1824; border-radius: 6px; padding: 4px 6px; }
+  .g b { display: block; color: var(--amber); font-size: 15px; }
+  .g span { font-size: 10px; color: var(--dim); text-transform: uppercase; }
+  nav { display: flex; gap: 4px; padding: 6px 8px; overflow-x: auto; }
+  nav button { flex: 1; }
+  button { font: inherit; color: var(--cream); background: #241c2a; border: 1px solid #3a2f40; border-radius: 8px; padding: 9px 10px; min-height: 40px; cursor: pointer; }
+  button.on { border-color: var(--amber); color: var(--amber); }
+  button.primary { background: var(--teal); border-color: var(--teal2); color: #fff; font-weight: 600; }
+  button.warn { border-color: var(--ochre); color: var(--ochre); }
+  button:disabled { opacity: .4; }
+  .alert { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); display: inline-block; margin-left: 4px; vertical-align: middle; }
+  main { flex: 1; padding: 0 10px 110px; }
+  .card { background: #1c1622; border: 1px solid #2e2534; border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+  .card h3 { margin: 0 0 4px; font-size: 13px; color: var(--amber); letter-spacing: .06em; text-transform: uppercase; }
+  .card p { margin: 4px 0; }
+  .choice { display: block; width: 100%; text-align: left; margin: 6px 0; }
+  .choice small { display: block; color: var(--dim); margin-top: 2px; }
+  .log { color: #c9bca6; font-size: 12px; }
+  .log div { padding: 2px 0; border-bottom: 1px dotted #2e2534; }
+  .muted { color: var(--dim); font-size: 12px; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .row > * { flex: 1; }
+  canvas { width: 100%; display: block; border-radius: 10px; background: #100c14; touch-action: none; }
+  .bar { height: 10px; background: #2a2230; border-radius: 5px; overflow: hidden; margin: 6px 0; }
+  .bar i { display: block; height: 100%; background: var(--ochre); }
+  .grid { display: grid; grid-template-columns: 34px repeat(8, 1fr); gap: 3px; font-size: 10px; }
+  .grid div.h { color: var(--dim); text-align: center; align-self: center; }
+  .grid button { min-height: 34px; padding: 0; font-size: 10px; border-radius: 6px; }
+  .grid button.occ { background: var(--teal); color: #fff; }
+  .grid button.sel { outline: 2px solid var(--amber); }
+  .grid button.ghost { color: var(--teal2); }
+  footer { position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
+  footer .inner { width: 100%; max-width: 540px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--void) 30%); pointer-events: auto; }
+  footer .err { color: var(--ochre); font-size: 12px; margin-bottom: 4px; }
+  footer button { width: 100%; }
+  .ev { font-size: 12px; padding: 2px 0; }
+  .ev.kill { color: var(--teal2); } .ev.escape, .ev.loss { color: var(--red); } .ev.link { color: var(--amber); } .ev.warn { color: var(--ochre); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  td, th { border-bottom: 1px solid #2e2534; padding: 4px 3px; text-align: left; }
+  .memory { border-left: 3px solid var(--violet); padding-left: 8px; color: #cbb8e6; font-style: italic; }
+  .legend { font-size: 11px; color: var(--dim); margin-top: 4px; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 3px 0 8px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="title"><span>ORBIT · CUSTODIAN COMMAND</span><span id="cyc"></span></div>
+    <div class="gauges" id="gauges"></div>
+  </header>
+  <nav id="tabs"></nav>
+  <main id="main"></main>
+</div>
+<footer><div class="inner" id="foot"></div></footer>
+<script>/*@@SIM@@*/</script>
+<script>
+'use strict';
+// The page only reads Orbit.publicView(), deduction/staging views and the
+// battle's public block. Hidden simulation values never reach this script.
+const $ = (id) => document.getElementById(id);
+const qs = new URLSearchParams(location.search);
+const seed = (qs.get('seed') ? parseInt(qs.get('seed'), 10) : (Date.now() % 100000)) >>> 0;
+
+const ui = {
+  state: Orbit.newCampaign(seed),
+  tab: 'Sol',
+  c1: { opening: null, ignition: 'now', funding: 'quiet', escort: false },
+  phase: 'cycle1', // cycle1 | deduction | staging | replay | debrief | next | end
+  orders: null, undo: [], sel: null, deck: 'Ecliptic',
+  preBattle: null, result: null, runs: [], seen: {},
+  replay: { t: 0, playing: false, speed: 1, last: 0 },
+  cam: { yaw: 0.9, pitch: 0.45, dist: 190 },
+};
+const V = () => Orbit.publicView(ui.state);
+
+// ---------------------------------------------------------------- header
+function renderHeader() {
+  const s = V();
+  $('cyc').textContent = `CYCLE ${s.cycle} · SEED ${s.seed}`;
+  const g = [['₵', s.capital], ['Sol M', s.solMass], ['Front. M', s.frontierMass], ['Veil', s.veil], ['Sightings', s.sightings.length]];
+  $('gauges').innerHTML = g.map(([k, val]) => `<div class="g"><b>${val}</b><span>${k}</span></div>`).join('');
+  const tabs = ['Sol', 'Gate', 'Frontier', 'Earth'];
+  if (ui.phase !== 'cycle1') tabs.splice(1, 0, 'Battle');
+  $('tabs').innerHTML = tabs.map((t) => `<button class="${ui.tab === t ? 'on' : ''}" data-tab="${t}">${t}${alertFor(t) ? '<i class="alert"></i>' : ''}</button>`).join('');
+  $('tabs').querySelectorAll('button').forEach((b) => b.onclick = () => { ui.tab = b.dataset.tab; ui.seen[ui.tab + s.cycle] = 1; render(); });
+}
+function alertFor(t) {
+  const s = V();
+  if (ui.seen[t + s.cycle] || ui.tab === t) return false;
+  if (s.cycle === 2 && t === 'Frontier' && s.frontier.report) return true;
+  if (s.cycle === 2 && t === 'Sol' && s.sightings.length) return true;
+  if (t === 'Battle' && ui.phase !== 'cycle1') return true;
+  return false;
+}
+
+// ------------------------------------------------------------------ tabs
+function solTab() {
+  const s = V();
+  const fc = Orbit.forecast(ui.state);
+  let h = '';
+  if (ui.phase === 'cycle1') {
+    h += `<div class="card"><h3>Saturn · the first decision</h3><p>The ring gate is connecting. A beacon in another galaxy returns a navigation fix. Where does the next shipyard go?</p>
+      <button class="choice ${ui.c1.opening === 'yard' ? 'on' : ''}" data-op="yard">Build a Saturn yard · ₵${Orbit.BAL.yard.capital}, ${Orbit.BAL.yard.mass} M<small>Existing supply lines. A fourth TapeHull for the coming fight. Heat that someone might photograph.</small></button>
+      <button class="choice ${ui.c1.opening === 'survey' ? 'on' : ''}" data-op="survey">Ship a Frontier survey kit · ₵${Orbit.BAL.survey.capital}, ${Orbit.BAL.survey.mass} M through the gate<small>A mine beyond every human telescope. Takes ${Orbit.BAL.survey.mass} of the gate's ${s.gate.capacity} M this cycle. Saturn fights with what it has.</small></button></div>`;
+    if (ui.c1.opening === 'yard') {
+      h += `<div class="card"><h3>Ignition</h3><div class="row">
+        <button class="${ui.c1.ignition === 'now' ? 'on' : ''}" data-ig="now">Ignite now</button>
+        <button class="${ui.c1.ignition === 'shadow' ? 'on' : ''}" data-ig="shadow">Cold start in moon shadow</button></div>
+        <p class="muted">${ui.c1.ignition === 'now' ? 'TH-4 is ready for next cycle. The burn is hot.' : 'No visible heat, but TH-4 misses the next fight.'}</p></div>`;
+    }
+    h += `<div class="card"><h3>Observation forecast</h3><p>${fc.observatory}: <b style="color:${fc.windowOpen ? 'var(--ochre)' : 'var(--teal2)'}">${fc.windowOpen ? 'WINDOW OPEN' : 'window closed'}</b></p><p class="muted">${fc.note}</p></div>`;
+  } else {
+    h += `<div class="card"><h3>Saturn · Enceladus dock</h3><p>Yard: ${s.yard ? 'online' : 'none'}. Fleet at Saturn: ${s.fleet.filter((f) => f.theatre === 'Sol' && !f.lost).map((f) => f.id + (f.ready ? '' : ' (building)')).join(', ')}.</p></div>`;
+    for (const m of s.memory) h += `<div class="card"><h3>Remembered future · ${m.dated}</h3><p class="memory">${m.text}</p></div>`;
+  }
+  h += `<div class="card"><h3>Human sightings</h3>${s.sightings.length ? s.sightings.map((x) => `<p>Cycle ${x.cycle} · ${x.who}: “${x.what}” <span class="muted">(${x.status})</span></p>`).join('') : '<p class="muted">None on record. Nobody has looked in the wrong place yet.</p>'}</div>`;
+  h += logCard();
+  return h;
+}
+function gateTab() {
+  const s = V();
+  const load = ui.phase === 'cycle1' ? Orbit.gateLoad(ui.c1) : s.gate.out.reduce((a, g) => a + g.mass, 0);
+  const cap = s.gate.capacity;
+  let h = `<div class="card"><h3>Saturn gate · manifest</h3><p>Shared limit: ${cap} M a cycle, outbound and returning together.</p>
+    <div class="bar"><i style="width:${Math.min(100, 100 * load / cap)}%;${load > cap ? 'background:var(--red)' : ''}"></i></div>
+    <p>${load} / ${cap} M committed.</p>`;
+  if (ui.phase === 'cycle1') {
+    h += `<p class="muted">Outbound: ${ui.c1.opening === 'survey' ? 'survey kit (' + Orbit.BAL.survey.mass + ' M)' : 'nothing yet'}${ui.c1.escort ? ', OL-1 escort (' + Orbit.BAL.escortGateMass + ' M)' : ''}. Returning: nothing scheduled.</p>
+      <button class="choice ${ui.c1.escort ? 'on' : ''}" id="escort">Send OL-1 through as escort (${Orbit.BAL.escortGateMass} M)<small>A ship committed to a crossing cannot also fight at Saturn.</small></button>`;
+  } else {
+    h += `<p class="muted">In transit: ${s.gate.out.length ? s.gate.out.map((g) => g.what).join(', ') : 'nothing'}.</p>`;
+  }
+  h += `<p class="muted">Each transit leaves a trace. Nothing has been seen following one. That is not the same as nothing following.</p></div>`;
+  return h + logCard();
+}
+function frontierTab() {
+  const s = V();
+  let h = `<div class="card"><h3>Frontier · the Reliquary</h3>`;
+  if (s.frontier.kit === 'none') h += `<p>Cold, sparse and apparently safe. The beacon's last survey lists no living inhabitants. The survey is older than the human species.</p><p class="muted">No presence here yet.</p>`;
+  else if (s.frontier.kit === 'in transit') h += `<p>Survey kit in the throat of the gate. Arrives next cycle.</p>`;
+  else h += `<p>${s.frontier.report}</p><p>Frontier stock: <b>${s.frontierMass} M</b>. It cannot be spent at Saturn until a return shipment carries it.</p>`;
+  const ol = s.fleet.find((f) => f.id === 'OL-1');
+  if (ol && ol.theatre !== 'Sol') h += `<p>OL-1: ${ol.theatre === 'Gate' ? 'crossing' : 'on station at the Frontier'}.</p>`;
+  h += `</div>`;
+  if (s.research.length) h += `<div class="card"><h3>Research earned</h3>${s.research.map((r) => `<p><b>${r.branch} · ${r.name}</b>: ${r.effect}<br><span class="muted">Evidence: ${r.evidence}</span></p>`).join('')}</div>`;
+  return h + logCard();
+}
+function earthTab() {
+  const s = V();
+  let h = `<div class="card"><h3>Earth · how hard to pull on the markets</h3>`;
+  if (ui.phase === 'cycle1') {
+    h += `<button class="choice ${ui.c1.funding === 'quiet' ? 'on' : ''}" data-fund="quiet">Quiet skimming · +₵${Orbit.BAL.income.quiet} a cycle<small>Rounding errors in pension yields. Nobody reads rounding errors.</small></button>
+      <button class="choice ${ui.c1.funding === 'bold' ? 'on' : ''}" data-fund="bold">Ring Platinum Rush · +₵${Orbit.BAL.income.bold} a cycle<small>Faster money. Columnists start asking who is buying. VEIL ${Orbit.BAL.veilHit.bold}.</small></button>`;
+  } else h += `<p>Stance: ${s.funding === 'bold' ? 'Ring Platinum Rush' : 'quiet skimming'}. Upkeep this cycle: ₵${Orbit.upkeep(ui.state)}.</p>`;
+  h += `<p class="muted">Eight billion people pay for a war they cannot know about. VEIL ${s.veil}.</p></div>`;
+  return h + logCard();
+}
+function logCard() {
+  const s = V();
+  if (!s.log.length) return '';
+  return `<div class="card log"><h3>Custodian log</h3>${s.log.slice().reverse().map((e) => e.lines.map((l) => `<div>C${e.cycle} · ${l}</div>`).join('')).join('')}</div>`;
+}
+
+// ---------------------------------------------------------------- battle
+function battleTab() {
+  let h = `<canvas id="cv" height="420"></canvas><div class="legend"><i style="background:var(--teal2)"></i>fleet<i style="background:var(--red)"></i>contact<i style="background:var(--glow)"></i>echo<i style="background:var(--amber)"></i>optical link</div>`;
+  if (ui.phase === 'deduction') {
+    const d = Orbit.deductionView(ui.state);
+    h += `<div class="card"><h3>Deduction · Saturn buoy</h3><p>${d.note}</p><p>Echo cloud radius: ${d.echoes[0].radius} (moon radius is 10). Contacts resolved: ${d.contacts.length ? d.contacts.map((c) => 'Tick ' + c.id).join(', ') : 'none'}.</p>
+      <button class="warn" id="ping" ${d.contacts.length >= 2 ? 'disabled' : ''}>Active ping: resolve one Tick (the sky hears it)</button></div>`;
+  }
+  if (ui.phase === 'staging') h += stagingPanel();
+  if (ui.phase === 'replay' || ui.phase === 'debrief') h += replayPanel();
+  if (ui.phase === 'debrief') h += debriefPanel();
+  if (ui.phase === 'next' || ui.phase === 'end') h += nextPanel();
+  return h;
+}
+function shipCls(id) { return id.startsWith('OL') ? 'OpticalLink' : 'TapeHull'; }
+function stagingPanel() {
+  const o = ui.orders, ids = Object.keys(o.ships);
+  const sel = ui.sel && o.ships[ui.sel];
+  const sv = Orbit.stagingView(ui.state, o);
+  const ol = sv.find((x) => x.cls === 'OpticalLink');
+  let h = `<div class="card"><h3>Stage · Enceladus</h3><div class="row">${ids.map((id) => `<button class="${ui.sel === id ? 'on' : ''}" data-ship="${id}">${id}${o.relay === id ? ' ⌁' : ''}</button>`).join('')}</div>
+    <div class="row" style="margin-top:6px">${['Sub', 'Ecliptic', 'High'].map((d) => `<button class="${ui.deck === d ? 'on' : ''}" data-deck="${d}">${d}</button>`).join('')}</div>
+    <div class="grid" style="margin-top:6px"><div class="h"></div>${Orbit.BATTLE.lons.map((l) => `<div class="h">${l === 0 ? 'out' : l === 180 ? 'Sat' : l + '°'}</div>`).join('')}`;
+  for (const lat of Orbit.BATTLE.lats.slice().reverse()) {
+    h += `<div class="h">${lat > 0 ? 'N' : lat < 0 ? 'S' : 'Eq'}${lat ? Math.abs(lat) : ''}</div>`;
+    for (const lon of Orbit.BATTLE.lons) {
+      const here = ids.filter((id) => o.ships[id].lon === lon && o.ships[id].lat === lat);
+      const onDeck = here.filter((id) => o.ships[id].deck === ui.deck);
+      const cls = onDeck.length ? 'occ' : here.length ? 'ghost' : '';
+      const isSel = sel && sel.lon === lon && sel.lat === lat && sel.deck === ui.deck;
+      h += `<button class="${cls} ${isSel ? 'sel' : ''}" data-st="${lon},${lat}">${(onDeck.length ? onDeck : here).map((x) => x.replace('-', '')).join(' ')}</button>`;
+    }
+  }
+  h += `</div>`;
+  if (sel) {
+    const cls = shipCls(ui.sel);
+    const orders = cls === 'OpticalLink' ? ['hold', 'flankN', 'flankS', 'intercept'] : ['hold', 'flankN', 'flankS'];
+    const names = { hold: 'Hold', flankN: 'Flank over N pole', flankS: 'Flank under S pole', intercept: 'Intercept' };
+    h += `<p class="muted">${ui.sel}: ${cls === 'TapeHull' ? 'tape-logic hull. Follows its drum exactly, fires only on what it sees itself.' : 'optical-link interceptor. Improvises while its beam to the relay holds.'}</p>
+      <div class="row">${orders.map((x) => `<button class="${sel.order === x ? 'on' : ''}" data-ord="${x}">${names[x]}</button>`).join('')}</div>`;
+    if (cls === 'TapeHull') h += `<div class="row" style="margin-top:6px"><button class="${o.relay === ui.sel ? 'on' : ''}" id="relay">${o.relay === ui.sel ? 'Optical relay ⌁' : 'Make optical relay'}</button></div>`;
+  } else h += `<p class="muted">Tap a ship, then a station. Drag the view to orbit, pinch to zoom.</p>`;
+  if (ol) h += `<p style="color:${ol.link ? 'var(--teal2)' : 'var(--ochre)'}">OL-1 link to relay at start: ${ol.link ? 'clear' : 'BLOCKED by Enceladus. It will drift on its last heading.'}</p>`;
+  h += `<div class="row" style="margin-top:6px"><button id="undo" ${ui.undo.length ? '' : 'disabled'}>Undo</button><button id="reset">Default formation</button></div></div>`;
+  return h;
+}
+function replayPanel() {
+  const r = ui.result.public, t = ui.replay.t;
+  const evs = r.events.filter((e) => e.t <= t);
+  return `<div class="card"><div class="row"><button id="play">${ui.replay.playing ? 'Pause' : 'Play'}</button>${[1, 2, 4].map((x) => `<button class="${ui.replay.speed === x ? 'on' : ''}" data-spd="${x}">${x}×</button>`).join('')}</div>
+    <input type="range" id="scrub" min="0" max="${r.seconds}" step="0.05" value="${t}" style="width:100%;margin-top:8px">
+    <p class="muted" id="tlabel">t = ${t.toFixed(1)} s of ${r.seconds} s · orders locked</p>
+    <div id="evlist">${evs.slice(-6).map((e) => `<div class="ev ${e.kind}">${e.t.toFixed(1)}s · ${e.text}</div>`).join('')}</div></div>`;
+}
+function debriefPanel() {
+  const r = ui.result.public;
+  let h = `<div class="card"><h3>Debrief</h3>
+    <p>${r.zeroTrace ? '<b style="color:var(--teal2)">Zero trace.</b> No Tick left the volume. The signal stopped here. That does not prove nobody heard.' : `<b style="color:var(--red)">${r.escapes.length} Tick${r.escapes.length > 1 ? 's' : ''} left with what ${r.escapes.length > 1 ? 'they' : 'it'} saw.</b> Whether anything received it cannot be measured from here.`}</p>
+    <table><tr><th>Losses</th><td>${r.losses.length ? r.losses.map((x) => x.id).join(', ') : 'none'}${r.damaged.length ? ' · damaged: ' + r.damaged.map((d) => `${d.id} ${d.hp}/${d.max}`).join(', ') : ''}</td></tr>
+    <tr><th>Salvage</th><td>+${r.salvage} M (husks recovered: ${r.kills.length})</td></tr>
+    <tr><th>Hive routes</th><td>${r.tickRoutes.map((x) => `Tick ${x.id}: ${x.route}`).join('; ')}</td></tr>
+    <tr><th>Link breaks</th><td>${r.linkBreaks}</td></tr>
+    <tr><th>Research</th><td><b>${r.research.branch} · ${r.research.name}</b>: ${r.research.effect}<br><span class="muted">${r.research.evidence}</span></td></tr></table></div>`;
+  h += runsTable();
+  h += `<div class="card"><div class="row"><button id="restage">Restage on the same seed</button><button id="replay">Replay</button></div></div>`;
+  return h;
+}
+function runsTable() {
+  if (!ui.runs.length) return '';
+  return `<div class="card"><h3>Same seed, different orders</h3><table><tr><th>#</th><th>Orders</th><th>Kills</th><th>Lost at edge</th><th>Replay hash</th></tr>${ui.runs.map((x, i) => `<tr><td>${i + 1}</td><td>${x.summary}</td><td>${x.kills}</td><td>${x.escapes}</td><td>${x.hash.toString(16)}${x.verified ? ' ✓' : ''}</td></tr>`).join('')}</table><p class="muted">✓ = re-run from the seed and orders gave the identical replay.</p></div>`;
+}
+function nextPanel() {
+  const s = V(), nd = s.nextDecision;
+  let h = `<div class="card"><h3>Next decision</h3><p>Gate capacity next cycle: ${nd.gateCapacity} M.</p>`;
+  if (ui.phase === 'next') h += nd.options.map((o) => `<button class="choice" data-next="${o.id}">${o.label}<small>${o.detail}</small></button>`).join('');
+  else h += `<p>You chose: <b>${ui.nextChoice}</b>. The prototype ends here. Cycle 3 would carry that order.</p><button id="newgame">New campaign, new seed</button>`;
+  h += `</div>`;
+  h += `<div class="card"><h3>Two cycles, in sum</h3><table>
+    <tr><th>Shadow Capital</th><td>₵${s.capital}</td></tr><tr><th>Mass</th><td>Sol ${s.solMass} M · Frontier ${s.frontierMass} M</td></tr>
+    <tr><th>Veil</th><td>${s.veil}</td></tr><tr><th>Sightings</th><td>${s.sightings.length}</td></tr>
+    <tr><th>Fleet</th><td>${s.fleet.filter((f) => !f.lost).map((f) => f.id + '@' + f.theatre).join(', ')}</td></tr>
+    <tr><th>Research</th><td>${s.research.map((r) => r.name).join(', ') || 'none'}</td></tr></table></div>`;
+  return h + runsTable();
+}
+
+// --------------------------------------------------------------- 3D view
+const stars = (() => { const r = new Orbit.Rng(7, 'stars'); return Array.from({ length: 160 }, () => [r.range(-1, 1), r.range(-1, 1), r.range(-1, 1), r.next()]); })();
+function proj(p, W, H) {
+  const c = ui.cam, cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
+  const x1 = p[0] * cy - p[2] * sy, z1 = p[0] * sy + p[2] * cy;
+  const y2 = p[1] * cp - z1 * sp, z2 = p[1] * sp + z1 * cp;
+  const depth = c.dist + z2, f = H * 1.05;
+  return { x: W / 2 + x1 * f / depth, y: H / 2 - y2 * f / depth, d: depth, s: f / depth };
+}
+function camPos() { // inverse of proj for the eye point
+  const c = ui.cam; const z2 = -c.dist, y2 = 0;
+  const cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), cy = Math.cos(c.yaw), sy = Math.sin(c.yaw);
+  const y = y2 * cp + z2 * sp, z1 = -y2 * sp + z2 * cp;
+  return [z1 * sy, y, z1 * cy];
+}
+function arcPts(route) {
+  const pts = [];
+  for (let i = 0; i < route.length - 1; i++) {
+    const a = route[i], b = route[i + 1], ra = Math.hypot(...a), rb = Math.hypot(...b);
+    for (let k = 0; k <= 16; k++) { const t = k / 16; const p = a.map((x, j) => x + (b[j] - x) * t); const r = ra + (rb - ra) * t, l = Math.hypot(...p) || 1; pts.push(p.map((x) => x * r / l)); }
+  }
+  return pts;
+}
+function draw() {
+  const cv = $('cv'); if (!cv) return;
+  const W = cv.width = cv.clientWidth * devicePixelRatio, H = cv.height = Math.round(W * 0.85);
+  const g = cv.getContext('2d'), dpr = devicePixelRatio;
+  g.fillStyle = '#100c14'; g.fillRect(0, 0, W, H);
+  for (const s of stars) { const p = proj(s.slice(0, 3).map((x) => x * 900), W, H); if (p.d > 0) { g.fillStyle = `rgba(234,222,198,${0.2 + s[3] * 0.5})`; g.fillRect(p.x, p.y, dpr, dpr); } }
+  const sat = proj([-420, 0, 0], W, H);
+  if (sat.d > 0) { g.fillStyle = 'rgba(207,116,58,0.25)'; g.beginPath(); g.arc(sat.x, sat.y, 120 * sat.s, 0, 7); g.fill(); g.strokeStyle = 'rgba(229,170,86,0.25)'; g.lineWidth = 3 * dpr; g.beginPath(); g.ellipse(sat.x, sat.y, 260 * sat.s, 40 * sat.s, 0, 0, 7); g.stroke(); }
+
+  const items = []; // {p, draw(g,q)}
+  const eye = camPos();
+  const behindMoon = (p) => Orbit.segHitsSphere(eye, p, [0, 0, 0], 10);
+  const lines = [];
+  let ships = [], ticks = [], echoes = [];
+  if (ui.phase === 'staging' || ui.phase === 'deduction') {
+    const d = Orbit.deductionView(ui.state);
+    echoes = d.echoes.map((e) => ({ p: e.center, r: e.radius, label: e.label }));
+    ticks = d.contacts.map((c) => ({ p: c.pos, label: 'Tick ' + c.id }));
+    if (ui.orders) {
+      const sv = Orbit.stagingView(ui.state, ui.orders);
+      const relay = sv.find((x) => x.id === ui.orders.relay);
+      for (const s of sv) {
+        ships.push({ p: s.pos, id: s.id, cls: s.cls, sel: s.id === ui.sel });
+        if (s.route.length > 1) lines.push({ pts: arcPts(s.route), color: 'rgba(207,116,58,0.8)', dash: [3, 4] });
+        if (s.cls === 'OpticalLink' && relay) lines.push({ pts: [s.pos, relay.pos], color: s.link ? 'rgba(229,170,86,0.9)' : 'rgba(212,82,82,0.9)', dash: s.link ? [] : [5, 5] });
+      }
+      if (ui.phase === 'staging') {
+        const r = Orbit.BATTLE.decks[ui.deck];
+        for (const lon of Orbit.BATTLE.lons) for (const lat of Orbit.BATTLE.lats) items.push({ p: Orbit.sph(lon, lat, r), lattice: true });
+      }
+    }
+  } else if (ui.result) {
+    const kf = ui.result.public.keyframes, t = ui.replay.t;
+    let i = Math.max(0, Math.min(kf.length - 1, Math.floor(t / 0.25))); const a = kf[i], b = kf[Math.min(kf.length - 1, i + 1)];
+    const u = Math.min(1, Math.max(0, (t - a.t) / 0.25));
+    const lerp = (p, q) => p.map((x, j) => x + (q[j] - x) * u);
+    const relayId = ui.orders.relay; let relayP = null;
+    a.ships.forEach((s, j) => { const p = lerp(s.p, b.ships[j].p); ships.push({ p, id: s.id, cls: shipCls(s.id), dead: s.dead, link: s.link }); if (s.id === relayId && !s.dead) relayP = p; });
+    for (const s of ships) if (s.cls === 'OpticalLink' && !s.dead && relayP) lines.push({ pts: [s.p, relayP], color: s.link ? 'rgba(229,170,86,0.9)' : 'rgba(212,82,82,0.9)', dash: s.link ? [] : [5, 5] });
+    a.ticks.forEach((k, j) => { const kb = b.ticks[j];
+      if (k.p) ticks.push({ p: kb.p ? lerp(k.p, kb.p) : k.p, label: 'Tick ' + k.id + (k.fleeing ? ' ⇢' : '') });
+      else if (k.echo) echoes.push({ p: k.echo, r: k.r, label: 'Tick ' + k.id + '?' });
+      else if (k.dead) {} });
+  }
+  for (const e of echoes) items.push({ p: e.p, echo: e });
+  for (const t of ticks) items.push({ p: t.p, tick: t });
+  for (const s of ships) items.push({ p: s.p, ship: s });
+  items.push({ p: [0, -10.5, 0], dock: true });
+  const moon = proj([0, 0, 0], W, H);
+  const proj2 = items.map((it) => ({ it, q: proj(it.p, W, H), hid: behindMoon(it.p) }));
+  const drawItem = ({ it, q, hid }) => {
+    if (q.d <= 1) return;
+    g.globalAlpha = hid ? 0.25 : 1;
+    if (it.lattice) { g.fillStyle = 'rgba(229,170,86,0.35)'; g.fillRect(q.x - dpr, q.y - dpr, 2 * dpr, 2 * dpr); }
+    else if (it.echo) { g.fillStyle = 'rgba(190,137,255,0.10)'; g.strokeStyle = 'rgba(190,137,255,0.6)'; g.setLineDash([4, 4]); g.beginPath(); g.arc(q.x, q.y, it.echo.r * q.s, 0, 7); g.fill(); g.stroke(); g.setLineDash([]); g.fillStyle = '#be89ff'; g.font = `${10 * dpr}px monospace`; g.fillText(it.echo.label, q.x + 4, q.y - it.echo.r * q.s - 4); }
+    else if (it.tick) { g.fillStyle = '#d45252'; g.beginPath(); g.arc(q.x, q.y, 4 * dpr, 0, 7); g.fill(); g.font = `${10 * dpr}px monospace`; g.fillText(it.tick.label, q.x + 6, q.y - 6); }
+    else if (it.ship) { const s = it.ship; g.fillStyle = s.dead ? '#555' : s.cls === 'OpticalLink' ? '#63b4ae' : '#2f7274'; g.strokeStyle = s.sel ? '#e5aa56' : '#eadec6'; g.lineWidth = dpr; g.beginPath(); const r = (s.cls === 'OpticalLink' ? 5 : 6) * dpr; g.moveTo(q.x, q.y - r); g.lineTo(q.x + r, q.y); g.lineTo(q.x, q.y + r); g.lineTo(q.x - r, q.y); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#eadec6'; g.font = `${10 * dpr}px monospace`; g.fillText(s.id + (s.dead ? ' ✕' : ''), q.x + 7, q.y + 3); }
+    else if (it.dock) { g.fillStyle = '#e5aa56'; g.fillRect(q.x - 2 * dpr, q.y - 2 * dpr, 4 * dpr, 4 * dpr); }
+    g.globalAlpha = 1;
+  };
+  proj2.filter((x) => x.q.d > moon.d).forEach(drawItem);
+  // moon, lit from the Sun (roughly +z)
+  const mr = 10 * moon.s, sunQ = proj([0, 0, 1000], W, H);
+  const lx = Math.max(-0.6, Math.min(0.6, (sunQ.x - moon.x) / W)) * mr;
+  const grad = g.createRadialGradient(moon.x + lx, moon.y - mr * 0.3, mr * 0.1, moon.x, moon.y, mr);
+  grad.addColorStop(0, '#eadec6'); grad.addColorStop(0.7, '#9a8f86'); grad.addColorStop(1, '#3a3238');
+  g.fillStyle = grad; g.beginPath(); g.arc(moon.x, moon.y, mr, 0, 7); g.fill();
+  for (const l of lines) { g.strokeStyle = l.color; g.lineWidth = 1.5 * dpr; g.setLineDash(l.dash.map((x) => x * dpr)); g.beginPath(); l.pts.forEach((p, i) => { const q = proj(p, W, H); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); }); g.stroke(); g.setLineDash([]); }
+  proj2.filter((x) => x.q.d <= moon.d).forEach(drawItem);
+}
+// camera gestures
+const ptrs = new Map(); let pinch0 = 0;
+document.addEventListener('pointerdown', (e) => { if (e.target.id !== 'cv') return; ptrs.set(e.pointerId, [e.clientX, e.clientY]); e.target.setPointerCapture(e.pointerId); });
+document.addEventListener('pointermove', (e) => {
+  if (!ptrs.has(e.pointerId)) return;
+  const prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 1) { ui.cam.yaw += (e.clientX - prev[0]) * 0.01; ui.cam.pitch = Math.max(-1.4, Math.min(1.4, ui.cam.pitch + (e.clientY - prev[1]) * 0.01)); }
+  else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0) ui.cam.dist = Math.max(60, Math.min(400, ui.cam.dist * pinch0 / d)); pinch0 = d; }
+  draw();
+});
+const up = (e) => { ptrs.delete(e.pointerId); pinch0 = 0; };
+document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+document.addEventListener('wheel', (e) => { if (e.target.id !== 'cv') return; e.preventDefault(); ui.cam.dist = Math.max(60, Math.min(400, ui.cam.dist * (1 + e.deltaY * 0.001))); draw(); }, { passive: false });
+
+// ---------------------------------------------------------------- footer
+function renderFoot() {
+  let h = '';
+  if (ui.phase === 'cycle1') {
+    const errs = ui.c1.opening ? Orbit.validateCycle1(ui.state, ui.c1) : ['Choose an opening on the Sol tab.'];
+    h = `${errs.length ? `<div class="err">${errs[0]}</div>` : ''}<button class="primary" id="end1" ${errs.length ? 'disabled' : ''}>End cycle 1</button>`;
+  } else if (ui.phase === 'deduction') h = `<button class="primary" id="tostage">Stage the fleet</button>`;
+  else if (ui.phase === 'staging') {
+    const errs = Orbit.validateOrders(ui.state, ui.orders);
+    h = `${errs.length ? `<div class="err">${errs[0]}</div>` : ''}<button class="primary" id="engage" ${errs.length ? 'disabled' : ''}>ENGAGE · lock orders</button>`;
+  } else if (ui.phase === 'replay') h = `<button id="skip">Skip to debrief</button>`;
+  else if (ui.phase === 'debrief') h = `<button class="primary" id="accept">Accept result</button>`;
+  $('foot').innerHTML = h;
+}
+
+// ---------------------------------------------------------------- render
+function render() {
+  if (ui.phase !== 'cycle1' && ui.tab === 'Battle') {}
+  renderHeader();
+  const t = ui.tab;
+  $('main').innerHTML = t === 'Sol' ? solTab() : t === 'Gate' ? gateTab() : t === 'Frontier' ? frontierTab() : t === 'Earth' ? earthTab() : battleTab();
+  renderFoot();
+  bind();
+  draw();
+}
+function bind() {
+  const on = (sel, fn) => document.querySelectorAll(sel).forEach((b) => b.onclick = () => fn(b));
+  on('[data-op]', (b) => { ui.c1.opening = b.dataset.op; if (ui.c1.opening === 'survey') ui.c1.escort = false; render(); });
+  on('[data-ig]', (b) => { ui.c1.ignition = b.dataset.ig; render(); });
+  on('[data-fund]', (b) => { ui.c1.funding = b.dataset.fund; render(); });
+  on('#escort', () => { ui.c1.escort = !ui.c1.escort; render(); });
+  on('#end1', () => { ui.state = Orbit.runCycle1(ui.state, ui.c1); ui.phase = 'deduction'; ui.tab = 'Battle'; window.scrollTo(0, 0); render(); });
+  on('#ping', () => { ui.state = Orbit.ping(ui.state); render(); });
+  on('#tostage', () => { ui.orders = Orbit.defaultOrders(ui.state); ui.phase = 'staging'; ui.sel = Object.keys(ui.orders.ships)[0]; render(); });
+  on('[data-ship]', (b) => { ui.sel = b.dataset.ship; ui.deck = ui.orders.ships[ui.sel].deck; render(); });
+  on('[data-deck]', (b) => { ui.deck = b.dataset.deck; render(); });
+  const push = () => ui.undo.push(JSON.stringify(ui.orders));
+  on('[data-st]', (b) => {
+    if (!ui.sel) return;
+    const [lon, lat] = b.dataset.st.split(',').map(Number);
+    const taken = Object.entries(ui.orders.ships).find(([id, s]) => id !== ui.sel && s.lon === lon && s.lat === lat && s.deck === ui.deck);
+    push();
+    const me = ui.orders.ships[ui.sel];
+    if (taken) { taken[1].lon = me.lon; taken[1].lat = me.lat; taken[1].deck = me.deck; } // swap
+    Object.assign(me, { lon, lat, deck: ui.deck });
+    render();
+  });
+  on('[data-ord]', (b) => { push(); ui.orders.ships[ui.sel].order = b.dataset.ord; render(); });
+  on('#relay', () => { push(); ui.orders.relay = ui.sel; render(); });
+  on('#undo', () => { ui.orders = JSON.parse(ui.undo.pop()); render(); });
+  on('#reset', () => { push(); ui.orders = Orbit.defaultOrders(ui.state); render(); });
+  on('#engage', () => {
+    ui.preBattle = ui.state;
+    ui.result = Orbit.runBattle(ui.state, ui.orders);
+    const again = Orbit.runBattle(ui.state, JSON.parse(JSON.stringify(ui.orders))); // seeded replay check
+    const p = ui.result.public;
+    const summary = Object.entries(ui.orders.ships).map(([id, s]) => `${id}:${s.lon}/${s.lat}/${s.deck[0]}${s.order === 'hold' ? '' : ' ' + s.order}`).join(' ');
+    ui.runs.push({ summary, kills: p.kills.length, escapes: p.escapes.length, hash: p.hash, verified: again.public.hash === p.hash });
+    ui.phase = 'replay'; ui.replay = { t: 0, playing: true, speed: 1, last: performance.now() };
+    render(); startLoop();
+  });
+  on('#play', () => { ui.replay.playing = !ui.replay.playing; ui.replay.last = performance.now(); if (ui.replay.t >= ui.result.public.seconds) ui.replay.t = 0; render(); if (ui.replay.playing) startLoop(); });
+  on('[data-spd]', (b) => { ui.replay.speed = +b.dataset.spd; render(); if (ui.replay.playing) startLoop(); });
+  const sc = $('scrub'); if (sc) sc.oninput = () => { ui.replay.t = +sc.value; ui.replay.playing = false; draw(); updateEvents(); };
+  on('#skip', () => { ui.replay.t = ui.result.public.seconds; ui.replay.playing = false; ui.phase = 'debrief'; render(); });
+  on('#replay', () => { ui.replay = { t: 0, playing: true, speed: ui.replay.speed, last: performance.now() }; render(); startLoop(); });
+  on('#restage', () => { ui.state = ui.preBattle; ui.phase = 'staging'; ui.result = null; render(); });
+  on('#accept', () => { ui.state = Orbit.applyBattle(ui.preBattle, ui.result, ui.orders); ui.phase = 'next'; render(); });
+  on('[data-next]', (b) => { ui.nextChoice = b.querySelector('small') ? b.firstChild.textContent.trim() : b.dataset.next; ui.phase = 'end'; render(); });
+  on('#newgame', () => { location.search = '?seed=' + ((seed * 7 + 13) % 100000); });
+}
+function updateEvents() {
+  const r = ui.result.public, t = ui.replay.t, el = $('evlist'); if (!el) return;
+  el.innerHTML = r.events.filter((e) => e.t <= t).slice(-6).map((e) => `<div class="ev ${e.kind}">${e.t.toFixed(1)}s · ${e.text}</div>`).join('');
+  const sc = $('scrub'); if (sc) sc.value = t;
+  const tl = $('tlabel'); if (tl) tl.textContent = `t = ${t.toFixed(1)} s of ${r.seconds} s · orders locked`;
+}
+let looping = false;
+function startLoop() { if (looping) return; looping = true; ui.replay.last = performance.now(); requestAnimationFrame(tick); }
+function tick(now) {
+  if (!ui.replay.playing || !ui.result) { looping = false; return; }
+  const dt = Math.max(0, (now - ui.replay.last) / 1000); ui.replay.last = Math.max(now, ui.replay.last);
+  ui.replay.t = Math.min(ui.result.public.seconds, ui.replay.t + dt * ui.replay.speed);
+  if (ui.tab === 'Battle') { draw(); updateEvents(); }
+  if (ui.replay.t >= ui.result.public.seconds) { ui.replay.playing = false; looping = false; if (ui.phase === 'replay') ui.phase = 'debrief'; render(); return; }
+  requestAnimationFrame(tick);
+}
+window.addEventListener('resize', draw);
+render();
+</script>
+</body>
+</html>
