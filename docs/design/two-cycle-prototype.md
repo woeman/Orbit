@@ -2,7 +2,7 @@
 
 Claude, 18 December 2026. Branch `claude/two-cycle-prototype`. Lore source: [LORE_BIBLE.md](../LORE_BIBLE.md) as of PR #3 (commit `032c9022`), section 5 "First playable test".
 
-**Play it:** open [`prototypes/orbit-two-cycle.html`](../../prototypes/orbit-two-cycle.html) on a phone or desktop. It is one self-contained file with no network calls. Add `?seed=19` to the address to replay the seed used in the tests below.
+**Play it:** open [`prototypes/orbit-two-cycle.html`](../../prototypes/orbit-two-cycle.html) on a phone or desktop. It is one self-contained file with no network calls. Add `?seed=19` (or `#seed-19` on the hosted copy) to the address to replay the seed used in the tests below.
 
 **Rebuild and test:** `node prototypes/claude-two-cycle/build.mjs` then `node prototypes/claude-two-cycle/test.mjs` (Node 18+).
 

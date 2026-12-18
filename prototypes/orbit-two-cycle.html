@@ -728,7 +728,8 @@
 // battle's public block. Hidden simulation values never reach this script.
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
-const seed = (qs.get('seed') ? parseInt(qs.get('seed'), 10) : (Date.now() % 100000)) >>> 0;
+const hashSeed = /^#seed-(\d+)$/.exec(location.hash);
+const seed = (qs.get('seed') ? parseInt(qs.get('seed'), 10) : hashSeed ? parseInt(hashSeed[1], 10) : (Date.now() % 100000)) >>> 0;
 
 const ui = {
   state: Orbit.newCampaign(seed),
@@ -1091,7 +1092,7 @@ function bind() {
   on('#restage', () => { ui.state = ui.preBattle; ui.phase = 'staging'; ui.result = null; render(); });
   on('#accept', () => { ui.state = Orbit.applyBattle(ui.preBattle, ui.result, ui.orders); ui.phase = 'next'; render(); });
   on('[data-next]', (b) => { ui.nextChoice = b.querySelector('small') ? b.firstChild.textContent.trim() : b.dataset.next; ui.phase = 'end'; render(); });
-  on('#newgame', () => { location.search = '?seed=' + ((seed * 7 + 13) % 100000); });
+  on('#newgame', () => { location.hash = 'seed-' + ((seed * 7 + 13) % 100000); location.reload(); });
 }
 function updateEvents() {
   const r = ui.result.public, t = ui.replay.t, el = $('evlist'); if (!el) return;
