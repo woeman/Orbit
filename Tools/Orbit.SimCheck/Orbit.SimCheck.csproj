@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Headless checker for Orbit.Sim. Compiles the same C# files Unity uses,
+    without Unity, so the sim can be tested and balanced from a terminal:
+      dotnet run -c Release (project Tools/Orbit.SimCheck)
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>Orbit.SimCheck</AssemblyName>
+    <RootNamespace>Orbit.SimCheck</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/_Orbit/Scripts/Sim/**/*.cs" />
+  </ItemGroup>
+</Project>
