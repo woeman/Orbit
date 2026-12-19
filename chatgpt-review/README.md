@@ -1,8 +1,8 @@
 # ORBIT · Review and art archive
 
-[Watch Umbra Passage](batch-10/Orbit-Umbra-Passage.mp4) · [Play the campaign](batch-10/README.md) · [Compare both routes](batch-10/Orbit-Route-Comparison.jpg) · [View the twelve paintings](batches-01-03/Orbit-Twelve.jpg)
+[Watch Black Wake](batch-11/Orbit-Black-Wake.mp4) · [Play Black Wake](batch-11/README.md) · [Study the orbital field](batch-11/Orbit-Deployment.jpg) · [Watch Umbra Passage](batch-10/Orbit-Umbra-Passage.mp4) · [View the twelve paintings](batches-01-03/Orbit-Twelve.jpg)
 
-![The two Outriders built by a second shipyard](batch-10/Orbit-Escort.jpg)
+![Crossfire sends two Ticks to intercept your fighter](batch-11/Orbit-Crossfire.jpg)
 
 ## Direction
 
@@ -19,8 +19,9 @@ Every ship is autonomous. Use sealed hull plates, instrument lenses and mechanic
 | Batch 08 | [Saturn Veil](batch-08/README.md) · [Galaxy](batch-08/Orbit-Galaxy.jpg) · [Shipyard](batch-08/Orbit-Shipyard.jpg) · [Phone layout](batch-08/Orbit-Transit-Mobile.jpg) |
 | Batch 09 | [Umbra Circuit](batch-09/README.md) · [Orbital field](batch-09/Orbit-Orbital-Grid.jpg) · [Pursuit](batch-09/Orbit-Pursuit.jpg) · [Phone layout](batch-09/Orbit-Orbital-Mobile.jpg) |
 | Batch 10 | [Umbra Passage](batch-10/README.md) · [Route comparison](batch-10/Orbit-Route-Comparison.jpg) · [Outrider model](batch-10/models/Outrider.glb) · [Phone refit](batch-10/Orbit-Refit-Mobile.jpg) |
+| Batch 11 | [Black Wake](batch-11/README.md) · [Duel film](batch-11/Orbit-Black-Wake.mp4) · [Crossfire](batch-11/Orbit-Crossfire.jpg) · [Deployment](batch-11/Orbit-Deployment.jpg) · [Phone layout](batch-11/Orbit-Pincer-Mobile.jpg) |
 
-The four art directions are Relay Dawn, Signal Lost, Home Parallax and Orbit Keeper. The gallery and the earlier formation study run from a local download. The repository editions of Cast Off, Enceladus Feint, Umbra Circuit and Umbra Passage load adjacent models over HTTP. Their build guides explain how to generate self-contained editions.
+The four art directions are Relay Dawn, Signal Lost, Home Parallax and Orbit Keeper. The gallery and the earlier formation study run from a local download. The repository editions of Cast Off, Enceladus Feint, Umbra Circuit, Umbra Passage and Black Wake load adjacent models over HTTP. Their build guides explain how to generate self-contained editions.
 
 The campaign evidence records the original playthrough. The review experiments are separate. The film and PDF copies here are compressed for GitHub. The original PNGs and GLBs are stored directly in their respective folders.
 
