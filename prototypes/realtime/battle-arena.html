@@ -562,7 +562,7 @@
         <button id="btnView3D" class="tbtn active" type="button">3D Space</button>
         <button id="btnViewSlice" class="tbtn" type="button">Deck Slice</button>
         <button id="btnPhone" class="tbtn" type="button">Phone 9:16</button>
-        <button id="btnSwarm" class="tbtn" type="button">+ Synapse Choir</button>
+        <button id="btnSwarm" class="tbtn" type="button">+ NeuralSwarm</button>
         <button id="btnReset" class="tbtn" type="button">Reset</button>
         <label class="chk-label" title="Auto-pause on critical hull (<35%), moon LOS break, Remora latch, or Listener 75%">
           <input id="autoPauseToggle" type="checkbox" checked />
@@ -700,28 +700,36 @@
     // (100% AI-run robotic hulls: zero cockpits, zero windows, zero crew)
     const RTWP_SHIP_TUNING = {
       HULL_TAPE_ARK_FLAGSHIP: {
-        displayName: "Ark Flagship", shortCode: "ARK-01", hull: "TapeHull", moveArchetype: "King",
+        displayName: "TapeHull · relay", shortCode: "TH-1", hull: "TapeHull", moveArchetype: "King",
         hp: 470, armour: 12, shield: 0, shieldRegen: 0,
         speed: 0.60, thrust: 1.05,
         weapon: { name: "Twin Cold-Rail Broadside", range: 10.2, damage: 18, cooldown: 3.6, projSpeed: 8.8, pierce: 6 },
         sensorRange: 12.0, needsLOS: false, isRelay: true, improvises: false,
-        note: "Air-gapped ferric-tape flagship carrying the optical relay mirror mast. Heavy cold-rail broadsides; zero wireless chatter."
+        note: "Tape-logic hull carrying the optical relay mirror, as TH-1 does in the campaign. Takes new orders mid-fight; the OpticalLink hears you only while it can see this hull."
       },
       HULL_TAPE_FREIGHTER: {
-        displayName: "Rail-Freighter", shortCode: "TH-02", hull: "TapeHull", moveArchetype: "Rook",
+        displayName: "TapeHull", shortCode: "TH-2", hull: "TapeHull", moveArchetype: "Rook",
         hp: 355, armour: 10, shield: 0, shieldRegen: 0,
         speed: 0.68, thrust: 1.15,
         weapon: { name: "Spinal Cold-Coil Railgun", range: 11.0, damage: 27, cooldown: 4.6, projSpeed: 9.6, pierce: 10 },
         sensorRange: 10.0, needsLOS: false, isRelay: false, improvises: false,
-        note: "Hijacked automated ore hauler on cold instruction drums. Cracks Remora shells & overkills Schisms; mid-fight re-cuts take 6s via tight-beam."
+        note: "Tape-logic hull. Cheap, quiet and stubborn. Flies its drum exactly; once the drums are cut it takes one re-cut order per fight (6 s spool)."
+      },
+      HULL_TAPE_TH3: {
+        displayName: "TapeHull", shortCode: "TH-3", hull: "TapeHull", moveArchetype: "Rook",
+        hp: 355, armour: 10, shield: 0, shieldRegen: 0,
+        speed: 0.68, thrust: 1.15,
+        weapon: { name: "Spinal Cold-Coil Railgun", range: 11.0, damage: 27, cooldown: 4.6, projSpeed: 9.6, pierce: 10 },
+        sensorRange: 10.0, needsLOS: false, isRelay: false, improvises: false,
+        note: "Tape-logic hull. Cheap, quiet and stubborn. Flies its drum exactly; once the drums are cut it takes one re-cut order per fight (6 s spool)."
       },
       HULL_OPTICAL_INTERCEPTOR: {
-        displayName: "Laser Interceptor", shortCode: "OL-01", hull: "OpticalLink", moveArchetype: "Knight",
+        displayName: "OpticalLink", shortCode: "OL-1", hull: "OpticalLink", moveArchetype: "Knight",
         hp: 215, armour: 4, shield: 75, shieldRegen: 7.5,
         speed: 1.42, thrust: 2.60,
         weapon: { name: "Focused Pulse Mirror", range: 8.6, damage: 13.0, cooldown: 2.3, projSpeed: 0, pierce: 4 },
         sensorRange: 10.8, needsLOS: true, isRelay: false, improvises: true,
-        note: "Agile unmanned mirror-pulse hunter. Obeys paused orders instantly while laser-linked to Ark or Prism; drifts mute if Enceladus cuts the beam."
+        note: "Optical-link interceptor. Fast, and improvises while its laser beam to the relay (TH-1) holds. Behind the moon it goes deaf."
       },
       HULL_OPTICAL_PRISM_CARRIER: {
         displayName: "Prism Relay Carrier", shortCode: "PR-03", hull: "OpticalLink", moveArchetype: "Bishop",
@@ -732,7 +740,7 @@
         note: "Long-range optical sniper & secondary relay bounce node. Angle it off-axis to route laser commands around Enceladus's shadow."
       },
       HULL_SWARM_CHOIR: {
-        displayName: "Synapse Choir", shortCode: "NS-01", hull: "NeuralSwarm", moveArchetype: "Knight",
+        displayName: "NeuralSwarm", shortCode: "NS-1", hull: "NeuralSwarm", moveArchetype: "Knight",
         hp: 245, armour: 5, shield: 110, shieldRegen: 8.0,
         speed: 1.55, thrust: 3.00,
         weapon: { name: "Synchronised Micro-Beam Array", range: 9.2, damage: 16.5, cooldown: 1.9, projSpeed: 0, pierce: 5 },
@@ -1110,7 +1118,7 @@
         makeShip("ark", "HULL_TAPE_ARK_FLAGSHIP", -6.4, 0.0, 5.2, "INTERCEPT"),
         makeShip("freighter", "HULL_TAPE_FREIGHTER", -1.2, -2.6, 8.0, "INTERCEPT"),
         makeShip("interc", "HULL_OPTICAL_INTERCEPTOR", 6.4, 2.6, 4.4, "INTERCEPT"),
-        makeShip("prism", "HULL_OPTICAL_PRISM_CARRIER", -5.4, -2.6, 0.8, "ORBIT")
+        makeShip("th3", "HULL_TAPE_TH3", -5.4, -2.6, 0.8, "INTERCEPT")
       ];
       fleet[0].waypoint = { x: -3.6, y: 0.0, z: 0.4 };
       fleet[1].waypoint = { x: 0.6, y: -1.8, z: -3.2 };
@@ -1148,7 +1156,7 @@
       state.banner = "PAUSED AT JAN 2126 · ISSUE ORDERS WHILE PAUSED, THEN PRESS SPACE TO RESUME";
       logNoise(includeSwarm
         ? "Initial posture: 2 optical links + continuous 40 GHz Neural Mesh active."
-        : "Initial posture: 2 optical links active · Cold tape drums silent.");
+        : "Initial posture: TH-1 carries the relay · Cold tape drums silent.");
       syncControlsUI();
       renderFleetCards();
       updateSelectedPanel();
@@ -1179,9 +1187,14 @@
         // Air-gapped TapeHull requires a 6-second tight-beam optical drum re-cut from the Flagship!
         const flag = state.ships.find(s => s.def.moveArchetype === "King" && s.alive);
         if (!flag) {
-          state.banner = `${ship.def.shortCode} AIR-GAPPED DRUM LOCKED (ARK FLAGSHIP LOST)`;
+          state.banner = `${ship.def.shortCode} DRUM LOCKED (RELAY HULL TH-1 LOST)`;
           return;
         }
+        if (ship.recutUsed) {
+          state.banner = `${ship.def.shortCode} DRUM CUT · ONE RE-CUT PER FIGHT ALREADY USED`;
+          return;
+        }
+        ship.recutUsed = true;
         ship.pendingOrder = { patch, label: summaryLabel, kind: "recut" };
         ship.drumSpool = 6.0;
         state.recutCount += 1;
@@ -2521,7 +2534,7 @@
       } else if (latched) {
         hint.textContent = `REMORA LATCHED! Focus allied hulls onto it (1.65× exposed damage) — or press SCUTTLE to destroy this AI hull and deny its emission read.`;
       } else if (s.def.needsLOS && !s.losOk) {
-        hint.textContent = `${s.losBlocker} blocks the laser command link to ${s.def.shortCode}. You can queue orders while paused — move Ark Flagship or Prism Carrier to restore line of sight.`;
+        hint.textContent = `${s.losBlocker} blocks the laser command link to ${s.def.shortCode}. You can queue orders while paused — move TH-1, the relay, to restore line of sight.`;
       } else {
         hint.textContent = s.def.note;
       }

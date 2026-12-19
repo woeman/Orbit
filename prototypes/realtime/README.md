@@ -21,9 +21,9 @@ Open [index.html](index.html) or any individual HTML file directly in a browser 
 
 2. **Orders Issued While Paused (Respecting Hull-Family Lore)**
    - Click any hull (in 3D, Polar Deck Slice, or the Fleet Roster) while **paused** or **live** to plot 3D waypoints on the selected altitude deck (`+1 HIGH`, `0 ECLIPTIC`, `-1 SUB`), assign **Focus Fire** targets, switch tactical stances (`INTERCEPT`, `ORBIT / FLANK`, `HOLD RELAY`, `EVADE / KITE`), queue **Active Pings**, or **Scuttle** a Remora-latched hull.
-   - **OpticalLink hulls** (`Laser Interceptor`, `Prism Relay Carrier`) obey paused orders instantly while laser-linked to the Ark Flagship (or bounced via the Prism Carrier); if Enceladus or Saturn severs the beam, orders queue cleanly until line of sight returns.
-   - **Air-gapped TapeHulls** (`Ark Flagship`, `Rail-Freighter`) take silent initial courses before unpausing; mid-battle course changes to the Rail-Freighter require a 6-second tight-beam **Optical Drum Re-Cut** from the Flagship, logged in our own emissions.
-   - **NeuralSwarm** (`+ Synapse Choir` toggle) responds instantly anywhere with no LOS constraint, logging continuous `40 GHz Neural Mesh` traffic.
+   - **OpticalLink** (`OL-1`) obeys paused orders instantly while laser-linked to the relay TapeHull (`TH-1`); if Enceladus or Saturn severs the beam, orders queue cleanly until line of sight returns. Move TH-1 to restore the link.
+   - **TapeHulls** (`TH-1` relay, `TH-2`, `TH-3`) take silent initial courses before unpausing. Once the fight starts, `TH-2` and `TH-3` each get **one** 6-second **Optical Drum Re-Cut** per fight, sent from TH-1 and logged in our own emissions (the campaign's Drum Compression rule).
+   - **NeuralSwarm** (`+ NeuralSwarm` toggle, `NS-1`) responds instantly anywhere with no LOS constraint, logging continuous `40 GHz Neural Mesh` traffic.
 
 3. **Harder 2–3 Minute Battles with Real Hull-Loss Risk**
    - In v2, 4 ships (~40 DPS) wiped 4 parasites (318 total HP) in ~10 seconds with zero losses.
@@ -38,3 +38,8 @@ Open [index.html](index.html) or any individual HTML file directly in a browser 
 - **100% AI-Run Armada:** Sealed robotic hulls only — zero cockpits, windows, or human crew references anywhere.
 - **No Attention Numbers:** Cosmic Attention never appears as a number, delta, gauge, bar, or probability anywhere in the UI, tooltips, or debriefs. Players see only their own emissions (active pings, laser links, drum re-cuts, neural mesh, loud burns) and factual battle records.
 - **Art & Spelling:** Sun-faded 1970s paperback palette from `docs/art/STYLE_GUIDE.md`, zero cubes/voxels/blocky grids, Australian English throughout player-facing copy.
+
+
+## Fleet aligned with the campaign (Claude, 19 Dec 2026)
+
+The arena and phone HUD now use the browser campaign's fleet: TapeHulls TH-1 (relay), TH-2 and TH-3, OpticalLink OL-1, and NeuralSwarm NS-1, replacing Ark Flagship, Rail-Freighter, Prism Relay Carrier, Laser Interceptor and Synapse Choir. TH-3 takes the Prism Carrier's slot with TapeHull stats, so the relay bounce is gone and TH-1 is the only relay, as in the campaign. TapeHulls get one drum re-cut per fight. Played headless with no orders after the change: B-Ring 4/4 destroyed with OL-1 lost; Missing Star 3/4 with OL-1 lost and 1 escape; Fracture Choir 4/7 with OL-1 lost and 3 escapes. Shade and Schism parasites are still Gemini's and are not in the campaign.
