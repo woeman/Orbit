@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050d18"><title>ORBIT / Saturn Veil</title>
+<style>
+@@FONT
+*{box-sizing:border-box}
+html,body{margin:0;overflow:hidden;width:100%;height:100%;background:#040a14;color:#f6ebd6;font-family:DMSans,sans-serif}
+main{position:fixed;inset:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{width:100%;height:100%;position:absolute;inset:0;outline:none}
+#hud{pointer-events:none} #sky{cursor:grab;touch-action:none}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 40% 48%,#122a3b,#040813 62%);padding:24px}
+#load[hidden]{display:none}
+strong{font:italic 700 42px Barlow;letter-spacing:1px}
+b{display:inline-block;transform:skew(-18deg);width:7px;height:27px;background:#ffba6c;box-shadow:10px 0 #ff815c,20px 0 #7ee8ec;margin:0 29px 0 0}
+code{display:block;font:14px DMMono;color:#93e8ee;margin:22px auto;max-width:490px;line-height:1.6}
+progress{width:210px;accent-color:#efab6c;margin:auto;height:6px}
+#announce{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+#mission{position:fixed;inset:0;background:#020912}
+#mission iframe{position:absolute;inset:32px 0 0;width:100%;height:calc(100% - 32px);border:0}
+#close{display:block;height:32px;min-width:114px;font:14px DMSans;background:#0b1e2b;border:0;color:#92e6f4;cursor:pointer}
+</style></head><body>
+<main id="field"><canvas id="sky" role="application" aria-label="Orbit. Hide three outposts. H for help. Space pauses. Tab to select and Enter to act."></canvas>
+<div id="announce" role="status" aria-live="polite"></div></main>
+<section id="mission" hidden><button id="close" type="button">‹ &nbsp; Galaxy</button></section>
+<div id="load"><strong><b></b>ORBIT</strong><code>Plotting the spiral arms…</code></div>
+<script>
+@@JS
+</script></body></html>
+

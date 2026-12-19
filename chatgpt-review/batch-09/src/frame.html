@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050d18"><title>ORBIT / Umbra Circuit</title>
+<style>
+@@FONT
+*{box-sizing:border-box}
+html,body{margin:0;overflow:hidden;width:100%;height:100%;background:#040a14;color:#f6ebd6;font-family:DMSans,sans-serif}
+main{position:fixed;inset:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{width:100%;height:100%;position:absolute;inset:0;outline:none}
+#hud{pointer-events:none} #sky{cursor:grab;touch-action:none}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 40% 48%,#122a3b,#040813 62%);padding:24px}
+#load[hidden]{display:none}
+strong{font:italic 700 42px Barlow;letter-spacing:1px}
+b{display:inline-block;transform:skew(-18deg);width:7px;height:27px;background:#ffba6c;box-shadow:10px 0 #ff815c,20px 0 #7ee8ec;margin:0 29px 0 0}
+code{display:block;font:14px DMMono;color:#93e8ee;margin:22px auto;max-width:490px;line-height:1.6}
+progress{width:210px;accent-color:#efab6c;margin:auto;height:6px}
+#announce{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+</style></head><body>
+<main id="field"><canvas id="sky" role="application" aria-label="ORBIT. Drag to orbit. Press H for help. Use Tab to select an action and Enter to activate."></canvas>
+<canvas id="hud" aria-hidden="true"></canvas><div id="announce" role="status" aria-live="polite"></div></main>
+<div id="load"><strong><b></b>ORBIT</strong><code>Preparing Umbra Circuit…</code><progress max="9" value="0"></progress></div>
+<script>
+@@JS
+</script></body></html>
