@@ -136,7 +136,7 @@
     const r = new Rng(seed, 'campaign');
     const windows = []; let m = r.range(0.3, 1.5);
     while (m < CAMPAIGN_MONTHS) { const lenM = r.range(0.8, 1.8); windows.push({ who: OBSERVERS[Math.floor(r.next() * OBSERVERS.length)], from: sec(m * MONTH), to: sec((m + lenM) * MONTH), seen: false }); m += lenM + r.range(2.5, 5); }
-    const waves = WAVE_MONTHS.map((wm, i) => ({ i, at: sec((wm + r.range(-0.3, 0.3)) * MONTH), lon: r.range(-80, 80), lat: r.range(-35, 35), seedA: r.next(), seedB: r.next(), spawned: false }));
+    const waves = WAVE_MONTHS.map((wm, i) => ({ i, at: sec((wm + r.range(-0.3, 0.3)) * MONTH), lon: r.range(-80, 80), lat: r.range(-35, 35), seedA: r.next(), seedB: r.next(), drift: (r.next() < 0.5 ? -1 : 1) * r.range(0.35, 1), spawned: false }));
     // events land in the same seven slots, but which event takes which slot is shuffled per seed
     // (the underwriters only notice the meteorite losses after the freighter; the Custodian's own doubts never come first)
     const slots = EVENTS.map((e) => e.month); let order;
@@ -163,7 +163,7 @@
       ],
       parasites: [], waves, events, pendingEvent: null, pSeq: 0,
       engagement: null, engagements: [], anomalies: [], linkRecords: [], keyframes: [],
-      hiveSeen: {}, loud: false, hidden: { att: BAL.start.att }, rngN: 0,
+      hiveSeen: {}, echoTrack: [], loud: false, hidden: { att: BAL.start.att }, rngN: 0,
     };
   }
 
@@ -328,6 +328,11 @@
       [sph(L, -65, 40), v(0, -36, 0)],
     ];
   }
+  // How a pack reads the shell before it commits: it keeps the way it is already drifting (east or west)
+  // and dives over the pole it is already nearest. Drift and height show in the echo track, so lanes can be read.
+  const DRIFT_PULL = 70;
+  const tangent = (p) => norm(v(-p[2], 0, p[0]));
+  const lanePref = (drift, s) => [0.6 - 0.45 * drift, 0.6 + 0.45 * drift, 0.6 - 0.9 * s, 0.6 + 0.9 * s];
   function laneExposure(route, shipList) { let e = 0; for (const s of shipList) { let d = Infinity; for (const c of route) d = Math.min(d, dist(s.p || s.pos, c)); e += SHIPS[s.cls].sig * Math.max(0, 1 - d / 45); } return e; }
 
   function spawnWave(w, wave) {
@@ -343,7 +348,7 @@
       const off = mul(norm(v(h(1) * 2 - 1, h(2) * 2 - 1, h(3) * 2 - 1)), 6 + 14 * h(4));
       const P = PARASITES[type];
       w.parasites.push({ id: String.fromCharCode(65 + (w.pSeq++ % 26)) + (w.pSeq > 26 ? Math.floor((w.pSeq - 1) / 26) : ''), type, wave: wave.i, pos: add(centre, off), vel: v(0, 0, 0), hp: P.hp, state: 'inbound', route: null, routeName: '', observed: 0, progress: 0, host: null,
-        contact: false, everSeen: false, saw: [], sawAt: {}, lastSeen: -1, lastSeenPos: null, fix: null, fixR: 0, fixAt: -1, noise: [h(5), h(6), h(7), h(8)] });
+        contact: false, everSeen: false, saw: [], sawAt: {}, lastSeen: -1, lastSeenPos: null, fix: null, fixR: 0, fixAt: -1, noise: [h(5), h(6), h(7), h(8)], drift: wave.drift });
     });
     w.waveSeen = false;
   }
@@ -441,6 +446,13 @@
         }
       }
     }
+    // the echo track: one averaged fix per pack per buoy sweep, public like the echoes themselves
+    if (w.tick % W.buoyEvery === 0) {
+      const byWave = {};
+      for (const k of paras) if (k.state === 'inbound' && k.fixAt === t) (byWave[k.wave] = byWave[k.wave] || []).push(k.fix);
+      for (const wv of Object.keys(byWave)) { const f = byWave[wv]; let c = v(0, 0, 0); for (const x of f) c = add(c, x); c = mul(c, 1 / f.length); w.echoTrack.push({ t: r3(t), wave: +wv, c: c.map(r3), r: r3(paras.find((k) => k.wave === +wv && k.fixAt === t).fixR) }); }
+      if (w.echoTrack.length > 60) w.echoTrack.splice(0, w.echoTrack.length - 60);
+    }
     // flank on contact: armed flanks fire on the first contact, or when the drums are cut, whichever is first
     if (w.engagement || paras.some((p) => p.contact)) for (const s of ships) if (s.armed && (!SHIPS[s.cls].needsLink || s.linked)) startFlank(w, s, s.armed);
     // links
@@ -475,7 +487,8 @@
           const cands = laneRoutes(L);
           let best = 0, bs = Infinity;
           const known = Object.keys(w.hiveSeen).sort().map((id) => w.hiveSeen[id]);
-          cands.forEach((c, i) => { const e = laneExposure(c, known); const sc = (k.type === 'Remora' ? -e : e) + 0.3 * k.noise[i]; if (sc < bs) { bs = sc; best = i; } });
+          const pref = lanePref(k.drift || 0, k.pos[1] / len(k.pos));
+          cands.forEach((c, i) => { const e = laneExposure(c, known); const sc = (k.type === 'Remora' ? -e : e) + pref[i] + 0.3 * k.noise[i]; if (sc < bs) { bs = sc; best = i; } });
           k.route = cands[best].slice(); k.routeName = LANE_NAMES[best]; k.state = 'approach';
         }
       }
@@ -520,7 +533,7 @@
       const P = PARASITES[k.type]; let acc, max;
       if (k.state === 'attached') { const h = shipById(w, k.host); if (!h || h.dead) { k.state = 'approach'; k.host = null; } else { k.pos = add(h.pos, v(0, 1.5, 0)); k.vel = h.vel.slice(); h.hp -= P.bite * dt; if (h.hp <= 0) killShip(w, h, t); continue; } }
       if (k.state === 'flee') { acc = steer(k, mul(norm(k.pos), W.escapeR + 30), P.flee, 9, 5); max = P.flee; }
-      else if (k.state === 'inbound') { acc = steer(k, mul(norm(k.pos), W.routeR - 10), PACK_CRUISE, 9, 5); max = PACK_CRUISE; }
+      else if (k.state === 'inbound') { acc = steer(k, add(mul(norm(k.pos), W.routeR - 10), mul(tangent(k.pos), (k.drift || 0) * DRIFT_PULL)), PACK_CRUISE, 9, 5); max = PACK_CRUISE; }
       else if (k.state === 'transmit') { acc = steer(k, k.route[0], 1, 4); max = 1; }
       else { if (k.route.length > 1 && dist(k.pos, k.route[0]) < 4) k.route.shift(); acc = steer(k, k.route[0], P.speed, 9); max = P.speed; }
       k.vel = clampLen(add(k.vel, mul(add(acc, gravity(k.pos)), dt)), max * 1.2); k.pos = add(k.pos, mul(k.vel, dt)); keepOut(k);
@@ -608,11 +621,21 @@
     return groups.map((g, gi) => {
       const L = lonOf(g.c), names = LANE_NAMES.map((n) => n.replace(/^(the|a) /, ''));
       const ways = laneRoutes(L);
-      const exp = ways.map((c) => laneExposure(c, known)), lo = Math.min(...exp), next = Math.min(...exp.filter((e) => e > lo + 1e-9).concat([Infinity]));
+      // read drift from this pack's echo track: sideways motion over the last 6 to 20 s
+      const tr = (view.echoTrack || []).filter((x) => view.seconds - x.t <= 20);
+      let near = null, nd = Infinity; for (const x of tr) { const d = dist(x.c, g.c); if (d < nd && view.seconds - x.t < 3) { nd = d; near = x; } }
+      let drift = 0, sure = 0;
+      if (near && nd < 90) {
+        const old = tr.filter((x) => x.wave === near.wave && near.t - x.t >= 6).sort((a, b) => a.t - b.t)[0];
+        if (old) { const dv = sub(near.c, old.c), d = len(dv); if (d > 1e-6) { drift = Math.max(-1, Math.min(1, dot(dv, tangent(near.c)) / d / 0.35)); sure = Math.min(1, d / (2.5 * near.r)); } }
+      }
+      const pref = lanePref(drift * sure, g.c[1] / len(g.c));
+      const exp = ways.map((c, i) => laneExposure(c, known) + pref[i]), lo = Math.min(...exp), next = Math.min(...exp.filter((e) => e > lo + 1e-9).concat([Infinity]));
       const clear = exp.filter((e) => e <= lo + 1e-9).length === 1 && next - lo > 0.3;
       const support = exp.map((e) => (e <= lo + 1e-9 ? (clear ? 'strong' : 'moderate') : e - lo <= 0.3 ? 'moderate' : 'weak'));
       const fix = g.exact ? 'CONTACT' : g.buoys >= 2 ? 'TWO-BUOY' : view.buoys.every((b) => b.status === 'deaf') ? 'BEARING ONLY' : 'ONE-BUOY';
-      return { group: 'G' + (gi + 1), centre: g.c.map(r3), count: g.n, fix, lanes: ways.map((wpt, i) => ({ name: names[i], support: support[i], path: [g.c, ...wpt].map((p) => p.map(r3)) })) };
+      const sl = g.c[1] / len(g.c), read = { drift: sure < 0.3 ? 'not yet' : drift > 0.25 ? 'east' : drift < -0.25 ? 'west' : 'straight in', height: sl > 0.15 ? 'north' : sl < -0.15 ? 'south' : 'level' };
+      return { group: 'G' + (gi + 1), centre: g.c.map(r3), count: g.n, fix, read, lanes: ways.map((wpt, i) => ({ name: names[i], support: support[i], path: [g.c, ...wpt].map((p) => p.map(r3)) })) };
     });
   }
   // event options as the player sees them: hidden pressure becomes a yes/no 'loud' flag
@@ -633,7 +656,7 @@
       paras: w.parasites.filter((k) => alive(k) || tSec(w) - (k.lastSeen || 0) < 30).map((k) => paraView(k, t)),
       pendingEvent: w.pendingEvent ? { ...eventView(EVENTS.find((e) => e.id === w.pendingEvent.id)), daysLeft: Math.ceil((w.pendingEvent.expires - w.tick) / HZ * 2) } : null,
       engagements: w.engagements, anomalies: w.anomalies, emissions: w.emissions, memories: w.memories, linkRecords: w.linkRecords,
-      alerts: w.alerts, log: w.log, end: w.end,
+      alerts: w.alerts, log: w.log, end: w.end, echoTrack: w.echoTrack.slice(),
     };
     v2.hiveHasSeen = {};
     for (const e of w.engagements) for (const x of e.escapes) for (const h of x.sawWhere) v2.hiveHasSeen[h.id] = { cls: h.cls, p: h.p };

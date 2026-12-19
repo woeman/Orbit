@@ -44,13 +44,15 @@ function bot(o) {
     if (o.mine && w.frontierMass >= 10) out.push({ type: 'oreHome' });
     if (o.loud && w.tick % 40 === 0) for (const k of w.parasites) if (k.state === 'inbound' && !k.pinged && k.fix) { out.push({ type: 'ping', target: k.fix }); break; }
     const v = O.publicView(w), wave = w.waves.filter((x) => x.spawned).length;
-    if (!v.engaged && v.groups.length && staged.get(w) !== wave) {
-      staged.set(w, wave); const g = v.groups[0], L = O.lonOf(g.centre);
+    const key = v.groups.length ? wave + ':' + (o.smart ? v.groups[0].lanes.map((l) => l.support[0]).join('') : '') : '';
+    if (!v.engaged && v.groups.length && staged.get(w) !== key && w.tick % 20 === 0) {
+      staged.set(w, key); const g = v.groups[0], L = O.lonOf(g.centre);
       const tapes = v.ships.filter((s) => !s.dead && s.cls === 'TapeHull'), im = v.ships.filter((s) => !s.dead && s.cls !== 'TapeHull');
       if (o.smart) {
-        const vs = g.lanes.filter((l) => l.support !== 'weak').map((l) => l.path[l.path.length - 1]), used = new Set();
+        const vs = g.lanes.filter((l) => (o.anti ? l.support === 'weak' : o.tour ? l.support === 'strong' : l.support !== 'weak')).map((l) => l.path[l.path.length - 1]), used = new Set();
+        if (!vs.length) return out;
         tapes.forEach((s, i) => { let lon = snap(O.lonOf(vs[i % vs.length])), lat = -60, k = 0; while (used.has(lon + '/' + lat) && k < 8) { k++; lon = snap(lon + 45 * (k % 2 ? 1 : -1) * Math.ceil(k / 2)); if (k > 4) lat = -30; } used.add(lon + '/' + lat); out.push({ type: 'order', ship: s.id, order: 'move', station: { lon, lat, deck: 'Far' } }); });
-        im.forEach((s, i) => out.push({ type: 'order', ship: s.id, order: i % 2 ? 'flankN' : 'flankS' }));
+        im.forEach((s, i) => out.push({ type: 'order', ship: s.id, order: o.noflank ? 'intercept' : i % 2 ? 'flankN' : 'flankS' }));
       } else {
         const slots = [[0, 0, 'Ecliptic'], [45, 30, 'Ecliptic'], [-45, -30, 'Ecliptic'], [0, 60, 'High'], [0, -60, 'High'], [90, 0, 'Ecliptic'], [-90, 0, 'Ecliptic']];
         tapes.forEach((s, i) => { const q = slots[i % slots.length]; out.push({ type: 'order', ship: s.id, order: 'move', station: { lon: snap(L + q[0]), lat: q[1], deck: q[2] } }); });
@@ -60,7 +62,7 @@ function bot(o) {
     return out;
   };
 }
-const POLICIES = { idle: null, basic: bot({}), smart: bot({ smart: true, mine: true }), loud: bot({ loud: true, smart: true, mine: true }) };
+const POLICIES = { idle: null, basic: bot({}), tour: bot({ smart: true, tour: true }), anti: bot({ smart: true, anti: true, mine: true }), noflank: bot({ smart: true, mine: true, noflank: true }), smart: bot({ smart: true, mine: true }), loud: bot({ loud: true, smart: true, mine: true }) };
 
 // ------------------------------------------------------------ checks
 check('a campaign with no input runs to an ending', () => {
@@ -196,6 +198,7 @@ check(`balance sweep over ${N} seeds`, () => {
   assert.ok(res.idle.win <= N * 0.1, 'doing nothing should lose');
   assert.ok(res.smart.lost > 0, 'fights can cost hulls');
   assert.ok(res.smart.win >= N * 0.8, 'careful play should usually win');
+  assert.ok(res.anti.win <= res.smart.win - N * 0.15, 'guarding the wrong lanes should cost you');
 });
 check('trig is accurate without Math.sin', () => { for (let d = -720; d <= 720; d += 0.37) assert.ok(Math.abs(O.sinD(d) - Math.sin(d * Math.PI / 180)) < 1e-9); });
 check('a whole 30-month campaign simulates fast enough for a phone', () => {

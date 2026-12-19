@@ -223,3 +223,11 @@ From the bot playtest (doing nothing won 34% of campaigns, no hull was ever lost
 - **Panic beats HUSH**: Veil at 0 on the last month-end is now a loss (it used to count as a win).
 
 Bot sweep after the changes (30 seeds): doing nothing wins 0% (was 33%), basic play 40% (57%), careful play 87% (93%), loud play 3% (27%). Careful play now loses about 2.4 hulls a campaign.
+
+### Round 2 (19 Dec): reading the lanes
+
+Packs now carry a habit. Each wave drifts sideways (east or west) as it comes in, and keeps that way: a pack drifting east usually takes the east swing, one coming in high north usually dives over the north pole. The hive's lane cost is exposure (as before) + habit (drift and height) + a little noise. The page reads drift from a public **echo track** (one averaged buoy fix per pack per sweep) and height from the echo centre, so the read firms up as the pack closes and sharpens with two buoys. Only a **strong** lane gets violet cells in the Fleet grid.
+
+Bot sweep (30 seeds): careful play wins 83%, a tour bot that only guards violet lanes 93%, the same careful bot guarding the *wrong* (weak) lanes 53%, no flanking 73%, basic 43%, doing nothing 0%. When a strong lane is called it is right about 9 times in 10.
+
+ChatGPT art wired in (cropped from chatgpt/orbit-review, files in prototypes/art/): fleet-sheet portraits for TapeHull (TH-3 sheet), OpticalLink (OL-1), NeuralSwarm, Tick, Remora, Listener; the HUSH and The Eye Opens endings; Set the Ambush (flank lesson) and the Remora painting (fight lesson).

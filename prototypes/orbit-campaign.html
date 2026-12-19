@@ -57,6 +57,7 @@
   /* concept-art placeholders: ChatGPT fills these later; ids are listed in docs/design/game-mechanics.md */
   .art { border: 2px dashed #5a4a66; border-radius: 8px; color: #8d7aa0; background: repeating-linear-gradient(45deg, #1a1420, #1a1420 10px, #1e1725 10px, #1e1725 20px); display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11px; padding: 8px; margin: 6px 0; min-height: 70px; }
   .art.wide { aspect-ratio: 16 / 7; } .art.port { width: 84px; min-height: 84px; flex: 0 0 84px; margin: 0; }
+  .art.pic { border: 1px solid #3a2f40; padding: 0; overflow: hidden; background: #120e16; } .art.pic img { width: 100%; height: 100%; object-fit: cover; display: block; } .art.port.pic { height: 84px; }
   .ship-head { display: flex; gap: 10px; align-items: flex-start; }
   .modal { position: fixed; inset: 0; background: rgba(10,8,14,.78); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 12px; }
   .modal .box { background: #1c1622; border: 1px solid #4a3b55; border-radius: 12px; padding: 14px; max-width: 520px; width: 100%; max-height: 92vh; overflow-y: auto; }
@@ -274,7 +275,7 @@
     const r = new Rng(seed, 'campaign');
     const windows = []; let m = r.range(0.3, 1.5);
     while (m < CAMPAIGN_MONTHS) { const lenM = r.range(0.8, 1.8); windows.push({ who: OBSERVERS[Math.floor(r.next() * OBSERVERS.length)], from: sec(m * MONTH), to: sec((m + lenM) * MONTH), seen: false }); m += lenM + r.range(2.5, 5); }
-    const waves = WAVE_MONTHS.map((wm, i) => ({ i, at: sec((wm + r.range(-0.3, 0.3)) * MONTH), lon: r.range(-80, 80), lat: r.range(-35, 35), seedA: r.next(), seedB: r.next(), spawned: false }));
+    const waves = WAVE_MONTHS.map((wm, i) => ({ i, at: sec((wm + r.range(-0.3, 0.3)) * MONTH), lon: r.range(-80, 80), lat: r.range(-35, 35), seedA: r.next(), seedB: r.next(), drift: (r.next() < 0.5 ? -1 : 1) * r.range(0.35, 1), spawned: false }));
     // events land in the same seven slots, but which event takes which slot is shuffled per seed
     // (the underwriters only notice the meteorite losses after the freighter; the Custodian's own doubts never come first)
     const slots = EVENTS.map((e) => e.month); let order;
@@ -301,7 +302,7 @@
       ],
       parasites: [], waves, events, pendingEvent: null, pSeq: 0,
       engagement: null, engagements: [], anomalies: [], linkRecords: [], keyframes: [],
-      hiveSeen: {}, loud: false, hidden: { att: BAL.start.att }, rngN: 0,
+      hiveSeen: {}, echoTrack: [], loud: false, hidden: { att: BAL.start.att }, rngN: 0,
     };
   }
 
@@ -466,6 +467,11 @@
       [sph(L, -65, 40), v(0, -36, 0)],
     ];
   }
+  // How a pack reads the shell before it commits: it keeps the way it is already drifting (east or west)
+  // and dives over the pole it is already nearest. Drift and height show in the echo track, so lanes can be read.
+  const DRIFT_PULL = 70;
+  const tangent = (p) => norm(v(-p[2], 0, p[0]));
+  const lanePref = (drift, s) => [0.6 - 0.45 * drift, 0.6 + 0.45 * drift, 0.6 - 0.9 * s, 0.6 + 0.9 * s];
   function laneExposure(route, shipList) { let e = 0; for (const s of shipList) { let d = Infinity; for (const c of route) d = Math.min(d, dist(s.p || s.pos, c)); e += SHIPS[s.cls].sig * Math.max(0, 1 - d / 45); } return e; }
 
   function spawnWave(w, wave) {
@@ -481,7 +487,7 @@
       const off = mul(norm(v(h(1) * 2 - 1, h(2) * 2 - 1, h(3) * 2 - 1)), 6 + 14 * h(4));
       const P = PARASITES[type];
       w.parasites.push({ id: String.fromCharCode(65 + (w.pSeq++ % 26)) + (w.pSeq > 26 ? Math.floor((w.pSeq - 1) / 26) : ''), type, wave: wave.i, pos: add(centre, off), vel: v(0, 0, 0), hp: P.hp, state: 'inbound', route: null, routeName: '', observed: 0, progress: 0, host: null,
-        contact: false, everSeen: false, saw: [], sawAt: {}, lastSeen: -1, lastSeenPos: null, fix: null, fixR: 0, fixAt: -1, noise: [h(5), h(6), h(7), h(8)] });
+        contact: false, everSeen: false, saw: [], sawAt: {}, lastSeen: -1, lastSeenPos: null, fix: null, fixR: 0, fixAt: -1, noise: [h(5), h(6), h(7), h(8)], drift: wave.drift });
     });
     w.waveSeen = false;
   }
@@ -579,6 +585,13 @@
         }
       }
     }
+    // the echo track: one averaged fix per pack per buoy sweep, public like the echoes themselves
+    if (w.tick % W.buoyEvery === 0) {
+      const byWave = {};
+      for (const k of paras) if (k.state === 'inbound' && k.fixAt === t) (byWave[k.wave] = byWave[k.wave] || []).push(k.fix);
+      for (const wv of Object.keys(byWave)) { const f = byWave[wv]; let c = v(0, 0, 0); for (const x of f) c = add(c, x); c = mul(c, 1 / f.length); w.echoTrack.push({ t: r3(t), wave: +wv, c: c.map(r3), r: r3(paras.find((k) => k.wave === +wv && k.fixAt === t).fixR) }); }
+      if (w.echoTrack.length > 60) w.echoTrack.splice(0, w.echoTrack.length - 60);
+    }
     // flank on contact: armed flanks fire on the first contact, or when the drums are cut, whichever is first
     if (w.engagement || paras.some((p) => p.contact)) for (const s of ships) if (s.armed && (!SHIPS[s.cls].needsLink || s.linked)) startFlank(w, s, s.armed);
     // links
@@ -613,7 +626,8 @@
           const cands = laneRoutes(L);
           let best = 0, bs = Infinity;
           const known = Object.keys(w.hiveSeen).sort().map((id) => w.hiveSeen[id]);
-          cands.forEach((c, i) => { const e = laneExposure(c, known); const sc = (k.type === 'Remora' ? -e : e) + 0.3 * k.noise[i]; if (sc < bs) { bs = sc; best = i; } });
+          const pref = lanePref(k.drift || 0, k.pos[1] / len(k.pos));
+          cands.forEach((c, i) => { const e = laneExposure(c, known); const sc = (k.type === 'Remora' ? -e : e) + pref[i] + 0.3 * k.noise[i]; if (sc < bs) { bs = sc; best = i; } });
           k.route = cands[best].slice(); k.routeName = LANE_NAMES[best]; k.state = 'approach';
         }
       }
@@ -658,7 +672,7 @@
       const P = PARASITES[k.type]; let acc, max;
       if (k.state === 'attached') { const h = shipById(w, k.host); if (!h || h.dead) { k.state = 'approach'; k.host = null; } else { k.pos = add(h.pos, v(0, 1.5, 0)); k.vel = h.vel.slice(); h.hp -= P.bite * dt; if (h.hp <= 0) killShip(w, h, t); continue; } }
       if (k.state === 'flee') { acc = steer(k, mul(norm(k.pos), W.escapeR + 30), P.flee, 9, 5); max = P.flee; }
-      else if (k.state === 'inbound') { acc = steer(k, mul(norm(k.pos), W.routeR - 10), PACK_CRUISE, 9, 5); max = PACK_CRUISE; }
+      else if (k.state === 'inbound') { acc = steer(k, add(mul(norm(k.pos), W.routeR - 10), mul(tangent(k.pos), (k.drift || 0) * DRIFT_PULL)), PACK_CRUISE, 9, 5); max = PACK_CRUISE; }
       else if (k.state === 'transmit') { acc = steer(k, k.route[0], 1, 4); max = 1; }
       else { if (k.route.length > 1 && dist(k.pos, k.route[0]) < 4) k.route.shift(); acc = steer(k, k.route[0], P.speed, 9); max = P.speed; }
       k.vel = clampLen(add(k.vel, mul(add(acc, gravity(k.pos)), dt)), max * 1.2); k.pos = add(k.pos, mul(k.vel, dt)); keepOut(k);
@@ -746,11 +760,21 @@
     return groups.map((g, gi) => {
       const L = lonOf(g.c), names = LANE_NAMES.map((n) => n.replace(/^(the|a) /, ''));
       const ways = laneRoutes(L);
-      const exp = ways.map((c) => laneExposure(c, known)), lo = Math.min(...exp), next = Math.min(...exp.filter((e) => e > lo + 1e-9).concat([Infinity]));
+      // read drift from this pack's echo track: sideways motion over the last 6 to 20 s
+      const tr = (view.echoTrack || []).filter((x) => view.seconds - x.t <= 20);
+      let near = null, nd = Infinity; for (const x of tr) { const d = dist(x.c, g.c); if (d < nd && view.seconds - x.t < 3) { nd = d; near = x; } }
+      let drift = 0, sure = 0;
+      if (near && nd < 90) {
+        const old = tr.filter((x) => x.wave === near.wave && near.t - x.t >= 6).sort((a, b) => a.t - b.t)[0];
+        if (old) { const dv = sub(near.c, old.c), d = len(dv); if (d > 1e-6) { drift = Math.max(-1, Math.min(1, dot(dv, tangent(near.c)) / d / 0.35)); sure = Math.min(1, d / (2.5 * near.r)); } }
+      }
+      const pref = lanePref(drift * sure, g.c[1] / len(g.c));
+      const exp = ways.map((c, i) => laneExposure(c, known) + pref[i]), lo = Math.min(...exp), next = Math.min(...exp.filter((e) => e > lo + 1e-9).concat([Infinity]));
       const clear = exp.filter((e) => e <= lo + 1e-9).length === 1 && next - lo > 0.3;
       const support = exp.map((e) => (e <= lo + 1e-9 ? (clear ? 'strong' : 'moderate') : e - lo <= 0.3 ? 'moderate' : 'weak'));
       const fix = g.exact ? 'CONTACT' : g.buoys >= 2 ? 'TWO-BUOY' : view.buoys.every((b) => b.status === 'deaf') ? 'BEARING ONLY' : 'ONE-BUOY';
-      return { group: 'G' + (gi + 1), centre: g.c.map(r3), count: g.n, fix, lanes: ways.map((wpt, i) => ({ name: names[i], support: support[i], path: [g.c, ...wpt].map((p) => p.map(r3)) })) };
+      const sl = g.c[1] / len(g.c), read = { drift: sure < 0.3 ? 'not yet' : drift > 0.25 ? 'east' : drift < -0.25 ? 'west' : 'straight in', height: sl > 0.15 ? 'north' : sl < -0.15 ? 'south' : 'level' };
+      return { group: 'G' + (gi + 1), centre: g.c.map(r3), count: g.n, fix, read, lanes: ways.map((wpt, i) => ({ name: names[i], support: support[i], path: [g.c, ...wpt].map((p) => p.map(r3)) })) };
     });
   }
   // event options as the player sees them: hidden pressure becomes a yes/no 'loud' flag
@@ -771,7 +795,7 @@
       paras: w.parasites.filter((k) => alive(k) || tSec(w) - (k.lastSeen || 0) < 30).map((k) => paraView(k, t)),
       pendingEvent: w.pendingEvent ? { ...eventView(EVENTS.find((e) => e.id === w.pendingEvent.id)), daysLeft: Math.ceil((w.pendingEvent.expires - w.tick) / HZ * 2) } : null,
       engagements: w.engagements, anomalies: w.anomalies, emissions: w.emissions, memories: w.memories, linkRecords: w.linkRecords,
-      alerts: w.alerts, log: w.log, end: w.end,
+      alerts: w.alerts, log: w.log, end: w.end, echoTrack: w.echoTrack.slice(),
     };
     v2.hiveHasSeen = {};
     for (const e of w.engagements) for (const x of e.escapes) for (const h of x.sawWhere) v2.hiveHasSeen[h.id] = { cls: h.cls, p: h.p };
@@ -816,7 +840,13 @@ const BLURB = {
   OpticalLink: 'Optical-link interceptor. Fast, and improvises while its laser beam to the relay holds. Behind the moon it goes deaf.',
   NeuralSwarm: 'Stolen adaptive swarm. The best hunter you will ever own, and the loudest thing you can put in the sky.',
 };
-const art = (id, what, cls) => cls === 'port' ? `<div class="art port" data-art="${id}" title="${what} (ChatGPT)">ART<br>${id.replace(/^ART-(SHIP|PARASITE)-/, '')}</div>` : `<div class="art ${cls || ''}" data-art="${id}">ART PLACEHOLDER · ${id}<br>${what} (ChatGPT)</div>`;
+// ChatGPT's paintings and fleet sheets (chatgpt/orbit-review), cropped for phones. Anything not listed keeps its placeholder.
+const ART_IMG = {
+  'ART-SHIP-TAPEHULL': 'art/ship-tapehull.jpg', 'ART-SHIP-OPTICALLINK': 'art/ship-opticallink.jpg', 'ART-SHIP-NEURALSWARM': 'art/ship-neuralswarm.jpg',
+  'ART-PARASITE-TICK': 'art/para-tick.jpg', 'ART-PARASITE-REMORA': 'art/para-remora.jpg', 'ART-PARASITE-LISTENER': 'art/para-listener.jpg',
+  'ART-END-HUSH': 'art/end-hush.jpg', 'ART-END-THE-EYE-OPENS': 'art/end-eye-opens.jpg',
+};
+const art = (id, what, cls) => ART_IMG[id] ? `<div class="art pic ${cls || ''}" data-art="${id}"><img src="${ART_IMG[id]}" alt="${what}" title="${what} (ChatGPT)" onerror="this.parentNode.classList.remove('pic');this.parentNode.textContent='ART · ${id.replace(/^ART-(SHIP|PARASITE|END)-/, '')}'"></div>` : cls === 'port' ? `<div class="art port" data-art="${id}" title="${what} (ChatGPT)">ART<br>${id.replace(/^ART-(SHIP|PARASITE)-/, '')}</div>` : `<div class="art ${cls || ''}" data-art="${id}">ART PLACEHOLDER · ${id}<br>${what} (ChatGPT)</div>`;
 
 // ---------------------------------------------------------------- clock
 // A command is stamped with the current tick and applied at once. Applying it
@@ -1026,7 +1056,7 @@ function stopWatch(play) { watch.on = false; watch.done = false; $('caption').in
 
 // ---------------------------------------------------------------- guide pictures
 // Hand-drawn SVG panels with gentle CSS animation, one per lesson. Photos are ChatGPT concept art from docs/art/concepts.
-const PHOTO = { goal: ['art/enceladus.jpg', 'Enceladus and the fleet'], gate: ['art/gate.jpg', 'The Saturn gate'], winlose: ['art/entity.jpg', 'The Entity'], plan: ['art/control-room.jpg', 'The Custodian control room'], research: ['art/reliquary.jpg', 'The Reliquary'] };
+const PHOTO = { flank: ['art/ambush.jpg', 'Waiting outside their view'], fight: ['art/remora-latch.jpg', 'A Remora latches on'], goal: ['art/enceladus.jpg', 'Enceladus and the fleet'], gate: ['art/gate.jpg', 'The Saturn gate'], winlose: ['art/entity.jpg', 'The Entity'], plan: ['art/control-room.jpg', 'The Custodian control room'], research: ['art/reliquary.jpg', 'The Reliquary'] };
 const svgOpen = (extra) => `<svg class="illo-svg" viewBox="0 0 320 150" role="img" aria-hidden="true"><defs><radialGradient id="mg" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#f3ead8"/><stop offset=".6" stop-color="#9a8f86"/><stop offset="1" stop-color="#2b252e"/></radialGradient><radialGradient id="eg"><stop offset="0" stop-color="#be89ff" stop-opacity=".35"/><stop offset="1" stop-color="#be89ff" stop-opacity="0"/></radialGradient></defs><rect width="320" height="150" fill="#110d16"/>${STARS}${extra || ''}`;
 const STARS = Array.from({ length: 40 }, (_, i) => { const r = new Orbit.Rng(11, 'illo' + i); return `<circle cx="${(r.next() * 320).toFixed(0)}" cy="${(r.next() * 150).toFixed(0)}" r="${(0.4 + r.next() * 0.8).toFixed(1)}" fill="#eadec6" opacity="${(0.2 + r.next() * 0.5).toFixed(2)}" class="${i % 5 ? '' : 'tw'}"/>`; }).join('');
 const moonG = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#mg)"/><rect x="${x - 2.5}" y="${y + r - 1}" width="5" height="5" fill="#e5aa56" class="pulse"/>`;
@@ -1107,7 +1137,7 @@ const GUIDE = [
   { id: 'stations', part: 'Your fleet', title: '7. Stations: where ships wait', sel: '.grid', at: 'top', tab: 'Fleet', text: `<p>The grid is a map of positions around the moon. Columns are <b>longitude</b> ("out" faces away from Saturn, "Sat" faces Saturn). Rows are <b>latitude</b>, from N60 at the top to S60 at the bottom.</p><p>The four buttons above it are <b>height</b>: Sub (hugging the ice), Ecliptic, High and <b>Far</b> (48 out, the outer ring).</p><p>Select a ship, pick a height, then <b>tap a cell</b> to send it there. Violet-edged cells sit under a likely lookout point of the pack.</p>` },
   { id: 'flank', part: 'Your fleet', title: '8. The blind spot and flanking', sel: '[data-ord="flankS"]', at: 'top', tab: 'Fleet', text: `<p><b>Ticks shoot back</b> at any of your ships they can see, and hulls can be lost. Ships in their blind spot are never hit.</p><p><b>Parasites stare at the moon.</b> They do not see ships that are further out than they are. Ships attacking from outside are unseen and hit 20% more often.</p><p>A <b>Flank</b> order sends a ship over the north pole (↑) or under the south pole (↓) to come down behind the nearest parasite.</p><p>Give the flank <b>before anything is in sight</b>. The ship is then <b>armed</b> (violet). It swings the moment you make contact or the pack arrives. Flanking clears a first fight far more often than <b>Intercept</b>, which charges straight in and gets seen.</p>` },
   { id: 'echoes', part: 'Finding them', title: '9. Purple echoes', sel: '#cv', at: 'bottom', tab: 'Intel', text: `<p>Parasites are invisible until a ship sees them. Before that, your listening <b>buoy</b> hears them as <b>purple dashed clouds</b>: <b>echoes</b>.</p><p>The parasite is somewhere inside the cloud. Bigger cloud, worse guess. Two buoys give smaller clouds; seed buoy S-2 from the <b>Intel</b> tab.</p><p>Packs start about 300 out and take about 25 seconds to arrive. That is your time to get ready.</p>` },
-  { id: 'lanes', part: 'Finding them', title: '10. Reading where a pack will come from', sel: '#main', at: 'top', tab: 'Intel', text: `<p>When echoes appear, the <b>Intel</b> tab groups them (G1, G2…) and draws four possible <b>lanes</b> on the map: east swing, west swing, north-pole pass and south-pole pass. Each lane ends at a <b>violet ring</b>: the spot where the pack will hover to watch your dock.</p><p>Brighter, thicker lanes are more likely: <b>strong</b>, <b>moderate</b>, <b>weak</b>. The pack avoids places where earlier escapees saw your ships. If nothing has escaped yet, all lanes look equal.</p><p>Tap a lane to <b>pin</b> your guess. Pins are just notes for you.</p>` },
+  { id: 'lanes', part: 'Finding them', title: '10. Reading where a pack will come from', sel: '#main', at: 'top', tab: 'Intel', text: `<p>When echoes appear, the <b>Intel</b> tab groups them (G1, G2…) and draws four possible <b>lanes</b> on the map: east swing, west swing, north-pole pass and south-pole pass. Each lane ends at a <b>violet ring</b>: the spot where the pack will hover to watch your dock.</p><p>Brighter, thicker lanes are more likely: <b>strong</b>, <b>moderate</b>, <b>weak</b>. Packs are creatures of habit: one <b>drifting east</b> keeps going and takes the east swing, one coming in <b>high north</b> dives over the north pole. The Intel tab reads drift and height from the echo track. The read firms up as the pack closes, and faster with two buoys. The pack also avoids places where earlier escapees saw your ships.</p><p>Only a <b>strong</b> lane gets violet cells in the Fleet grid. With no strong lane you have to choose, or wait for a surer read.</p><p>Tap a lane to <b>pin</b> your guess. Pins are just notes for you.</p>` },
   { id: 'ping', part: 'Finding them', title: '11. Pings', sel: '#main', at: 'top', tab: 'Intel', text: `<p><b>Ping G1…</b> then <b>hold the button</b> to fire a ping at that echo group. For a moment it shows exactly what is there.</p><p>The price: the buoy goes <b>deaf for a month</b> (no more echoes from it), and the ping goes on your <b>signal trail</b> in the Log. Pings are loud. Use them when a wrong guess would cost you more.</p>` },
   { id: 'fight', part: 'Fighting', title: '12. How a fight goes', sel: '#cv', at: 'bottom', tab: 'Fleet', text: `<p>When the first parasite comes within 110 of the moon, the <b>drums are cut</b>: the fight starts and TapeHulls are locked. OpticalLinks and swarms still take orders.</p><p><b>Ticks</b> (red) look at your dock and ships and then run for the edge. <b>Remoras</b> (orange) latch onto your most visible ship and eat it. <b>Listeners</b> (violet, with a ring that fills) sit off the moon and transmit; kill them or put the moon in their way.</p><p>Any parasite still alive after <b>90 seconds</b> slips away.</p>` },
   { id: 'debrief', part: 'Fighting', title: '13. Zero trace, escapes and rewind', sel: '#main', at: 'top', tab: 'Fleet', text: `<p>If you destroy the whole pack, the fight leaves <b>zero trace</b>. That is the goal every time.</p><p>Each one that <b>gets away</b> makes the next packs bigger and teaches them where your ships sit. Too many escapes and you lose (see Win and lose).</p><p>After a fight the Fleet tab shows a report. <b>Watch replay</b> shows it again. <b>Rewind and fight it again</b> takes you back to just before the pack arrived, so you can try different orders. Same seed, same pack.</p>` },
@@ -1193,7 +1223,7 @@ function fleetTab() {
     h += `<div class="ship-head" style="margin-top:8px">${art('ART-SHIP-' + sel.cls.toUpperCase(), sel.cls, 'port')}<div><b>${sel.id}</b> · ${sel.cls}<p class="muted">${BLURB[sel.cls]}</p>
       <p class="muted">hull ${Math.ceil(sel.hp)}/${sel.max} · ${sel.armed ? `<span style="color:var(--glow)">flank armed: swings ${sel.armed === 'flankN' ? 'over the north pole' : 'under the south pole'} on contact or when the pack arrives</span>` : 'order: ' + sel.order}</p></div></div>`;
     h += `<div class="row">${DECKS.map((d) => `<button class="${ui.deck === d ? 'on' : ''}" data-deck="${d}">${d}<br><small>${Orbit.W.decks[d]} out</small></button>`).join('')}</div>`;
-    const vant = new Set(); for (const g of V.groups) for (const l of g.lanes) if (l.support !== 'weak') { const p = l.path[l.path.length - 1]; vant.add(snapLon(Orbit.lonOf(p)) + ',' + -60); }
+    const vant = new Set(); for (const g of V.groups) for (const l of g.lanes) if (l.support === 'strong') { const p = l.path[l.path.length - 1]; vant.add(snapLon(Orbit.lonOf(p)) + ',' + -60); }
     h += `<div class="grid"><div class="h"></div>${Orbit.W.lons.map((l) => `<div class="h">${l === 0 ? 'out' : l === 180 ? 'Sat' : l + '°'}</div>`).join('')}`;
     for (const lat of Orbit.W.lats.slice().reverse()) {
       h += `<div class="h">${lat > 0 ? 'N' + lat : lat < 0 ? 'S' + -lat : 'Eq'}</div>`;
@@ -1235,6 +1265,7 @@ function intelTab() {
   if (!V.groups.length) h += `<p class="muted">${V.engaged ? 'The fight is on. Lanes are closed.' : V.paras.some((k) => k.echo || k.p) ? 'Contacts are inside the volume.' : 'Nothing heard yet. Packs show up as violet echo clouds.'}</p>`;
   for (const g of V.groups) {
     h += `<p><b>${g.group}</b> · ${g.count > 1 ? g.count + ' returns' : 'one return'} · fix <b>${g.fix}</b> · ${Math.round(Math.hypot(...g.centre))} out</p>`;
+    h += `<p class="muted">Drifting <b>${g.read.drift}</b> · coming in <b>${g.read.height}</b>. Packs keep the way they drift and dive over the nearer pole. Wait, or add a second buoy, for a surer read.</p>`;
     h += `<div class="row">${g.lanes.map((l) => `<button class="${ui.pins[g.group] === l.name ? 'on' : ''}" data-pin="${g.group}|${l.name}" style="font-size:12px">${l.name}<br><small>${l.support}${ui.pins[g.group] === l.name ? ' · pinned' : ''}</small></button>`).join('')}</div>`;
     h += `<button class="warn" data-pingsel="${g.centre.join(',')}" data-g="${g.group}" style="width:100%;margin-top:6px">Ping ${g.group}…</button>`;
   }
@@ -1244,12 +1275,12 @@ function intelTab() {
       ${err ? `<p class="hot">${err}</p>` : `<button class="warn" id="hold" style="width:100%">Hold to ping</button>`}<button id="pingcancel" style="width:100%;margin-top:6px">Cancel</button></div>`;
   }
   const seen = Object.keys(V.hiveHasSeen);
-  h += `<p class="muted">Lane support comes only from the echoes and from what escaped parasites saw. ${seen.length ? `They have reported: <b>${seen.join(', ')}</b>, so the hive steers around where those hulls were.` : 'Nothing has escaped with a sighting yet, so the hive is choosing blind and no lane stands out.'} Pins are your notebook; they change nothing in the sim.</p>`;
+  h += `<p class="muted">Lane support comes only from the echo track (drift and height) and from what escaped parasites saw. ${seen.length ? `They have reported: <b>${seen.join(', ')}</b>, so the hive steers around where those hulls were.` : 'Nothing has escaped with a sighting yet, so only drift and height steer the pack.'} Pins are your notebook; they change nothing in the sim.</p>`;
   if (V.buoySitesLeft) h += `<button id="buoy" style="width:100%" ${can({ type: 'buoy' }) ? '' : 'disabled'}>Seed buoy S-2 · ₵${Orbit.BAL.buoy.capital}, ${Orbit.BAL.buoy.mass} M<br><small>two buoys halve echo error and give TWO-BUOY fixes</small></button>`;
   h += `</div>`;
   h += `<div class="card"><h3>Memories</h3>${V.memories.map((m) => `<p style="border-left:3px dashed ${m.status === 'valid' ? 'var(--cream)' : '#555'};padding-left:8px;color:${m.status === 'valid' ? 'var(--cream)' : 'var(--dim)'}">MEMORY · ${m.year}: ${m.text}<br><small>Assumes ${m.assumptions.join(', ')}.${m.status === 'retired' ? ` RETIRED · ASSUMPTION BROKEN (${m.retiredBy}).` : ' Not a sensor report.'}</small></p>`).join('')}</div>`;
   if (V.anomalies.length) h += `<div class="card"><h3>Anomalies · pick a working assumption</h3>${V.anomalies.slice().reverse().map((a) => `<p><b>${a.id}</b> · ${fmtT(a.t)} · ${a.title}<br><span class="muted">${a.evidence}</span></p><div class="row">${a.explanations.map((x, i) => `<button style="font-size:11px;min-height:36px" class="${ui.notes[a.id] === i ? 'on' : ''}" data-note="${a.id}|${i}">${x}</button>`).join('')}</div>`).join('')}<p class="muted">Your notebook only. Nobody can measure which one is true.</p></div>`;
-  h += `<div class="card"><h3>Parasite codex</h3>${[['TICK', 'Tick', 'Fast scout. Watches the dock and our hulls, then runs for the edge with what it saw. Two hits.'], ['REMORA', 'Remora', 'Slow. Latches onto the most visible hull and eats it. Takes double damage while attached. If it is still on at the cap, it bursts outward.'], ['LISTENER', 'Listener', `Perches off the moon and transmits for ${Orbit.PARASITES.Listener.transmit} s while it can see deep space. Kill it, or put the moon in its way.`]].map(([id, n, t]) => `<div class="ship-head" style="margin:6px 0">${art('ART-PARASITE-' + id, n, 'port')}<div><b>${n}</b><p class="muted">${t}</p></div></div>`).join('')}</div>`;
+  h += `<div class="card"><h3>Parasite codex</h3>${[['TICK', 'Tick', 'Fast scout. Watches the dock and our hulls, shoots any hull it can see, then runs for the edge with what it saw. Two hits.'], ['REMORA', 'Remora', 'Slow. Latches onto the most visible hull and eats it. Takes double damage while attached. If it is still on at the cap, it bursts outward.'], ['LISTENER', 'Listener', `Perches off the moon and transmits for ${Orbit.PARASITES.Listener.transmit} s while it can see deep space. Kill it, or put the moon in its way.`]].map(([id, n, t]) => `<div class="ship-head" style="margin:6px 0">${art('ART-PARASITE-' + id, n, 'port')}<div><b>${n}</b><p class="muted">${t}</p></div></div>`).join('')}</div>`;
   h += `<p class="muted" style="padding:0 4px">Auto-pause on new contacts and fight lock <button id="ap" style="min-height:32px;padding:2px 10px">${ui.autoPause ? 'on' : 'off'}</button></p>`;
   return h;
 }
