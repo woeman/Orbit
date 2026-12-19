@@ -91,7 +91,7 @@ async function launch(){
    let u=current(M)
    if(M.mode==='map'){
     output.textContent=u.help?'Hide three havens before exposure reaches 100 percent. Two quiet crossings hide cargo.':u.end?(u.complete?'Convoy arrived. '+u.complete+' percent hull.':'Earth found the fleet.'):
-     sites[u.pick].name+'. '+(u.playing?'Live. ':'Paused. ')+Math.floor(u.credits)+' credits. '+Math.floor(u.heat)+' percent exposure. '+u.settled.length+' havens. '+(u.until>u.clock?u.msg:'')
+     sites[u.pick].name+'. '+(u.playing?'Live. ':'Paused. ')+Math.floor(u.credits)+' credits. '+Math.floor(u.heat)+' percent exposure. '+u.settled.length+(u.settled.length===1?' haven. ':' havens. ')+(u.until>u.clock?u.msg:'')
    }else if(M.mode==='dock'){
     output.textContent='Fleet refit. '+u.kit.reserve+' credits left. '+u.kit.deadline+' seconds to silence the signal. '+(u.until>u.clock?u.note:u.refit==='none'?'Standard':u.refit)
    }else output.textContent=u.help?'Protect the Freighter. Stop the Listener in '+u.kit.deadline+' seconds.':u.phase==='result'?u.battle.reason:u.toastEnd>u.clock?u.toast:shipNames[u.pick]+', '+levels[u.deck]+'. '+u.pings+' scans.'

@@ -2,9 +2,9 @@ const fs=require('fs'),assert=require('node:assert/strict')
 const {commandState,command,advanceTime,flightPlan}=new Function(fs.readFileSync(__dirname+'/strategy.js','utf8')+';return {commandState,command,advanceTime,flightPlan}')()
 const play=()=>{let g=commandState();command(g,'time');return g}
 const action=(g,...keys)=>keys.forEach(k=>command(g,k))
-let g=play();advanceTime(g,140);assert.equal(g.end,'found')
+let g=play();advanceTime(g,200);assert.equal(g.end,'found')
 command(g,'again');assert.equal(g.time,0);assert.equal(g.playing,false);assert.equal(g.heat,12)
-action(g,'mask','mask','mask');assert.equal(g.scrubs,0);assert.equal(g.credits,24)
+action(g,'mask','mask','mask');assert.equal(g.scrubs,0);assert.equal(g.credits,30)
 action(g,'site:4','send');assert(!g.flight)
 action(g,'time','help');advanceTime(g,9);assert.equal(g.time,0)
 for(let quiet of [true,false])for(let delay of [8,9,10,15]){
@@ -21,7 +21,7 @@ function demo(step){
   command(G,key)
  }
  assert.equal(G.end,'safe');assert.deepEqual(G.settled,[1,2,3])
- assert.equal(G.scans,1);assert.equal(Math.floor(G.heat),82)
+ assert.equal(G.scans,1);assert.equal(Math.floor(G.heat),71)
  return [G.ticks,G.heat,G.credits]
 }
 assert.deepEqual(demo(1/24),demo(1/60));assert.deepEqual(demo(.25),demo(1/144))

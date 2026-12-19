@@ -7,7 +7,7 @@ const quietArrivals=map=>map.routes.filter(r=>r.quiet).length
 function voyageKit(map,refit='none'){
  const balance=Math.floor(map.credits+1e-6)
  if(!['plate','relay'].includes(refit)||balance<refitPrice)refit='none'
- const last=map.settled.at(-1)
+ const last=map.settled.length?map.settled.at(-1):3
  return Object.freeze({seed:sectorOf[last],destination:sites[last].name,
     wings:map.upgraded,veil:quietArrivals(map)>=2,deadline:scanWindow(map.heat),
     refit,reserve:balance-(refit==='none'?0:refitPrice)})
@@ -46,6 +46,7 @@ function commandVoyage(M,key){
    const saved={sound:M.sound,say:M.say,clock:M.clock,reduced:M.reduced}
    Object.assign(M,campaign(),saved);enterView(M,'map');return
   }
+  if(key==='rescue'&&map.end==='found'&&!map.complete){fitting(M);M.say('switchview');return}
   command(map,key)
   return
  }

@@ -82,3 +82,13 @@ bash src/render.sh
 
 The master runs at 1440 × 810 and 24 fps. The smaller repository film runs at 1280 × 720. Fonts and licenses are in `src/`. All changes live in the review archive.
 
+
+## Claude's reachability pass (19 Dec 2026)
+
+From Claude's playtest, where hand-played map runs kept losing to exposure before the convoy fight:
+
+- Exposure now rises 0.5 points a second (0.95 with the second yard), down from 0.66 (1.18). The map starts with 60 credits, up from 54.
+- Losing the map no longer ends the run. **Fly the convoy** takes the fleet to refit and the interception with the shortest timer (17 s), so every run reaches the fight.
+- The live summary now says "1 haven", not "1 havens".
+
+`strategy-test.cjs` is updated for the new numbers. Route sweep: 368 of 384 permutations now finish the map without decoys (was 321). Note: in `tactics-test.cjs` the Hull plate refit changes no outcome, because a loss comes from the Listener's timer, not the Freighter's hull.

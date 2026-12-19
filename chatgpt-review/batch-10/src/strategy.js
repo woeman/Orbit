@@ -8,12 +8,12 @@ const sites=[
  {name:'Calx 46',pos:[-.04,.78,.03],cost:36,heat:6,time:10,desc:'A relay shields every later flight from scans.'}
 ]
 function commandState(){
- return {ticks:0,time:0,fraction:0,clock:0,speed:1,playing:false,credits:54,heat:12,upgraded:false,
+ return {ticks:0,time:0,fraction:0,clock:0,speed:1,playing:false,credits:60,heat:12,upgraded:false,
    scans:0,scrubs:2,flight:null,routes:[],settled:[],quiet:false,pick:0,local:false,zoom:1,yaw:0,focus:'',hover:'',
    zoomIn:0,help:false,sound:false,say:()=>{},msg:'',until:0,end:'',complete:false,linked:false}
 }
 const cashRate=G=>1+(G.upgraded?1.4:0)+(G.settled.includes(3)?.6:0)
-const heatRate=G=>G.upgraded?1.18:.66
+const heatRate=G=>G.upgraded?.95:.5
 const nextScan=G=>15-G.ticks%300/20
 function flightPlan(G,i=G.pick){
  const s=sites[i]

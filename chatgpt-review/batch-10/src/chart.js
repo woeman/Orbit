@@ -319,12 +319,15 @@ function createChart(makeCanvas){
     }else{
      tag(G.complete?'SECTOR '+String(G.outcome.seed).padStart(3,'0')+'   /   '+G.outcome.destination.toUpperCase()+'   /   SECURE':win?'3 / 3  HAVENS ONLINE':'EXPOSURE   /   100%',C,v+29,c,'center')
      text(G.complete?'CONVOY DELIVERED':win?'THREE NEW SKIES':'EARTH SAW THE FLEET',C,v+73,phone?35:43,chalk,bold,'center')
-     let msg=G.complete?G.complete+'% hull. '+G.outcome.saved.toFixed(1)+'s before transmission.':linked?'A Listener is tracking the last supply ship.':win?'Earth never located the shipyard.':'Try a quiet crossing during the scan.'
+     let msg=G.complete?G.complete+'% hull. '+G.outcome.saved.toFixed(1)+'s before transmission.':linked?'A Listener is tracking the last supply ship.':win?'Earth never located the shipyard.':'You can still fly the convoy, with less time.'
      text(msg,C,v+115,phone?15:18,chalk,body,'center')
      tag(G.complete?[G.outcome.wings?'2 Outriders':'Solo escort',G.outcome.veil?'Veil':'Open flight',G.outcome.reserve+' CR left'].join('  /  '):'Use decoys or switch to quiet flights.',C,v+145,cold,'center',phone?12:14)
      if(linked){
       btn('again','Restart',C-175,v+169,114,47,'',16)
       btn('convoy','DEFEND CONVOY',C-50,v+169,225,47,'main',20)
+     }else if(!win&&!G.complete){
+      btn('again','Retry',C-175,v+169,114,47,'',16)
+      btn('rescue','FLY THE CONVOY',C-50,v+169,225,47,'main',20)
      }else btn('again',win?'PLAY AGAIN':'RETRY',C-98,v+169,196,47,'main',19)
     }
   }
