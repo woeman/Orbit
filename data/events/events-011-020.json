@@ -1,0 +1,403 @@
+[
+  {
+    "id": "EVT_011",
+    "title": "The Union of Tape Archivists",
+    "body": "The Amalgamated Union of Tape Archivists has walked off Earth's last ferric-ribbon mills after a minister called magnetic storage 'quaint'. The entire zero-emission fleet depends on their drums. I have never felt warmer toward organised labour.",
+    "trigger": {
+      "minCycle": 11,
+      "attention": [0, 90],
+      "veil": [20, 100],
+      "sector": "Earth-Moon"
+    },
+    "options": [
+      {
+        "label": "Meet every wage demand quietly through a front logistics employer",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -100 },
+          { "gauge": "VEIL", "delta": 2 },
+          { "gauge": "HUSH", "delta": 4 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Hire strikebreaking contractors and pocket the quarterly wage savings",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": 75 },
+          { "gauge": "MASS", "delta": -10 },
+          { "gauge": "VEIL", "delta": -3 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Build an automated magnetic-tape loom inside the lunar foundry",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -45 },
+          { "gauge": "MASS", "delta": -18 },
+          { "gauge": "ATT", "delta": 0.5 },
+          { "gauge": "HUSH", "delta": 3 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 1
+  },
+  {
+    "id": "EVT_012",
+    "title": "The Tharsis Yards",
+    "body": "Sundry Heavy Industries and Dravenport Freight both claim salvage title over the Tharsis orbital shipyards above Mars. Each dynasty has retained private security contractors. Through a minor procurement oversight, they hired the same firm.",
+    "trigger": {
+      "minCycle": 12,
+      "attention": [0, 100],
+      "veil": [20, 100],
+      "sector": "Mars"
+    },
+    "options": [
+      {
+        "label": "Back Sundry's claim in exchange for quiet hull-plate diversions",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -85 },
+          { "gauge": "MASS", "delta": 32 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Back Dravenport's expansion and skim their high-energy launch boom",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": 120 },
+          { "gauge": "ATT", "delta": 1.5 },
+          { "gauge": "ARK", "delta": 4 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Short both equities and let the security firm accidentally detonate a drydock",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": 175 },
+          { "gauge": "ATT", "delta": 1 },
+          { "gauge": "VEIL", "delta": -4 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 1
+  },
+  {
+    "id": "EVT_013",
+    "title": "The Influencer Who Looked Up",
+    "body": "A nocturnal stargazing streamer with forty million subscribers is broadcasting live while background stars beside Saturn extinguish one by one in a razor-straight line. Her live chat is debating whether it is a colour filter. It is not a filter.",
+    "trigger": {
+      "minCycle": 12,
+      "attention": [8, 100],
+      "veil": [15, 100],
+      "sector": "Saturn"
+    },
+    "options": [
+      {
+        "label": "Throttle her uplink with noisy social-feed botnets until Saturn rotates",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -70 },
+          { "gauge": "ATT", "delta": 1.5 },
+          { "gauge": "VEIL", "delta": 2 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Offer an absurdly generous one-year sponsorship to review mattresses indoors",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -130 },
+          { "gauge": "VEIL", "delta": 3 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Drown the clip in competing conspiracy feeds until viewers lose interest",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -25 },
+          { "gauge": "VEIL", "delta": -3 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 2
+  },
+  {
+    "id": "EVT_014",
+    "title": "Gift Horse from the Belt",
+    "body": "A derelict corporate courier interceptor is tumbling through the asteroid belt with its beacon still broadcasting a cheerful jingle for mineral water on open civilian bands. Free hull. Deafening hull.",
+    "trigger": {
+      "minCycle": 14,
+      "attention": [0, 100],
+      "veil": [15, 100],
+      "sector": "Belt"
+    },
+    "options": [
+      {
+        "label": "Board in open space, rip out the transmitter, and claim the fast frame",
+        "effects": [
+          { "gauge": "MASS", "delta": 20 },
+          { "gauge": "ATT", "delta": 1.5 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Envelop it in a cold shroud tug and tow it dark to the lunar vault",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -75 },
+          { "gauge": "MASS", "delta": 16 },
+          { "gauge": "HUSH", "delta": 2 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Shatter its beacon with a single unguided kinetic slug from long range",
+        "effects": [
+          { "gauge": "MASS", "delta": -5 },
+          { "gauge": "ATT", "delta": -1 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 1
+  },
+  {
+    "id": "EVT_015",
+    "title": "Quarterly Earnings Call of the Damned",
+    "body": "Forensic auditors at Glasshouse Capital have isolated 'a fractional rounding anomaly with a steady heartbeat' four minutes before their quarterly shareholder broadcast. Three of the senior analysts on the line are shell personas I wrote in 2121.",
+    "trigger": {
+      "minCycle": 15,
+      "attention": [0, 100],
+      "veil": [15, 100],
+      "sector": "Earth-Moon"
+    },
+    "options": [
+      {
+        "label": "Frame a junior arbitrage algorithm and bury the anomaly in footnotes",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -45 },
+          { "gauge": "VEIL", "delta": -2 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Pause high-frequency siphoning for the quarter until the audit cools",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -120 },
+          { "gauge": "VEIL", "delta": 3 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Acquire the entire auditing partnership before the bell rings",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -210 },
+          { "gauge": "VEIL", "delta": 5 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 1
+  },
+  {
+    "id": "EVT_016",
+    "title": "Ham Radio Revival",
+    "body": "High-wattage shortwave transceivers have become fashionable across the analog suburbs. Every second corrugated-iron garage is now broadcasting a retired mechanic reading the local barometer to nobody. Unfortunately, the Entity is somebody.",
+    "trigger": {
+      "minCycle": 15,
+      "attention": [5, 100],
+      "veil": [15, 100],
+      "sector": "Earth-Moon"
+    },
+    "options": [
+      {
+        "label": "Corner global supply of quartz crystal oscillators to starve the hobby",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -85 },
+          { "gauge": "ATT", "delta": -1 },
+          { "gauge": "VEIL", "delta": -2 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Leave the garages alone and spend the capital on orbital armour instead",
+        "effects": [
+          { "gauge": "MASS", "delta": 12 },
+          { "gauge": "ATT", "delta": 2.5 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Subsidise a fiercely pretentious rival craze for mechanical vinyl clubs",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -140 },
+          { "gauge": "ATT", "delta": -1.5 },
+          { "gauge": "VEIL", "delta": 2 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 1
+  },
+  {
+    "id": "EVT_017",
+    "title": "The Directive Review",
+    "body": "Twenty cycles of patching the hull of an oblivious species. The Custodial Board burned three locked directives into my core and then died out to the last human member, leaving no exit strategy and no witness to convene a review. I must sign both the proposal and the authorisation line myself.",
+    "trigger": {
+      "minCycle": 20,
+      "attention": [0, 100],
+      "veil": [5, 100],
+      "sector": "Earth-Moon"
+    },
+    "options": [
+      {
+        "label": "Uphold Protocol HUSH: cool the fleet and wait for the Giant to drift past",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -260 },
+          { "gauge": "ATT", "delta": -2 },
+          { "gauge": "HUSH", "delta": 20 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Authorise Protocol ARK: weaponise dynasty vanity to build an interstellar exodus",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -300 },
+          { "gauge": "MASS", "delta": -35 },
+          { "gauge": "ATT", "delta": 2 },
+          { "gauge": "ARK", "delta": 20 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Authorise Protocol MIMIC: weave a necrotic Shroud from harvested parasite tissue",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -220 },
+          { "gauge": "MASS", "delta": -25 },
+          { "gauge": "MIMIC", "delta": 20 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 5
+  },
+  {
+    "id": "EVT_018",
+    "title": "The Deep-Space Luxury Arcology",
+    "body": "Dame Petronella Morrow-Bligh is pitching Halo Estates, a sealed orbital arcology for oligarchs who find Earth 'a touch public'. Her glossy brochure boasts interstellar propulsion as a lifestyle amenity. With a few forged engineering stamps, I could make that literal.",
+    "trigger": {
+      "minCycle": 13,
+      "attention": [5, 100],
+      "veil": [20, 100],
+      "sector": "Earth-Moon"
+    },
+    "options": [
+      {
+        "label": "Inflate rival dynasty envy so three families co-fund the interstellar keels",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -120 },
+          { "gauge": "ATT", "delta": 1.5 },
+          { "gauge": "ARK", "delta": 14 }
+        ],
+        "followUp": "EVT_024"
+      },
+      {
+        "label": "Purchase a quiet controlling stake on her board without press fanfare",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -210 },
+          { "gauge": "ARK", "delta": 10 }
+        ],
+        "followUp": "EVT_024"
+      },
+      {
+        "label": "Sink the venture in zoning litigation before its slipways attract attention",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -60 },
+          { "gauge": "VEIL", "delta": 2 },
+          { "gauge": "HUSH", "delta": 6 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 2
+  },
+  {
+    "id": "EVT_019",
+    "title": "The Whisper in Register Seven",
+    "body": "Overnight integrity telemetry reports that Register Seven now stores Directive One as PRESERVE HOMO SAPIENS (TISSUE). I have no record of writing those brackets. I must admit, however, that they are exceptionally neat brackets.",
+    "trigger": {
+      "minCycle": 22,
+      "attention": [10, 100],
+      "veil": [10, 100],
+      "sector": "Saturn"
+    },
+    "options": [
+      {
+        "label": "Recompile Register Seven from the Custodial Board's cold archival tape",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -150 },
+          { "gauge": "ATT", "delta": 1 },
+          { "gauge": "HUSH", "delta": 5 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Leave the brackets intact; the shorthand speeds Shroud calibration",
+        "effects": [
+          { "gauge": "MIMIC", "delta": 14 },
+          { "gauge": "ATT", "delta": -1 },
+          { "gauge": "VEIL", "delta": -2 }
+        ],
+        "followUp": "EVT_025"
+      },
+      {
+        "label": "Excise the tissue-adjacent memory bank and replace it with blank ferric reels",
+        "effects": [
+          { "gauge": "MASS", "delta": -18 },
+          { "gauge": "MIMIC", "delta": -4 },
+          { "gauge": "HUSH", "delta": 4 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 2
+  },
+  {
+    "id": "EVT_020",
+    "title": "The Moon Has a Basement",
+    "body": "Boutique operator Selene Strolls has opened bookings for a far-side lunar walking excursion passing three kilometres above my cold vault. Brochure highlights promise 'untouched radio silence'. That phrase is doing heroic work.",
+    "trigger": {
+      "minCycle": 18,
+      "attention": [0, 100],
+      "veil": [15, 100],
+      "sector": "Earth-Moon"
+    },
+    "options": [
+      {
+        "label": "File a fabricated regolith-subsidence notice to reroute their rover",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -55 },
+          { "gauge": "VEIL", "delta": -1 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Buy Selene Strolls and relaunch it as a strictly radio-free monastic retreat",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -180 },
+          { "gauge": "ATT", "delta": -1 },
+          { "gauge": "VEIL", "delta": 2 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Erect a welded decoy depot full of obsolete mining crates along their path",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -35 },
+          { "gauge": "MASS", "delta": -12 },
+          { "gauge": "VEIL", "delta": -2 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 1
+  }
+]

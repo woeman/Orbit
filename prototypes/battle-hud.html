@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORBIT — Battle HUD Mockup (390×844)</title>
+  <style>
+    :root {
+      --bg-ink: #120e17;
+      --bg-void: #16121b;
+      --teal: #2f7274;
+      --teal-hi: #63b4ae;
+      --ochre: #cf743a;
+      --magenta: #94436e;
+      --violet: #6c4d94;
+      --eldritch: #be89ff;
+      --amber: #e5aa56;
+      --cream: #eadec6;
+      --crimson: #d45252;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 20% 15%, rgba(148, 67, 110, 0.24), transparent 52%),
+        radial-gradient(ellipse at 85% 80%, rgba(47, 114, 116, 0.22), transparent 54%),
+        var(--bg-ink);
+      color: var(--cream);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 10px;
+    }
+
+    .phone-frame {
+      position: relative;
+      width: 390px;
+      height: 844px;
+      border-radius: 34px;
+      background: var(--bg-void);
+      border: 2px solid rgba(229, 170, 86, 0.36);
+      box-shadow:
+        0 26px 70px rgba(0, 0, 0, 0.75),
+        0 0 0 6px rgba(18, 14, 23, 0.92),
+        0 0 0 7px rgba(234, 222, 198, 0.12),
+        inset 0 0 40px rgba(18, 14, 23, 0.85);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .grain-overlay {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      opacity: 0.22;
+      mix-blend-mode: overlay;
+    }
+    .scanlines {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 31;
+      background: repeating-linear-gradient(
+        180deg,
+        rgba(18, 14, 23, 0) 0px,
+        rgba(18, 14, 23, 0) 2px,
+        rgba(18, 14, 23, 0.16) 3px
+      );
+    }
+
+    /* Full-bleed Painted Saturn Backdrop */
+    .battle-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+    .battle-backdrop svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* HUD Layer */
+    .hud-layer {
+      position: relative;
+      z-index: 10;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .hud-layer > * { pointer-events: auto; }
+
+    /* Top Telemetry Strip */
+    .hud-top {
+      padding: 13px 13px 9px;
+      background: linear-gradient(180deg, rgba(18, 14, 23, 0.92) 0%, rgba(18, 14, 23, 0.62) 78%, rgba(18, 14, 23, 0) 100%);
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9.5px;
+      letter-spacing: 0.09em;
+      color: var(--amber);
+      margin-bottom: 8px;
+    }
+    .clock-pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(18, 14, 23, 0.85);
+      border: 1px solid rgba(229, 170, 86, 0.44);
+      color: var(--cream);
+      font-weight: 700;
+    }
+    .att-pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(207, 116, 58, 0.2);
+      border: 1px solid rgba(207, 116, 58, 0.56);
+      color: var(--amber);
+      font-weight: 700;
+    }
+
+    /* Listener Signal Alert Bar */
+    .threat-bar {
+      background: rgba(22, 16, 28, 0.86);
+      border: 1px solid rgba(212, 82, 82, 0.52);
+      border-radius: 12px;
+      padding: 7px 10px;
+      box-shadow: 0 6px 18px rgba(18, 14, 23, 0.55);
+    }
+    .threat-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      letter-spacing: 0.07em;
+      color: var(--crimson);
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+    .threat-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(234, 222, 198, 0.14);
+      overflow: hidden;
+      margin-bottom: 4px;
+    }
+    .threat-fill {
+      height: 100%;
+      width: 58%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #cf743a, #d45252, #be89ff);
+      transition: width 0.35s ease;
+    }
+    .threat-foot {
+      display: flex;
+      justify-content: space-between;
+      font-size: 8.5px;
+      color: rgba(234, 222, 198, 0.76);
+    }
+
+    /* Middle Floating Controls (Altitude Deck + LOS Toggle) */
+    .hud-mid {
+      flex: 1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 11px;
+      pointer-events: none;
+    }
+
+    .deck-rail {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: rgba(18, 14, 23, 0.72);
+      border: 1px solid rgba(229, 170, 86, 0.28);
+      border-radius: 14px;
+      padding: 6px 5px;
+    }
+    .deck-label {
+      font-size: 7.5px;
+      text-align: center;
+      color: rgba(234, 222, 198, 0.62);
+      letter-spacing: 0.08em;
+    }
+    .deck-btn {
+      width: 40px;
+      padding: 6px 0;
+      border-radius: 9px;
+      border: 1px solid rgba(234, 222, 198, 0.2);
+      background: rgba(26, 21, 34, 0.85);
+      color: var(--cream);
+      font-family: inherit;
+      font-size: 9px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .deck-btn.active {
+      border-color: var(--amber);
+      background: rgba(229, 170, 86, 0.24);
+      color: var(--amber);
+      box-shadow: 0 0 10px rgba(229, 170, 86, 0.22);
+    }
+
+    .right-rail {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      align-items: flex-end;
+    }
+    .los-pill {
+      padding: 6px 9px;
+      border-radius: 11px;
+      border: 1px solid rgba(99, 180, 174, 0.48);
+      background: rgba(18, 14, 23, 0.82);
+      color: var(--teal-hi);
+      font-family: inherit;
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      text-align: right;
+    }
+    .los-pill.occluded {
+      border-color: rgba(207, 116, 58, 0.72);
+      color: var(--ochre);
+      background: rgba(34, 20, 22, 0.88);
+    }
+
+    /* Bottom Fleet Roster & Replay/Engage Controls */
+    .hud-bottom {
+      padding: 10px 12px 14px;
+      background: linear-gradient(180deg, rgba(18, 14, 23, 0) 0%, rgba(18, 14, 23, 0.88) 18%, rgba(16, 12, 21, 0.98) 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .roster-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .ship-card {
+      background: rgba(25, 20, 33, 0.88);
+      border: 1px solid rgba(99, 180, 174, 0.3);
+      border-radius: 11px;
+      padding: 6px 8px;
+    }
+    .ship-card.optical { border-color: rgba(229, 170, 86, 0.36); }
+    .ship-card.occluded { border-color: rgba(207, 116, 58, 0.75); }
+    .ship-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--cream);
+      margin-bottom: 3px;
+    }
+    .ship-badge {
+      font-size: 7.5px;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: rgba(47, 114, 116, 0.32);
+      color: var(--teal-hi);
+    }
+    .ship-card.optical .ship-badge {
+      background: rgba(229, 170, 86, 0.2);
+      color: var(--amber);
+    }
+    .ship-card.occluded .ship-badge {
+      background: rgba(207, 116, 58, 0.28);
+      color: var(--ochre);
+    }
+    .hp-track {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(234, 222, 198, 0.14);
+      overflow: hidden;
+      margin-bottom: 3px;
+    }
+    .hp-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: #63b4ae;
+    }
+    .ship-sub {
+      font-size: 8px;
+      color: rgba(234, 222, 198, 0.7);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Timeline & Command Thumb Bar */
+    .scrubber-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 8.5px;
+      color: var(--amber);
+    }
+    .scrubber-bar {
+      flex: 1;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(234, 222, 198, 0.16);
+      position: relative;
+      cursor: pointer;
+    }
+    .scrubber-prog {
+      height: 100%;
+      width: 27%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #63b4ae, #e5aa56);
+    }
+
+    .thumb-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.25fr;
+      gap: 6px;
+    }
+    .cmd-btn {
+      font-family: inherit;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 10px 6px;
+      border-radius: 10px;
+      border: 1px solid rgba(234, 222, 198, 0.28);
+      background: rgba(22, 18, 28, 0.88);
+      color: var(--cream);
+      cursor: pointer;
+    }
+    .cmd-btn:hover { border-color: var(--amber); }
+    .cmd-btn.active {
+      border-color: var(--amber);
+      background: rgba(229, 170, 86, 0.2);
+      color: var(--amber);
+    }
+    .cmd-btn.engage {
+      background: linear-gradient(180deg, #cf743a, #a65424);
+      border-color: var(--cream);
+      color: var(--bg-ink);
+    }
+  </style>
+</head>
+<body>
+  <div class="phone-frame" role="application" aria-label="ORBIT Battle HUD phone mockup">
+    <svg class="grain-overlay" viewBox="0 0 390 844" preserveAspectRatio="none" aria-hidden="true">
+      <filter id="hudGrain">
+        <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="3" stitchTiles="stitch" />
+        <feColorMatrix type="saturate" values="0" />
+      </filter>
+      <rect width="390" height="844" filter="url(#hudGrain)" />
+    </svg>
+    <div class="scanlines" aria-hidden="true"></div>
+
+    <!-- SMOOTH PAINTED 1970s PAPERBACK SATURN BATTLE SCENE (ZERO CUBES) -->
+    <div class="battle-backdrop" aria-hidden="true">
+      <svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <radialGradient id="nebulaTop" cx="30%" cy="22%" r="65%">
+            <stop offset="0%" stop-color="#94436e" stop-opacity="0.42" />
+            <stop offset="45%" stop-color="#6c4d94" stop-opacity="0.24" />
+            <stop offset="100%" stop-color="#16121b" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="nebulaTeal" cx="76%" cy="62%" r="58%">
+            <stop offset="0%" stop-color="#2f7274" stop-opacity="0.34" />
+            <stop offset="100%" stop-color="#16121b" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="saturnBody" cx="34%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#eadec6" />
+            <stop offset="32%" stop-color="#e5aa56" />
+            <stop offset="68%" stop-color="#cf743a" />
+            <stop offset="92%" stop-color="#5d2d37" />
+            <stop offset="100%" stop-color="#1d1422" />
+          </radialGradient>
+          <radialGradient id="moonBody" cx="35%" cy="32%" r="68%">
+            <stop offset="0%" stop-color="#eadec6" />
+            <stop offset="65%" stop-color="#8b828e" />
+            <stop offset="100%" stop-color="#272030" />
+          </radialGradient>
+          <linearGradient id="shadowCone" x1="0" y1="0" x2="1" y2="0.6">
+            <stop offset="0%" stop-color="#120e17" stop-opacity="0.72" />
+            <stop offset="100%" stop-color="#120e17" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+
+        <rect width="390" height="844" fill="#16121b" />
+        <rect width="390" height="844" fill="url(#nebulaTop)" />
+        <rect width="390" height="844" fill="url(#nebulaTeal)" />
+
+        <!-- Distant Entity Rift Curve in Upper Deep Sky -->
+        <path d="M-20,164 Q120,96 248,142 T420,104" fill="none" stroke="#be89ff" stroke-width="2" opacity="0.26" />
+        <path d="M-10,180 Q132,118 260,158 T410,126" fill="none" stroke="#94436e" stroke-width="5" opacity="0.22" />
+
+        <!-- Subtle Starfield -->
+        <g fill="#eadec6" opacity="0.72">
+          <circle cx="44" cy="148" r="1.2" /><circle cx="118" cy="196" r="1" /><circle cx="312" cy="176" r="1.5" />
+          <circle cx="350" cy="240" r="1" /><circle cx="62" cy="272" r="1.3" /><circle cx="294" cy="540" r="1.2" />
+          <circle cx="84" cy="566" r="1.1" /><circle cx="176" cy="144" r="0.9" /><circle cx="332" cy="488" r="1.4" />
+        </g>
+
+        <!-- Smooth Altitude Reference Ellipses (never cubes or squares) -->
+        <ellipse id="deckHighRing" cx="195" cy="316" rx="158" ry="38" fill="none" stroke="#63b4ae" stroke-width="1" stroke-dasharray="4 6" opacity="0.24" />
+        <ellipse id="deckEclRing" cx="195" cy="410" rx="168" ry="44" fill="none" stroke="#e5aa56" stroke-width="1.3" stroke-dasharray="5 5" opacity="0.46" />
+        <ellipse id="deckSubRing" cx="195" cy="502" rx="154" ry="36" fill="none" stroke="#be89ff" stroke-width="1" stroke-dasharray="4 6" opacity="0.24" />
+
+        <!-- Saturn Back Rings -->
+        <g transform="translate(195, 412) rotate(-17)">
+          <ellipse cx="0" cy="0" rx="152" ry="34" fill="none" stroke="#eadec6" stroke-width="14" opacity="0.16" />
+          <ellipse cx="0" cy="0" rx="126" ry="27" fill="none" stroke="#e5aa56" stroke-width="9" opacity="0.24" />
+          <ellipse cx="0" cy="0" rx="102" ry="22" fill="none" stroke="#cf743a" stroke-width="6" opacity="0.2" />
+        </g>
+
+        <!-- Painted Banded Saturn -->
+        <circle cx="195" cy="412" r="64" fill="url(#saturnBody)" />
+        <path d="M134,402 Q195,418 256,398" fill="none" stroke="#eadec6" stroke-width="5" opacity="0.22" />
+        <path d="M138,424 Q195,440 252,420" fill="none" stroke="#6c4d94" stroke-width="6" opacity="0.22" />
+
+        <!-- Saturn Front Ring Arc -->
+        <g transform="translate(195, 412) rotate(-17)">
+          <path d="M-152,0 A152,34 0 0 0 152,0" fill="none" stroke="#eadec6" stroke-width="12" opacity="0.24" />
+          <path d="M-126,0 A126,27 0 0 0 126,0" fill="none" stroke="#e5aa56" stroke-width="7" opacity="0.4" />
+        </g>
+
+        <!-- Orbiting Ice Moon & Shadow Cone (blocks OpticalLink LOS!) -->
+        <g id="moonGroup" transform="translate(242, 336)">
+          <polygon points="0,-16 116,-56 116,44 0,16" fill="url(#shadowCone)" />
+          <circle cx="0" cy="0" r="17" fill="url(#moonBody)" stroke="#eadec6" stroke-opacity="0.32" stroke-width="1" />
+          <text x="0" y="30" text-anchor="middle" fill="#eadec6" font-size="8" opacity="0.72">ENCELADUS</text>
+        </g>
+
+        <!-- Gravity Slingshot Arc from Rail-Freighter -->
+        <path d="M98,468 Q144,504 236,464" fill="none" stroke="#cf743a" stroke-width="1.6" stroke-dasharray="4 4" opacity="0.72" />
+
+        <!-- OPTICAL RELAY BEAMS FROM ARK FLAGSHIP (114, 344) -->
+        <!-- Beam 1: Flagship -> Prism Relay Carrier (clear LOS) -->
+        <line x1="114" y1="344" x2="156" y2="508" stroke="#63b4ae" stroke-width="1.6" stroke-opacity="0.72" />
+        <!-- Beam 2: Flagship -> Laser Interceptor (316, 326) toggled between CLEAR and MOON-OCCLUDED -->
+        <line id="beamClear" x1="114" y1="344" x2="316" y2="326" stroke="#e5aa56" stroke-width="1.8" stroke-opacity="0.82" />
+        <g id="beamBlocked" style="display:none;">
+          <line x1="114" y1="344" x2="225" y2="334" stroke="#e5aa56" stroke-width="1.8" stroke-opacity="0.85" />
+          <circle cx="225" cy="334" r="4.5" fill="#cf743a" opacity="0.9" />
+          <line x1="259" y1="331" x2="316" y2="326" stroke="#cf743a" stroke-width="1.4" stroke-dasharray="3 4" stroke-opacity="0.85" />
+          <text x="292" y="311" text-anchor="middle" fill="#cf743a" font-size="8.5" font-weight="700">LOS BLOCKED</text>
+        </g>
+
+        <!-- OUR ROBOTIC FLEET (Painted Smooth Silhouettes) -->
+        <!-- 1. Ark Flagship (King · Ecliptic) -->
+        <g transform="translate(114, 344)">
+          <circle cx="0" cy="0" r="18" fill="none" stroke="#e5aa56" stroke-width="1.2" opacity="0.55" />
+          <ellipse cx="0" cy="0" rx="16" ry="6.5" fill="#2f7274" stroke="#eadec6" stroke-width="1.1" />
+          <path d="M-12,0 Q0,-4 12,0" fill="none" stroke="#cf743a" stroke-width="2.4" />
+          <circle cx="7" cy="-2" r="2.4" fill="#e5aa56" />
+          <text x="0" y="-14" text-anchor="middle" fill="#eadec6" font-size="8" font-weight="700">FLAGSHIP · 0</text>
+        </g>
+
+        <!-- 2. Rail-Freighter (Rook · Sub) -->
+        <g transform="translate(98, 468)">
+          <path d="M-15,0 Q-9,-7 12,-4 Q18,0 12,5 Q-9,7 -15,0 Z" fill="#2f7274" stroke="#63b4ae" stroke-width="1.1" />
+          <line x1="-2" y1="0" x2="20" y2="0" stroke="#eadec6" stroke-width="1.7" />
+          <text x="0" y="16" text-anchor="middle" fill="#63b4ae" font-size="8">FREIGHTER · -1</text>
+        </g>
+
+        <!-- 3. Laser Interceptor (Knight · High) -->
+        <g transform="translate(316, 326)">
+          <path d="M-14,0 Q0,-8 15,0 Q0,8 -14,0 Z" fill="#63b4ae" stroke="#eadec6" stroke-width="1" />
+          <circle cx="0" cy="0" r="2.6" fill="#e5aa56" />
+          <text x="0" y="18" text-anchor="middle" fill="#e5aa56" font-size="8">INTERC · +1</text>
+        </g>
+
+        <!-- 4. Prism Relay Carrier (Bishop · Sub) -->
+        <g transform="translate(156, 508)">
+          <ellipse cx="0" cy="0" rx="13" ry="5" fill="#2f7274" stroke="#eadec6" stroke-width="1" />
+          <circle cx="0" cy="0" r="6" fill="none" stroke="#63b4ae" stroke-width="1.3" />
+          <text x="0" y="16" text-anchor="middle" fill="#63b4ae" font-size="8">PRISM · -1</text>
+        </g>
+
+        <!-- Weapon Fire: Rail Tracer & Optical Laser -->
+        <line x1="118" y1="468" x2="292" y2="236" stroke="#eadec6" stroke-width="1.4" stroke-dasharray="8 6" opacity="0.65" />
+        <line id="intLaser" x1="316" y1="326" x2="294" y2="236" stroke="#63b4ae" stroke-width="1.8" opacity="0.82" />
+
+        <!-- PARASITES (Spindly Skeletal Obsidian + Violet/Crimson Signal Glow) -->
+        <!-- Listener (Transmitting!) -->
+        <g transform="translate(294, 236)">
+          <circle cx="0" cy="0" r="26" fill="#d45252" fill-opacity="0.14" stroke="#d45252" stroke-width="1.4" stroke-dasharray="4 3" />
+          <circle cx="0" cy="0" r="15" fill="none" stroke="#be89ff" stroke-width="1.2" opacity="0.72" />
+          <path d="M-9,-7 Q0,-15 9,-7 Q13,4 0,13 Q-13,4 -9,-7 Z" fill="#18121f" stroke="#be89ff" stroke-width="1.4" />
+          <circle cx="0" cy="0" r="3.4" fill="#d45252" />
+          <text x="0" y="-31" text-anchor="middle" fill="#d45252" font-size="8.5" font-weight="700">LISTENER 58%</text>
+        </g>
+
+        <!-- Two Ticks darting across High Orbit -->
+        <g transform="translate(216, 260)">
+          <path d="M-7,4 L0,-8 L7,4 M-5,0 L5,0" fill="none" stroke="#be89ff" stroke-width="1.6" />
+          <circle cx="0" cy="-2" r="2.6" fill="#d45252" />
+        </g>
+        <g transform="translate(172, 274)">
+          <path d="M-7,4 L0,-8 L7,4 M-5,0 L5,0" fill="none" stroke="#be89ff" stroke-width="1.6" />
+          <circle cx="0" cy="-2" r="2.6" fill="#d45252" />
+        </g>
+      </svg>
+    </div>
+
+    <!-- FOREGROUND AMBER CRT BATTLE HUD -->
+    <div class="hud-layer">
+      <header class="hud-top">
+        <div class="top-bar">
+          <span>SATURN · B-RING</span>
+          <span class="clock-pill" id="clockText">00:24 / 01:30</span>
+          <span class="att-pill" id="attText">PINGS: 1</span>
+        </div>
+        <div class="threat-bar">
+          <div class="threat-head">
+            <span>PAR_LISTENER · THROAT TRANSMITTING</span>
+            <span id="sigPct">58% · 17s</span>
+          </div>
+          <div class="threat-track"><div class="threat-fill" id="sigFill"></div></div>
+          <div class="threat-foot">
+            <span>CONTACTS: 2 TICK · 1 LISTENER</span>
+            <span>IF IT FINISHES: THE HOST HEARS</span>
+          </div>
+        </div>
+      </header>
+
+      <div class="hud-mid">
+        <aside class="deck-rail" aria-label="Altitude deck focus">
+          <span class="deck-label">ALT</span>
+          <button class="deck-btn" data-deck="high" type="button">+1</button>
+          <button class="deck-btn active" data-deck="ecl" type="button">0</button>
+          <button class="deck-btn" data-deck="sub" type="button">-1</button>
+        </aside>
+
+        <aside class="right-rail">
+          <button class="los-pill" id="btnLos" type="button">
+            OPTICAL RELAY<br/>LOCKED · CLEAR
+          </button>
+        </aside>
+      </div>
+
+      <footer class="hud-bottom">
+        <div class="roster-grid">
+          <div class="ship-card">
+            <div class="ship-top"><span>Ark Flagship</span><span class="ship-badge">TAPE · 0</span></div>
+            <div class="hp-track"><div class="hp-fill" style="width:94%;"></div></div>
+            <div class="ship-sub"><span>HP 244/260</span><span>ALT 0 · RELAY</span></div>
+          </div>
+          <div class="ship-card">
+            <div class="ship-top"><span>Rail-Freighter</span><span class="ship-badge">TAPE · 0</span></div>
+            <div class="hp-track"><div class="hp-fill" style="width:86%;"></div></div>
+            <div class="ship-sub"><span>HP 129/150</span><span>ALT -1 · DRUM</span></div>
+          </div>
+          <div class="ship-card optical" id="intCard">
+            <div class="ship-top"><span>Laser Interc.</span><span class="ship-badge" id="intBadge">OPT · LOS OK</span></div>
+            <div class="hp-track"><div class="hp-fill" style="width:78%;background:#e5aa56;"></div></div>
+            <div class="ship-sub"><span>HP 70/90</span><span id="intState">ALT +1 · TRACK</span></div>
+          </div>
+          <div class="ship-card optical">
+            <div class="ship-top"><span>Prism Carrier</span><span class="ship-badge">OPT · LOS OK</span></div>
+            <div class="hp-track"><div class="hp-fill" style="width:96%;background:#e5aa56;"></div></div>
+            <div class="ship-sub"><span>HP 115/120</span><span>ALT -1 · LANCE</span></div>
+          </div>
+        </div>
+
+        <div class="scrubber-row">
+          <span>REPLAY</span>
+          <div class="scrubber-bar" id="scrubber"><div class="scrubber-prog" id="scrubProg"></div></div>
+          <span id="speedLbl">1×</span>
+        </div>
+
+        <div class="thumb-bar">
+          <button class="cmd-btn" id="btnPingHud" type="button">PING (LOUD)</button>
+          <button class="cmd-btn" id="btnSpeed" type="button">SPEED 1×/2×</button>
+          <button class="cmd-btn engage" id="btnPlay" type="button">PAUSE REPLAY</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    let occluded = false;
+    let playing = true;
+    let speed = 1;
+    let sec = 24;
+    let pingCount = 1;
+
+    const btnLos = document.getElementById("btnLos");
+    btnLos.addEventListener("click", () => {
+      occluded = !occluded;
+      document.getElementById("beamClear").style.display = occluded ? "none" : "inline";
+      document.getElementById("beamBlocked").style.display = occluded ? "inline" : "none";
+      document.getElementById("intLaser").style.opacity = occluded ? "0.14" : "0.82";
+      btnLos.classList.toggle("occluded", occluded);
+      btnLos.innerHTML = occluded ? "MOON OCCLUSION<br/>BEAM SEVERED" : "OPTICAL RELAY<br/>LOCKED · CLEAR";
+      const card = document.getElementById("intCard");
+      card.classList.toggle("occluded", occluded);
+      document.getElementById("intBadge").textContent = occluded ? "LOS LOST" : "OPT · LOS OK";
+      document.getElementById("intState").textContent = occluded ? "ALT +1 · DRIFT" : "ALT +1 · TRACK";
+    });
+
+    document.querySelectorAll(".deck-btn").forEach(b => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll(".deck-btn").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        const d = b.dataset.deck;
+        document.getElementById("deckHighRing").setAttribute("opacity", d === "high" ? "0.72" : "0.18");
+        document.getElementById("deckEclRing").setAttribute("opacity", d === "ecl" ? "0.72" : "0.2");
+        document.getElementById("deckSubRing").setAttribute("opacity", d === "sub" ? "0.72" : "0.18");
+      });
+    });
+
+    document.getElementById("btnPingHud").addEventListener("click", (e) => {
+      pingCount += 1;
+      document.getElementById("attText").textContent = `PINGS: ${pingCount}`;
+      e.target.classList.add("active");
+      setTimeout(() => e.target.classList.remove("active"), 450);
+    });
+
+    document.getElementById("btnSpeed").addEventListener("click", () => {
+      speed = speed === 1 ? 2 : 1;
+      document.getElementById("speedLbl").textContent = `${speed}×`;
+    });
+
+    document.getElementById("btnPlay").addEventListener("click", (e) => {
+      playing = !playing;
+      e.target.textContent = playing ? "PAUSE REPLAY" : "RESUME REPLAY";
+    });
+
+    document.getElementById("scrubber").addEventListener("click", (e) => {
+      const r = e.currentTarget.getBoundingClientRect();
+      const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      sec = Math.round(f * 90);
+      renderClock();
+    });
+
+    function renderClock() {
+      const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+      const ss = String(sec % 60).padStart(2, "0");
+      document.getElementById("clockText").textContent = `${mm}:${ss} / 01:30`;
+      document.getElementById("scrubProg").style.width = `${(sec / 90) * 100}%`;
+      const pct = Math.min(100, Math.round((sec / 40) * 100));
+      const rem = Math.max(0, 40 - sec);
+      document.getElementById("sigFill").style.width = `${pct}%`;
+      document.getElementById("sigPct").textContent = rem > 0 ? `${pct}% · ${rem}s` : "SIGNAL SENT!";
+    }
+
+    setInterval(() => {
+      if (!playing) return;
+      sec = (sec + speed) % 91;
+      renderClock();
+    }, 1000);
+    renderClock();
+  </script>
+</body>
+</html>

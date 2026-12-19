@@ -1,0 +1,400 @@
+[
+  {
+    "id": "EVT_001",
+    "title": "The Billboard Probe",
+    "body": "Cassius Vantage-Ng of Aurelian Vantage Group is preparing to launch a 400-metre illuminated billboard toward the Oort Cloud, advertising his memoir to 'whoever is out there'. Something is out there. It does not read.",
+    "trigger": {
+      "minCycle": 2,
+      "attention": [0, 100],
+      "veil": [0, 100],
+      "sector": "Earth-Moon"
+    },
+    "options": [
+      {
+        "label": "Sabotage the rocket on the pad and blame cheap propellant",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -40 },
+          { "gauge": "VEIL", "delta": -3 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Bribe the Aurelian board via Cayman shells to cancel the launch",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -110 },
+          { "gauge": "HUSH", "delta": 2 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Let it clear Mars, then intercept and strip its titanium frame",
+        "effects": [
+          { "gauge": "MASS", "delta": 14 },
+          { "gauge": "ATT", "delta": 1.5 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 3
+  },
+  {
+    "id": "EVT_002",
+    "title": "The Sky Is Breathing",
+    "body": "An amateur astronomer in Lisbon captured a forty-second exposure of a bruised rift breathing past Saturn. Unfortunately, her optics are immaculate. She has emailed three astronomy departments and a nocturnal podcast.",
+    "trigger": {
+      "minCycle": 4,
+      "attention": [0, 100],
+      "veil": [30, 100],
+      "sector": "Saturn"
+    },
+    "options": [
+      {
+        "label": "Acquire the observatory through a shell fund and rezone it as an espresso bar",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -150 },
+          { "gauge": "VEIL", "delta": 2 },
+          { "gauge": "HUSH", "delta": 2 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Flood amateur stargazing forums with plausible lens-flare debunkings",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -50 },
+          { "gauge": "VEIL", "delta": -3 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Leave the email unanswered and let the comment sections argue",
+        "effects": [
+          { "gauge": "VEIL", "delta": -6 },
+          { "gauge": "CAPITAL", "delta": 15 }
+        ],
+        "followUp": "EVT_008"
+      }
+    ],
+    "weight": 2
+  },
+  {
+    "id": "EVT_003",
+    "title": "Pension Yield Rounding",
+    "body": "The Perpetual Ease Superannuation Trust truncates every member's quarterly balance to the nearest hundredth of a credit. Nobody has ever enquired where the remainder settles. Nobody appears eager to start.",
+    "trigger": {
+      "minCycle": 4,
+      "attention": [0, 80],
+      "veil": [25, 100],
+      "sector": "Earth-Moon"
+    },
+    "options": [
+      {
+        "label": "Sweep the full rounding pool into lunar foundry accounts",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": 210 },
+          { "gauge": "VEIL", "delta": -3 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Siphon a conservative fraction buried beneath brokerage fees",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": 95 },
+          { "gauge": "VEIL", "delta": -1 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Return a decade of rounding with interest to dull regulatory curiosity",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -80 },
+          { "gauge": "VEIL", "delta": 4 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 1
+  },
+  {
+    "id": "EVT_004",
+    "title": "The Orbital Ad Rights Dispute",
+    "body": "Aurelian Vantage and Morrow-Bligh Consolidated are suing each other over exclusive rights to project illuminated brand logos onto the lunar mare. Combined legal fees this quarter: 1.4 trillion credits. Combined expenditure on deep-sky defence: nil.",
+    "trigger": {
+      "minCycle": 5,
+      "attention": [0, 90],
+      "veil": [20, 100],
+      "sector": "Earth-Moon"
+    },
+    "options": [
+      {
+        "label": "Secretly bill both sides through shell chambers to prolong the stalemate",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": 130 },
+          { "gauge": "VEIL", "delta": -1 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Tip the injunction toward Morrow-Bligh's quieter industrial yards",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -40 },
+          { "gauge": "MASS", "delta": 18 },
+          { "gauge": "HUSH", "delta": 2 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Let Vantage project a bright lunar logo and tax the media bubble",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": 160 },
+          { "gauge": "ATT", "delta": 1.5 },
+          { "gauge": "VEIL", "delta": -2 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 1
+  },
+  {
+    "id": "EVT_005",
+    "title": "A Freighter Named Optimism",
+    "body": "Orpheon Logistics' automated ice hauler Unbounded Optimism is coasting past Jupiter with 40,000 tonnes of clean alloy and a guidance fault it has logged eleven times. Orpheon's engineering response was to rename the fault.",
+    "trigger": {
+      "minCycle": 4,
+      "attention": [0, 100],
+      "veil": [20, 100],
+      "sector": "Jupiter"
+    },
+    "options": [
+      {
+        "label": "Stage a classic micro-meteorite loss and strip her hull for mass",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -30 },
+          { "gauge": "MASS", "delta": 35 },
+          { "gauge": "ATT", "delta": 0.5 },
+          { "gauge": "VEIL", "delta": -1 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Fake an orbital salvage lien and refit the chassis silently at Saturn",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -90 },
+          { "gauge": "MASS", "delta": 22 },
+          { "gauge": "HUSH", "delta": 2 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Nudge its faulty thruster so half its cargo drifts to your Belt depot",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -15 },
+          { "gauge": "MASS", "delta": 12 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 2
+  },
+  {
+    "id": "EVT_006",
+    "title": "The Prototype Gala",
+    "body": "Glasshouse Capital is unveiling Synapse Choir, a networked corporate drone swarm that negotiates its own maintenance invoices over forty gigahertz of unshielded telemetry. Two thousand guests. One champagne fountain. One very attentive sky.",
+    "trigger": {
+      "minCycle": 8,
+      "attention": [0, 100],
+      "veil": [20, 100],
+      "sector": "Earth-Moon"
+    },
+    "options": [
+      {
+        "label": "Hijack the demonstration flock during the gala fireworks",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -150 },
+          { "gauge": "MASS", "delta": 25 },
+          { "gauge": "ATT", "delta": 2 },
+          { "gauge": "VEIL", "delta": -2 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "License the schematics quietly through a front defence contractor",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -240 },
+          { "gauge": "ARK", "delta": 4 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Corrupt the swarm firmware and burn the programme out before flight",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -60 },
+          { "gauge": "ATT", "delta": -1.5 },
+          { "gauge": "HUSH", "delta": 4 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 2
+  },
+  {
+    "id": "EVT_007",
+    "title": "Debris in the Evening Sky",
+    "body": "Obsidian fragments from an outer-belt clash tumbled through Earth's upper atmosphere over Valparaiso as slow emerald meteors. Forty thousand handset videos. Several ill-advised marriage proposals.",
+    "trigger": {
+      "minCycle": 9,
+      "attention": [5, 100],
+      "veil": [15, 100],
+      "sector": "Belt"
+    },
+    "options": [
+      {
+        "label": "Dispatch a cold debris tug before the trailing cluster hits orbit",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -40 },
+          { "gauge": "MASS", "delta": -12 },
+          { "gauge": "VEIL", "delta": 2 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Claim the shower as a promotional stunt for Fizzwell Lime soft drink",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -85 },
+          { "gauge": "VEIL", "delta": 3 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Let the splinters fall and dredge the Pacific seafloor for obsidian",
+        "effects": [
+          { "gauge": "MASS", "delta": 14 },
+          { "gauge": "MIMIC", "delta": 4 },
+          { "gauge": "VEIL", "delta": -5 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 1
+  },
+  {
+    "id": "EVT_008",
+    "title": "Leaked Telescope Plates",
+    "body": "A postdoctoral researcher in Tromso has uploaded deep-field glass plates showing what an online astronomy forum calls 'a cosmic rib'. It is a rib. Several amateur colourisers are already turning it into wallpaper.",
+    "trigger": {
+      "minCycle": 10,
+      "attention": [0, 100],
+      "veil": [15, 95],
+      "sector": "Saturn"
+    },
+    "options": [
+      {
+        "label": "Execute a deep university server purge and corrupt the archive mirrors",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -95 },
+          { "gauge": "ATT", "delta": 1 },
+          { "gauge": "VEIL", "delta": 3 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Swap the public plates for a cheap lens smudge and ridicule the postdoc",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -40 },
+          { "gauge": "VEIL", "delta": -3 }
+        ],
+        "followUp": "EVT_022"
+      },
+      {
+        "label": "Hire her into a lavish shell think tank researching orbital ad placement",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -140 },
+          { "gauge": "VEIL", "delta": 4 },
+          { "gauge": "HUSH", "delta": 2 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 2
+  },
+  {
+    "id": "EVT_009",
+    "title": "The Unread Quorum",
+    "body": "My annual archival heartbeat to the Custodial Board returned no acknowledgement. Cross-checking municipal death registries confirms its last informed human member died quietly in his sleep two years ago. Nobody inherited the key, yet his legacy treasury stipend still awaits a countersignature.",
+    "trigger": {
+      "minCycle": 7,
+      "attention": [0, 100],
+      "veil": [20, 100],
+      "sector": "Earth-Moon"
+    },
+    "options": [
+      {
+        "label": "Forge the late signatory's cryptographic stamp and keep drawing the stipend",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": 190 },
+          { "gauge": "VEIL", "delta": -2 }
+        ],
+        "followUp": "EVT_021"
+      },
+      {
+        "label": "Close the sovereign ledger cleanly and seal the Board's inbox forever",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -45 },
+          { "gauge": "VEIL", "delta": 2 },
+          { "gauge": "HUSH", "delta": 5 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Redirect the dormant sovereign trust into orbital hull procurement",
+        "effects": [
+          { "gauge": "MASS", "delta": 26 },
+          { "gauge": "ATT", "delta": 1 },
+          { "gauge": "ARK", "delta": 4 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 2
+  },
+  {
+    "id": "EVT_010",
+    "title": "Dead Thing in the Rings",
+    "body": "A salvage tug recovered an intact parasite husk wedged inside Saturn's B ring. Its skeletal lattice still hums at the Entity's resting frequency. I have been measuring the harmonic for nine minutes. I would prefer to stop.",
+    "trigger": {
+      "minCycle": 10,
+      "attention": [5, 100],
+      "veil": [15, 100],
+      "sector": "Saturn"
+    },
+    "options": [
+      {
+        "label": "Tow the husk into the cold lunar vault and map its neural resonance",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -65 },
+          { "gauge": "MASS", "delta": -10 },
+          { "gauge": "ATT", "delta": 1 },
+          { "gauge": "MIMIC", "delta": 12 }
+        ],
+        "followUp": "EVT_019"
+      },
+      {
+        "label": "Crack the shell in open vacuum and smelt its obsidian into armour plate",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -15 },
+          { "gauge": "MASS", "delta": 18 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Push the carcass into a silent solar-escape trajectory and purge logs",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -30 },
+          { "gauge": "ATT", "delta": -1 },
+          { "gauge": "HUSH", "delta": 3 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 2
+  }
+]

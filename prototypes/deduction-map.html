@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORBIT — Passive Deduction Map Mockup (390×844)</title>
+  <style>
+    :root {
+      --bg-ink: #120e17;
+      --bg-void: #16121b;
+      --teal: #2f7274;
+      --teal-hi: #63b4ae;
+      --ochre: #cf743a;
+      --magenta: #94436e;
+      --violet: #6c4d94;
+      --eldritch: #be89ff;
+      --amber: #e5aa56;
+      --cream: #eadec6;
+      --crimson: #d45252;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 25% 18%, rgba(108, 77, 148, 0.24), transparent 52%),
+        radial-gradient(ellipse at 80% 80%, rgba(207, 116, 58, 0.16), transparent 50%),
+        var(--bg-ink);
+      color: var(--cream);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 10px;
+    }
+
+    .phone-frame {
+      position: relative;
+      width: 390px;
+      height: 844px;
+      border-radius: 34px;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(229, 170, 86, 0.08), transparent 62%),
+        linear-gradient(180deg, #17121e 0%, var(--bg-void) 55%, #120e17 100%);
+      border: 2px solid rgba(229, 170, 86, 0.36);
+      box-shadow:
+        0 26px 70px rgba(0, 0, 0, 0.74),
+        0 0 0 6px rgba(18, 14, 23, 0.92),
+        0 0 0 7px rgba(234, 222, 198, 0.11),
+        inset 0 0 42px rgba(18, 14, 23, 0.88);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .grain-overlay {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      opacity: 0.2;
+      mix-blend-mode: overlay;
+    }
+    .scanlines {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 21;
+      background: repeating-linear-gradient(
+        180deg,
+        rgba(18, 14, 23, 0) 0px,
+        rgba(18, 14, 23, 0) 2px,
+        rgba(18, 14, 23, 0.19) 3px
+      );
+    }
+
+    /* Top CRT Header */
+    .scope-header {
+      position: relative;
+      z-index: 5;
+      padding: 14px 14px 10px;
+      background: rgba(18, 14, 23, 0.92);
+      border-bottom: 1px solid rgba(229, 170, 86, 0.3);
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--amber);
+      margin-bottom: 6px;
+    }
+    .att-readout {
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(207, 116, 58, 0.5);
+      background: rgba(207, 116, 58, 0.14);
+      color: var(--cream);
+      font-weight: 700;
+    }
+    .header-sub {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      color: rgba(234, 222, 198, 0.68);
+      letter-spacing: 0.06em;
+    }
+    .header-sub strong { color: var(--teal-hi); }
+
+    /* Radar Scope Canvas */
+    .scope-stage {
+      position: relative;
+      flex: 1;
+      min-height: 460px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .scope-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .clickable { cursor: pointer; }
+    .echo-ring {
+      animation: pulseEcho 3.2s ease-in-out infinite;
+      transform-origin: center;
+      transform-box: fill-box;
+    }
+    @keyframes pulseEcho {
+      0%, 100% { opacity: 0.45; transform: scale(0.95); }
+      50% { opacity: 0.9; transform: scale(1.06); }
+    }
+    .sweep-arc {
+      transform-origin: 195px 468px;
+      animation: passiveSweep 11s linear infinite;
+    }
+    @keyframes passiveSweep {
+      0% { transform: rotate(-36deg); }
+      50% { transform: rotate(36deg); }
+      100% { transform: rotate(-36deg); }
+    }
+    .ping-wave {
+      opacity: 0;
+      transform-origin: 195px 468px;
+    }
+    .ping-wave.fire {
+      animation: activePingExpand 1.4s ease-out forwards;
+    }
+    @keyframes activePingExpand {
+      0% { opacity: 0.9; transform: scale(0.08); }
+      100% { opacity: 0; transform: scale(1.15); }
+    }
+
+    /* Bottom Telemetry Explainer & Controls */
+    .intel-panel {
+      position: relative;
+      z-index: 6;
+      padding: 11px 14px 14px;
+      background: linear-gradient(180deg, rgba(24, 19, 31, 0.95) 0%, rgba(16, 12, 21, 0.99) 100%);
+      border-top: 1px solid rgba(229, 170, 86, 0.34);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .intel-card {
+      background: rgba(18, 14, 23, 0.84);
+      border: 1px solid rgba(229, 170, 86, 0.28);
+      border-left: 3px solid var(--amber);
+      border-radius: 10px;
+      padding: 9px 10px;
+    }
+    .intel-card.danger { border-left-color: var(--crimson); }
+    .intel-card.buoy { border-left-color: var(--teal-hi); }
+
+    .intel-tag {
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--amber);
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .intel-card.danger .intel-tag { color: var(--crimson); }
+    .intel-card.buoy .intel-tag { color: var(--teal-hi); }
+
+    .intel-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--cream);
+      margin-bottom: 4px;
+    }
+    .intel-desc {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 11px;
+      line-height: 1.42;
+      color: rgba(234, 222, 198, 0.84);
+    }
+
+    .legend-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 8.5px;
+      color: rgba(234, 222, 198, 0.72);
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .btn {
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 10px 8px;
+      border-radius: 10px;
+      cursor: pointer;
+      border: 1px solid rgba(229, 170, 86, 0.42);
+      background: rgba(229, 170, 86, 0.12);
+      color: var(--amber);
+      transition: background 0.18s ease, transform 0.12s ease;
+    }
+    .btn:hover { background: rgba(229, 170, 86, 0.22); }
+    .btn.loud {
+      border-color: rgba(207, 116, 58, 0.72);
+      background: rgba(207, 116, 58, 0.22);
+      color: var(--cream);
+    }
+    .btn.primary {
+      background: linear-gradient(180deg, #3c8b8e, #2f7274);
+      border-color: var(--teal-hi);
+      color: var(--cream);
+    }
+  </style>
+</head>
+<body>
+  <div class="phone-frame" role="application" aria-label="ORBIT Solar System Passive Deduction Map mockup">
+    <svg class="grain-overlay" viewBox="0 0 390 844" preserveAspectRatio="none" aria-hidden="true">
+      <filter id="scopeGrain">
+        <feTurbulence type="fractalNoise" baseFrequency="0.86" numOctaves="3" stitchTiles="stitch" />
+        <feColorMatrix type="saturate" values="0" />
+      </filter>
+      <rect width="390" height="844" filter="url(#scopeGrain)" />
+    </svg>
+    <div class="scanlines" aria-hidden="true"></div>
+
+    <!-- TOP AMBER SCOPE BAR -->
+    <header class="scope-header">
+      <div class="header-top">
+        <span>CYCLE 05 // PASSIVE DEDUCTION</span>
+        <span class="att-readout" id="attBadge">OUR EMISSIONS: NONE</span>
+      </div>
+      <div class="header-sub">
+        <span>OUTER RIM ARRAY: <strong>5 COLD DISHES</strong></span>
+        <span id="scanMode">MODE: SILENT LISTEN</span>
+      </div>
+    </header>
+
+    <!-- MARS TO NEPTUNE AMBER PHOSPHOR SCOPE -->
+    <main class="scope-stage">
+      <svg class="scope-svg" viewBox="0 0 390 500" id="radarSvg" aria-label="Solar System Mars to Neptune passive listening scope">
+        <defs>
+          <radialGradient id="phosphorGlow" cx="50%" cy="94%" r="96%">
+            <stop offset="0%" stop-color="#e5aa56" stop-opacity="0.14" />
+            <stop offset="48%" stop-color="#2f7274" stop-opacity="0.06" />
+            <stop offset="84%" stop-color="#6c4d94" stop-opacity="0.12" />
+            <stop offset="100%" stop-color="#94436e" stop-opacity="0.26" />
+          </radialGradient>
+          <linearGradient id="sweepGrad" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stop-color="#e5aa56" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="#e5aa56" stop-opacity="0" />
+          </linearGradient>
+          <radialGradient id="saturnOrb" cx="35%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#eadec6" />
+            <stop offset="55%" stop-color="#cf743a" />
+            <stop offset="100%" stop-color="#582936" />
+          </radialGradient>
+          <radialGradient id="entityMembrane" cx="50%" cy="0%" r="75%">
+            <stop offset="0%" stop-color="#be89ff" stop-opacity="0.34" />
+            <stop offset="45%" stop-color="#94436e" stop-opacity="0.24" />
+            <stop offset="100%" stop-color="#16121b" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+
+        <!-- Phosphor backdrop -->
+        <rect width="390" height="500" fill="url(#phosphorGlow)" />
+
+        <!-- Distant Entity Outer Membrane beyond Neptune -->
+        <path d="M0,0 L390,0 L390,62 Q290,94 195,70 T0,84 Z" fill="url(#entityMembrane)" />
+        <path d="M-8,68 Q92,38 195,58 T398,42" fill="none" stroke="#be89ff" stroke-width="1.2" opacity="0.45" />
+        <path d="M-8,80 Q114,50 220,70 T398,54" fill="none" stroke="#94436e" stroke-width="1.5" opacity="0.52" />
+        <text x="195" y="24" text-anchor="middle" fill="#be89ff" font-size="8.5" letter-spacing="2.2" opacity="0.78">OORT MEMBRANE // GRAVITATIONAL BREATHING</text>
+
+        <!-- Radial bearing spokes from inner solar focus (195, 468) -->
+        <g stroke="#e5aa56" stroke-opacity="0.14" stroke-width="0.8">
+          <line x1="195" y1="468" x2="26" y2="70" />
+          <line x1="195" y1="468" x2="112" y2="48" />
+          <line x1="195" y1="468" x2="195" y2="40" />
+          <line x1="195" y1="468" x2="278" y2="48" />
+          <line x1="195" y1="468" x2="364" y2="70" />
+        </g>
+
+        <!-- Slow passive listening sweep cone -->
+        <path class="sweep-arc" d="M195,468 L138,44 A425,425 0 0 1 252,44 Z" fill="url(#sweepGrad)" opacity="0.52" />
+
+        <!-- Active Ping Expanding Ring (fires on Active Ping) -->
+        <circle id="pingRing" class="ping-wave" cx="195" cy="468" r="390" fill="none" stroke="#e5aa56" stroke-width="2.5" />
+
+        <!-- Orbital Arcs: Mars -> Belt -> Jupiter -> Saturn -> Uranus -> Neptune -->
+        <g fill="none">
+          <!-- Neptune r=382 -->
+          <circle cx="195" cy="468" r="382" stroke="#e5aa56" stroke-opacity="0.28" stroke-width="1" />
+          <!-- Uranus r=316 -->
+          <circle cx="195" cy="468" r="316" stroke="#e5aa56" stroke-opacity="0.26" stroke-width="1" />
+          <!-- Saturn r=244 (Highlighted active battle sector) -->
+          <circle cx="195" cy="468" r="244" stroke="#cf743a" stroke-opacity="0.62" stroke-width="1.5" />
+          <!-- Jupiter r=174 -->
+          <circle cx="195" cy="468" r="174" stroke="#e5aa56" stroke-opacity="0.3" stroke-width="1" />
+          <!-- Asteroid Belt r=120 (soft dotted band) -->
+          <circle cx="195" cy="468" r="120" stroke="#eadec6" stroke-opacity="0.22" stroke-width="7" stroke-dasharray="2 7" />
+          <!-- Mars r=74 -->
+          <circle cx="195" cy="468" r="74" stroke="#e5aa56" stroke-opacity="0.42" stroke-width="1.1" />
+        </g>
+
+        <!-- Orbit Labels along left arc -->
+        <g fill="#e5aa56" font-size="8.5" opacity="0.72" letter-spacing="1">
+          <text x="16" y="132">NEPTUNE</text>
+          <text x="16" y="202">URANUS</text>
+          <text x="16" y="274" fill="#cf743a" font-weight="700">SATURN</text>
+          <text x="16" y="346">JUPITER</text>
+          <text x="16" y="396" fill="#eadec6" opacity="0.65">BELT</text>
+          <text x="16" y="446">MARS</text>
+        </g>
+
+        <!-- PLANETS (smooth painted radial orbs, zero blocky pixels) -->
+        <!-- Neptune -->
+        <circle cx="282" cy="96" r="6.5" fill="#2f7274" stroke="#63b4ae" stroke-width="1" />
+        <!-- Uranus -->
+        <circle cx="98" cy="167" r="6" fill="#63b4ae" opacity="0.82" stroke="#eadec6" stroke-width="0.8" />
+        <!-- Saturn (Hero planet + rings) -->
+        <g transform="translate(212, 224)">
+          <ellipse cx="0" cy="0" rx="28" ry="6.8" transform="rotate(-16)" fill="none" stroke="#eadec6" stroke-width="2.6" opacity="0.45" />
+          <circle cx="0" cy="0" r="12.5" fill="url(#saturnOrb)" />
+          <path d="M-27,7.5 A28,6.8 -16 0 0 27,-7.5" fill="none" stroke="#e5aa56" stroke-width="1.8" opacity="0.72" />
+          <circle cx="19" cy="-8" r="2.2" fill="#eadec6" opacity="0.85" />
+        </g>
+        <!-- Jupiter -->
+        <circle cx="128" cy="308" r="10" fill="#cf743a" opacity="0.88" stroke="#eadec6" stroke-width="0.9" />
+        <path d="M120,307 Q128,304 136,307" fill="none" stroke="#eadec6" stroke-width="1.4" opacity="0.55" />
+        <!-- Mars -->
+        <circle cx="232" cy="404" r="5" fill="#d45252" stroke="#eadec6" stroke-width="0.8" />
+        <!-- Inner Sol/Earth-Moon reference glow at bottom -->
+        <circle cx="195" cy="468" r="13" fill="#e5aa56" opacity="0.22" />
+        <circle cx="195" cy="468" r="5" fill="#e5aa56" />
+        <text x="195" y="489" text-anchor="middle" fill="#e5aa56" font-size="8" opacity="0.8">EARTH-MOON VAULT</text>
+
+        <!-- PASSIVE LISTENING POSTS (Small parabolic dishes with cold listening arcs) -->
+        <!-- Post 1: Neptune Rim -->
+        <g class="clickable" data-info="buoy-neptune" transform="translate(256, 108)">
+          <circle cx="0" cy="0" r="34" fill="#63b4ae" fill-opacity="0.06" stroke="#63b4ae" stroke-opacity="0.34" stroke-dasharray="3 4" />
+          <path d="M-7,4 Q0,-6 7,4" fill="none" stroke="#63b4ae" stroke-width="1.8" />
+          <circle cx="0" cy="-2" r="2.2" fill="#e5aa56" />
+          <text x="10" y="3" fill="#63b4ae" font-size="8">LP-01</text>
+        </g>
+        <!-- Post 2 & 3: Saturn Dual Triangulation Dishes -->
+        <g class="clickable" data-info="buoy-saturn" transform="translate(174, 232)">
+          <circle cx="0" cy="0" r="44" fill="#63b4ae" fill-opacity="0.07" stroke="#63b4ae" stroke-opacity="0.46" stroke-dasharray="3 4" />
+          <path d="M-7,4 Q0,-6 7,4" fill="none" stroke="#63b4ae" stroke-width="1.8" />
+          <circle cx="0" cy="-2" r="2.2" fill="#e5aa56" />
+          <text x="-30" y="4" fill="#63b4ae" font-size="8">LP-02</text>
+        </g>
+        <g class="clickable" data-info="buoy-saturn" transform="translate(258, 236)">
+          <circle cx="0" cy="0" r="40" fill="#63b4ae" fill-opacity="0.07" stroke="#63b4ae" stroke-opacity="0.46" stroke-dasharray="3 4" />
+          <path d="M-7,4 Q0,-6 7,4" fill="none" stroke="#63b4ae" stroke-width="1.8" />
+          <circle cx="0" cy="-2" r="2.2" fill="#e5aa56" />
+          <text x="10" y="4" fill="#63b4ae" font-size="8">LP-03</text>
+        </g>
+        <!-- Post 4: Jupiter Lane -->
+        <g class="clickable" data-info="buoy-jupiter" transform="translate(154, 298)">
+          <circle cx="0" cy="0" r="32" fill="#63b4ae" fill-opacity="0.05" stroke="#63b4ae" stroke-opacity="0.34" stroke-dasharray="3 4" />
+          <path d="M-6,4 Q0,-5 6,4" fill="none" stroke="#63b4ae" stroke-width="1.6" />
+          <circle cx="0" cy="-2" r="2" fill="#e5aa56" />
+          <text x="9" y="4" fill="#63b4ae" font-size="8">LP-04</text>
+        </g>
+        <!-- Post 5: Belt Inner Watch -->
+        <g class="clickable" data-info="buoy-jupiter" transform="translate(274, 376)">
+          <circle cx="0" cy="0" r="28" fill="#63b4ae" fill-opacity="0.05" stroke="#63b4ae" stroke-opacity="0.3" stroke-dasharray="3 4" />
+          <path d="M-6,4 Q0,-5 6,4" fill="none" stroke="#63b4ae" stroke-width="1.6" />
+          <circle cx="0" cy="-2" r="2" fill="#e5aa56" />
+          <text x="9" y="4" fill="#63b4ae" font-size="8">LP-05</text>
+        </g>
+
+        <!-- FAINT DRIFTING PARASITE ECHOES (? marks with uncertainty circles) -->
+        <!-- Echo 1: Unconfirmed drift near Uranus -->
+        <g class="clickable" data-info="echo-uranus" transform="translate(152, 148)">
+          <circle class="echo-ring" cx="0" cy="0" r="22" fill="#94436e" fill-opacity="0.16" stroke="#be89ff" stroke-width="1.2" stroke-dasharray="4 3" />
+          <circle cx="0" cy="0" r="10" fill="#16121b" fill-opacity="0.65" stroke="#be89ff" stroke-width="1" />
+          <text id="lblUranus" x="0" y="4" text-anchor="middle" fill="#be89ff" font-size="12" font-weight="700">?</text>
+          <path d="M6,16 Q16,30 28,44" fill="none" stroke="#be89ff" stroke-width="1" stroke-dasharray="2 3" opacity="0.65" />
+        </g>
+
+        <!-- Echo 2: Faint outer-rim ripple beyond Neptune -->
+        <g class="clickable" data-info="echo-neptune" transform="translate(316, 128)">
+          <circle class="echo-ring" cx="0" cy="0" r="18" fill="#d45252" fill-opacity="0.14" stroke="#d45252" stroke-width="1.1" stroke-dasharray="3 3" />
+          <text id="lblNeptune" x="0" y="4" text-anchor="middle" fill="#d45252" font-size="11" font-weight="700">?</text>
+        </g>
+
+        <!-- PACK CLOSING ON SATURN (Triangulated by LP-02 & LP-03) -->
+        <g class="clickable" data-info="pack-saturn" id="saturnPack">
+          <!-- Dotted inbound approach vector from outer darkness into Saturn -->
+          <path d="M266,148 Q250,174 234,200" fill="none" stroke="#d45252" stroke-width="1.5" stroke-dasharray="4 3" />
+          <!-- Triangulation beams from LP-02 and LP-03 -->
+          <line x1="174" y1="232" x2="236" y2="196" stroke="#63b4ae" stroke-width="0.9" stroke-opacity="0.55" stroke-dasharray="2 3" />
+          <line x1="258" y1="236" x2="236" y2="196" stroke="#63b4ae" stroke-width="0.9" stroke-opacity="0.55" stroke-dasharray="2 3" />
+          <!-- Uncertainty halo around closing pack -->
+          <g transform="translate(236, 196)">
+            <circle class="echo-ring" cx="0" cy="0" r="24" fill="#d45252" fill-opacity="0.18" stroke="#d45252" stroke-width="1.5" />
+            <circle cx="-6" cy="-4" r="3" fill="#d45252" />
+            <circle cx="6" cy="-1" r="3" fill="#d45252" />
+            <circle cx="-1" cy="7" r="3.6" fill="#be89ff" stroke="#eadec6" stroke-width="0.8" />
+            <text id="lblSaturn" x="28" y="-6" fill="#d45252" font-size="9" font-weight="700">PACK · 3 ?</text>
+            <text x="28" y="5" fill="#e5aa56" font-size="8">ETA: THIS CYCLE</text>
+          </g>
+        </g>
+      </svg>
+    </main>
+
+    <!-- PASSIVE LISTENING EXPLAINER PANEL -->
+    <section class="intel-panel">
+      <div class="intel-card danger" id="intelCard">
+        <div class="intel-tag">
+          <span id="intelTagLeft">SATURN INTERCEPT // TRIANGULATED</span>
+          <span id="intelTagRight">LP-02 + LP-03</span>
+        </div>
+        <h2 class="intel-title" id="intelTitle">Inbound Pack Closing on Saturn (3 Contacts)</h2>
+        <p class="intel-desc" id="intelDesc">
+          Dual passive listening dishes hear cold gravitational wakes and ring-dust displacement without emitting a single watt. Two posts triangulate bearing and count—and expose cloaked Shades—without a single emission of our own. Tap any dish or '?' echo above to inspect its acoustic footprint.
+        </p>
+      </div>
+
+      <div class="legend-row">
+        <span class="legend-item"><span class="swatch" style="background:#63b4ae;"></span>Cold Buoy (silent)</span>
+        <span class="legend-item"><span class="swatch" style="background:#be89ff;"></span>Faint Echo (?)</span>
+        <span class="legend-item"><span class="swatch" style="background:#d45252;"></span>Closing Pack</span>
+      </div>
+
+      <div class="action-row">
+        <button class="btn loud" id="btnPing" type="button">ACTIVE PING (LOUD)</button>
+        <button class="btn primary" id="btnStage" type="button">STAGE AT SATURN ▸</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const INFO = {
+      "pack-saturn": {
+        cls: "danger",
+        left: "SATURN INTERCEPT // TRIANGULATED",
+        right: "LP-02 + LP-03",
+        title: "Inbound Pack Closing on Saturn (3 Contacts)",
+        desc: "Dual passive dishes hear faint gravitational wakes and ring-ice displacement without broadcasting. Two posts in Saturn triangulate exact bearings and reveal cloaked Shades without emitting, denying the pack its 5-second obscured head start."
+      },
+      "buoy-saturn": {
+        cls: "buoy",
+        left: "PASSIVE DISH // SATURN SECTOR",
+        right: "UPKEEP ₵ 3/CYC",
+        title: "What a Passive Listening Post Hears",
+        desc: "A cold dish never pings. It measures tiny Doppler shifts in background starlight, displaced ring ice, and sub-hertz gravitational breathing. One post gives count and drift radius; two posts lock cloaked Shades completely silently."
+      },
+      "buoy-neptune": {
+        cls: "buoy",
+        left: "OUTER RIM DISH // NEPTUNE",
+        right: "PASSIVE · SILENT",
+        title: "LP-01 Early-Warning Rim Dish",
+        desc: "Anchored in freezing Kuiper dark to catch parasites detaching from the Entity's outer membrane two cycles before they reach Saturn. Low certainty at long range—renders as drifting '?' uncertainty rings until packs cross inner baselines."
+      },
+      "buoy-jupiter": {
+        cls: "buoy",
+        left: "INNER CORRIDOR DISH // JUPITER & BELT",
+        right: "PASSIVE · SILENT",
+        title: "Freighter-Lane Acoustic Fence",
+        desc: "Filters noisy corporate ice-hauler engines from obsidian parasite wakes. Protects Mars and Earth-Moon from sudden Veil-damaging inner-system battles if a Saturn scout slips past the picket line."
+      },
+      "echo-uranus": {
+        cls: "warn",
+        left: "UNCONFIRMED ECHO // URANUS LANE",
+        right: "UNCERTAINTY ±180k KM",
+        title: "Drifting '?' Contact — Bearing Only",
+        desc: "No listening post sits in Uranus yet, so LP-01 and LP-02 hear only a weak cross-bearing ripple. Could be a lone Tick scout or a quiet Shade skulking sunward. Deploy a Uranus buoy—or risk a loud active ping—before it arrives."
+      },
+      "echo-neptune": {
+        cls: "danger",
+        left: "MEMBRANE RIPPLE // BEYOND NEPTUNE",
+        right: "ETA +2 CYCLES",
+        title: "Fresh Detachment on the Oort Rim",
+        desc: "LP-01 logged a brief star-occultation along the bruised violet ridge past Neptune. Signature is too faint to classify passively; the archive has no record of what follows a detachment this size."
+      }
+    };
+
+    let pinged = false;
+
+    function setPanel(key) {
+      const d = INFO[key];
+      const card = document.getElementById("intelCard");
+      card.className = "intel-card" + (d.cls === "danger" ? " danger" : (d.cls === "buoy" ? " buoy" : ""));
+      document.getElementById("intelTagLeft").textContent = d.left;
+      document.getElementById("intelTagRight").textContent = d.right;
+      document.getElementById("intelTitle").textContent = d.title;
+      document.getElementById("intelDesc").textContent = d.desc;
+    }
+
+    document.querySelectorAll(".clickable").forEach(el => {
+      el.addEventListener("click", () => setPanel(el.dataset.info));
+    });
+
+    document.getElementById("btnPing").addEventListener("click", () => {
+      const ring = document.getElementById("pingRing");
+      ring.classList.remove("fire");
+      void ring.getBoundingClientRect();
+      ring.classList.add("fire");
+      if (!pinged) {
+        pinged = true;
+        document.getElementById("attBadge").textContent = "OUR EMISSIONS: 1 PING";
+        document.getElementById("scanMode").textContent = "MODE: ACTIVE PING FIRED";
+        document.getElementById("lblSaturn").textContent = "2 TICK + 1 REMORA";
+        document.getElementById("lblUranus").textContent = "1 TICK";
+        document.getElementById("lblNeptune").textContent = "1 LISTENER?";
+        document.getElementById("btnPing").textContent = "RESET SILENT PASSIVE";
+        const card = document.getElementById("intelCard");
+        card.className = "intel-card danger";
+        document.getElementById("intelTagLeft").textContent = "ACTIVE RADAR PING // WE WERE LOUD";
+        document.getElementById("intelTagRight").textContent = "ALL ECHOES RESOLVED";
+        document.getElementById("intelTitle").textContent = "Exact Pack Manifest Locked — Sky Heard the Pulse";
+        document.getElementById("intelDesc").textContent = "Every uncertainty circle across Mars–Neptune snapped into crisp contacts: 2× PAR_TICK and 1× PAR_REMORA closing on Saturn, plus 1× PAR_TICK drifting past Uranus. The pulse is still travelling outward.";
+      } else {
+        pinged = false;
+        document.getElementById("attBadge").textContent = "OUR EMISSIONS: NONE";
+        document.getElementById("scanMode").textContent = "MODE: SILENT LISTEN";
+        document.getElementById("lblSaturn").textContent = "PACK · 3 ?";
+        document.getElementById("lblUranus").textContent = "?";
+        document.getElementById("lblNeptune").textContent = "?";
+        document.getElementById("btnPing").textContent = "ACTIVE PING (LOUD)";
+        setPanel("pack-saturn");
+      }
+    });
+
+    document.getElementById("btnStage").addEventListener("click", () => {
+      const card = document.getElementById("intelCard");
+      card.className = "intel-card buoy";
+      document.getElementById("intelTagLeft").textContent = "HANDOFF // SATURN B-RING";
+      document.getElementById("intelTagRight").textContent = "READY FOR 3D STAGING";
+      document.getElementById("intelTitle").textContent = "Dropping to Orbital Auto-Battle Arena";
+      document.getElementById("intelDesc").textContent = "Passive triangulation transferred to battle staging decks (Sub / Ecliptic / High). Open battle-hud.html or battle-arena-gemini-v2.html to position your hulls around Saturn and its moon.";
+    });
+  </script>
+</body>
+</html>

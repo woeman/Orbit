@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORBIT — Real-Time Battle HUD (390×844 Phone)</title>
+  <style>
+    :root {
+      --bg-ink: #120e17;
+      --bg-void: #16121b;
+      --teal: #2f7274;
+      --teal-hi: #63b4ae;
+      --ochre: #cf743a;
+      --magenta: #94436e;
+      --violet: #6c4d94;
+      --eldritch: #be89ff;
+      --amber: #e5aa56;
+      --cream: #eadec6;
+      --crimson: #d45252;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 20% 15%, rgba(148, 67, 110, 0.24), transparent 52%),
+        radial-gradient(ellipse at 85% 80%, rgba(47, 114, 116, 0.22), transparent 54%),
+        var(--bg-ink);
+      color: var(--cream);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 10px 20px;
+      gap: 10px;
+    }
+
+    .top-nav {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      font-size: 10px;
+    }
+    .top-nav a {
+      color: rgba(234, 222, 198, 0.78);
+      text-decoration: none;
+      padding: 4px 9px;
+      border-radius: 7px;
+      background: rgba(18, 14, 23, 0.85);
+      border: 1px solid rgba(234, 222, 198, 0.18);
+    }
+    .top-nav a:hover, .top-nav a.here {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: rgba(229, 170, 86, 0.14);
+    }
+
+    .phone-frame {
+      position: relative;
+      width: 390px;
+      height: 844px;
+      border-radius: 34px;
+      background: var(--bg-void);
+      border: 2px solid rgba(229, 170, 86, 0.36);
+      box-shadow:
+        0 26px 70px rgba(0, 0, 0, 0.75),
+        0 0 0 6px rgba(18, 14, 23, 0.92),
+        0 0 0 7px rgba(234, 222, 198, 0.12),
+        inset 0 0 40px rgba(18, 14, 23, 0.85);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .phone-frame.paused {
+      border-color: var(--amber);
+      box-shadow:
+        0 26px 70px rgba(0, 0, 0, 0.75),
+        0 0 0 6px rgba(18, 14, 23, 0.92),
+        0 0 0 8px rgba(229, 170, 86, 0.32),
+        inset 0 0 36px rgba(207, 116, 58, 0.2);
+    }
+
+    .grain-overlay {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      opacity: 0.22;
+      mix-blend-mode: overlay;
+    }
+    .scanlines {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 31;
+      background: repeating-linear-gradient(
+        180deg,
+        rgba(18, 14, 23, 0) 0px,
+        rgba(18, 14, 23, 0) 2px,
+        rgba(18, 14, 23, 0.16) 3px
+      );
+    }
+
+    .battle-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+    .battle-backdrop svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hud-layer {
+      position: relative;
+      z-index: 10;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .hud-layer > * { pointer-events: auto; }
+
+    /* Top Telemetry & Live Months Clock */
+    .hud-top {
+      padding: 12px 12px 8px;
+      background: linear-gradient(180deg, rgba(18, 14, 23, 0.94) 0%, rgba(18, 14, 23, 0.68) 80%, rgba(18, 14, 23, 0) 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .clock-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 9px;
+      letter-spacing: 0.08em;
+    }
+    .cal-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(18, 14, 23, 0.88);
+      border: 1px solid rgba(229, 170, 86, 0.5);
+      color: var(--amber);
+      font-weight: 700;
+    }
+    .cal-pill.paused-tag {
+      background: rgba(229, 170, 86, 0.2);
+      border-color: var(--amber);
+      color: var(--cream);
+    }
+    .noise-pill {
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(207, 116, 58, 0.2);
+      border: 1px solid rgba(207, 116, 58, 0.56);
+      color: var(--amber);
+      font-weight: 700;
+      font-size: 8.5px;
+    }
+
+    .speed-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+    }
+    .month-bar-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 8px;
+      color: rgba(234, 222, 198, 0.72);
+    }
+    .month-bar {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(234, 222, 198, 0.14);
+      overflow: hidden;
+    }
+    .month-fill {
+      height: 100%;
+      width: 35%;
+      background: linear-gradient(90deg, var(--teal-hi), var(--amber));
+    }
+    .spd-btn {
+      font-family: inherit;
+      font-size: 8.5px;
+      font-weight: 700;
+      padding: 4px 7px;
+      border-radius: 7px;
+      border: 1px solid rgba(234, 222, 198, 0.24);
+      background: rgba(18, 14, 23, 0.84);
+      color: var(--cream);
+      cursor: pointer;
+    }
+    .spd-btn.active {
+      border-color: var(--amber);
+      background: rgba(229, 170, 86, 0.24);
+      color: var(--amber);
+    }
+
+    /* Listener Signal Alert Bar */
+    .threat-bar {
+      background: rgba(22, 16, 28, 0.88);
+      border: 1px solid rgba(212, 82, 82, 0.52);
+      border-radius: 11px;
+      padding: 6px 9px;
+      box-shadow: 0 6px 18px rgba(18, 14, 23, 0.55);
+    }
+    .threat-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 8.5px;
+      letter-spacing: 0.06em;
+      color: var(--crimson);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .threat-track {
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(234, 222, 198, 0.14);
+      overflow: hidden;
+      margin-bottom: 4px;
+    }
+    .threat-fill {
+      height: 100%;
+      width: 42%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #cf743a, #d45252, #be89ff);
+      transition: width 0.25s linear;
+    }
+    .threat-foot {
+      display: flex;
+      justify-content: space-between;
+      font-size: 8px;
+      color: rgba(234, 222, 198, 0.76);
+    }
+
+    /* Middle Floating Controls */
+    .hud-mid {
+      flex: 1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 10px;
+      pointer-events: none;
+    }
+    .deck-rail {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      background: rgba(18, 14, 23, 0.76);
+      border: 1px solid rgba(229, 170, 86, 0.3);
+      border-radius: 13px;
+      padding: 6px 5px;
+    }
+    .deck-label {
+      font-size: 7.5px;
+      text-align: center;
+      color: rgba(234, 222, 198, 0.62);
+      letter-spacing: 0.08em;
+    }
+    .deck-btn {
+      width: 38px;
+      padding: 5px 0;
+      border-radius: 8px;
+      border: 1px solid rgba(234, 222, 198, 0.2);
+      background: rgba(26, 21, 34, 0.86);
+      color: var(--cream);
+      font-family: inherit;
+      font-size: 9px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .deck-btn.active {
+      border-color: var(--amber);
+      background: rgba(229, 170, 86, 0.24);
+      color: var(--amber);
+    }
+
+    .right-rail {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: flex-end;
+    }
+    .los-pill {
+      padding: 6px 9px;
+      border-radius: 10px;
+      border: 1px solid rgba(99, 180, 174, 0.5);
+      background: rgba(18, 14, 23, 0.84);
+      color: var(--teal-hi);
+      font-family: inherit;
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      text-align: right;
+    }
+    .los-pill.occluded {
+      border-color: rgba(207, 116, 58, 0.78);
+      color: var(--ochre);
+      background: rgba(34, 20, 22, 0.9);
+    }
+
+    .pause-banner {
+      pointer-events: none;
+      align-self: flex-start;
+      margin-top: 8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(229, 170, 86, 0.22);
+      border: 1px solid var(--amber);
+      color: var(--amber);
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      display: none;
+    }
+    .phone-frame.paused .pause-banner { display: inline-block; }
+
+    /* Bottom Fleet Roster & Paused-Order Controls */
+    .hud-bottom {
+      padding: 9px 11px 13px;
+      background: linear-gradient(180deg, rgba(18, 14, 23, 0) 0%, rgba(18, 14, 23, 0.9) 14%, rgba(16, 12, 21, 0.99) 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .roster-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .ship-card {
+      text-align: left;
+      font-family: inherit;
+      background: rgba(25, 20, 33, 0.9);
+      border: 1px solid rgba(99, 180, 174, 0.3);
+      border-radius: 10px;
+      padding: 6px 7px;
+      color: var(--cream);
+      cursor: pointer;
+    }
+    .ship-card.selected {
+      border-color: var(--amber);
+      background: rgba(229, 170, 86, 0.16);
+      box-shadow: inset 0 0 0 1px rgba(229, 170, 86, 0.35);
+    }
+    .ship-card.optical { border-color: rgba(229, 170, 86, 0.36); }
+    .ship-card.occluded { border-color: rgba(207, 116, 58, 0.8); }
+    .ship-card.crit { border-color: var(--crimson); background: rgba(212, 82, 82, 0.16); }
+    .ship-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--cream);
+      margin-bottom: 3px;
+    }
+    .ship-badge {
+      font-size: 7.5px;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: rgba(47, 114, 116, 0.32);
+      color: var(--teal-hi);
+    }
+    .ship-card.optical .ship-badge { background: rgba(229, 170, 86, 0.2); color: var(--amber); }
+    .ship-card.occluded .ship-badge { background: rgba(207, 116, 58, 0.3); color: var(--ochre); }
+    .hp-track {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(234, 222, 198, 0.14);
+      overflow: hidden;
+      margin-bottom: 3px;
+    }
+    .hp-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: #63b4ae;
+      transition: width 0.2s linear;
+    }
+    .ship-sub {
+      font-size: 7.8px;
+      color: rgba(234, 222, 198, 0.72);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Order Row (Always usable while Paused or Live!) */
+    .order-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+    .ord-btn {
+      font-family: inherit;
+      font-size: 8.5px;
+      font-weight: 700;
+      padding: 7px 3px;
+      border-radius: 8px;
+      border: 1px solid rgba(234, 222, 198, 0.24);
+      background: rgba(20, 16, 28, 0.9);
+      color: var(--cream);
+      cursor: pointer;
+    }
+    .ord-btn.active {
+      border-color: var(--amber);
+      background: rgba(229, 170, 86, 0.22);
+      color: var(--amber);
+    }
+
+    .order-log {
+      font-size: 8.5px;
+      color: var(--amber);
+      background: rgba(18, 14, 23, 0.8);
+      border-left: 2px solid var(--ochre);
+      padding: 4px 7px;
+      border-radius: 0 6px 6px 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .thumb-bar {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+      gap: 6px;
+    }
+    .cmd-btn {
+      font-family: inherit;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 10px 6px;
+      border-radius: 10px;
+      border: 1px solid rgba(234, 222, 198, 0.28);
+      background: rgba(22, 18, 28, 0.9);
+      color: var(--cream);
+      cursor: pointer;
+    }
+    .cmd-btn.loud {
+      border-color: rgba(207, 116, 58, 0.65);
+      color: var(--amber);
+    }
+    .cmd-btn.engage {
+      background: linear-gradient(180deg, #cf743a, #a65424);
+      border-color: var(--cream);
+      color: var(--bg-ink);
+    }
+    .cmd-btn.engage.running {
+      background: linear-gradient(180deg, #3b888b, #2f7274);
+      border-color: var(--teal-hi);
+      color: var(--cream);
+    }
+  </style>
+</head>
+<body>
+  <nav class="top-nav" aria-label="ORBIT Real-Time Screens">
+    <a href="index.html">Hub</a>
+    <a href="battle-arena.html">3D Battle Arena</a>
+    <a href="battle-hud.html" class="here">Battle HUD (Phone)</a>
+    <a href="deduction-map.html">Deduction Scope</a>
+    <a href="shadow-market.html">Shadow Market</a>
+  </nav>
+
+  <div id="phoneFrame" class="phone-frame paused" role="application" aria-label="ORBIT Real-Time With Pause Battle HUD">
+    <svg class="grain-overlay" viewBox="0 0 390 844" preserveAspectRatio="none" aria-hidden="true">
+      <filter id="hudGrain">
+        <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="3" stitchTiles="stitch" />
+        <feColorMatrix type="saturate" values="0" />
+      </filter>
+      <rect width="390" height="844" filter="url(#hudGrain)" />
+    </svg>
+    <div class="scanlines" aria-hidden="true"></div>
+
+    <!-- SMOOTH PAINTED 1970s SATURN BATTLE SCENE (ZERO CUBES, ZERO COCKPITS) -->
+    <div class="battle-backdrop" aria-hidden="true">
+      <svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <radialGradient id="nebulaTop" cx="30%" cy="22%" r="65%">
+            <stop offset="0%" stop-color="#94436e" stop-opacity="0.42" />
+            <stop offset="45%" stop-color="#6c4d94" stop-opacity="0.24" />
+            <stop offset="100%" stop-color="#16121b" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="nebulaTeal" cx="76%" cy="62%" r="58%">
+            <stop offset="0%" stop-color="#2f7274" stop-opacity="0.34" />
+            <stop offset="100%" stop-color="#16121b" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="saturnBody" cx="34%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#eadec6" />
+            <stop offset="32%" stop-color="#e5aa56" />
+            <stop offset="68%" stop-color="#cf743a" />
+            <stop offset="92%" stop-color="#5d2d37" />
+            <stop offset="100%" stop-color="#1d1422" />
+          </radialGradient>
+          <radialGradient id="moonBody" cx="35%" cy="32%" r="68%">
+            <stop offset="0%" stop-color="#eadec6" />
+            <stop offset="65%" stop-color="#8b828e" />
+            <stop offset="100%" stop-color="#272030" />
+          </radialGradient>
+          <linearGradient id="shadowCone" x1="0" y1="0" x2="1" y2="0.6">
+            <stop offset="0%" stop-color="#120e17" stop-opacity="0.72" />
+            <stop offset="100%" stop-color="#120e17" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+
+        <rect width="390" height="844" fill="#16121b" />
+        <rect width="390" height="844" fill="url(#nebulaTop)" />
+        <rect width="390" height="844" fill="url(#nebulaTeal)" />
+
+        <path d="M-20,164 Q120,96 248,142 T420,104" fill="none" stroke="#be89ff" stroke-width="2" opacity="0.26" />
+        <path d="M-10,180 Q132,118 260,158 T410,126" fill="none" stroke="#94436e" stroke-width="5" opacity="0.22" />
+
+        <g fill="#eadec6" opacity="0.72">
+          <circle cx="44" cy="148" r="1.2" /><circle cx="118" cy="196" r="1" /><circle cx="312" cy="176" r="1.5" />
+          <circle cx="350" cy="240" r="1" /><circle cx="62" cy="272" r="1.3" /><circle cx="294" cy="540" r="1.2" />
+          <circle cx="84" cy="566" r="1.1" /><circle cx="176" cy="144" r="0.9" /><circle cx="332" cy="488" r="1.4" />
+        </g>
+
+        <!-- Altitude Reference Ellipses -->
+        <ellipse id="deckHighRing" cx="195" cy="306" rx="158" ry="38" fill="none" stroke="#63b4ae" stroke-width="1" stroke-dasharray="4 6" opacity="0.24" />
+        <ellipse id="deckEclRing" cx="195" cy="400" rx="168" ry="44" fill="none" stroke="#e5aa56" stroke-width="1.3" stroke-dasharray="5 5" opacity="0.46" />
+        <ellipse id="deckSubRing" cx="195" cy="492" rx="154" ry="36" fill="none" stroke="#be89ff" stroke-width="1" stroke-dasharray="4 6" opacity="0.24" />
+
+        <!-- Saturn Back Rings -->
+        <g transform="translate(195, 402) rotate(-17)">
+          <ellipse cx="0" cy="0" rx="152" ry="34" fill="none" stroke="#eadec6" stroke-width="14" opacity="0.16" />
+          <ellipse cx="0" cy="0" rx="126" ry="27" fill="none" stroke="#e5aa56" stroke-width="9" opacity="0.24" />
+          <ellipse cx="0" cy="0" rx="102" ry="22" fill="none" stroke="#cf743a" stroke-width="6" opacity="0.2" />
+        </g>
+
+        <circle cx="195" cy="402" r="64" fill="url(#saturnBody)" />
+        <path d="M134,392 Q195,408 256,388" fill="none" stroke="#eadec6" stroke-width="5" opacity="0.22" />
+        <path d="M138,414 Q195,430 252,410" fill="none" stroke="#6c4d94" stroke-width="6" opacity="0.22" />
+
+        <g transform="translate(195, 402) rotate(-17)">
+          <path d="M-152,0 A152,34 0 0 0 152,0" fill="none" stroke="#eadec6" stroke-width="12" opacity="0.24" />
+          <path d="M-126,0 A126,27 0 0 0 126,0" fill="none" stroke="#e5aa56" stroke-width="7" opacity="0.4" />
+        </g>
+
+        <!-- Enceladus & Shadow Cone -->
+        <g id="moonGroup" transform="translate(238, 326)">
+          <polygon points="0,-16 116,-56 116,44 0,16" fill="url(#shadowCone)" />
+          <circle cx="0" cy="0" r="17" fill="url(#moonBody)" stroke="#eadec6" stroke-opacity="0.32" stroke-width="1" />
+          <text x="0" y="30" text-anchor="middle" fill="#eadec6" font-size="8" opacity="0.72">ENCELADUS</text>
+        </g>
+
+        <!-- Queued Paused Order Trajectory Vector (updates when player issues orders while paused!) -->
+        <path id="queuedOrderArc" d="M316,316 Q294,266 294,226" fill="none" stroke="#e5aa56" stroke-width="1.8" stroke-dasharray="5 4" opacity="0.85" />
+        <circle id="queuedOrderDot" cx="294" cy="226" r="5" fill="none" stroke="#e5aa56" stroke-width="1.5" />
+
+        <!-- Optical Relay Laser Beams -->
+        <line x1="114" y1="334" x2="156" y2="496" stroke="#63b4ae" stroke-width="1.6" stroke-opacity="0.72" />
+        <line id="beamClear" x1="114" y1="334" x2="316" y2="316" stroke="#e5aa56" stroke-width="1.8" stroke-opacity="0.82" />
+        <g id="beamBlocked" style="display:none;">
+          <line x1="114" y1="334" x2="221" y2="324" stroke="#e5aa56" stroke-width="1.8" stroke-opacity="0.85" />
+          <circle cx="221" cy="324" r="4.5" fill="#cf743a" opacity="0.9" />
+          <line x1="255" y1="321" x2="316" y2="316" stroke="#cf743a" stroke-width="1.4" stroke-dasharray="3 4" stroke-opacity="0.85" />
+          <text x="292" y="301" text-anchor="middle" fill="#cf743a" font-size="8.5" font-weight="700">LOS CUT</text>
+        </g>
+
+        <!-- 100% AI-Run Robotic Fleet (Sealed Hulls, Zero Cockpits/Windows) -->
+        <g id="svgArk" transform="translate(114, 334)">
+          <circle cx="0" cy="0" r="18" fill="none" stroke="#e5aa56" stroke-width="1.2" opacity="0.45" />
+          <ellipse cx="0" cy="0" rx="16" ry="6.5" fill="#2f7274" stroke="#eadec6" stroke-width="1.1" />
+          <path d="M-12,0 Q0,-4 12,0" fill="none" stroke="#cf743a" stroke-width="2.4" />
+          <path d="M5,-3 A4,4 0 0 1 5,3" fill="none" stroke="#e5aa56" stroke-width="1.6" />
+          <text x="0" y="-14" text-anchor="middle" fill="#eadec6" font-size="7.5" font-weight="700">ARK-01 · 0</text>
+        </g>
+
+        <g id="svgFreighter" transform="translate(98, 456)">
+          <path d="M-15,0 Q-9,-7 12,-4 Q18,0 12,5 Q-9,7 -15,0 Z" fill="#2f7274" stroke="#63b4ae" stroke-width="1.1" />
+          <line x1="-2" y1="0" x2="20" y2="0" stroke="#eadec6" stroke-width="1.7" />
+          <text x="0" y="16" text-anchor="middle" fill="#63b4ae" font-size="7.5">TH-02 · -1</text>
+        </g>
+
+        <g id="svgInterc" transform="translate(316, 316)">
+          <circle id="selRingSvg" cx="0" cy="0" r="18" fill="none" stroke="#e5aa56" stroke-width="1.4" stroke-dasharray="3 3" />
+          <path d="M-14,0 Q0,-8 15,0 Q0,8 -14,0 Z" fill="#63b4ae" stroke="#eadec6" stroke-width="1" />
+          <polygon points="-2,0 2,-3 6,0 2,3" fill="#e5aa56" />
+          <text x="0" y="27" text-anchor="middle" fill="#e5aa56" font-size="7.5" font-weight="700">OL-01 · +1</text>
+        </g>
+
+        <g id="svgPrism" transform="translate(156, 496)">
+          <ellipse cx="0" cy="0" rx="13" ry="5" fill="#2f7274" stroke="#eadec6" stroke-width="1" />
+          <circle cx="0" cy="0" r="6" fill="none" stroke="#63b4ae" stroke-width="1.3" />
+          <text x="0" y="16" text-anchor="middle" fill="#63b4ae" font-size="7.5">PR-03 · -1</text>
+        </g>
+
+        <!-- Weapon Exchange -->
+        <line x1="118" y1="456" x2="292" y2="226" stroke="#eadec6" stroke-width="1.4" stroke-dasharray="8 6" opacity="0.6" />
+        <line id="intLaser" x1="316" y1="316" x2="294" y2="226" stroke="#63b4ae" stroke-width="1.8" opacity="0.82" />
+        <line id="tickFire" x1="216" y1="250" x2="316" y2="316" stroke="#d45252" stroke-width="1.5" stroke-dasharray="5 4" opacity="0.78" />
+
+        <!-- Parasites -->
+        <g transform="translate(294, 226)">
+          <circle cx="0" cy="0" r="24" fill="#d45252" fill-opacity="0.14" stroke="#d45252" stroke-width="1.4" stroke-dasharray="4 3" />
+          <path d="M-9,-7 Q0,-15 9,-7 Q13,4 0,13 Q-13,4 -9,-7 Z" fill="#18121f" stroke="#be89ff" stroke-width="1.4" />
+          <circle cx="0" cy="0" r="3.4" fill="#d45252" />
+          <text id="svgListPct" x="0" y="-29" text-anchor="middle" fill="#d45252" font-size="8" font-weight="700">LISTENER 42%</text>
+        </g>
+        <g transform="translate(216, 250)">
+          <path d="M-7,4 L0,-8 L7,4 M-5,0 L5,0" fill="none" stroke="#be89ff" stroke-width="1.6" />
+          <circle cx="0" cy="-2" r="2.6" fill="#d45252" />
+        </g>
+        <g transform="translate(172, 266)">
+          <path d="M-7,4 L0,-8 L7,4 M-5,0 L5,0" fill="none" stroke="#be89ff" stroke-width="1.6" />
+          <circle cx="0" cy="-2" r="2.6" fill="#d45252" />
+        </g>
+        <g transform="translate(114, 412)">
+          <ellipse cx="0" cy="0" rx="10" ry="6.5" fill="#18121f" stroke="#be89ff" stroke-width="1.4" />
+          <circle cx="0" cy="0" r="3.5" fill="#94436e" />
+          <text x="0" y="-11" text-anchor="middle" fill="#eadec6" font-size="7.5" font-weight="700">REMORA</text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- FOREGROUND RTWP AMBER CRT HUD -->
+    <div class="hud-layer">
+      <header class="hud-top">
+        <div class="clock-row">
+          <span class="cal-pill paused-tag" id="calPill">❚❚ MAR 2126 · M03</span>
+          <span class="noise-pill" id="noiseText">NOISE: 1 PING · 2 LASERS</span>
+        </div>
+
+        <div class="speed-strip">
+          <div class="month-bar-wrap">
+            <span id="daySub">DAY 14 · ENGAGEMENT 01:14 (2–3 MIN)</span>
+            <div class="month-bar"><div class="month-fill" id="monthFill"></div></div>
+          </div>
+          <button class="spd-btn active" data-spd="1" type="button">1×</button>
+          <button class="spd-btn" data-spd="2" type="button">2×</button>
+          <button class="spd-btn" data-spd="4" type="button">4×</button>
+        </div>
+
+        <div class="threat-bar">
+          <div class="threat-head">
+            <span>PAR_LISTENER · THROAT TRANSMITTING</span>
+            <span id="sigPct">42% · 101s LEFT</span>
+          </div>
+          <div class="threat-track"><div class="threat-fill" id="sigFill"></div></div>
+          <div class="threat-foot">
+            <span>CONTACTS: 2 TICK · 1 REMORA · 1 LISTENER</span>
+            <span id="sigState">UNOBSTRUCTED</span>
+          </div>
+        </div>
+      </header>
+
+      <div class="hud-mid">
+        <aside class="deck-rail" aria-label="Altitude deck focus">
+          <span class="deck-label">ALT</span>
+          <button class="deck-btn" data-deck="high" type="button">+1</button>
+          <button class="deck-btn active" data-deck="ecl" type="button">0</button>
+          <button class="deck-btn" data-deck="sub" type="button">-1</button>
+        </aside>
+
+        <div class="pause-banner">PAUSED · ORDERS QUEUE INSTANTLY</div>
+
+        <aside class="right-rail">
+          <button class="los-pill" id="btnLos" type="button">
+            OPTICAL RELAY<br/>LOCKED · CLEAR
+          </button>
+        </aside>
+      </div>
+
+      <footer class="hud-bottom">
+        <div class="roster-grid" id="rosterGrid"></div>
+
+        <!-- Paused / Live Tactical Order Buttons for Selected AI Hull -->
+        <div class="order-bar" aria-label="Tactical orders for selected AI hull">
+          <button class="ord-btn" data-ord="INTERCEPT" type="button">INTERCEPT</button>
+          <button class="ord-btn" data-ord="ORBIT" type="button">ORBIT</button>
+          <button class="ord-btn" data-ord="HOLD" type="button">HOLD</button>
+          <button class="ord-btn" data-ord="EVADE" type="button">EVADE</button>
+        </div>
+
+        <div class="order-log" id="orderLog">PAUSED — OL-01 under Tick fire. Tap EVADE, then RESUME.</div>
+
+        <div class="thumb-bar">
+          <button class="cmd-btn loud" id="btnPingHud" type="button">PING (LOUD)</button>
+          <button class="cmd-btn engage" id="btnPauseHud" type="button">▸ RESUME LIVE</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    let paused = true;
+    let speed = 1;
+    let sec = 74; // Starts ~1m14s into a 2-3 minute fight (MAR 2126 Day 14) so hull pressure is visible immediately!
+    let pingCount = 1;
+    let recutCount = 0;
+    let occluded = false;
+    let selectedId = "ol1";
+
+    const fleet = [
+      { id: "ark", name: "Ark Flagship", code: "ARK-01", hull: "TapeHull", hp: 412, maxHp: 470, alt: "0", stance: "INTERCEPT", x: 114, y: 334 },
+      { id: "th2", name: "Rail-Freighter", code: "TH-02", hull: "TapeHull", hp: 274, maxHp: 355, alt: "-1", stance: "INTERCEPT", x: 98, y: 456 },
+      { id: "ol1", name: "Laser Interc.", code: "OL-01", hull: "OpticalLink", hp: 102, maxHp: 215, alt: "+1", stance: "INTERCEPT", x: 316, y: 316 },
+      { id: "pr3", name: "Prism Carrier", code: "PR-03", hull: "OpticalLink", hp: 204, maxHp: 255, alt: "-1", stance: "ORBIT", x: 156, y: 496 }
+    ];
+
+    const orderArcs = {
+      INTERCEPT: { d: "M316,316 Q294,266 294,226", dx: 294, dy: 226 },
+      ORBIT:     { d: "M316,316 Q348,258 294,226", dx: 332, dy: 256 },
+      HOLD:      { d: "M316,316 Q316,316 316,316", dx: 316, dy: 316 },
+      EVADE:     { d: "M316,316 Q266,350 220,368", dx: 220, dy: 368 }
+    };
+
+    function updateNoisePill() {
+      const parts = [];
+      if (pingCount > 0) parts.push(`${pingCount} PING${pingCount > 1 ? "S" : ""}`);
+      parts.push("2 LASERS");
+      if (recutCount > 0) parts.push(`${recutCount} RE-CUT`);
+      document.getElementById("noiseText").textContent = `NOISE: ${parts.join(" · ")}`;
+    }
+
+    function renderRoster() {
+      const grid = document.getElementById("rosterGrid");
+      grid.innerHTML = "";
+      for (const s of fleet) {
+        const isOpt = s.hull === "OpticalLink";
+        const isCut = s.id === "ol1" && occluded;
+        const hpPct = Math.max(0, Math.round((s.hp / s.maxHp) * 100));
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "ship-card"
+          + (s.id === selectedId ? " selected" : "")
+          + (isOpt ? " optical" : "")
+          + (isCut ? " occluded" : "")
+          + (hpPct < 38 ? " crit" : "");
+        const badge = s.hp <= 0 ? "CORE SILENT" : (isCut ? "LOS CUT" : (isOpt ? "OPT · LASER" : "TAPE · COLD"));
+        const col = hpPct < 38 ? "#d45252" : (isOpt ? "#e5aa56" : "#63b4ae");
+        btn.innerHTML = `
+          <div class="ship-top"><span>${s.name}</span><span class="ship-badge">${badge}</span></div>
+          <div class="hp-track"><div class="hp-fill" style="width:${hpPct}%;background:${col};"></div></div>
+          <div class="ship-sub"><span>HULL ${Math.round(s.hp)}/${s.maxHp}</span><span>ALT ${s.alt} · ${s.stance}</span></div>
+        `;
+        btn.addEventListener("click", () => {
+          selectedId = s.id;
+          const ring = document.getElementById("selRingSvg");
+          ring.parentElement.removeChild(ring);
+          const map = { ark: "svgArk", th2: "svgFreighter", ol1: "svgInterc", pr3: "svgPrism" };
+          document.getElementById(map[s.id]).prepend(ring);
+          renderRoster();
+          syncOrderButtons();
+        });
+        grid.appendChild(btn);
+      }
+    }
+
+    function syncOrderButtons() {
+      const s = fleet.find(x => x.id === selectedId);
+      document.querySelectorAll(".ord-btn").forEach(b => {
+        b.classList.toggle("active", s && s.stance === b.dataset.ord);
+      });
+    }
+
+    function renderClock() {
+      const mFloat = sec / 30.0;
+      const whole = Math.floor(mFloat);
+      const frac = mFloat - whole;
+      const day = Math.min(30, Math.floor(frac * 30) + 1);
+      const yr = 2126 + Math.floor(whole / 12);
+      const mStr = MONTHS[whole % 12];
+      const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+      const ss = String(Math.floor(sec % 60)).padStart(2, "0");
+
+      const calPill = document.getElementById("calPill");
+      calPill.textContent = `${paused ? "❚❚" : "▸"} ${mStr} ${yr} · M${String(whole + 1).padStart(2, "0")}`;
+      calPill.classList.toggle("paused-tag", paused);
+      document.getElementById("daySub").textContent = `DAY ${String(day).padStart(2, "0")} · ENGAGEMENT ${mm}:${ss}`;
+      document.getElementById("monthFill").style.width = `${Math.max(4, Math.round(frac * 100))}%`;
+
+      const pct = Math.min(100, Math.round((sec / 175) * 100));
+      const rem = Math.max(0, 175 - Math.floor(sec));
+      document.getElementById("sigFill").style.width = `${pct}%`;
+      document.getElementById("sigPct").textContent = rem > 0 ? `${pct}% · ${rem}s LEFT` : "SIGNAL COMPLETED";
+      document.getElementById("svgListPct").textContent = `LISTENER ${pct}%`;
+    }
+
+    // Order buttons work BOTH while paused and while live!
+    document.querySelectorAll(".ord-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const s = fleet.find(x => x.id === selectedId);
+        if (!s || s.hp <= 0) return;
+        const ord = btn.dataset.ord;
+        s.stance = ord;
+        if (s.id === "ol1") {
+          const arc = orderArcs[ord];
+          document.getElementById("queuedOrderArc").setAttribute("d", arc.d);
+          document.getElementById("queuedOrderDot").setAttribute("cx", arc.dx);
+          document.getElementById("queuedOrderDot").setAttribute("cy", arc.dy);
+        }
+        if (s.id === "th2") {
+          recutCount += 1;
+          updateNoisePill();
+          document.getElementById("orderLog").textContent = `${paused ? "PAUSED" : "LIVE"} · TH-02 drum re-cut queued -> ${ord} (6s tight-beam pulse logged)`;
+        } else if (s.id === "ol1" && occluded) {
+          document.getElementById("orderLog").textContent = `QUEUED · OL-01 -> ${ord} (waiting for laser LOS past Enceladus)`;
+        } else {
+          document.getElementById("orderLog").textContent = `${paused ? "PAUSED ORDER" : "LIVE ORDER"} · ${s.code} set to ${ord}`;
+        }
+        renderRoster();
+        syncOrderButtons();
+      });
+    });
+
+    document.getElementById("btnLos").addEventListener("click", (e) => {
+      occluded = !occluded;
+      document.getElementById("beamClear").style.display = occluded ? "none" : "inline";
+      document.getElementById("beamBlocked").style.display = occluded ? "inline" : "none";
+      document.getElementById("intLaser").style.opacity = occluded ? "0.14" : "0.82";
+      e.currentTarget.classList.toggle("occluded", occluded);
+      e.currentTarget.innerHTML = occluded ? "ENCELADUS SHADOW<br/>LASER LINK CUT" : "OPTICAL RELAY<br/>LOCKED · CLEAR";
+      renderRoster();
+    });
+
+    document.querySelectorAll(".deck-btn").forEach(b => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll(".deck-btn").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        const d = b.dataset.deck;
+        document.getElementById("deckHighRing").setAttribute("opacity", d === "high" ? "0.72" : "0.18");
+        document.getElementById("deckEclRing").setAttribute("opacity", d === "ecl" ? "0.72" : "0.2");
+        document.getElementById("deckSubRing").setAttribute("opacity", d === "sub" ? "0.72" : "0.18");
+      });
+    });
+
+    document.querySelectorAll(".spd-btn").forEach(b => {
+      b.addEventListener("click", () => {
+        speed = Number(b.dataset.spd);
+        document.querySelectorAll(".spd-btn").forEach(x => x.classList.toggle("active", Number(x.dataset.spd) === speed));
+      });
+    });
+
+    document.getElementById("btnPingHud").addEventListener("click", () => {
+      pingCount += 1;
+      updateNoisePill();
+      document.getElementById("orderLog").textContent = `ACTIVE PING FIRED · All echoes resolved (${pingCount} pings logged in our noise)`;
+    });
+
+    function togglePause() {
+      paused = !paused;
+      document.getElementById("phoneFrame").classList.toggle("paused", paused);
+      const b = document.getElementById("btnPauseHud");
+      b.textContent = paused ? "▸ RESUME LIVE" : "❚❚ PAUSE ORDERS";
+      b.classList.toggle("running", !paused);
+      renderClock();
+    }
+    document.getElementById("btnPauseHud").addEventListener("click", togglePause);
+    window.addEventListener("keydown", (e) => { if (e.code === "Space") { e.preventDefault(); togglePause(); } });
+
+    // Live RTWP simulation tick (demonstrates real hull loss risk if OL-01 stays in INTERCEPT vs EVADE!)
+    setInterval(() => {
+      if (paused) return;
+      sec += 0.25 * speed;
+      if (sec > 175) sec = 175;
+      const ol = fleet.find(s => s.id === "ol1");
+      const th = fleet.find(s => s.id === "th2");
+      if (ol.hp > 0) {
+        if (ol.stance === "EVADE") {
+          ol.hp = Math.min(ol.maxHp, ol.hp + 0.15 * speed); // kiting avoids Tick focus fire
+          document.getElementById("tickFire").setAttribute("opacity", "0.2");
+        } else {
+          ol.hp = Math.max(0, ol.hp - 1.15 * speed); // real risk of losing OL-01 under Tick focus!
+          document.getElementById("tickFire").setAttribute("opacity", "0.85");
+          if (ol.hp <= 0) {
+            paused = true;
+            document.getElementById("phoneFrame").classList.add("paused");
+            document.getElementById("btnPauseHud").textContent = "▸ RESUME LIVE";
+            document.getElementById("btnPauseHud").classList.remove("running");
+            document.getElementById("orderLog").textContent = "AUTO-PAUSED · OL-01 AI CORE LOST! Pause earlier to order EVADE.";
+          }
+        }
+      }
+      if (th.hp > 0) th.hp = Math.max(12, th.hp - 0.35 * speed);
+      renderClock();
+      renderRoster();
+    }, 250);
+
+    updateNoisePill();
+    renderRoster();
+    syncOrderButtons();
+    renderClock();
+  </script>
+</body>
+</html>

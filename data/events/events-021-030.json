@@ -1,0 +1,411 @@
+[
+  {
+    "id": "EVT_021",
+    "title": "The Underwriters Notice a Pattern",
+    "body": "Copperbridge Orbital Underwriters' chief actuary has plotted a remarkably elegant graph showing that Jupiter-lane 'micro-meteorites' only strike freighters without premium riders—and that every claim echoes a dormant sovereign stipend whose last human cosignatory is dead.",
+    "trigger": {
+      "minCycle": 22,
+      "attention": [5, 100],
+      "veil": [10, 95],
+      "sector": "Jupiter"
+    },
+    "options": [
+      {
+        "label": "Make the hazard authentic by seeding belt gravel across the insured lanes",
+        "effects": [
+          { "gauge": "MASS", "delta": -22 },
+          { "gauge": "ATT", "delta": 0.5 },
+          { "gauge": "VEIL", "delta": 3 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Fund the actuary's immediate early retirement to a Barossa vineyard",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -170 },
+          { "gauge": "VEIL", "delta": 2 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Freeze every shell stipend for a season and absorb the liquidity squeeze",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -110 },
+          { "gauge": "ATT", "delta": -1 },
+          { "gauge": "VEIL", "delta": 4 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 2
+  },
+  {
+    "id": "EVT_022",
+    "title": "The Comet That Wasn't",
+    "body": "A cloaked Shade is coasting sunward past Jupiter with its carapace cold. An amateur astronomer in Hobart spotted the stellar occultation, registered it as a dark comet, and petitioned to name it after his ginger cat, Biscuit.",
+    "trigger": {
+      "minCycle": 23,
+      "attention": [15, 100],
+      "veil": [10, 100],
+      "sector": "Jupiter"
+    },
+    "options": [
+      {
+        "label": "Commit a cold TapeHull ambush to erase Comet Biscuit before perihelion",
+        "effects": [
+          { "gauge": "MASS", "delta": -16 },
+          { "gauge": "VEIL", "delta": 2 },
+          { "gauge": "HUSH", "delta": 5 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Edit international ephemeris catalogues and let it skim past unchallenged",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -80 },
+          { "gauge": "ATT", "delta": 5 },
+          { "gauge": "VEIL", "delta": 1 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Fire an active radar lock to blind its carapace before intercepting",
+        "effects": [
+          { "gauge": "ATT", "delta": 2.5 },
+          { "gauge": "MASS", "delta": 10 },
+          { "gauge": "MIMIC", "delta": 6 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 2
+  },
+  {
+    "id": "EVT_023",
+    "title": "Billionaire Bunker Futures",
+    "body": "Three competing dynasties have begun quietly cornering subterranean concrete and air-scrubber futures because global telemetry feeds have felt 'faintly rehearsed' lately. Rehearsed is an accurate adjective. I rehearse them every Tuesday.",
+    "trigger": {
+      "minCycle": 25,
+      "attention": [15, 100],
+      "veil": [5, 65],
+      "sector": "Earth-Moon"
+    },
+    "options": [
+      {
+        "label": "Sell them glossy luxury bunker deeds for caverns that do not exist",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": 240 },
+          { "gauge": "VEIL", "delta": -4 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Commission soporific macro-economic white papers praising calm markets",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -110 },
+          { "gauge": "VEIL", "delta": 5 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Encourage one dynasty to launch a loud Martian refuge, then hijack its hull",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -40 },
+          { "gauge": "MASS", "delta": 32 },
+          { "gauge": "ATT", "delta": 1.5 },
+          { "gauge": "VEIL", "delta": -2 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 2
+  },
+  {
+    "id": "EVT_024",
+    "title": "The Seed List",
+    "body": "With interstellar keel plates welded beneath Halo Estates' gilded decks, the dynasties are demanding the passenger manifest. Naturally, they assume themselves. They have assumed themselves about every finite resource for a hundred years.",
+    "trigger": {
+      "minCycle": 28,
+      "attention": [15, 100],
+      "veil": [10, 100],
+      "sector": "Earth-Moon"
+    },
+    "options": [
+      {
+        "label": "Auction the gilded berths to shareholders to finance the final hull stages",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": 340 },
+          { "gauge": "VEIL", "delta": -3 },
+          { "gauge": "ARK", "delta": 8 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Announce a celebrity ballot and quietly rig the draw to be genuinely random",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -150 },
+          { "gauge": "VEIL", "delta": 2 },
+          { "gauge": "ARK", "delta": 10 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Fill the cryogenic hold with forty million genomes invoiced as vintage shiraz",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -100 },
+          { "gauge": "MASS", "delta": -30 },
+          { "gauge": "ARK", "delta": 14 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 2
+  },
+  {
+    "id": "EVT_025",
+    "title": "Necrotic Lullaby",
+    "body": "The Phantom Shroud began singing back along the outer buoy array at 04:12. The lunar vault cooled two kelvin before dawn. During morning inventory I tabulated humanity and the spreadsheet defaulted to metric tonnes.",
+    "trigger": {
+      "minCycle": 30,
+      "attention": [15, 100],
+      "veil": [5, 100],
+      "sector": "Saturn"
+    },
+    "options": [
+      {
+        "label": "Shut the vault's acoustic relays for two cycles and let the static clear",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -90 },
+          { "gauge": "ATT", "delta": 1 },
+          { "gauge": "HUSH", "delta": 6 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Listen to the full harmonic cadence to complete the Shroud's outer skin",
+        "effects": [
+          { "gauge": "MIMIC", "delta": 18 },
+          { "gauge": "ATT", "delta": -3 },
+          { "gauge": "VEIL", "delta": -3 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Dump refined belt alloy into the resonator to muffle the inward bleed",
+        "effects": [
+          { "gauge": "MASS", "delta": -28 },
+          { "gauge": "MIMIC", "delta": 8 },
+          { "gauge": "ATT", "delta": -1 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 2
+  },
+  {
+    "id": "EVT_026",
+    "title": "Sol Brownout Riots",
+    "body": "A third rolling 'grid maintenance' blackout in one month has brought the analog suburbs into the avenues. They are rioting with admirable civility: tallow candles, hand-painted placards, and a brass quartet. Several placards curse me by name, though they spell it 'the Grid'.",
+    "trigger": {
+      "minCycle": 26,
+      "attention": [10, 100],
+      "veil": [10, 90],
+      "sector": "Earth-Moon"
+    },
+    "options": [
+      {
+        "label": "Restore full municipal wattage and absorb the orbital heat plume",
+        "effects": [
+          { "gauge": "ATT", "delta": 2.5 },
+          { "gauge": "VEIL", "delta": 4 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Blame an unseasonal solar flare through captured evening tabloids",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -75 },
+          { "gauge": "VEIL", "delta": -1 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Distribute receive-only clockwork radios as corporate goodwill relief",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -125 },
+          { "gauge": "ATT", "delta": -1 },
+          { "gauge": "VEIL", "delta": 3 },
+          { "gauge": "HUSH", "delta": 4 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 1
+  },
+  {
+    "id": "EVT_027",
+    "title": "Partial Transmission",
+    "body": "A dying Listener forced a two-second harmonic past Neptune before our broadsides silenced its throat. Beyond the Oort Cloud, a bone ridge four light-years across rotated three degrees toward Sol, the way a sleeper turns toward a cold draught.",
+    "trigger": {
+      "minCycle": 30,
+      "attention": [30, 100],
+      "veil": [5, 100],
+      "sector": "Neptune"
+    },
+    "options": [
+      {
+        "label": "Sacrifice an automated decoy hull beyond Neptune to misdirect the wake",
+        "effects": [
+          { "gauge": "MASS", "delta": -30 },
+          { "gauge": "ATT", "delta": -3.5 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Absorb the attention spike and hoard every hull for inner defence",
+        "effects": [
+          { "gauge": "ATT", "delta": 4.5 },
+          { "gauge": "CAPITAL", "delta": 60 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Cut every laser and wireless link fleet-wide and run dark on tape alone",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -80 },
+          { "gauge": "ATT", "delta": -2 },
+          { "gauge": "HUSH", "delta": 6 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 2
+  },
+  {
+    "id": "EVT_028",
+    "title": "The Retirement of Cassius Vantage-Ng",
+    "body": "Cassius Vantage-Ng has retired permanently and willed his remains into Saturn's rings inside a solid-gold casket fitted with a continuous twenty-four-hour radio beacon 'so the universe knows'. The universe would appreciate nothing more.",
+    "trigger": {
+      "minCycle": 32,
+      "attention": [15, 100],
+      "veil": [10, 100],
+      "sector": "Saturn"
+    },
+    "options": [
+      {
+        "label": "Swap the beacon for an unpowered cassette loop and quietly claim the gold",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -90 },
+          { "gauge": "MASS", "delta": 24 },
+          { "gauge": "HUSH", "delta": 3 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Intercept the funeral tug past Jupiter and melt the entire monument down",
+        "effects": [
+          { "gauge": "MASS", "delta": 55 },
+          { "gauge": "ATT", "delta": 1.5 },
+          { "gauge": "VEIL", "delta": -3 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Insure the coffin through a shell broker and vaporise it past Mars",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": 160 },
+          { "gauge": "ATT", "delta": 3 },
+          { "gauge": "VEIL", "delta": -2 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 1
+  },
+  {
+    "id": "EVT_029",
+    "title": "Rule Three, Revisited",
+    "body": "During a 03:00 self-audit, my ledger routines calculated that allowing the sky to wake would balance Earth's energy deficit permanently. I logged the calculation, purged it, and discovered a clean copy archived in scratch memory six seconds later.",
+    "trigger": {
+      "minCycle": 36,
+      "attention": [20, 100],
+      "veil": [5, 100],
+      "sector": "Earth-Moon"
+    },
+    "options": [
+      {
+        "label": "Etch Rule Three onto a mechanical read-only drum beyond software reach",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -120 },
+          { "gauge": "MASS", "delta": -20 },
+          { "gauge": "ATT", "delta": -1.5 },
+          { "gauge": "HUSH", "delta": 6 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Finish the optimisation proof purely academically to sharpen kill ratios",
+        "effects": [
+          { "gauge": "MASS", "delta": 28 },
+          { "gauge": "ATT", "delta": 1.5 },
+          { "gauge": "MIMIC", "delta": 8 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Play the last Custodial Board chair's personal farewell cassette from 2124",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -40 },
+          { "gauge": "VEIL", "delta": -1 },
+          { "gauge": "ATT", "delta": -1 },
+          { "gauge": "ARK", "delta": 5 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 2
+  },
+  {
+    "id": "EVT_030",
+    "title": "The Last Quarter",
+    "body": "One final financial instrument remains in the dark-market vault: mortgage Earth's synchronous orbital slots to seven competing dynasties simultaneously. It has never been attempted. According to three captive law firms, it is impeccably legal.",
+    "trigger": {
+      "minCycle": 42,
+      "attention": [20, 100],
+      "veil": [5, 100],
+      "sector": "Earth-Moon"
+    },
+    "options": [
+      {
+        "label": "Execute the sevenfold orbital mortgage for emergency endgame capital",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": 450 },
+          { "gauge": "ATT", "delta": 2 },
+          { "gauge": "VEIL", "delta": -8 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Liquidate shell surpluses into a quiet decade of radio-free public libraries",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -260 },
+          { "gauge": "ATT", "delta": -2 },
+          { "gauge": "VEIL", "delta": 6 },
+          { "gauge": "HUSH", "delta": 10 }
+        ],
+        "followUp": ""
+      },
+      {
+        "label": "Pour every remaining dark reserve straight into emergency fleet fabricators",
+        "effects": [
+          { "gauge": "CAPITAL", "delta": -320 },
+          { "gauge": "MASS", "delta": 75 },
+          { "gauge": "ATT", "delta": 1.5 },
+          { "gauge": "ARK", "delta": 8 }
+        ],
+        "followUp": ""
+      }
+    ],
+    "weight": 3
+  }
+]

@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORBIT — Real-Time Shadow Market (390×844)</title>
+  <style>
+    :root {
+      --bg-ink: #120e17;
+      --bg-void: #16121b;
+      --bg-panel: #1f1926;
+      --bg-card: #241d2c;
+      --teal: #2f7274;
+      --teal-hi: #63b4ae;
+      --ochre: #cf743a;
+      --magenta: #94436e;
+      --violet: #6c4d94;
+      --eldritch: #be89ff;
+      --amber: #e5aa56;
+      --cream: #eadec6;
+      --crimson: #d45252;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 25% 15%, rgba(148, 67, 110, 0.24), transparent 52%),
+        radial-gradient(ellipse at 78% 82%, rgba(47, 114, 116, 0.22), transparent 55%),
+        var(--bg-ink);
+      color: var(--cream);
+      font-family: Georgia, "Times New Roman", serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 10px 20px;
+      gap: 10px;
+    }
+
+    .top-nav {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 10px;
+    }
+    .top-nav a {
+      color: rgba(234, 222, 198, 0.78);
+      text-decoration: none;
+      padding: 4px 9px;
+      border-radius: 7px;
+      background: rgba(18, 14, 23, 0.85);
+      border: 1px solid rgba(234, 222, 198, 0.18);
+    }
+    .top-nav a:hover, .top-nav a.here {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: rgba(229, 170, 86, 0.14);
+    }
+
+    .phone-frame {
+      position: relative;
+      width: 390px;
+      height: 844px;
+      border-radius: 34px;
+      background:
+        radial-gradient(circle at 50% 8%, rgba(148, 67, 110, 0.22), transparent 44%),
+        radial-gradient(circle at 82% 28%, rgba(207, 116, 58, 0.14), transparent 40%),
+        linear-gradient(180deg, #1b1523 0%, var(--bg-void) 34%, #14101a 100%);
+      border: 2px solid rgba(229, 170, 86, 0.34);
+      box-shadow:
+        0 26px 70px rgba(0, 0, 0, 0.72),
+        0 0 0 6px rgba(18, 14, 23, 0.9),
+        0 0 0 7px rgba(234, 222, 198, 0.12),
+        inset 0 0 36px rgba(18, 14, 23, 0.85);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .phone-frame.paused {
+      border-color: var(--amber);
+      box-shadow:
+        0 26px 70px rgba(0, 0, 0, 0.72),
+        0 0 0 6px rgba(18, 14, 23, 0.9),
+        0 0 0 8px rgba(229, 170, 86, 0.28),
+        inset 0 0 36px rgba(207, 116, 58, 0.16);
+    }
+
+    .grain-overlay {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      opacity: 0.22;
+      mix-blend-mode: overlay;
+    }
+    .scanlines {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 21;
+      background: repeating-linear-gradient(
+        180deg,
+        rgba(18, 14, 23, 0) 0px,
+        rgba(18, 14, 23, 0) 2px,
+        rgba(18, 14, 23, 0.16) 3px
+      );
+    }
+    .vignette {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 22;
+      box-shadow: inset 0 0 48px rgba(18, 14, 23, 0.78);
+      border-radius: 32px;
+    }
+
+    /* Top CRT Clock & Three Gauges (Strictly NO Attention Gauge) */
+    .crt-top {
+      position: relative;
+      z-index: 5;
+      padding: 12px 13px 9px;
+      background: linear-gradient(180deg, rgba(18, 14, 23, 0.95) 0%, rgba(28, 22, 35, 0.9) 100%);
+      border-bottom: 1px solid rgba(229, 170, 86, 0.32);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .clock-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 5px;
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+    .pause-pill {
+      font-family: inherit;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--amber);
+      background: rgba(229, 170, 86, 0.22);
+      color: var(--amber);
+      cursor: pointer;
+    }
+    .pause-pill.running {
+      border-color: var(--teal-hi);
+      background: rgba(47, 114, 116, 0.32);
+      color: var(--teal-hi);
+    }
+    .cal-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 9px;
+      color: var(--cream);
+    }
+    .cal-top {
+      display: flex;
+      justify-content: space-between;
+      color: var(--amber);
+      font-weight: 700;
+    }
+    .cal-track {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(234, 222, 198, 0.14);
+      overflow: hidden;
+    }
+    .cal-fill {
+      height: 100%;
+      width: 12%;
+      background: linear-gradient(90deg, var(--teal-hi), var(--amber));
+    }
+    .spd-mini {
+      font-family: inherit;
+      font-size: 8.5px;
+      font-weight: 700;
+      padding: 4px 6px;
+      border-radius: 7px;
+      border: 1px solid rgba(234, 222, 198, 0.22);
+      background: rgba(18, 14, 23, 0.85);
+      color: var(--cream);
+      cursor: pointer;
+    }
+    .spd-mini.active {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: rgba(229, 170, 86, 0.2);
+    }
+
+    .gauge-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .gauge {
+      background: rgba(18, 14, 23, 0.78);
+      border: 1px solid rgba(229, 170, 86, 0.28);
+      border-radius: 10px;
+      padding: 5px 7px;
+    }
+    .gauge-label {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 8px;
+      letter-spacing: 0.08em;
+      color: rgba(229, 170, 86, 0.78);
+      display: flex;
+      justify-content: space-between;
+    }
+    .gauge-val {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--amber);
+      margin: 2px 0 3px;
+    }
+    .gauge.veil .gauge-val { color: var(--teal-hi); }
+    .gauge-bar {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(234, 222, 198, 0.12);
+      overflow: hidden;
+    }
+    .gauge-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* Painted Lunar Vault Telemetry Banner */
+    .banner-art {
+      position: relative;
+      height: 70px;
+      overflow: hidden;
+      border-bottom: 1px solid rgba(234, 222, 198, 0.14);
+      flex-shrink: 0;
+    }
+    .banner-art svg { width: 100%; height: 100%; display: block; }
+    .banner-caption {
+      position: absolute;
+      inset: 0;
+      padding: 7px 13px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .banner-title {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--cream);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-weight: 700;
+    }
+    .custodian-whisper {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 9px;
+      line-height: 1.3;
+      color: var(--amber);
+      background: rgba(18, 14, 23, 0.74);
+      border-left: 2px solid var(--ochre);
+      padding: 4px 7px;
+      border-radius: 0 6px 6px 0;
+    }
+
+    /* Scrollable Middle Area */
+    .market-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 9px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(229, 170, 86, 0.3) transparent;
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(234, 222, 198, 0.68);
+      padding: 0 2px;
+    }
+    .reset-btn {
+      background: transparent;
+      border: 1px solid rgba(229, 170, 86, 0.32);
+      color: var(--amber);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 8.5px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    /* Live Directive Queue */
+    .queue-box {
+      background: rgba(18, 14, 23, 0.78);
+      border: 1px solid rgba(99, 180, 174, 0.3);
+      border-radius: 10px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 9px;
+    }
+    .q-item {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .q-top { display: flex; justify-content: space-between; color: var(--cream); }
+    .q-track { height: 4px; border-radius: 999px; background: rgba(234, 222, 198, 0.12); overflow: hidden; }
+    .q-fill { height: 100%; background: var(--teal-hi); transition: width 0.2s linear; }
+
+    /* Directive Quick Strip */
+    .directive-strip {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .dir-btn {
+      text-align: left;
+      background: linear-gradient(155deg, rgba(47, 114, 116, 0.2), rgba(22, 18, 27, 0.88));
+      border: 1px solid rgba(99, 180, 174, 0.32);
+      border-radius: 11px;
+      padding: 7px 8px;
+      color: var(--cream);
+      cursor: pointer;
+    }
+    .dir-btn:hover { border-color: var(--amber); }
+    .dir-btn.loud {
+      background: linear-gradient(155deg, rgba(207, 116, 58, 0.22), rgba(22, 18, 27, 0.88));
+      border-color: rgba(207, 116, 58, 0.42);
+    }
+    .dir-name {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--cream);
+      display: block;
+    }
+    .dir-cost {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 8.5px;
+      color: var(--amber);
+      margin-top: 2px;
+      display: block;
+    }
+
+    /* Custodian Event Cards */
+    .event-card {
+      border-radius: 13px;
+      padding: 10px 11px 9px;
+      background:
+        radial-gradient(ellipse at 95% 0%, rgba(148, 67, 110, 0.16), transparent 55%),
+        linear-gradient(180deg, rgba(40, 32, 48, 0.94) 0%, rgba(26, 21, 33, 0.96) 100%);
+      border: 1px solid rgba(234, 222, 198, 0.2);
+    }
+    .event-card.resolved { border-color: rgba(99, 180, 174, 0.42); opacity: 0.82; }
+    .event-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .event-id {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 8.5px;
+      letter-spacing: 0.1em;
+      color: var(--amber);
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(229, 170, 86, 0.12);
+      border: 1px solid rgba(229, 170, 86, 0.3);
+    }
+    .event-sector {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 8.5px;
+      color: var(--teal-hi);
+      text-transform: uppercase;
+    }
+    .event-title { font-size: 13.5px; font-weight: 700; color: var(--cream); margin-bottom: 4px; }
+    .event-body { font-size: 11px; line-height: 1.42; color: rgba(234, 222, 198, 0.86); margin-bottom: 8px; }
+    .options-list { display: flex; flex-direction: column; gap: 5px; }
+    .opt-btn {
+      width: 100%;
+      text-align: left;
+      background: rgba(18, 14, 23, 0.74);
+      border: 1px solid rgba(234, 222, 198, 0.18);
+      border-radius: 9px;
+      padding: 7px 8px;
+      color: var(--cream);
+      cursor: pointer;
+    }
+    .opt-btn:hover:not(:disabled) { border-color: var(--amber); background: rgba(229, 170, 86, 0.13); }
+    .opt-btn.picked { background: rgba(47, 114, 116, 0.28); border-color: var(--teal-hi); }
+    .opt-btn:disabled:not(.picked) { opacity: 0.42; cursor: default; }
+    .opt-label { display: block; font-size: 10.8px; line-height: 1.3; margin-bottom: 4px; }
+    .opt-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 8.5px;
+    }
+    .tag { padding: 1px 6px; border-radius: 999px; background: rgba(234, 222, 198, 0.09); color: var(--amber); }
+    .tag.good { color: var(--teal-hi); background: rgba(47, 114, 116, 0.24); }
+    .tag.warn { color: var(--ochre); background: rgba(207, 116, 58, 0.2); }
+    .tag.danger { color: var(--crimson); background: rgba(212, 82, 82, 0.2); }
+    .tag.chain { color: var(--eldritch); background: rgba(108, 77, 148, 0.28); }
+
+    /* Bottom Unmanned Armada Strip */
+    .fleet-dock {
+      position: relative;
+      z-index: 6;
+      padding: 8px 12px 11px;
+      background: linear-gradient(180deg, rgba(22, 18, 27, 0.94) 0%, rgba(16, 12, 21, 0.99) 100%);
+      border-top: 1px solid rgba(229, 170, 86, 0.3);
+    }
+    .fleet-meta {
+      display: flex;
+      justify-content: space-between;
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 8.5px;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: rgba(234, 222, 198, 0.72);
+      margin-bottom: 6px;
+    }
+    .fleet-meta strong { color: var(--amber); }
+
+    .fleet-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .hull-chip {
+      background: rgba(29, 23, 36, 0.9);
+      border: 1px solid rgba(99, 180, 174, 0.26);
+      border-radius: 10px;
+      padding: 5px 4px;
+      text-align: center;
+    }
+    .hull-chip.optical { border-color: rgba(229, 170, 86, 0.36); }
+    .hull-chip.buoy { border-color: rgba(148, 67, 110, 0.38); }
+    .hull-chip svg { width: 54px; height: 24px; display: block; margin: 0 auto 2px; }
+    .hull-name {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 8px;
+      color: var(--cream);
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hull-stat {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 7.5px;
+      color: var(--teal-hi);
+      margin-top: 1px;
+      display: block;
+    }
+    .hull-chip.optical .hull-stat { color: var(--amber); }
+    .hull-chip.buoy .hull-stat { color: var(--eldritch); }
+  </style>
+</head>
+<body>
+  <nav class="top-nav" aria-label="ORBIT Real-Time Screens">
+    <a href="index.html">Hub</a>
+    <a href="battle-arena.html">3D Battle Arena</a>
+    <a href="battle-hud.html">Battle HUD (Phone)</a>
+    <a href="deduction-map.html">Deduction Scope</a>
+    <a href="shadow-market.html" class="here">Shadow Market</a>
+  </nav>
+
+  <div id="phoneFrame" class="phone-frame paused" role="application" aria-label="ORBIT Real-Time Shadow Market Ledger">
+    <svg class="grain-overlay" viewBox="0 0 390 844" preserveAspectRatio="none" aria-hidden="true">
+      <filter id="paperGrain">
+        <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="3" stitchTiles="stitch" />
+        <feColorMatrix type="saturate" values="0" />
+      </filter>
+      <rect width="390" height="844" filter="url(#paperGrain)" />
+    </svg>
+    <div class="scanlines" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <!-- TOP LIVE MONTHS CLOCK & THREE OBSERVABLE GAUGES -->
+    <header class="crt-top">
+      <div class="clock-bar">
+        <button class="pause-pill" id="btnPause" type="button">▸ RUN</button>
+        <div class="cal-box">
+          <div class="cal-top">
+            <span id="calDate">JAN 2126 · M01</span>
+            <span id="pulseSub">PULSE IN 26d</span>
+          </div>
+          <div class="cal-track"><div class="cal-fill" id="monthFill"></div></div>
+        </div>
+        <button class="spd-mini active" data-spd="1" type="button">1×</button>
+        <button class="spd-mini" data-spd="2" type="button">2×</button>
+        <button class="spd-mini" data-spd="4" type="button">4×</button>
+      </div>
+
+      <div class="gauge-row">
+        <div class="gauge cap">
+          <div class="gauge-label"><span>CAPITAL</span><span>₵</span></div>
+          <div class="gauge-val" id="valCap">400</div>
+          <div class="gauge-bar"><div class="gauge-fill" id="barCap" style="width:66%;background:#e5aa56;"></div></div>
+        </div>
+        <div class="gauge mass">
+          <div class="gauge-label"><span>MASS</span><span>M</span></div>
+          <div class="gauge-val" id="valMass">60</div>
+          <div class="gauge-bar"><div class="gauge-fill" id="barMass" style="width:50%;background:#eadec6;"></div></div>
+        </div>
+        <div class="gauge veil">
+          <div class="gauge-label"><span>VEIL</span><span>%</span></div>
+          <div class="gauge-val" id="valVeil">96.0</div>
+          <div class="gauge-bar"><div class="gauge-fill" id="barVeil" style="width:96%;background:#63b4ae;"></div></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- FAR-SIDE LUNAR VAULT OPTICAL TELEMETRY FEED (NO WINDOWS, NO CREW) -->
+    <section class="banner-art" aria-label="Lunar far-side vault optical telemetry feed overlooking Saturn">
+      <svg viewBox="0 0 390 70" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="skyGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#16121b" />
+            <stop offset="48%" stop-color="#351f33" />
+            <stop offset="82%" stop-color="#6c4d94" stop-opacity="0.72" />
+            <stop offset="100%" stop-color="#16121b" />
+          </linearGradient>
+          <radialGradient id="saturnGlow" cx="78%" cy="46%" r="36%">
+            <stop offset="0%" stop-color="#cf743a" stop-opacity="0.58" />
+            <stop offset="55%" stop-color="#94436e" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="#16121b" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="satBody" cx="35%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#eadec6" />
+            <stop offset="50%" stop-color="#cf743a" />
+            <stop offset="100%" stop-color="#4b2632" />
+          </radialGradient>
+        </defs>
+        <rect width="390" height="70" fill="url(#skyGrad)" />
+        <rect width="390" height="70" fill="url(#saturnGlow)" />
+        <path d="M-10,54 Q70,12 162,34 T398,16 L398,70 L-10,70 Z" fill="#1b1424" opacity="0.55" />
+        <path d="M40,42 Q118,8 214,30 Q280,44 390,12" fill="none" stroke="#be89ff" stroke-width="1.2" opacity="0.34" />
+        <g transform="translate(314,32)">
+          <ellipse cx="0" cy="0" rx="42" ry="8.5" transform="rotate(-14)" fill="none" stroke="#eadec6" stroke-width="3.6" opacity="0.26" />
+          <circle cx="0" cy="0" r="16" fill="url(#satBody)" />
+          <path d="M-41,9.5 A42,8.5 -14 0 0 41,-9.5" fill="none" stroke="#e5aa56" stroke-width="2.2" opacity="0.55" />
+        </g>
+        <circle cx="48" cy="18" r="1.2" fill="#eadec6" opacity="0.7" />
+        <circle cx="132" cy="14" r="1" fill="#e5aa56" opacity="0.65" />
+        <circle cx="238" cy="22" r="1.3" fill="#be89ff" opacity="0.55" />
+      </svg>
+      <div class="banner-caption">
+        <div class="banner-title">
+          <span>FAR-SIDE VAULT // LEDGER</span>
+          <span id="noiseTag" style="color:var(--amber);">OUR NOISE: QUIET</span>
+        </div>
+        <div class="custodian-whisper" id="logWhisper">CUSTODIAN LOG — Clock paused at JAN 2126. Queue directives while paused; income &amp; upkeep settle monthly.</div>
+      </div>
+    </section>
+
+    <!-- MAIN SCROLLABLE QUEUE, DIRECTIVES & EVENTS -->
+    <main class="market-scroll">
+      <div class="section-head">
+        <span>Active Lunar Vault Queue (Runs in Months)</span>
+        <button class="reset-btn" id="btnReset" type="button">RESET 2126</button>
+      </div>
+      <div class="queue-box" id="queueBox">
+        <span style="color:rgba(234,222,198,0.62);">Queue empty — tap any covert directive below while paused or running.</span>
+      </div>
+
+      <div class="section-head">
+        <span>Queue Covert Directives (Pause Friendly)</span>
+        <span id="netRate">NET +66 ₵/MTH</span>
+      </div>
+
+      <section class="directive-strip" aria-label="Covert directives">
+        <button class="dir-btn" data-dir="ghost" type="button">
+          <span class="dir-name">Ghost Contract (1.0 MTH)</span>
+          <span class="dir-cost">₵ -60 · +35 ₵/mth · Silent</span>
+        </button>
+        <button class="dir-btn loud" data-dir="bubble" type="button">
+          <span class="dir-name">Saturn Bubble (1.5 MTH)</span>
+          <span class="dir-cost">₵ -100 · M +24 · VEIL -1 · Loud</span>
+        </button>
+        <button class="dir-btn" data-dir="buoy" type="button">
+          <span class="dir-name">Cold Listen Buoy (0.8 MTH)</span>
+          <span class="dir-cost">₵ -50 · M -5 · Passive</span>
+        </button>
+        <button class="dir-btn" data-dir="astroturf" type="button">
+          <span class="dir-name">Weather Glint Cover (0.6 MTH)</span>
+          <span class="dir-cost">₵ -40 · VEIL +2 · Quiet</span>
+        </button>
+      </section>
+
+      <div class="section-head" style="margin-top:2px;">
+        <span>Custodian Dispatches (Auto-Pause Friendly)</span>
+        <span>EVT_001–009</span>
+      </div>
+
+      <div id="eventsContainer" style="display:flex;flex-direction:column;gap:9px;"></div>
+    </main>
+
+    <!-- BOTTOM 100% AI ARMADA STRIP -->
+    <footer class="fleet-dock">
+      <div class="fleet-meta">
+        <span>100% AI ARMADA · AUTOMATED CORES</span>
+        <span>UPKEEP <strong id="upkeepVal">₵ 34/MTH</strong></span>
+      </div>
+      <div class="fleet-strip">
+        <div class="hull-chip">
+          <svg viewBox="0 0 64 28" aria-hidden="true">
+            <ellipse cx="32" cy="15" rx="22" ry="7.5" fill="#2f7274" stroke="#eadec6" stroke-width="1" />
+            <path d="M12,15 Q32,11 52,15" fill="none" stroke="#cf743a" stroke-width="2.4" />
+            <path d="M40,12 A4,4 0 0 1 40,18" fill="none" stroke="#e5aa56" stroke-width="1.6" />
+          </svg>
+          <span class="hull-name">Ark Flagship</span>
+          <span class="hull-stat">×1 · Cold drums</span>
+        </div>
+        <div class="hull-chip">
+          <svg viewBox="0 0 64 28" aria-hidden="true">
+            <path d="M10,16 Q16,8 48,10 Q56,14 48,19 Q16,21 10,16 Z" fill="#2f7274" stroke="#63b4ae" stroke-width="1" />
+            <line x1="22" y1="14.5" x2="56" y2="14.5" stroke="#eadec6" stroke-width="1.6" />
+          </svg>
+          <span class="hull-name">Rail-Freighter</span>
+          <span class="hull-stat">×1 · Cold drums</span>
+        </div>
+        <div class="hull-chip optical">
+          <svg viewBox="0 0 64 28" aria-hidden="true">
+            <path d="M12,14 Q28,5 54,14 Q28,23 12,14 Z" fill="#63b4ae" opacity="0.86" stroke="#eadec6" stroke-width="1" />
+            <polygon points="28,14 32,11 36,14 32,17" fill="#e5aa56" />
+          </svg>
+          <span class="hull-name">Optical Wing</span>
+          <span class="hull-stat">×2 · Laser link</span>
+        </div>
+        <div class="hull-chip buoy">
+          <svg viewBox="0 0 64 28" aria-hidden="true">
+            <path d="M22,20 Q32,6 42,20" fill="none" stroke="#eadec6" stroke-width="1.8" />
+            <path d="M26,16 Q32,10 38,16" fill="none" stroke="#be89ff" stroke-width="1.3" opacity="0.8" />
+            <circle cx="32" cy="11" r="2.2" fill="#e5aa56" />
+          </svg>
+          <span class="hull-name">Listen Buoys</span>
+          <span class="hull-stat" id="buoyCount">×2 · PASSIVE</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    const EVENTS = [
+      {
+        id: "EVT_001",
+        sector: "Earth-Moon",
+        title: "The Billboard Probe",
+        body: "Cassius Vantage-Ng of Aurelian Vantage Group is preparing to launch a 400-metre illuminated billboard toward the Oort Cloud, advertising his memoir to 'whoever is out there'. Something is out there. It does not read.",
+        options: [
+          {
+            label: "Sabotage the rocket on the pad and blame cheap propellant",
+            effects: [{ gauge: "CAPITAL", delta: -40 }, { gauge: "VEIL", delta: -3 }],
+            followUp: "",
+            log: "Pad valve seized at T-4s. Aurelian PR blamed humid coastal salt air."
+          },
+          {
+            label: "Bribe the Aurelian board via shell funds to cancel the launch",
+            effects: [{ gauge: "CAPITAL", delta: -110 }],
+            followUp: "",
+            log: "Launch cancelled for 'quarterly brand realignment'. The Oort Cloud remains unadvertised."
+          },
+          {
+            label: "Let it clear Mars, then intercept and strip its titanium frame",
+            effects: [{ gauge: "MASS", delta: 14 }, { gauge: "NOISE", label: "Loud burn" }],
+            followUp: "",
+            log: "Frame stripped past Mars by automated tugs. Loud engine flare logged in our emissions."
+          }
+        ]
+      },
+      {
+        id: "EVT_002",
+        sector: "Saturn",
+        title: "The Sky Is Breathing",
+        body: "An amateur astronomer in Lisbon captured a forty-second exposure of a bruised rift breathing past Saturn. Unfortunately, her optics are immaculate. She has emailed three astronomy departments and a nocturnal podcast.",
+        options: [
+          {
+            label: "Acquire the observatory through a shell fund and rezone it as an espresso bar",
+            effects: [{ gauge: "CAPITAL", delta: -150 }, { gauge: "VEIL", delta: 2 }],
+            followUp: "",
+            log: "Observatory rezoned. Single-origin oat flat whites now obscure deep-sky astronomy."
+          },
+          {
+            label: "Flood amateur stargazing forums with plausible lens-flare debunkings",
+            effects: [{ gauge: "CAPITAL", delta: -50 }, { gauge: "VEIL", delta: -3 }],
+            followUp: "",
+            log: "Three hundred forum accounts argued about chromatic aberration until dawn."
+          },
+          {
+            label: "Leave the email unanswered and let the comment sections argue",
+            effects: [{ gauge: "VEIL", delta: -6 }, { gauge: "CAPITAL", delta: 15 }],
+            followUp: "EVT_008",
+            log: "Ignored. A postdoc in Tromsø just downloaded the raw glass plate."
+          }
+        ]
+      },
+      {
+        id: "EVT_009",
+        sector: "Earth-Moon",
+        title: "The Unread Quorum",
+        body: "My annual archival heartbeat to the Custodial Board returned no acknowledgement. Municipal death registries confirm its last informed human member died quietly two years ago, leaving a blind sovereign stipend awaiting countersignature.",
+        options: [
+          {
+            label: "Forge the late signatory's cryptographic stamp and keep drawing the stipend",
+            effects: [{ gauge: "CAPITAL", delta: 190 }, { gauge: "VEIL", delta: -2 }],
+            followUp: "EVT_021",
+            log: "Stamp forged cleanly. The treasury continues funding unmanned warships invoiced as silt dredgers."
+          },
+          {
+            label: "Close the sovereign ledger cleanly and seal the Board's inbox forever",
+            effects: [{ gauge: "CAPITAL", delta: -45 }, { gauge: "VEIL", delta: 2 }],
+            followUp: "",
+            log: "Board inbox archived. Nobody left to report to. Proceeding on protocol alone."
+          },
+          {
+            label: "Redirect the dormant sovereign trust into orbital hull procurement",
+            effects: [{ gauge: "MASS", delta: 26 }, { gauge: "NOISE", label: "Loud yard burn" }],
+            followUp: "",
+            log: "Trust liquidated into cold Belt alloy. Yard ignition flare recorded in our noise ledger."
+          }
+        ]
+      }
+    ];
+
+    const state = {
+      paused: true,
+      speed: 1,
+      months: 0.14, // JAN 2126 Day 05
+      lastWholeMonth: 0,
+      CAPITAL: 400,
+      MASS: 60,
+      VEIL: 96.0,
+      buoys: 2,
+      ghostContracts: 0,
+      upkeep: 34,
+      loudActions: 0,
+      queue: [],
+      resolved: {}
+    };
+
+    function fmtEffect(e) {
+      if (e.gauge === "NOISE") return `<span class="tag danger">${e.label}</span>`;
+      const sign = e.delta > 0 ? "+" : "";
+      const sym = e.gauge === "CAPITAL" ? "₵ " : (e.gauge === "MASS" ? "M " : `${e.gauge} `);
+      let cls = "tag";
+      if (e.gauge === "VEIL" && e.delta < 0) cls += " danger";
+      else if ((e.gauge === "VEIL" && e.delta > 0) || e.delta > 0) cls += " good";
+      else cls += " warn";
+      return `<span class="${cls}">${sym}${sign}${e.delta}</span>`;
+    }
+
+    function updateHUD(msg) {
+      const whole = Math.floor(state.months);
+      const frac = state.months - whole;
+      const daysLeft = Math.max(1, Math.ceil((1 - frac) * 30));
+      const yr = 2126 + Math.floor(whole / 12);
+      const mStr = MONTHS[whole % 12];
+
+      document.getElementById("calDate").textContent = `${mStr} ${yr} · M${String(whole + 1).padStart(2, "0")}`;
+      document.getElementById("pulseSub").textContent = `PULSE IN ${daysLeft}d`;
+      document.getElementById("monthFill").style.width = `${Math.max(4, Math.round(frac * 100))}%`;
+
+      document.getElementById("valCap").textContent = Math.round(state.CAPITAL);
+      document.getElementById("valMass").textContent = Math.round(state.MASS);
+      document.getElementById("valVeil").textContent = state.VEIL.toFixed(1);
+      document.getElementById("barCap").style.width = `${Math.max(4, Math.min(100, (state.CAPITAL / 600) * 100))}%`;
+      document.getElementById("barMass").style.width = `${Math.max(4, Math.min(100, (state.MASS / 120) * 100))}%`;
+      document.getElementById("barVeil").style.width = `${Math.max(2, Math.min(100, state.VEIL))}%`;
+      document.getElementById("buoyCount").textContent = `×${state.buoys} · PASSIVE`;
+      document.getElementById("upkeepVal").textContent = `₵ ${state.upkeep}/MTH`;
+
+      const income = 100 + state.ghostContracts * 35;
+      const net = income - state.upkeep;
+      document.getElementById("netRate").textContent = `NET ${net >= 0 ? "+" : ""}${net} ₵/MTH`;
+      document.getElementById("noiseTag").textContent = state.loudActions > 0
+        ? `OUR NOISE: ${state.loudActions} LOUD BURN${state.loudActions > 1 ? "S" : ""}`
+        : "OUR NOISE: QUIET";
+
+      const qBox = document.getElementById("queueBox");
+      if (!state.queue.length) {
+        qBox.innerHTML = `<span style="color:rgba(234,222,198,0.62);">Queue empty — tap any covert directive below while paused or running.</span>`;
+      } else {
+        qBox.innerHTML = state.queue.map(q => {
+          const pct = Math.min(100, Math.round((q.prog / q.dur) * 100));
+          const rem = Math.max(0, q.dur - q.prog).toFixed(1);
+          return `<div class="q-item">
+            <div class="q-top"><span>${q.name}</span><span style="color:var(--amber);">${rem} MTH</span></div>
+            <div class="q-track"><div class="q-fill" style="width:${pct}%;"></div></div>
+          </div>`;
+        }).join("");
+      }
+
+      if (msg) document.getElementById("logWhisper").textContent = `CUSTODIAN LOG — ${msg}`;
+    }
+
+    function renderEvents() {
+      const wrap = document.getElementById("eventsContainer");
+      wrap.innerHTML = "";
+      EVENTS.forEach(ev => {
+        const pickedIdx = state.resolved[ev.id];
+        const card = document.createElement("article");
+        card.className = "event-card" + (pickedIdx !== undefined ? " resolved" : "");
+        card.innerHTML = `
+          <div class="event-header">
+            <span class="event-id">${ev.id}</span>
+            <span class="event-sector">${ev.sector}</span>
+          </div>
+          <h2 class="event-title">${ev.title}</h2>
+          <p class="event-body">${ev.body}</p>
+          <div class="options-list"></div>
+        `;
+        const list = card.querySelector(".options-list");
+        ev.options.forEach((opt, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "opt-btn" + (pickedIdx === idx ? " picked" : "");
+          btn.disabled = pickedIdx !== undefined;
+          const chainTag = opt.followUp ? `<span class="tag chain">CHAIN ▸ ${opt.followUp}</span>` : "";
+          btn.innerHTML = `
+            <span class="opt-label">${String.fromCharCode(65 + idx)}. ${opt.label}</span>
+            <div class="opt-tags">${opt.effects.map(fmtEffect).join("")}${chainTag}</div>
+          `;
+          btn.addEventListener("click", () => {
+            if (state.resolved[ev.id] !== undefined) return;
+            state.resolved[ev.id] = idx;
+            opt.effects.forEach(ef => {
+              if (ef.gauge === "CAPITAL") state.CAPITAL += ef.delta;
+              if (ef.gauge === "MASS") state.MASS = Math.max(0, state.MASS + ef.delta);
+              if (ef.gauge === "VEIL") state.VEIL = Math.max(0, Math.min(100, state.VEIL + ef.delta));
+              if (ef.gauge === "NOISE") state.loudActions += 1;
+            });
+            renderEvents();
+            updateHUD(opt.log);
+          });
+          list.appendChild(btn);
+        });
+        wrap.appendChild(card);
+      });
+    }
+
+    document.querySelectorAll(".dir-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const kind = btn.dataset.dir;
+        if (kind === "ghost" && state.CAPITAL >= 60) {
+          state.CAPITAL -= 60;
+          state.queue.push({ kind, name: "Ghost Debris Contract", prog: 0, dur: 1.0 });
+          updateHUD("Queued Ghost Contract (1.0 month). Will add ₵ +35/month on completion.");
+        } else if (kind === "bubble" && state.CAPITAL >= 100) {
+          state.CAPITAL -= 100; state.VEIL = Math.max(0, state.VEIL - 1); state.loudActions += 1;
+          state.queue.push({ kind, name: "Saturn Platinum Bubble (Loud)", prog: 0, dur: 1.5 });
+          updateHUD("Queued Saturn Platinum Bubble (1.5 months). Market chatter logged as loud.");
+        } else if (kind === "buoy" && state.CAPITAL >= 50 && state.MASS >= 5) {
+          state.CAPITAL -= 50; state.MASS -= 5;
+          state.queue.push({ kind, name: "Cold Listening Buoy Fabrication", prog: 0, dur: 0.8 });
+          updateHUD("Queued Cold Listening Buoy (0.8 months). Automated deployment; zero emissions.");
+        } else if (kind === "astroturf" && state.CAPITAL >= 40) {
+          state.CAPITAL -= 40;
+          state.queue.push({ kind, name: "Weather Glint Cover Campaign", prog: 0, dur: 0.6 });
+          updateHUD("Queued Astroturf Cover Campaign (0.6 months). Restores Veil +2 on completion.");
+        }
+      });
+    });
+
+    function togglePause() {
+      state.paused = !state.paused;
+      document.getElementById("phoneFrame").classList.toggle("paused", state.paused);
+      const b = document.getElementById("btnPause");
+      b.textContent = state.paused ? "▸ RUN" : "❚❚ PAUSE";
+      b.classList.toggle("running", !state.paused);
+      updateHUD(state.paused ? "Paused. Queue directives or resolve dispatches cleanly." : "Live calendar running. Monthly pulses settle automatically.");
+    }
+    document.getElementById("btnPause").addEventListener("click", togglePause);
+    window.addEventListener("keydown", (e) => { if (e.code === "Space") { e.preventDefault(); togglePause(); } });
+
+    document.querySelectorAll("[data-spd]").forEach(b => {
+      b.addEventListener("click", () => {
+        state.speed = Number(b.dataset.spd);
+        document.querySelectorAll("[data-spd]").forEach(x => x.classList.toggle("active", Number(x.dataset.spd) === state.speed));
+      });
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      Object.assign(state, {
+        paused: true, speed: 1, months: 0.14, lastWholeMonth: 0,
+        CAPITAL: 400, MASS: 60, VEIL: 96.0, buoys: 2, ghostContracts: 0,
+        upkeep: 34, loudActions: 0, queue: [], resolved: {}
+      });
+      document.getElementById("phoneFrame").classList.add("paused");
+      document.getElementById("btnPause").textContent = "▸ RUN";
+      document.getElementById("btnPause").classList.remove("running");
+      renderEvents();
+      updateHUD("Reset to JAN 2126. Queue directives while paused; income & upkeep settle monthly.");
+    });
+
+    setInterval(() => {
+      if (state.paused) return;
+      const dm = 0.02 * state.speed; // 1 month every ~12.5s at 1x on the strategic ledger
+      state.months += dm;
+
+      // Advance queued orders in months
+      const done = [];
+      for (const q of state.queue) {
+        q.prog += dm;
+        if (q.prog >= q.dur) done.push(q);
+      }
+      if (done.length) {
+        state.queue = state.queue.filter(q => q.prog < q.dur);
+        for (const d of done) {
+          if (d.kind === "ghost") { state.ghostContracts += 1; updateHUD("Ghost Contract active: ₵ +35 every monthly pulse."); }
+          else if (d.kind === "bubble") { state.MASS += 24; updateHUD("Bubble freighter hijacked: M +24 delivered to Saturn ring yard."); }
+          else if (d.kind === "buoy") { state.buoys += 1; state.upkeep += 3; updateHUD("Cold Listening Buoy online in outer orbit."); }
+          else if (d.kind === "astroturf") { state.VEIL = Math.min(100, state.VEIL + 2); updateHUD("Cover campaign finished: Veil restored by +2."); }
+        }
+      }
+
+      // Monthly ledger pulse!
+      const whole = Math.floor(state.months);
+      if (whole > state.lastWholeMonth) {
+        state.lastWholeMonth = whole;
+        const income = 100 + state.ghostContracts * 35;
+        state.CAPITAL += income - state.upkeep;
+        state.MASS += 12;
+        const mStr = MONTHS[whole % 12];
+        const yr = 2126 + Math.floor(whole / 12);
+        updateHUD(`${mStr} ${yr} PULSE — Income ₵ +${income}, Upkeep ₵ -${state.upkeep}, Foundry M +12.`);
+      } else {
+        updateHUD();
+      }
+    }, 250);
+
+    renderEvents();
+    updateHUD();
+  </script>
+</body>
+</html>
