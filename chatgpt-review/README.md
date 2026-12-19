@@ -1,8 +1,8 @@
 # ORBIT · Review and art archive
 
-[Watch the galaxy crossing](batch-08/Orbit-Saturn-Veil.mp4) · [Watch the orbital interception](batch-09/Orbit-Umbra-Circuit.mp4) · [Build the linked game](batch-08/README.md#play-both-in-one-file) · [View the twelve paintings](batches-01-03/Orbit-Twelve.jpg)
+[Watch Umbra Passage](batch-10/Orbit-Umbra-Passage.mp4) · [Play the campaign](batch-10/README.md) · [Compare both routes](batch-10/Orbit-Route-Comparison.jpg) · [View the twelve paintings](batches-01-03/Orbit-Twelve.jpg)
 
-![Hidden outposts across a spiral galaxy](batch-08/Orbit-Galaxy.jpg)
+![The two Outriders built by a second shipyard](batch-10/Orbit-Escort.jpg)
 
 ## Direction
 
@@ -18,8 +18,10 @@ Every ship is autonomous. Use sealed hull plates, instrument lenses and mechanic
 | Batch 07 | [Playable encounter and controls](batch-07/README.md) · [Square](batch-07/Orbit-Grid.jpg) · [Hex](batch-07/Orbit-Hex.jpg) · [Phone layout](batch-07/Orbit-Mobile.jpg) |
 | Batch 08 | [Saturn Veil](batch-08/README.md) · [Galaxy](batch-08/Orbit-Galaxy.jpg) · [Shipyard](batch-08/Orbit-Shipyard.jpg) · [Phone layout](batch-08/Orbit-Transit-Mobile.jpg) |
 | Batch 09 | [Umbra Circuit](batch-09/README.md) · [Orbital field](batch-09/Orbit-Orbital-Grid.jpg) · [Pursuit](batch-09/Orbit-Pursuit.jpg) · [Phone layout](batch-09/Orbit-Orbital-Mobile.jpg) |
+| Batch 10 | [Umbra Passage](batch-10/README.md) · [Route comparison](batch-10/Orbit-Route-Comparison.jpg) · [Outrider model](batch-10/models/Outrider.glb) · [Phone refit](batch-10/Orbit-Refit-Mobile.jpg) |
 
-The four art directions are Relay Dawn, Signal Lost, Home Parallax and Orbit Keeper. The gallery and the earlier formation study run from a local download. The repository editions of Cast Off, Enceladus Feint and Umbra Circuit load adjacent models over HTTP. Their build guides explain how to generate self-contained editions.
+The four art directions are Relay Dawn, Signal Lost, Home Parallax and Orbit Keeper. The gallery and the earlier formation study run from a local download. The repository editions of Cast Off, Enceladus Feint, Umbra Circuit and Umbra Passage load adjacent models over HTTP. Their build guides explain how to generate self-contained editions.
 
 The campaign evidence records the original playthrough. The review experiments are separate. The film and PDF copies here are compressed for GitHub. The original PNGs and GLBs are stored directly in their respective folders.
+
 
