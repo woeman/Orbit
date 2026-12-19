@@ -187,13 +187,14 @@ check('every ending is reachable', () => {
 check(`balance sweep over ${N} seeds`, () => {
   const res = {};
   for (const [name, pol] of Object.entries(POLICIES)) {
-    const r = { win: 0, ends: {}, zero: 0, away: 0, score: 0, months: 0 };
-    for (let s = 1; s <= N; s++) { const w = O.runCampaign(s, [], pol); if (w.end.result === 'win') r.win++; r.ends[w.end.title] = (r.ends[w.end.title] || 0) + 1; r.zero += w.end.zeroTrace; r.away += w.end.gotAway; r.score += w.end.score; r.months += Math.min(30, w.end.month); }
+    const r = { win: 0, ends: {}, zero: 0, away: 0, score: 0, months: 0, lost: 0 };
+    for (let s = 1; s <= N; s++) { const w = O.runCampaign(s, [], pol); if (w.end.result === 'win') r.win++; r.ends[w.end.title] = (r.ends[w.end.title] || 0) + 1; r.zero += w.end.zeroTrace; r.away += w.end.gotAway; r.score += w.end.score; r.lost += w.end.hullsLost; r.months += Math.min(30, w.end.month); }
     res[name] = r;
-    log(`${name.padEnd(6)} wins ${String(Math.round(100 * r.win / N)).padStart(3)}% · ${Object.entries(r.ends).map(([k, v]) => `${k} ${v}`).join(', ')} · zero-trace fights ${(r.zero / N).toFixed(1)} · got away ${(r.away / N).toFixed(1)} · avg score ${Math.round(r.score / N)} · avg months ${(r.months / N).toFixed(1)}`);
+    log(`${name.padEnd(6)} wins ${String(Math.round(100 * r.win / N)).padStart(3)}% · ${Object.entries(r.ends).map(([k, v]) => `${k} ${v}`).join(', ')} · zero-trace fights ${(r.zero / N).toFixed(1)} · got away ${(r.away / N).toFixed(1)} · hulls lost ${(r.lost / N).toFixed(1)} · avg score ${Math.round(r.score / N)} · avg months ${(r.months / N).toFixed(1)}`);
   }
   assert.ok(res.smart.win > res.basic.win && res.basic.win >= res.idle.win - N * 0.1 && res.smart.win > res.loud.win);
-  assert.ok(res.idle.win < N * 0.6, 'doing nothing should usually lose');
+  assert.ok(res.idle.win <= N * 0.1, 'doing nothing should lose');
+  assert.ok(res.smart.lost > 0, 'fights can cost hulls');
   assert.ok(res.smart.win >= N * 0.8, 'careful play should usually win');
 });
 check('trig is accurate without Math.sin', () => { for (let d = -720; d <= 720; d += 0.37) assert.ok(Math.abs(O.sinD(d) - Math.sin(d * Math.PI / 180)) < 1e-9); });

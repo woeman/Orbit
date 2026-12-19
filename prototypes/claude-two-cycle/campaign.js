@@ -74,8 +74,8 @@
     NeuralSwarm: { cost: 240, mass: 25, build: 30, hp: 5, speed: 11, accel: 10, range: 24, dmg: 2, cd: 0.8, sensor: 40, sig: 1.6, needsLink: false, improvises: true },
   };
   const PARASITES = {
-    Tick: { hp: 2, cruise: 6, speed: 10, flee: 11, sensor: 30, bite: 0.5, observe: 12 },
-    Remora: { hp: 7, cruise: 5, speed: 4.5, flee: 6, sensor: 25, bite: 0.4, observe: 0 },
+    Tick: { hp: 2, cruise: 6, speed: 10, flee: 11, sensor: 30, bite: 0.5, observe: 12, sting: { range: 16, cd: 2.5, hit: 0.5, dmg: 1 } },
+    Remora: { hp: 7, cruise: 5, speed: 4.5, flee: 6, sensor: 25, bite: 0.7, observe: 0 },
     Listener: { hp: 4, cruise: 4, speed: 3, flee: 5, sensor: 60, bite: 0, observe: 0, transmit: 40, perch: 55 },
   };
   const W = {
@@ -137,7 +137,14 @@
     const windows = []; let m = r.range(0.3, 1.5);
     while (m < CAMPAIGN_MONTHS) { const lenM = r.range(0.8, 1.8); windows.push({ who: OBSERVERS[Math.floor(r.next() * OBSERVERS.length)], from: sec(m * MONTH), to: sec((m + lenM) * MONTH), seen: false }); m += lenM + r.range(2.5, 5); }
     const waves = WAVE_MONTHS.map((wm, i) => ({ i, at: sec((wm + r.range(-0.3, 0.3)) * MONTH), lon: r.range(-80, 80), lat: r.range(-35, 35), seedA: r.next(), seedB: r.next(), spawned: false }));
-    const events = EVENTS.map((e) => ({ id: e.id, at: sec((e.month + r.range(-0.3, 0.3)) * MONTH), fired: false, answered: null }));
+    // events land in the same seven slots, but which event takes which slot is shuffled per seed
+    // (the underwriters only notice the meteorite losses after the freighter; the Custodian's own doubts never come first)
+    const slots = EVENTS.map((e) => e.month); let order;
+    for (let tries = 0; tries < 50; tries++) {
+      order = EVENTS.map((e) => e.id); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r.next() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+      if (order.indexOf('EVT_005') < order.indexOf('EVT_021') && order.indexOf('EVT_029') >= 3) break;
+    }
+    const events = order.map((id, i) => ({ id, at: sec((slots[i] + r.range(-0.3, 0.3)) * MONTH), fired: false, answered: null }));
     return {
       seed, tick: 0, end: null,
       capital: BAL.start.capital, solMass: BAL.start.solMass, frontierMass: 0, veil: BAL.start.veil,
@@ -152,7 +159,7 @@
         makeShip('TH-1', 'TapeHull', { lon: 0, lat: 0, deck: 'Ecliptic' }),
         makeShip('TH-2', 'TapeHull', { lon: 45, lat: -30, deck: 'Sub' }),
         makeShip('TH-3', 'TapeHull', { lon: 315, lat: -30, deck: 'Sub' }),
-        Object.assign(makeShip('OL-1', 'OpticalLink', { lon: 0, lat: 30, deck: 'High' }), { order: 'intercept' }),
+        makeShip('OL-1', 'OpticalLink', { lon: 0, lat: 30, deck: 'High' }),
       ],
       parasites: [], waves, events, pendingEvent: null, pSeq: 0,
       engagement: null, engagements: [], anomalies: [], linkRecords: [], keyframes: [],
@@ -326,7 +333,7 @@
   function spawnWave(w, wave) {
     wave.spawned = true;
     const m = monthOf(w), att = w.hidden.att;
-    let size = 2 + (m >= 9 ? 1 : 0) + (m >= 18 ? 1 : 0) + (att >= 30 ? 1 : 0) + (att >= 55 ? 1 : 0);
+    let size = 2 + (m >= 6 ? 1 : 0) + (m >= 12 ? 1 : 0) + (m >= 20 ? 1 : 0) + (att >= 30 ? 1 : 0) + (att >= 55 ? 1 : 0);
     const types = [];
     if (m >= 10 && (wave.seedA < 0.5 || att >= 45)) types.push('Listener');
     for (let i = types.length; i < size; i++) types.push(m >= 6 && mix32(hashStr(`${w.seed}/${wave.i}/${i}`)) / 4294967296 < 0.3 ? 'Remora' : 'Tick');
@@ -355,7 +362,7 @@
       const kind = x.how === 'burst' ? 'burst' : x.how === 'transmission' ? 'transmission' : 'escape';
       w.anomalies.push({ id: `AN-${w.anomalies.length + 1}`, kind, t: r3(t), evidence: x.how === 'transmission' ? `Listener ${x.id} finished transmitting.` : `${x.type} ${x.id} left after ${Math.round(x.secondsInSight)} s in sight of ${x.sawWhat.join(', ') || 'nothing of ours'}.`, ...ANOMALY_KINDS[kind] });
     }
-    alert(w, rec.zeroTrace ? `Engagement ${rec.n} over: zero trace. ${kills.length} destroyed. The signal stopped here. That does not prove nobody heard.` : `Engagement ${rec.n} over: ${kills.length} destroyed, ${escapes.length} got away. Whether anything received it cannot be measured from here.`, 'end', true);
+    alert(w, rec.zeroTrace ? `Engagement ${rec.n} over: zero trace. ${kills.length} destroyed. The signal stopped here. That does not prove nobody heard.` : `Engagement ${rec.n} over: ${kills.length} destroyed, ${escapes.length} got away. Whether anything received it cannot be measured from here.`, 'end');
   }
 
   // ---------------------------------------------------------------- step
@@ -387,7 +394,7 @@
       w.log.push({ t: r3(t), text: `Month ${mo} closed: +₵${inc} income, −₵${up} upkeep, +${BAL.foundryMass} M foundry${w.frontier.kit === 'mine' ? ', Frontier mine producing' : ''}.` });
       if (w.capital < 0) alert(w, `Overdrawn at month end (${w.negMonths} of ${BAL.foreclosureMonths}). Unpaid bills go to people who ask questions.`, 'warn', true);
       if (w.negMonths >= BAL.foreclosureMonths) return finish(w, 'lose', 'Foreclosure', 'Three months overdrawn. The shell funds unwound, the auditors arrived, and the Armada went dark one invoice at a time.');
-      if (mo >= CAMPAIGN_MONTHS) return finish(w, 'win', 'HUSH', 'The Entity\'s edge has passed Sol. The evening news led with a celebrity wedding. Nobody will ever know what you prevented, or what it cost them.');
+      if (mo >= CAMPAIGN_MONTHS && w.veil > 0) return finish(w, 'win', 'HUSH', 'The Entity\'s edge has passed Sol. The evening news led with a celebrity wedding. Nobody will ever know what you prevented, or what it cost them.');
     }
     if (w.veil <= 0) return finish(w, 'lose', 'Panic', 'Enough people looked up at the same time. The distress traffic was the loudest thing Earth has ever said.');
     if (w.hidden.att >= BAL.att.eye) return finish(w, 'lose', 'The Eye Opens', 'Every inhabitant of Earth paused at once to look at the same empty patch of sky.');
@@ -397,9 +404,9 @@
     const hotNow = w.yard.mode === 'hot' && (w.yard.state === 'building' || w.yard.queue.length > 0);
     if (hotNow) for (const o of w.windows) if (!o.cancelled && !o.seen && w.tick >= o.from && w.tick < o.to) {
       o.seen = true; w.veil += BAL.sighting; w.sightings.push({ t: r3(t), who: o.who, what: 'Heat in the rings, three frames running.', status: 'unexplained' });
-      alert(w, `SIGHTING: ${o.who} recorded the yard's heat. VEIL ${BAL.sighting}.`, 'warn', true);
+      alert(w, `SIGHTING: ${o.who} recorded the yard's heat. VEIL ${BAL.sighting}.`, 'warn',);
     }
-    if (w.yard.state === 'building') { w.yard.progress += rate * dt / BAL.yard.seconds; if (w.yard.progress >= 1) { w.yard.state = 'online'; alert(w, 'Saturn yard online under Enceladus. Hulls can be laid down.', 'info', true); } }
+    if (w.yard.state === 'building') { w.yard.progress += rate * dt / BAL.yard.seconds; if (w.yard.progress >= 1) { w.yard.state = 'online'; alert(w, 'Saturn yard online under Enceladus. Hulls can be laid down.', 'info',); } }
     else if (w.yard.state === 'online' && w.yard.queue.length) {
       const job = w.yard.queue[0]; job.progress += rate * dt / SHIPS[job.cls].build;
       if (job.progress >= 1) { w.yard.queue.shift(); addShip(w, job.cls, 'rolled out of the yard'); }
@@ -407,12 +414,12 @@
     for (const g of w.gate.transits.slice()) {
       if (w.tick < g.arrive) continue;
       w.gate.transits.splice(w.gate.transits.indexOf(g), 1);
-      if (g.what === 'Survey kit') { w.frontier.kit = 'mine'; evidence(w, 'mineOpen'); alert(w, 'Frontier: the survey kit landed beside the Reliquary and staked a mine. The violet light in the wreck pulsed twice.', 'info', true); }
+      if (g.what === 'Survey kit') { w.frontier.kit = 'mine'; evidence(w, 'mineOpen'); alert(w, 'Frontier: the survey kit landed beside the Reliquary and staked a mine. The violet light in the wreck pulsed twice.', 'info',); }
       else { w.solMass += g.mass; evidence(w, 'oreHome'); alert(w, `${g.mass} M of Frontier ore arrived at Saturn.`, 'info'); }
     }
     if (w.research.active) {
       const a = w.research.active; a.progress += w.researchRate * dt / RESEARCH_SECONDS;
-      if (a.progress >= 1) { w.research.owned.push(a.id); w.research.active = null; const r = RESEARCH.find((x) => x.id === a.id); alert(w, `Research complete: ${r.name}. ${r.effect}`, 'research', true); }
+      if (a.progress >= 1) { w.research.owned.push(a.id); w.research.active = null; const r = RESEARCH.find((x) => x.id === a.id); alert(w, `Research complete: ${r.name}. ${r.effect}`, 'research',); }
     }
 
     // ---- the hive
@@ -423,7 +430,7 @@
     // sense
     for (const k of paras) {
       let c = false; for (const s of ships) if (sees(s.pos, k.pos, SHIPS[s.cls].sensor)) { c = true; break; }
-      if (c && !k.everSeen) { alert(w, `Contact: ${k.type} ${k.id}${k.routeName ? ' on ' + k.routeName : ''}.`, 'contact', !w.engagement || !w.engagement.contact); if (w.engagement) w.engagement.contact = true; if (k.type === 'Listener') evidence(w, 'listenerSeen'); }
+      if (c && !k.everSeen) { alert(w, `Contact: ${k.type} ${k.id}${k.routeName ? ' on ' + k.routeName : ''}.`, 'contact'); if (w.engagement) w.engagement.contact = true; if (k.type === 'Listener') evidence(w, 'listenerSeen'); }
       k.contact = c; if (c) { k.lastSeen = t; k.lastSeenPos = k.pos.slice(); k.everSeen = true; }
       if (w.tick % W.buoyEvery === 0) {
         const hearing = w.buoys.filter((b) => w.tick >= b.deafUntil && linkClear(b.pos, k.pos));
@@ -478,14 +485,14 @@
         let rate = 0;
         if (dist(k.pos, W.dock) <= P.sensor && linkClear(k.pos, W.dock)) { rate += 0.5; if (!k.saw.includes('dock')) k.saw.push('dock'); }
         for (const s of ships) if (!inBlindSpot(k, s.pos) && sees(k.pos, s.pos, P.sensor)) { rate += SHIPS[s.cls].sig; if (!k.saw.includes(s.id)) k.saw.push(s.id); k.sawAt[s.id] = { cls: s.cls, p: s.pos.map(r3) }; }
-        if (rate > 0 && k.state !== 'flee') { k.observed += rate * dt; if (k.observed >= P.observe) { k.state = 'flee'; alert(w, `Tick ${k.id} has seen enough. It is running for the edge.`, 'warn', true); } }
+        if (rate > 0 && k.state !== 'flee') { k.observed += rate * dt; if (k.observed >= P.observe) { k.state = 'flee'; alert(w, `Tick ${k.id} has seen enough. It is running for the edge.`, 'warn',); } }
       } else if (k.type === 'Remora' && k.state === 'approach') {
         let tgt = null, bd = Infinity; for (const s of ships) { const d = dist(s.pos, k.pos) / SHIPS[s.cls].sig; if (d < bd) { bd = d; tgt = s; } }
-        if (tgt) { k.route = [tgt.pos]; if (dist(tgt.pos, k.pos) < 3) { k.state = 'attached'; k.host = tgt.id; if (!k.saw.includes(tgt.id)) k.saw.push(tgt.id); k.sawAt[tgt.id] = { cls: tgt.cls, p: tgt.pos.map(r3) }; alert(w, `Remora ${k.id} latched onto ${tgt.id}. It is reading where that hull has been.`, 'warn', true); } }
-      } else if (k.type === 'Listener' && k.state === 'approach' && dist(k.pos, k.route[0]) < 4) { k.state = 'transmit'; alert(w, `Listener ${k.id} has opened its throat. It needs ${PARASITES.Listener.transmit} s.`, 'warn', true); }
+        if (tgt) { k.route = [tgt.pos]; if (dist(tgt.pos, k.pos) < 3) { k.state = 'attached'; k.host = tgt.id; if (!k.saw.includes(tgt.id)) k.saw.push(tgt.id); k.sawAt[tgt.id] = { cls: tgt.cls, p: tgt.pos.map(r3) }; alert(w, `Remora ${k.id} latched onto ${tgt.id}. It is reading where that hull has been.`, 'warn',); } }
+      } else if (k.type === 'Listener' && k.state === 'approach' && dist(k.pos, k.route[0]) < 4) { k.state = 'transmit'; alert(w, `Listener ${k.id} has opened its throat. It needs ${PARASITES.Listener.transmit} s.`, 'warn',); }
       if (k.type === 'Listener' && k.state === 'transmit') {
         if (linkClear(k.pos, W.host)) k.progress += dt / (P.transmit * (has(w, 'throat') ? 1.3 : 1));
-        if (k.progress >= 1) { k.state = 'escaped'; k.how = 'transmission'; k.contact = false; w.hidden.att += BAL.att.listenerFull; emit(w, 'Fragment', 'a Listener transmission completed near us'); alert(w, `Listener ${k.id} finished transmitting.`, 'escape', true); }
+        if (k.progress >= 1) { k.state = 'escaped'; k.how = 'transmission'; k.contact = false; w.hidden.att += BAL.att.listenerFull; emit(w, 'Fragment', 'a Listener transmission completed near us'); alert(w, `Listener ${k.id} finished transmitting.`, 'escape',); }
       }
     }
     // move ships
@@ -517,7 +524,7 @@
       else if (k.state === 'transmit') { acc = steer(k, k.route[0], 1, 4); max = 1; }
       else { if (k.route.length > 1 && dist(k.pos, k.route[0]) < 4) k.route.shift(); acc = steer(k, k.route[0], P.speed, 9); max = P.speed; }
       k.vel = clampLen(add(k.vel, mul(add(acc, gravity(k.pos)), dt)), max * 1.2); k.pos = add(k.pos, mul(k.vel, dt)); keepOut(k);
-      if (k.state === 'flee' && len(k.pos) > W.escapeR) { k.state = 'escaped'; k.how = 'fled'; k.contact = false; w.hidden.att += BAL.att.escapeTick; alert(w, `${k.type} ${k.id} crossed the edge. Contact lost.`, 'escape', true); }
+      if (k.state === 'flee' && len(k.pos) > W.escapeR) { k.state = 'escaped'; k.how = 'fled'; k.contact = false; w.hidden.att += BAL.att.escapeTick; alert(w, `${k.type} ${k.id} crossed the edge. Contact lost.`, 'escape',); }
     }
     // fire
     for (const s of ships) {
@@ -543,6 +550,16 @@
         }
       }
     }
+    // sting: a Tick shoots back at any hull it can see. Ships in its blind spot are never stung.
+    for (const k of paras) {
+      const S = PARASITES[k.type].sting; if (!S || !alive(k) || k.state === 'inbound') continue;
+      if (k.cd > 0) { k.cd -= dt; continue; }
+      let tgt = null, bd = Infinity;
+      for (const s of ships) { if (s.dead || inBlindSpot(k, s.pos)) continue; const d = dist(k.pos, s.pos); if (d <= S.range && d < bd && linkClear(k.pos, s.pos)) { bd = d; tgt = s; } }
+      if (!tgt) continue;
+      k.cd = S.cd;
+      if (brng(w) < S.hit) { tgt.hp -= S.dmg; if (tgt.hp <= 0) killShip(w, tgt, t); }
+    }
     // bite
     for (const k of paras) { if (!alive(k) || k.state === 'attached') continue; const P = PARASITES[k.type]; if (!P.bite) continue; for (const s of ships) if (!s.dead && dist(k.pos, s.pos) <= 5) { s.hp -= P.bite * dt; if (s.hp <= 0) killShip(w, s, t); } }
     // engagement bookkeeping
@@ -554,13 +571,13 @@
         if (k.type === 'Remora' && k.state === 'attached') { const h = shipById(w, k.host); k.how = 'burst'; w.hidden.att += h && h.cls !== 'TapeHull' ? BAL.att.remoraHot : BAL.att.remoraCold; }
         else if (k.type === 'Listener') { k.how = 'transmission'; w.hidden.att += BAL.att.listenerFull; }
         else { k.how = 'cap'; w.hidden.att += BAL.att.escapeTick; }
-        k.state = 'escaped'; alert(w, `90 s cap: ${k.type} ${k.id} slipped away.`, 'escape', true);
+        k.state = 'escaped'; alert(w, `90 s cap: ${k.type} ${k.id} slipped away.`, 'escape',);
       }
       if (!liveParasites(w).length) endEngagement(w, t);
     }
     w.tick++;
   }
-  function killShip(w, s, t) { s.dead = true; if (w.engagement) w.engagement.losses.push({ id: s.id, t: r3(t) }); alert(w, `${s.id} lost.`, 'loss', true); for (const k of w.parasites) if (k.host === s.id) { k.state = 'approach'; k.host = null; } }
+  function killShip(w, s, t) { s.dead = true; if (w.engagement) w.engagement.losses.push({ id: s.id, t: r3(t) }); alert(w, `${s.id} lost.`, 'loss'); for (const k of w.parasites) if (k.host === s.id) { k.state = 'approach'; k.host = null; } }
 
   function finish(w, result, title, text) {
     const z = w.engagements.filter((e) => e.zeroTrace).length, n = w.engagements.length;

@@ -26,7 +26,7 @@ Veil ◄── sightings  Fleet staged on the lattice
    husks = evidence + salvage       packs grow, the Eye gets closer
 ```
 
-Two clocks run on one 20 Hz sim: the **campaign clock** (1 month = 15 s at 1×) and the **fight** inside it. The game pauses itself on contact, on every event card and on anything that needs a decision. Speeds 1×, 2× and 4×.
+Two clocks run on one 20 Hz sim: the **campaign clock** (1 month = 15 s at 1×) and the **fight** inside it. The game pauses itself only when a new pack is first heard, when the pack is about to arrive and lock the TapeHulls, on event cards and on an overdrawn month-end (playtest 19 Dec: the old rules paused 40 to 57 times a campaign). Speeds 1×, 2× and 4×.
 
 ## 3. Pacing across a session
 
@@ -122,9 +122,9 @@ First fight, 100 seeds, default fleet, only OL-1's order changed (from `test.mjs
 | Expansion | Ballast Survey | 100 | Open a Frontier mine | Gate +10 M a month |
 | Expansion | Frontier Foundry | 160 | Ship Frontier ore home | Mine +7 M a month |
 
-**Events** (one at a time, the game pauses; unanswered for 2 months, the last option stands). Text is placeholder for Gemini.
+**Events** (one at a time, the game pauses; unanswered for 2 months, the last option stands). Text is placeholder for Gemini. The seven events are shuffled across the seven slot months per seed (months 3, 6, 8, 12, 16, 20, 24), with the Freighter always before the Underwriters and Rule Three never in the first three slots.
 
-| Month | Event | Options |
+| Default month | Event | Options |
 |---|---|---|
 | 3 | The Billboard Probe | sabotage (₵40, Veil −2) · bribe (₵120) · let it fly (loud) |
 | 6 | A Freighter Named Optimism | keep the hull (₵30, Veil −1, free TapeHull) · strip it (+25 M) · let it pass |
@@ -152,7 +152,7 @@ Simulation-only (`world.hidden.att`). The page never sees its value, deltas, bar
 | Hot yard work | +0.3 a month |
 | Every month | +0.3 drift; −0.8 if the month was quiet |
 
-Pack size = 2, +1 from month 9, +1 from month 18, +1 at pressure 30, +1 at 55. Listeners come from month 10 in half the packs, in all of them at 45+. At **100 the Eye Opens**.
+Pack size = 2, +1 from month 6, +1 from month 12, +1 from month 20, +1 at pressure 30, +1 at 55. Listeners come from month 10 in half the packs, in all of them at 45+. At **100 the Eye Opens**.
 
 ## 8. Win and lose
 
@@ -210,3 +210,16 @@ A run is (seed, command log). Commands are tick-stamped and applied at once, whi
 5. **Cosmic Attention thresholds**: 100 is the Eye; escapes are the main source (+10). The lore bible may want different numbers.
 6. **Seven packs in 30 months**, one at a time. More would crowd a phone session.
 7. Event ids reuse the lore's EVT numbers but the text and costs here are mechanics placeholders.
+
+## 13. Playtest changes, 19 Dec 2026
+
+From the bot playtest (doing nothing won 34% of campaigns, no hull was ever lost, 40 to 57 auto-pauses per campaign, same events every seed):
+
+- **Ticks shoot back.** A Tick stings any hull it can see within 16 out (one hit per 2.5 s, 50% chance, 1 damage). Hulls in its blind spot are never stung, so ambushing from outside matters and sitting in view costs hulls. Remora bite raised from 0.4 to 0.7 hull a second.
+- **OL-1 starts on Hold**, not Intercept, so the starting fleet does not fight well on its own.
+- **Packs grow earlier:** +1 from months 6, 12 and 20 (was 9 and 18).
+- **Fewer auto-pauses** (see section 1). Contacts, escapes, latches, research, yard and fight-over messages are toasts now.
+- **Events shuffled** per seed (section 6).
+- **Panic beats HUSH**: Veil at 0 on the last month-end is now a loss (it used to count as a win).
+
+Bot sweep after the changes (30 seeds): doing nothing wins 0% (was 33%), basic play 40% (57%), careful play 87% (93%), loud play 3% (27%). Careful play now loses about 2.4 hulls a campaign.
