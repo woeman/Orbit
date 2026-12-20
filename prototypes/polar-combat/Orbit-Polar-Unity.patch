@@ -1,0 +1,1060 @@
+diff --git a/Assets/_Orbit/Scripts/Sim/Battle/BattleSim.cs b/Assets/_Orbit/Scripts/Sim/Battle/BattleSim.cs
+index 8064e15..2d6e610 100644
+--- a/Assets/_Orbit/Scripts/Sim/Battle/BattleSim.cs
++++ b/Assets/_Orbit/Scripts/Sim/Battle/BattleSim.cs
+@@ -141,17 +141,18 @@ namespace Orbit.Sim.Battle
+             t.RouteName = RouteNames[best];
+         }
+ 
+-        private static FixVec3[] RouteFor(FixVec3 start, ShipOrder order)
+-        {
+-            if (order != ShipOrder.FlankNorth && order != ShipOrder.FlankSouth) return new[] { start };
+-            Fix r = start.Length;
+-            Fix lon = FixMath.LongitudeOf(start), lat = FixMath.LatitudeOf(start);
+-            int pole = order == ShipOrder.FlankNorth ? 80 : -80;
+-            return new[] { start, FixMath.Sph(lon, pole, r), FixMath.Sph(lon + 180, lat, r) };
+-        }
++        private static FixVec3[] RouteFor(FixVec3 start, ShipOrder order) => StagingGrid.Route(start, order);
+ 
+         public static bool LinkClear(FixVec3 a, FixVec3 b) => !FixMath.SegHitsSphere(a, b, FixVec3.Zero, BattleTuning.LosR);
+ 
++        /// <summary>Current public link geometry, also truthful in paused staging before the first tick.</summary>
++        public bool IsOpticalLinkClear(int shipIndex)
++        {
++            if (shipIndex < 0 || shipIndex >= Ships.Count) return false;
++            var ship = Ships[shipIndex];
++            return ship.Class == HullClass.OpticalLink && !ship.Dead && !_relay.Dead && LinkClear(ship.Position, _relay.Position);
++        }
++
+         // ------------------------------------------------------------ commands
+ 
+         /// <summary>Queue an order. It applies at the start of the next tick that runs (or a later stamped tick).</summary>
+diff --git a/Assets/_Orbit/Scripts/Sim/Battle/BattleTypes.cs b/Assets/_Orbit/Scripts/Sim/Battle/BattleTypes.cs
+index a187437..24dca1b 100644
+--- a/Assets/_Orbit/Scripts/Sim/Battle/BattleTypes.cs
++++ b/Assets/_Orbit/Scripts/Sim/Battle/BattleTypes.cs
+@@ -3,7 +3,8 @@ using System.Collections.Generic;
+ namespace Orbit.Sim.Battle
+ {
+     public enum HullClass : byte { TapeHull, OpticalLink }
+-    public enum Deck : byte { Sub, Ecliptic, High }
++    // Persisted numeric values are stable for existing formations and replays.
++    public enum Deck : byte { Sub = 0, Ecliptic = 1, High = 2, Far = 3 }
+     public enum ShipOrder : byte { Hold, FlankNorth, FlankSouth, Intercept }
+     public enum TickPhase : byte { Approach, Flee }
+ 
+@@ -47,7 +48,17 @@ namespace Orbit.Sim.Battle
+         internal static readonly Fix AttOpticalDeployed = 1;
+         internal static readonly Fix AttEscape = 3;
+ 
+-        public static Fix DeckRadius(Deck d) => d == Deck.Sub ? 16 : d == Deck.Ecliptic ? 24 : (Fix)34;
++        public static Fix DeckRadius(Deck d)
++        {
++            switch (d)
++            {
++                case Deck.Sub: return 16;
++                case Deck.Ecliptic: return 24;
++                case Deck.High: return 34;
++                case Deck.Far: return 48;
++                default: throw new System.ArgumentOutOfRangeException(nameof(d));
++            }
++        }
+ 
+         public static readonly ShipSpec TapeHull = new ShipSpec
+         {
+@@ -73,9 +84,22 @@ namespace Orbit.Sim.Battle
+         public Deck Deck;
+         public ShipOrder Order;
+ 
+-        public Station(int lon, int lat, Deck deck, ShipOrder order) { Lon = lon; Lat = lat; Deck = deck; Order = order; }
++        public Station(int lon, int lat, Deck deck, ShipOrder order)
++        {
++            Lon = lat == 90 || lat == -90 ? 0 : lon;
++            Lat = lat; Deck = deck; Order = order;
++        }
+ 
+-        public FixVec3 Position => FixMath.Sph(Lon, Lat, BattleTuning.DeckRadius(Deck));
++        public bool IsPole => Lat == 90 || Lat == -90;
++        public FixVec3 Position
++        {
++            get
++            {
++                Fix r = BattleTuning.DeckRadius(Deck);
++                // One exact crown per pole, without fixed-trig residues or eight longitude aliases.
++                return IsPole ? new FixVec3(0, Lat > 0 ? r : -r, 0) : FixMath.Sph(Lon, Lat, r);
++            }
++        }
+     }
+ 
+     public struct ShipEntry
+diff --git a/Assets/_Orbit/Scripts/Sim/Battle/EnceladusScenario.cs b/Assets/_Orbit/Scripts/Sim/Battle/EnceladusScenario.cs
+index 983021e..70f3584 100644
+--- a/Assets/_Orbit/Scripts/Sim/Battle/EnceladusScenario.cs
++++ b/Assets/_Orbit/Scripts/Sim/Battle/EnceladusScenario.cs
+@@ -58,9 +58,9 @@ namespace Orbit.Sim.Battle
+             foreach (var sh in s.Ships)
+             {
+                 var st = sh.Station;
+-                if (System.Array.IndexOf(BattleTuning.Lons, st.Lon) < 0 || System.Array.IndexOf(BattleTuning.Lats, st.Lat) < 0)
++                if (!StagingGrid.IsValid(st))
+                     errs.Add($"{sh.Id} is off the staging lattice.");
+-                long key = ((long)st.Lon << 20) ^ ((long)(st.Lat + 90) << 4) ^ (long)st.Deck;
++                long key = StagingGrid.Key(st);
+                 if (!seen.Add(key)) errs.Add($"Two ships share the station of {sh.Id}.");
+                 if (st.Order == ShipOrder.Intercept && sh.Class != HullClass.OpticalLink)
+                     errs.Add($"{sh.Id} cannot take order Intercept.");
+diff --git a/Assets/_Orbit/Scripts/Sim/Battle/StagingGrid.cs b/Assets/_Orbit/Scripts/Sim/Battle/StagingGrid.cs
+new file mode 100644
+index 0000000..07e5c9b
+--- /dev/null
++++ b/Assets/_Orbit/Scripts/Sim/Battle/StagingGrid.cs
+@@ -0,0 +1,65 @@
++using System;
++using System.Collections.Generic;
++
++namespace Orbit.Sim.Battle
++{
++    /// <summary>
++    /// Orbital latitude/longitude staging cage: 40 stations plus two unique
++    /// crowns on each of four decks. It is not a movement or range grid.
++    /// </summary>
++    public static class StagingGrid
++    {
++        public const int StationsPerDeck = 42;
++        public static readonly Deck[] Decks = { Deck.Sub, Deck.Ecliptic, Deck.High, Deck.Far };
++
++        public static bool IsValid(Station s) =>
++            (byte)s.Deck <= (byte)Deck.Far &&
++            (s.IsPole ? s.Lon == 0 : Array.IndexOf(BattleTuning.Lons, s.Lon) >= 0 && Array.IndexOf(BattleTuning.Lats, s.Lat) >= 0);
++
++        // Canonical identity deliberately excludes order. Malformed pole aliases still collide.
++        public static long Key(Station s) => ((long)(s.IsPole ? 0 : s.Lon) << 20) ^ ((long)(s.Lat + 90) << 4) ^ (long)s.Deck;
++
++        public static IEnumerable<Station> Stations(Deck deck)
++        {
++            if ((byte)deck > (byte)Deck.Far) throw new ArgumentOutOfRangeException(nameof(deck));
++            foreach (int lat in BattleTuning.Lats)
++                foreach (int lon in BattleTuning.Lons)
++                    yield return new Station(lon, lat, deck, ShipOrder.Hold);
++            yield return new Station(0, 90, deck, ShipOrder.Hold);
++            yield return new Station(0, -90, deck, ShipOrder.Hold);
++        }
++
++        /// <summary>Shared fixed-point path for preview and simulation. Every chord clears the moon.</summary>
++        public static FixVec3[] Route(FixVec3 start, ShipOrder order)
++        {
++            if (order != ShipOrder.FlankNorth && order != ShipOrder.FlankSouth) return new[] { start };
++            var points = new List<FixVec3> { start };
++            Fix lon = FixMath.LongitudeOf(start), lat = FixMath.LatitudeOf(start);
++            Fix r = Fix.Max(start.Length, BattleTuning.DeckRadius(Deck.Sub));
++            int pole = order == ShipOrder.FlankNorth ? 90 : -90;
++            if (start.Length < r) points.Add(FixMath.Sph(lon, lat, r));
++            Arc(points, lon, lat, pole, r);
++            // Stage on the actual crown, then rise outward before crossing to the far side.
++            Fix outer = Fix.Max(r, BattleTuning.DeckRadius(Deck.Far));
++            if (outer > r) points.Add(new FixVec3(0, pole > 0 ? outer : -outer, 0));
++            Arc(points, lon + 180, pole, lat, outer);
++            FixVec3 destination = FixMath.Sph(lon + 180, lat, BattleTuning.DeckRadius(Deck.Far));
++            if (!points[points.Count - 1].Equals(destination)) points.Add(destination);
++            return points.ToArray();
++        }
++
++        private static void Arc(List<FixVec3> points, Fix lon, Fix fromLat, Fix toLat, Fix radius)
++        {
++            // <= 30-degree chords at r >= 16 stay well outside MoonR+1 (11).
++            int steps = Math.Max(1, (Fix.Abs(toLat - fromLat) / 30).RoundToInt() + 1);
++            for (int i = 1; i <= steps; i++)
++            {
++                Fix lat = fromLat + (toLat - fromLat) * Fix.Ratio(i, steps);
++                FixVec3 p = lat == (Fix)90 || lat == (Fix)(-90)
++                    ? new FixVec3(0, lat > Fix.Zero ? radius : -radius, 0)
++                    : FixMath.Sph(lon, lat, radius);
++                if (!points[points.Count - 1].Equals(p)) points.Add(p);
++            }
++        }
++    }
++}
+diff --git a/Assets/_Orbit/Scripts/Sim/Core/SimClock.cs b/Assets/_Orbit/Scripts/Sim/Core/SimClock.cs
+index 600638b..fe70050 100644
+--- a/Assets/_Orbit/Scripts/Sim/Core/SimClock.cs
++++ b/Assets/_Orbit/Scripts/Sim/Core/SimClock.cs
+@@ -22,6 +22,8 @@ namespace Orbit.Sim
+         public int SpeedIndex { get; private set; } = 1;
+         public int LastSpeedIndex { get; private set; } = 1;
+         public bool Paused => SpeedIndex == 0;
++        /// <summary>Sticky until a new clock: resuming locks formation even before the first fixed tick.</summary>
++        public bool HasStarted { get; private set; }
+         public int Speed => Speeds[SpeedIndex];
+ 
+         /// <summary>Fraction (0..1) of the way from the previous tick to the next, for the view.</summary>
+@@ -38,7 +40,7 @@ namespace Orbit.Sim
+         {
+             if (index < 0) index = 0;
+             if (index >= Speeds.Length) index = Speeds.Length - 1;
+-            if (index != 0) LastSpeedIndex = index;
++            if (index != 0) { LastSpeedIndex = index; HasStarted = true; }
+             SpeedIndex = index;
+         }
+ 
+@@ -52,6 +54,7 @@ namespace Orbit.Sim
+         public int Advance(double realSeconds)
+         {
+             if (Paused || realSeconds <= 0) return 0;
++            HasStarted = true;
+             if (realSeconds > 0.25) realSeconds = 0.25;
+             _accMicros += (long)(realSeconds * 1000000.0) * Speed;
+             int n = (int)(_accMicros / _tickMicros);
+diff --git a/Assets/_Orbit/Scripts/UI/BattleHud.cs b/Assets/_Orbit/Scripts/UI/BattleHud.cs
+index e31c9cf..089f74b 100644
+--- a/Assets/_Orbit/Scripts/UI/BattleHud.cs
++++ b/Assets/_Orbit/Scripts/UI/BattleHud.cs
+@@ -7,140 +7,146 @@ using UnityEngine;
+ namespace Orbit.UI
+ {
+     /// <summary>
+-    /// First-pass phone HUD in IMGUI: pause and speed (Stellaris-style), the
+-    /// fleet list, orders for the selected hull, the battle log and the
+-    /// debrief. It reads only public sim state; Cosmic Attention is not
+-    /// reachable from here by design. To be replaced by the UI Toolkit CRT HUD.
++    /// Review HUD built on the skeleton's existing IMGUI surface. One thumb can
++    /// stage a formation, choose a deck and pause/re-order without leaving combat.
++    /// Production UI Toolkit migration is intentionally a separate change.
+     /// </summary>
+     public sealed class BattleHud : MonoBehaviour
+     {
+         public GameLoop Loop;
+-
+         private float _scale = 1f;
+         private GUIStyle _box, _btn, _btnOn, _label, _small;
+-        private readonly List<Rect> _hudRects = new List<Rect>();   // in scaled GUI space
+-
+-        private void Start()
+-        {
+-            if (Loop != null) Loop.Rig.IsOverHud = IsOverHud;
+-        }
++        private readonly List<Rect> _hudRects = new List<Rect>();
++        private Vector2 _landscapeScroll;
++        private bool _inScroll;
+ 
++        private void Start() { if (Loop != null) Loop.Rig.IsOverHud = IsOverHud; }
+         private bool IsOverHud(Vector2 screenPos)
+         {
+-            // Input is bottom-up pixels; IMGUI is top-down and scaled.
+             var p = new Vector2(screenPos.x, Screen.height - screenPos.y) / _scale;
+             foreach (var r in _hudRects) if (r.Contains(p)) return true;
+             return false;
+         }
+-
++        private static Texture2D MakeTex(Color c) { var t = new Texture2D(1, 1); t.SetPixel(0, 0, c); t.Apply(); return t; }
+         private void Styles()
+         {
+             if (_box != null) return;
+-            var tex = new Texture2D(1, 1); tex.SetPixel(0, 0, new Color(0.07f, 0.055f, 0.09f, 0.82f)); tex.Apply();
+-            _box = new GUIStyle(GUI.skin.box) { normal = { background = tex, textColor = Placeholders.Cream }, padding = new RectOffset(10, 10, 8, 8) };
+-            _btn = new GUIStyle(GUI.skin.button) { fontSize = 20, normal = { textColor = Placeholders.Amber }, hover = { textColor = Placeholders.Cream } };
++            _box = new GUIStyle(GUI.skin.box) { normal = { background = MakeTex(new Color(.07f, .055f, .09f, .9f)), textColor = Placeholders.Cream } };
++            _btn = new GUIStyle(GUI.skin.button) { fontSize = 14, normal = { textColor = Placeholders.Amber }, hover = { textColor = Placeholders.Cream } };
+             _btnOn = new GUIStyle(_btn) { normal = { textColor = Placeholders.Void, background = MakeTex(Placeholders.Amber) } };
+-            _label = new GUIStyle(GUI.skin.label) { fontSize = 20, normal = { textColor = Placeholders.Cream }, wordWrap = true };
+-            _small = new GUIStyle(_label) { fontSize = 16, normal = { textColor = Placeholders.Amber } };
++            _label = new GUIStyle(GUI.skin.label) { fontSize = 17, normal = { textColor = Placeholders.Cream }, wordWrap = true };
++            _small = new GUIStyle(_label) { fontSize = 13, normal = { textColor = Placeholders.Amber } };
+         }
+-
+-        private static Texture2D MakeTex(Color c) { var t = new Texture2D(1, 1); t.SetPixel(0, 0, c); t.Apply(); return t; }
++        private void Panel(Rect r) { if (!_inScroll) _hudRects.Add(r); GUI.Box(r, GUIContent.none, _box); }
++        private bool Button(Rect r, string label, bool active = false) => GUI.Button(r, label, active ? _btnOn : _btn);
+ 
+         private void OnGUI()
+         {
+             if (Loop == null || Loop.Battle == null) return;
+             Styles();
+-            _scale = Mathf.Max(1f, Mathf.Min(Screen.width, Screen.height) / 720f);
++            bool portrait = Screen.height > Screen.width;
++            _scale = portrait ? Mathf.Max(1f, Screen.width / 390f) : Mathf.Max(1f, Mathf.Min(Screen.width / 1100f, Screen.height / 720f));
++            var savedMatrix = GUI.matrix;
+             GUI.matrix = Matrix4x4.Scale(new Vector3(_scale, _scale, 1f));
+             float w = Screen.width / _scale, h = Screen.height / _scale;
+-            // Keep clear of the notch and home bar.
+-            var safe = Screen.safeArea;
+-            float safeTop = (Screen.height - safe.yMax) / _scale, safeBottom = safe.yMin / _scale;
+-            bool portrait = h > w;   // phones: portrait, one thumb; desktop: landscape
++            Rect safe = Screen.safeArea;
++            float top = (Screen.height - safe.yMax) / _scale + 10f, bottom = safe.yMin / _scale + 10f;
++            float width = portrait ? w - 20f : Mathf.Min(420f, w - 20f), x = (w - width) * .5f;
++            var sim = Loop.Battle; var clock = Loop.Clock;
+             _hudRects.Clear();
+-            var sim = Loop.Battle;
+-            var clock = Loop.Clock;
++            if (portrait)
++            {
++                Loop.SetBattleViewport(new Rect(0, 0, 1, 1));
++            }
++            else
++            {
++                // A scrolling side panel keeps every control accessible on short landscape phones.
++                // The 3D camera renders only to its left, so controls never cover the orbital cage.
++                width = Mathf.Min(340f, Mathf.Max(290f, w * .4f));
++                float safeRight = (Screen.width - safe.xMax) / _scale;
++                x = w - width - safeRight - 10f;
++                var side = new Rect(x, top, width, h - top - bottom);
++                _hudRects.Add(side);
++                Loop.SetBattleViewport(new Rect(0f, 0f, Mathf.Clamp01((x - 10f) / w), 1f));
++                float contentH = sim.Finished ? 502f : Loop.Selected >= 0 ? (Loop.CanStage ? 434f : 384f) : 276f;
++                _landscapeScroll = GUI.BeginScrollView(side, _landscapeScroll, new Rect(0f, 0f, width - 18f, contentH));
++                _inScroll = true;
++                x = 0f; top = 0f; width -= 18f;
++            }
++
++            Panel(new Rect(x, top, width, 88));
++            GUI.Label(new Rect(x + 10, top + 5, width - 20, 25), portrait ? "ORBIT / ENCELADUS" : "ORBIT", _label);
++            string timer = "T+" + (BattleTuning.Dt * sim.StepIndex) + "s";
++            GUI.Label(new Rect(x + width - 105, top + 6, 95, 24), timer, _small);
++            float cell = (width - 32f) / 4f;
++            if (Button(new Rect(x + 10, top + 34, cell, 44), clock.Paused ? "Play" : "Pause", clock.Paused) && !sim.Finished) clock.TogglePause();
++            for (int i = 1; i <= 3; i++)
++                if (Button(new Rect(x + 10 + i * (cell + 4), top + 34, cell, 44), SimClock.Speeds[i] + "×", clock.SpeedIndex == i) && !sim.Finished) clock.SetSpeed(i);
+ 
+-            // Top bar: time controls
+-            var top = portrait ? new Rect(10, 10 + safeTop, w - 20, 64) : new Rect(w * 0.5f - 280, 10, 560, 64);
+-            _hudRects.Add(top);
+-            GUILayout.BeginArea(top, _box);
+-            GUILayout.BeginHorizontal();
+-            if (GUILayout.Button(clock.Paused ? "▶  Play" : "❚❚  Pause", _btn, GUILayout.Width(130), GUILayout.Height(44)) && !sim.Finished) clock.TogglePause();
+-            for (int i = 1; i < SimClock.Speeds.Length; i++)
+-                if (GUILayout.Button(SimClock.Speeds[i] + "×", clock.SpeedIndex == i ? _btnOn : _btn, GUILayout.Width(64), GUILayout.Height(44)) && !sim.Finished)
+-                    clock.SetSpeed(i);
+-            GUILayout.Label($"  T+{(BattleTuning.Dt * sim.StepIndex)} s{(clock.Paused && !sim.Finished ? "   PAUSED" : "")}", _label, GUILayout.Height(44));
+-            GUILayout.EndHorizontal();
+-            GUILayout.EndArea();
++            float deckY = top + 94;
++            Panel(new Rect(x, deckY, width, 58));
++            cell = (width - 36f) / 5f;
++            string[] labels = { "Sub", "Eclip.", "High", "Far" };
++            for (int i = 0; i < StagingGrid.Decks.Length; i++)
++            {
++                Deck deck = StagingGrid.Decks[i];
++                if (Button(new Rect(x + 10 + i * (cell + 4), deckY + 7, cell, 44), labels[i], Loop.Presenter.IsolateDeck && Loop.Presenter.ActiveDeck == deck)) Loop.ShowDeck(deck);
++            }
++            if (Button(new Rect(x + 10 + 4 * (cell + 4), deckY + 7, cell, 44), "All", !Loop.Presenter.IsolateDeck)) Loop.ShowDeck(Loop.Presenter.ActiveDeck, false);
+ 
+-            // Left: fleet list (big targets for thumbs)
+-            // Fleet: a column on the left in landscape, a row in the thumb zone in portrait.
+-            var left = portrait ? new Rect(10, h - 74 - safeBottom, w - 20, 64) : new Rect(10, 84, 190, 44 * sim.Ships.Count + 24);
+-            _hudRects.Add(left);
+-            GUILayout.BeginArea(left, _box);
+-            if (portrait) GUILayout.BeginHorizontal();
++            float fleetY = portrait ? h - bottom - 60f : top + 206f;
++            Panel(new Rect(x, fleetY, width, 60));
++            cell = (width - 20f - (sim.Ships.Count - 1) * 4f) / sim.Ships.Count;
+             for (int i = 0; i < sim.Ships.Count; i++)
++                if (Button(new Rect(x + 10 + i * (cell + 4), fleetY + 8, cell, 44), sim.Ships[i].Id + (sim.Ships[i].Dead ? " ×" : ""), Loop.Selected == i)) Loop.Select(i);
++
++            float infoY = deckY + 64;
++            GUI.Label(new Rect(x + 6, infoY, width - 12, 42), Loop.CanStage
++                ? (Loop.Presenter.IsolateDeck ? Loop.StagingMessage : "All decks · choose one deck to place")
++                : clock.Paused ? "Paused · orders apply on resume" : "Stop both scouts escaping", _small);
++            if (portrait && !Loop.CanStage && sim.Events.Count > 0)
+             {
+-                var s = sim.Ships[i];
+-                string tag = s.Dead ? "  lost" : s.Class == HullClass.OpticalLink && !s.Linked ? "  no link" : "";
+-                if (GUILayout.Button(portrait ? s.Id + (s.Dead ? " ✕" : "") : s.Id + tag, Loop.Selected == i ? _btnOn : _btn, GUILayout.Height(portrait ? 44 : 40))) Loop.Select(Loop.Selected == i ? -1 : i);
++                string last = sim.Events[sim.Events.Count - 1].Text;
++                GUI.Label(new Rect(portrait ? x + 6 : 15, portrait ? infoY + 38 : top + 8, portrait ? width - 12 : 230, 65), last, _small);
+             }
+-            if (portrait) GUILayout.EndHorizontal();
+-            GUILayout.EndArea();
+ 
+-            // Bottom: selected hull's orders
+             if (Loop.Selected >= 0 && !sim.Finished)
+             {
+-                var s = sim.Ships[Loop.Selected];
+-                var bottom = portrait ? new Rect(10, h - 74 - safeBottom - 128, w - 20, 120) : new Rect(w * 0.5f - 330, h - 130, 660, 120);
+-                _hudRects.Add(bottom);
+-                GUILayout.BeginArea(bottom, _box);
+-                string hull = s.Class == HullClass.OpticalLink ? "OpticalLink" : "TapeHull";
+-                GUILayout.Label($"{s.Id} · {hull} · hull {s.Hp}/{s.Spec.Hp}{(s.Class == HullClass.OpticalLink ? (s.Linked ? " · link holding" : " · link broken") : "")} · order: {BattleSim.OrderName(s.Order)}", _small);
+-                GUILayout.BeginHorizontal();
+-                OrderButton("Hold", ShipOrder.Hold, s);
+-                OrderButton("Flank north", ShipOrder.FlankNorth, s);
+-                OrderButton("Flank south", ShipOrder.FlankSouth, s);
+-                if (s.Class == HullClass.OpticalLink) OrderButton("Intercept", ShipOrder.Intercept, s);
+-                GUILayout.EndHorizontal();
+-                GUILayout.EndArea();
++                var ship = sim.Ships[Loop.Selected];
++                float cardH = Loop.CanStage ? 152f : 102f, cardY = portrait ? fleetY - cardH - 6f : fleetY + 66f;
++                Panel(new Rect(x, cardY, width, cardH));
++                string link = ship.Class == HullClass.OpticalLink ? (sim.IsOpticalLinkClear(Loop.Selected) ? " · link clear" : " · moon blocks link") : "";
++                GUI.Label(new Rect(x + 10, cardY + 7, width - 20, 38), ship.Id + " · hull " + ship.Hp + "/" + ship.Spec.Hp + link, _small);
++                ShipOrder[] orders = ship.Class == HullClass.OpticalLink
++                    ? new[] { ShipOrder.Hold, ShipOrder.FlankNorth, ShipOrder.FlankSouth, ShipOrder.Intercept }
++                    : new[] { ShipOrder.Hold, ShipOrder.FlankNorth, ShipOrder.FlankSouth };
++                string[] orderLabels = { "Hold", "North", "South", "Intercept" };
++                cell = (width - 20f - (orders.Length - 1) * 4f) / orders.Length;
++                for (int i = 0; i < orders.Length; i++)
++                    if (Button(new Rect(x + 10 + i * (cell + 4), cardY + 47, cell, 44), orderLabels[i], ship.Order == orders[i])) Loop.OrderSelected(orders[i]);
++                if (Loop.CanStage)
++                {
++                    cell = (width - 24f) / 2f;
++                    bool savedEnabled = GUI.enabled; GUI.enabled = savedEnabled && Loop.CanPlace;
++                    if (Button(new Rect(x + 10, cardY + 98, cell, 44), "North crown")) Loop.StageSelected(new Station(0, 90, Loop.Presenter.ActiveDeck, ShipOrder.Hold));
++                    if (Button(new Rect(x + 14 + cell, cardY + 98, cell, 44), "South crown")) Loop.StageSelected(new Station(0, -90, Loop.Presenter.ActiveDeck, ShipOrder.Hold));
++                    GUI.enabled = savedEnabled;
++                }
+             }
+ 
+-            // Right: battle log
+-            var log = portrait ? new Rect(10, 84 + safeTop, w - 20, 150) : new Rect(w - 370, 84, 360, 230);
+-            _hudRects.Add(log);
+-            GUILayout.BeginArea(log, _box);
+-            int from = Mathf.Max(0, sim.Events.Count - (portrait ? 3 : 6));
+-            if (sim.Events.Count == 0) GUILayout.Label("Saturn buoy: two faint echoes inbound toward Enceladus. Type matches Tick. Press Play, or pause any time to give orders.", _small);
+-            for (int i = from; i < sim.Events.Count; i++)
+-                GUILayout.Label($"{sim.Events[i].Seconds}s  {sim.Events[i].Text}", _small);
+-            GUILayout.EndArea();
+-
+-            // Debrief
+             if (sim.Finished)
+             {
+-                var o = sim.Outcome;
+-                var r = portrait ? new Rect(10, h * 0.5f - 170, w - 20, 340) : new Rect(w * 0.5f - 300, h * 0.5f - 150, 600, 300);
+-                _hudRects.Add(r);
+-                GUILayout.BeginArea(r, _box);
+-                GUILayout.Label($"Battle at Enceladus: {o.Kills} destroyed, {o.Escapes} lost at the edge, {o.Losses} hulls lost. Salvage +{o.Salvage} M.", _label);
+-                GUILayout.Label(o.ZeroTrace
+-                    ? "Zero trace. That proves the signal stopped here. It does not prove nobody heard."
+-                    : "Something left with what it saw. Whether anything received it is not something a buoy can measure.", _label);
+-                GUILayout.Label($"Hive routes: {string.Join(", ", o.TickRoutes)}. Research unlocked: {o.Research}.", _small);
+-                GUILayout.FlexibleSpace();
+-                GUILayout.BeginHorizontal();
+-                if (GUILayout.Button("Restage, same seed", _btn, GUILayout.Height(48))) Loop.NewBattle(Loop.Seed);
+-                if (GUILayout.Button("New seed", _btn, GUILayout.Height(48))) Loop.NewBattle(Loop.Seed + 1);
+-                GUILayout.EndHorizontal();
+-                GUILayout.EndArea();
++                var result = sim.Outcome;
++                float y = portrait ? Mathf.Max(infoY + 42, h * .5f - 100f) : fleetY + 66f;
++                Panel(new Rect(x, y, width, 220));
++                GUI.Label(new Rect(x + 16, y + 16, width - 32, 48), result.ZeroTrace ? "Signal contained" : "Signal lost", _label);
++                GUI.Label(new Rect(x + 16, y + 62, width - 32, 72), result.Kills + " destroyed · " + result.Escapes + " escaped\n" + result.Losses + " hulls lost · salvage +" + result.Salvage, _small);
++                cell = (width - 36) / 2;
++                if (Button(new Rect(x + 16, y + 158, cell, 48), "Restage")) Loop.NewBattle(Loop.Seed);
++                if (Button(new Rect(x + 20 + cell, y + 158, cell, 48), "New seed")) Loop.NewBattle(Loop.Seed + 1);
+             }
+-        }
+-
+-        private void OrderButton(string label, ShipOrder order, BattleSim.Ship s)
+-        {
+-            if (GUILayout.Button(label, s.Order == order ? _btnOn : _btn, GUILayout.Height(52))) Loop.OrderSelected(order);
++            if (!portrait) { GUI.EndScrollView(); _inScroll = false; }
++            GUI.matrix = savedMatrix;
+         }
+     }
+ }
+diff --git a/Assets/_Orbit/Scripts/View/BattlePresenter.cs b/Assets/_Orbit/Scripts/View/BattlePresenter.cs
+index f73a64a..7852a54 100644
+--- a/Assets/_Orbit/Scripts/View/BattlePresenter.cs
++++ b/Assets/_Orbit/Scripts/View/BattlePresenter.cs
+@@ -22,6 +22,9 @@ namespace Orbit.View
+         private LineRenderer[][] _tickEchoes;
+         private LineRenderer[] _cloud;
+         private LineRenderer _selectRing;
++        private readonly Dictionary<Deck, GameObject> _deckRoots = new Dictionary<Deck, GameObject>();
++        public Deck ActiveDeck { get; private set; } = Deck.Ecliptic;
++        public bool IsolateDeck { get; private set; } = true;
+ 
+         public int Selected { get; set; } = -1;
+ 
+@@ -30,7 +33,7 @@ namespace Orbit.View
+         public void Bind(BattleSim sim)
+         {
+             for (int i = transform.childCount - 1; i >= 0; i--) Destroy(transform.GetChild(i).gameObject);
+-            _ships.Clear(); _routes.Clear(); _shipByCollider.Clear(); _beams.Clear();
++            _ships.Clear(); _routes.Clear(); _shipByCollider.Clear(); _beams.Clear(); _deckRoots.Clear();
+             _sim = sim;
+             Selected = -1;
+             BuildScenery();
+@@ -39,8 +42,7 @@ namespace Orbit.View
+             {
+                 var s = sim.Ships[i];
+                 bool optical = s.Class == HullClass.OpticalLink;
+-                var body = Placeholders.Body(PrimitiveType.Capsule, s.Id, transform, optical ? Placeholders.TealHi : Placeholders.Teal, optical ? 2.0f : 2.6f, true);
+-                body.transform.localScale = new Vector3(1.2f, 2.0f, 1.2f) * (optical ? 0.9f : 1.1f);
++                var body = CreateUnmannedHull(s.Id, optical);
+                 _shipByCollider[body.GetComponent<Collider>()] = i;
+                 _ships.Add(body.transform);
+                 var route = Placeholders.Line(s.Id + " route", transform, new Color(Placeholders.Amber.r, Placeholders.Amber.g, Placeholders.Amber.b, 0.45f), 0.25f, false);
+@@ -87,19 +89,118 @@ namespace Orbit.View
+             var buoy = Placeholders.Body(PrimitiveType.Sphere, "Saturn buoy", transform, Placeholders.Amber, 3f, false);
+             buoy.transform.localPosition = ToV3(BattleTuning.Buoy);
+ 
+-            var faint = new Color(Placeholders.Amber.r, Placeholders.Amber.g, Placeholders.Amber.b, 0.25f);
+-            foreach (Deck d in new[] { Deck.Sub, Deck.Ecliptic, Deck.High })
+-                Placeholders.Circle(Placeholders.Line("Deck " + d, transform, faint, 0.15f, true), Vector3.zero, BattleTuning.DeckRadius(d).ToFloat(), Vector3.up, 64);
++            foreach (Deck d in StagingGrid.Decks) BuildDeck(d);
++            ShowDeck(ActiveDeck, IsolateDeck);
+             var edge = new Color(Placeholders.Magenta.r, Placeholders.Magenta.g, Placeholders.Magenta.b, 0.35f);
+             Placeholders.Circle(Placeholders.Line("Escape edge", transform, edge, 0.3f, true), Vector3.zero, BattleTuning.EscapeR.ToFloat(), Vector3.up, 96);
+         }
+ 
+-        /// <summary>Which ship (index) a screen tap hit, or -1.</summary>
++        private GameObject CreateUnmannedHull(string id, bool optical)
++        {
++            var root = new GameObject(id);
++            root.transform.SetParent(transform, false);
++            root.AddComponent<SphereCollider>().radius = 2.4f;
++            Color paint = optical ? Placeholders.TealHi : Placeholders.Teal;
++            void Part(PrimitiveType type, string name, Vector3 scale, Vector3 p, Color colour)
++            {
++                var part = Placeholders.Body(type, name, root.transform, colour, 1f, false);
++                part.transform.localPosition = p;
++                part.transform.localScale = scale;
++                if (type == PrimitiveType.Cylinder) part.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
++            }
++            // Automated pressure vessels, radiators and sensor optics. No cabin, canopy or windows.
++            Part(PrimitiveType.Cylinder, "Instrument bus", new Vector3(1.25f, 1.65f, 1.25f), Vector3.zero, paint);
++            Part(PrimitiveType.Sphere, "Closed nose", new Vector3(1.24f, 1.24f, 0.72f), new Vector3(0f, 0f, 1.65f), Placeholders.Cream);
++            Part(PrimitiveType.Cylinder, "Optical sensor", new Vector3(0.46f, 0.09f, 0.46f), new Vector3(0f, 0f, 2.03f), Placeholders.Void);
++            for (int side = -1; side <= 1; side += 2)
++            {
++                Part(PrimitiveType.Capsule, "Foil tank", new Vector3(0.72f, 0.72f, 1.8f), new Vector3(side * 1.1f, 0f, -0.25f), Placeholders.Ochre);
++                Part(PrimitiveType.Sphere, "Radiator", new Vector3(1.9f, 0.12f, 1.5f), new Vector3(side * 1.9f, -0.25f, 0.1f), Placeholders.Teal);
++                Part(PrimitiveType.Cylinder, "Engine bell", new Vector3(0.5f, 0.32f, 0.5f), new Vector3(side * 0.65f, 0f, -1.8f), Placeholders.Void);
++            }
++            if (optical) root.transform.localScale = Vector3.one * 0.82f;
++            return root;
++        }
++
++        private void BuildDeck(Deck deck)
++        {
++            var root = new GameObject("Cage " + deck); root.transform.SetParent(transform, false);
++            _deckRoots.Add(deck, root);
++            float r = BattleTuning.DeckRadius(deck).ToFloat();
++            var faint = new Color(Placeholders.Amber.r, Placeholders.Amber.g, Placeholders.Amber.b, 0.22f);
++            foreach (int lat in new[] { -75, -45, -15, 15, 45, 75 })
++            {
++                float a = lat * Mathf.Deg2Rad;
++                var ring = Placeholders.Line("Latitude " + lat, root.transform, faint, 0.07f, true);
++                if (Mathf.Abs(lat) == 75)
++                {
++                    ring.positionCount = 8;
++                    for (int i = 0; i < 8; i++) ring.SetPosition(i, ToV3(FixMath.Sph(Fix.Ratio(i * 90 + 45, 2), lat, BattleTuning.DeckRadius(deck))));
++                }
++                else Placeholders.Circle(ring, new Vector3(0f, Mathf.Sin(a) * r, 0f), Mathf.Cos(a) * r, Vector3.up, 64);
++            }
++            foreach (int lon in BattleTuning.Lons)
++            {
++                var line = Placeholders.Line("Longitude " + lon, root.transform, faint, 0.07f, false);
++                line.positionCount = 31;
++                for (int i = 0; i <= 30; i++) line.SetPosition(i, ToV3(FixMath.Sph(Fix.Ratio(lon * 2 + 45, 2), -75 + i * 5, BattleTuning.DeckRadius(deck))));
++            }
++            foreach (var station in StagingGrid.Stations(deck))
++            {
++                var p = ToV3(station.Position);
++                var marker = Placeholders.Line(station.IsPole ? (station.Lat > 0 ? "North crown" : "South crown") : "Station", root.transform,
++                    station.IsPole ? Placeholders.TealHi : Placeholders.Amber, station.IsPole ? 0.18f : 0.1f, true);
++                Placeholders.Circle(marker, p, station.IsPole ? 1.1f : 0.33f, p.normalized, station.IsPole ? 8 : 12);
++            }
++        }
++
++        public void ShowDeck(Deck deck, bool isolate = true)
++        {
++            ActiveDeck = deck; IsolateDeck = isolate;
++            foreach (var pair in _deckRoots) pair.Value.SetActive(!isolate || pair.Key == deck);
++        }
++
++        private static bool CameraCanSee(Camera cam, Vector3 world)
++        {
++            if (cam.WorldToScreenPoint(world).z <= 0f) return false;
++            Vector3 a = cam.transform.position, d = world - a;
++            float t = Mathf.Clamp01(-Vector3.Dot(a, d) / Mathf.Max(d.sqrMagnitude, 0.0001f));
++            return (a + d * t).sqrMagnitude >= Mathf.Pow(BattleTuning.MoonR.ToFloat(), 2f);
++        }
++
++        /// <summary>Screen-space snapping gives a >=44-pixel target independent of tiny drawn cells.</summary>
++        public bool PickStation(Camera cam, Vector2 screen, out Station station)
++        {
++            station = default;
++            float radius = 28f * Mathf.Max(1f, Mathf.Min(Screen.width, Screen.height) / 390f);
++            float nearest = radius * radius; bool found = false;
++            foreach (var candidate in StagingGrid.Stations(ActiveDeck))
++            {
++                Vector3 world = ToV3(candidate.Position);
++                if (!CameraCanSee(cam, world)) continue;
++                Vector2 p = cam.WorldToScreenPoint(world);
++                float d = (p - screen).sqrMagnitude;
++                if (d > nearest) continue;
++                nearest = d; station = candidate; found = true;
++            }
++            return found;
++        }
++
++        /// <summary>Nearest visible ship under a generous touch target, never a far-side hull through the moon.</summary>
+         public int Pick(Camera cam, Vector2 screen)
+         {
+-            var ray = cam.ScreenPointToRay(screen);
+-            if (Physics.SphereCast(ray, 1.5f, out var hit, 2000f) && _shipByCollider.TryGetValue(hit.collider, out int i)) return i;
+-            return -1;
++            int picked = -1;
++            float radius = 28f * Mathf.Max(1f, Mathf.Min(Screen.width, Screen.height) / 390f);
++            float nearest = radius * radius;
++            for (int i = 0; i < _ships.Count; i++)
++            {
++                if (_sim.Ships[i].Dead || !CameraCanSee(cam, _ships[i].position)) continue;
++                Vector2 p = cam.WorldToScreenPoint(_ships[i].position);
++                float d = (p - screen).sqrMagnitude;
++                if (d > nearest) continue;
++                nearest = d; picked = i;
++            }
++            return picked;
+         }
+ 
+         public Vector3 ShipPosition(int i) => _ships[i].position;
+@@ -120,7 +221,7 @@ namespace Orbit.View
+                 Vector3 p = Vector3.LerpUnclamped(prev, cur, alpha);
+                 t.localPosition = p;
+                 Vector3 vel = ToV3(s.Velocity);
+-                if (vel.sqrMagnitude > 0.01f) t.localRotation = Quaternion.LookRotation(vel) * Quaternion.Euler(90f, 0f, 0f);
++                if (vel.sqrMagnitude > 0.01f) t.localRotation = Quaternion.LookRotation(vel);
+                 if (s == relay) relayPos = p;
+ 
+                 var route = _routes[i];
+@@ -142,7 +243,7 @@ namespace Orbit.View
+                 beam.positionCount = 2;
+                 beam.SetPosition(0, _ships[i].position);
+                 beam.SetPosition(1, relayPos);
+-                beam.startColor = beam.endColor = s.Linked ? Placeholders.Amber : Placeholders.Crimson;
++                beam.startColor = beam.endColor = _sim.IsOpticalLinkClear(i) ? Placeholders.Amber : Placeholders.Crimson;
+             }
+ 
+             bool anyKnown = false;
+diff --git a/Assets/_Orbit/Scripts/View/GameLoop.cs b/Assets/_Orbit/Scripts/View/GameLoop.cs
+index fc8011f..e4906b7 100644
+--- a/Assets/_Orbit/Scripts/View/GameLoop.cs
++++ b/Assets/_Orbit/Scripts/View/GameLoop.cs
+@@ -13,6 +13,7 @@ namespace Orbit.View
+     public sealed class GameLoop : MonoBehaviour
+     {
+         public ulong Seed = 19;
++        private float _framedAspect;
+ 
+         public SimClock Clock { get; private set; }
+         public BattleSim Battle { get; private set; }
+@@ -21,6 +22,9 @@ namespace Orbit.View
+         public Camera Cam { get; private set; }
+ 
+         public int Selected => Presenter != null ? Presenter.Selected : -1;
++        public bool CanStage => Battle != null && !Clock.HasStarted && Battle.StepIndex == 0 && Clock.Paused;
++        public bool CanPlace => CanStage && Presenter.IsolateDeck;
++        public string StagingMessage { get; private set; } = "Select a hull. Tap a station.";
+ 
+         private void Awake()
+         {
+@@ -66,14 +70,18 @@ namespace Orbit.View
+             Seed = seed;
+             Battle = new BattleSim(EnceladusScenario.DefaultSetup(seed));
+             Presenter.Bind(Battle);
++            Clock = new SimClock(BattleTuning.Hz);
+             Clock.SetSpeed(0);
++            StagingMessage = "Select a hull. Tap a station.";
+             Presenter.Render(1f);
++            ShowDeck(Deck.Ecliptic);
+         }
+ 
+         private void Update()
+         {
+             // Wider vertical field in portrait so the moon and the escape edge still fit across.
+             Cam.fieldOfView = Cam.aspect < 1f ? 75f : 50f;
++            if (Mathf.Abs(_framedAspect - Cam.aspect) > .01f) FrameDeck();
+             int n = Clock.Advance(Time.unscaledDeltaTime);
+             for (int i = 0; i < n; i++)
+             {
+@@ -90,16 +98,83 @@ namespace Orbit.View
+         private void OnTap(Vector2 screen)
+         {
+             int i = Presenter.Pick(Cam, screen);
+-            Select(i);
++            if (i >= 0) { Select(i); return; }
++            if (CanPlace && Selected >= 0 && Presenter.PickStation(Cam, screen, out var station))
++            {
++                StageSelected(station);
++                return;
++            }
++            Select(-1);
+         }
+ 
+         public void Select(int shipIndex)
+         {
+             Presenter.Selected = shipIndex;
+-            if (shipIndex >= 0) Rig.FocusOn(Presenter.ShipPosition(shipIndex));
++            if (shipIndex >= 0 && !CanStage) Rig.FocusOn(Presenter.ShipPosition(shipIndex));
++        }
++
++        /// <summary>Focus the chosen spherical deck using the narrower camera field, including portrait.</summary>
++        public void ShowDeck(Deck deck, bool isolate = true)
++        {
++            Presenter.ShowDeck(deck, isolate);
++            Rig.FocusOn(Vector3.zero);
++            FrameDeck();
++        }
++
++        /// <summary>Landscape HUD reserves a side panel; camera framing uses the remaining live area.</summary>
++        public void SetBattleViewport(Rect viewport)
++        {
++            if (Cam.rect == viewport) return;
++            Cam.rect = viewport;
++            FrameDeck();
++        }
++
++        private void FrameDeck()
++        {
++            _framedAspect = Cam.aspect;
++            float vertical = (Cam.aspect < 1f ? 75f : 50f) * Mathf.Deg2Rad * 0.5f;
++            float limiting = Mathf.Min(vertical, Mathf.Atan(Mathf.Tan(vertical) * Cam.aspect));
++            float radius = BattleTuning.DeckRadius(Presenter.IsolateDeck ? Presenter.ActiveDeck : Deck.Far).ToFloat();
++            Rig.Distance = radius / Mathf.Sin(limiting) * 1.16f;
+         }
+ 
+-        /// <summary>Order the selected ship. Works while paused; applies at the next tick.</summary>
+-        public bool OrderSelected(ShipOrder order) => Selected >= 0 && Battle.Issue(Selected, order);
++        public bool StageSelected(Station station)
++        {
++            if (!CanPlace || Selected < 0) return false;
++            station.Order = Battle.Setup.Ships[Selected].Station.Order;
++            return RestageSelected(station);
++        }
++
++        private bool RestageSelected(Station station)
++        {
++            int selected = Selected;
++            var old = Battle.Setup;
++            var setup = new BattleSetup
++            {
++                Seed = old.Seed, RelayIndex = old.RelayIndex,
++                RelayMirrors = old.RelayMirrors, TickGaitModel = old.TickGaitModel,
++                Ships = new System.Collections.Generic.List<ShipEntry>(old.Ships),
++                PingedTicks = new System.Collections.Generic.List<int>(old.PingedTicks),
++            };
++            var entry = setup.Ships[selected]; entry.Station = station; setup.Ships[selected] = entry;
++            var errors = EnceladusScenario.Validate(setup);
++            if (errors.Count > 0) { StagingMessage = errors[0]; return false; }
++            Battle = new BattleSim(setup);
++            Presenter.Bind(Battle); Presenter.Selected = selected; Presenter.Render(1f);
++            StagingMessage = entry.Id + " · " + station.Deck + (station.IsPole ? (station.Lat > 0 ? " · North crown" : " · South crown") : " · station set");
++            return true;
++        }
++
++        /// <summary>Staging changes initial orders; live orders remain tick-stamped and replayable.</summary>
++        public bool OrderSelected(ShipOrder order)
++        {
++            if (Selected < 0) return false;
++            if (CanStage)
++            {
++                var station = Battle.Setup.Ships[Selected].Station; station.Order = order;
++                return RestageSelected(station);
++            }
++            return Battle.Issue(Selected, order);
++        }
+     }
+ }
+diff --git a/Assets/_Orbit/Tests/EditMode/OrbitalStagingTests.cs b/Assets/_Orbit/Tests/EditMode/OrbitalStagingTests.cs
+new file mode 100644
+index 0000000..8df975c
+--- /dev/null
++++ b/Assets/_Orbit/Tests/EditMode/OrbitalStagingTests.cs
+@@ -0,0 +1,104 @@
++using System.Collections.Generic;
++using NUnit.Framework;
++using Orbit.Sim;
++using Orbit.Sim.Battle;
++
++namespace Orbit.Tests
++{
++    public class OrbitalStagingTests
++    {
++        [Test]
++        public void CageHas168UniqueStationsAndExactCrowns()
++        {
++            var ids = new HashSet<long>();
++            foreach (Deck deck in StagingGrid.Decks)
++            {
++                int count = 0, crowns = 0;
++                foreach (Station station in StagingGrid.Stations(deck))
++                {
++                    Assert.IsTrue(StagingGrid.IsValid(station));
++                    Assert.IsTrue(ids.Add(StagingGrid.Key(station)));
++                    if (station.IsPole)
++                    {
++                        crowns++;
++                        Assert.AreEqual(Fix.Zero, station.Position.X);
++                        Assert.AreEqual(Fix.Zero, station.Position.Z);
++                    }
++                    count++;
++                }
++                Assert.AreEqual(42, count);
++                Assert.AreEqual(2, crowns);
++            }
++            Assert.AreEqual(168, ids.Count);
++            Assert.AreEqual(3, (int)Deck.Far);
++            Assert.AreEqual((Fix)48, BattleTuning.DeckRadius(Deck.Far));
++        }
++
++        [Test]
++        public void PolarFlanksHaveSafeChordsAndEndOnFar()
++        {
++            foreach (Deck deck in StagingGrid.Decks)
++                foreach (Station station in StagingGrid.Stations(deck))
++                    foreach (ShipOrder order in new[] { ShipOrder.FlankNorth, ShipOrder.FlankSouth })
++                    {
++                        var path = StagingGrid.Route(station.Position, order);
++                        bool crown = false;
++                        for (int i = 0; i < path.Length; i++)
++                        {
++                            var p = path[i];
++                            if (p.X == Fix.Zero && p.Z == Fix.Zero && (order == ShipOrder.FlankNorth ? p.Y > Fix.Zero : p.Y < Fix.Zero)) crown = true;
++                            if (i > 0) Assert.IsFalse(FixMath.SegHitsSphere(path[i - 1], p, FixVec3.Zero, BattleTuning.MoonR + 1));
++                        }
++                        Assert.IsTrue(crown, "Must pass the actual pole, not ±80 degrees");
++                        Assert.AreEqual(48.0, path[path.Length - 1].Length.ToDouble(), 1e-5);
++                    }
++        }
++
++        [Test]
++        public void DuplicateCrownAndInvalidDeckAreRejected()
++        {
++            var setup = EnceladusScenario.DefaultSetup(19);
++            setup.Ships[0] = new ShipEntry("A", HullClass.TapeHull, new Station(0, 90, Deck.Far, ShipOrder.Hold));
++            Assert.IsEmpty(EnceladusScenario.Validate(setup));
++            setup.Ships[1] = new ShipEntry("B", HullClass.TapeHull, new Station(315, 90, Deck.Far, ShipOrder.Hold));
++            Assert.IsNotEmpty(EnceladusScenario.Validate(setup));
++            Assert.IsFalse(StagingGrid.IsValid(new Station(0, 0, (Deck)255, ShipOrder.Hold)));
++            Assert.Throws<System.ArgumentOutOfRangeException>(() => BattleTuning.DeckRadius((Deck)255));
++        }
++
++        [Test]
++        public void ResumeThenImmediatePauseKeepsFormationLocked()
++        {
++            var clock = new SimClock(); clock.SetSpeed(0);
++            Assert.IsFalse(clock.HasStarted);
++            clock.SetSpeed(1); clock.SetSpeed(0);
++            Assert.IsTrue(clock.HasStarted);
++            Assert.AreEqual(0, clock.Advance(.001));
++            var next = new SimClock(); next.SetSpeed(0);
++            Assert.IsFalse(next.HasStarted);
++        }
++
++        [Test]
++        public void LinkPreviewIsTruthfulBeforeFirstTick()
++        {
++            var setup = EnceladusScenario.DefaultSetup(19);
++            int i = setup.Ships.FindIndex(s => s.Class == HullClass.OpticalLink);
++            setup.Ships[i] = new ShipEntry("OL-1", HullClass.OpticalLink, new Station(180, 0, Deck.High, ShipOrder.Hold));
++            var battle = new BattleSim(setup);
++            Assert.IsFalse(battle.IsOpticalLinkClear(i));
++            Assert.AreEqual(0, battle.StepIndex);
++            Assert.IsEmpty(battle.Events);
++        }
++
++        [Test]
++        public void MoonBlocksFarSideButCrownLegsAreClear()
++        {
++            var near = new Station(0, 0, Deck.Far, ShipOrder.Hold).Position;
++            var far = new Station(180, 0, Deck.Far, ShipOrder.Hold).Position;
++            var crown = new Station(0, 90, Deck.Far, ShipOrder.Hold).Position;
++            Assert.IsFalse(BattleSim.LinkClear(near, far));
++            Assert.IsTrue(BattleSim.LinkClear(near, crown));
++            Assert.IsTrue(BattleSim.LinkClear(crown, far));
++        }
++    }
++}
+diff --git a/Tools/Orbit.SimCheck/OrbitalGridChecks.cs b/Tools/Orbit.SimCheck/OrbitalGridChecks.cs
+new file mode 100644
+index 0000000..5830656
+--- /dev/null
++++ b/Tools/Orbit.SimCheck/OrbitalGridChecks.cs
+@@ -0,0 +1,146 @@
++using System;
++using System.Collections.Generic;
++using Orbit.Sim;
++using Orbit.Sim.Battle;
++
++namespace Orbit.SimCheck
++{
++    internal static class OrbitalGridChecks
++    {
++        private static void Require(bool value, string message) { if (!value) throw new Exception(message); }
++
++        public static void Run(Action<string, Action> check)
++        {
++            check("orbital cage: four stable decks, 168 unique stations, eight exact crowns", () =>
++            {
++                Require((byte)Deck.Sub == 0 && (byte)Deck.Ecliptic == 1 && (byte)Deck.High == 2 && (byte)Deck.Far == 3, "enum values changed");
++                int[] expected = { 16, 24, 34, 48 };
++                var all = new HashSet<long>();
++                foreach (var deck in StagingGrid.Decks)
++                {
++                    Require(BattleTuning.DeckRadius(deck) == (Fix)expected[(int)deck], "wrong radius");
++                    var points = new HashSet<FixVec3>(); int count = 0, poles = 0;
++                    foreach (var station in StagingGrid.Stations(deck))
++                    {
++                        Require(StagingGrid.IsValid(station), "generated invalid station");
++                        Require(all.Add(StagingGrid.Key(station)), "duplicate station identity");
++                        Require(points.Add(station.Position), "duplicate position");
++                        Require(Fix.Abs(station.Position.Length - BattleTuning.DeckRadius(deck)) < Fix.Ratio(1, 100000), "station off shell");
++                        if (station.IsPole)
++                        {
++                            poles++;
++                            Require(station.Lon == 0 && station.Position.X == Fix.Zero && station.Position.Z == Fix.Zero, "pole not exact/canonical");
++                        }
++                        count++;
++                    }
++                    Require(count == 42 && poles == 2, "not 40 ordinary plus two crowns");
++                }
++                Require(all.Count == 168, "wrong total");
++            });
++
++            check("staging validation rejects duplicate crowns, pole aliases and invalid decks", () =>
++            {
++                var setup = EnceladusScenario.DefaultSetup(19);
++                setup.Ships[0] = new ShipEntry("A", HullClass.TapeHull, new Station(315, 90, Deck.Far, ShipOrder.Hold));
++                Require(EnceladusScenario.Validate(setup).Count == 0, "canonical crown rejected");
++                setup.Ships[1] = new ShipEntry("B", HullClass.TapeHull, new Station(45, 90, Deck.Far, ShipOrder.Hold));
++                Require(EnceladusScenario.Validate(setup).Count > 0, "duplicate crown accepted");
++                Station alias = new Station(0, -90, Deck.Sub, ShipOrder.Hold); alias.Lon = 45;
++                Require(!StagingGrid.IsValid(alias), "malformed serialized pole accepted");
++                Require(!StagingGrid.IsValid(new Station(0, 0, (Deck)255, ShipOrder.Hold)), "invalid deck accepted");
++                bool threw = false;
++                try { BattleTuning.DeckRadius((Deck)255); } catch (ArgumentOutOfRangeException) { threw = true; }
++                Require(threw, "invalid deck silently mapped to High");
++            });
++
++            check("both polar flank paths clear the moon from every station and finish on Far", () =>
++            {
++                foreach (var deck in StagingGrid.Decks)
++                    foreach (var station in StagingGrid.Stations(deck))
++                        foreach (var order in new[] { ShipOrder.FlankNorth, ShipOrder.FlankSouth })
++                            CheckRoute(station.Position, order);
++                foreach (var start in new[] { FixMath.Sph(13, -81, 11), FixMath.Sph(-159, 12, 42), FixMath.Sph(67, 76, 53) })
++                    foreach (var order in new[] { ShipOrder.FlankNorth, ShipOrder.FlankSouth }) CheckRoute(start, order);
++            });
++
++            check("moon occlusion is symmetric and independent of altitude labels", () =>
++            {
++                var a = new Station(0, 0, Deck.Far, ShipOrder.Hold).Position;
++                var b = new Station(180, 0, Deck.Far, ShipOrder.Hold).Position;
++                Require(!BattleSim.LinkClear(a, b) && !BattleSim.LinkClear(b, a), "diameter ray visible");
++                var pole = new Station(0, 90, Deck.Far, ShipOrder.Hold).Position;
++                Require(BattleSim.LinkClear(a, pole) && BattleSim.LinkClear(pole, b), "clear pole legs blocked");
++                var low = new FixVec3(-24, 10, 0); var high = new FixVec3(24, 10, 0);
++                Require(!BattleSim.LinkClear(low, high), "near limb ray bypassed LosR");
++                Require(BattleSim.LinkClear(new FixVec3(-24, 11, 0), new FixVec3(24, 11, 0)), "above-limb ray blocked");
++            });
++
++            check("first resume locks staging even when paused before the first fixed tick", () =>
++            {
++                var clock = new SimClock(); clock.SetSpeed(0);
++                Require(!clock.HasStarted, "new paused clock already locked");
++                clock.SetSpeed(1); clock.SetSpeed(0);
++                Require(clock.HasStarted && clock.Advance(.001) == 0, "rapid resume/pause reopened staging");
++                var fresh = new SimClock(); fresh.SetSpeed(0);
++                Require(!fresh.HasStarted, "new battle did not reset lifecycle");
++            });
++
++            check("paused optical-link preview reflects moon occlusion before tick zero", () =>
++            {
++                BattleSim At(int lon)
++                {
++                    var setup = EnceladusScenario.DefaultSetup(19);
++                    int optical = setup.Ships.FindIndex(s => s.Class == HullClass.OpticalLink);
++                    setup.Ships[optical] = new ShipEntry("OL-1", HullClass.OpticalLink, new Station(lon, 0, Deck.High, ShipOrder.Hold));
++                    return new BattleSim(setup);
++                }
++                var blocked = At(180); var clear = At(0);
++                int index = blocked.Ships.FindIndex(s => s.Class == HullClass.OpticalLink);
++                Require(blocked.StepIndex == 0 && !blocked.IsOpticalLinkClear(index), "far-side staged ship claims clear link");
++                Require(clear.StepIndex == 0 && clear.IsOpticalLinkClear(index), "same-side staged ship claims blocked link");
++                Require(blocked.Events.Count == 0, "preview advanced simulation");
++            });
++
++            check("paused crown/Far formation orders resume and replay at the same tick", () =>
++            {
++                BattleSetup Setup()
++                {
++                    var s = EnceladusScenario.DefaultSetup(19);
++                    s.Ships[1] = new ShipEntry("TH-2", HullClass.TapeHull, new Station(0, 90, Deck.High, ShipOrder.Hold));
++                    s.Ships[2] = new ShipEntry("TH-3", HullClass.TapeHull, new Station(0, -90, Deck.Far, ShipOrder.Hold));
++                    return s;
++                }
++                var live = new BattleSim(Setup()); var clock = new SimClock(); clock.SetSpeed(0);
++                Require(live.Issue(1, ShipOrder.FlankSouth), "order refused");
++                var before = live.Ships[1].Position;
++                for (int f = 0; f < 600; f++) Require(clock.Advance(1.0 / 60) == 0, "paused advance");
++                Require(live.StepIndex == 0 && live.Ships[1].Position.Equals(before) && live.AppliedCommands.Count == 0, "pause mutated sim");
++                clock.TogglePause();
++                while (!live.Finished)
++                {
++                    int ticks = clock.Advance(.05);
++                    for (int t = 0; t < ticks && !live.Finished; t++) live.Step();
++                }
++                Require(live.AppliedCommands.Count == 1 && live.AppliedCommands[0].Step == 0, "paused order stamp drifted");
++                var replay = new BattleSim(Setup());
++                foreach (var command in live.AppliedCommands) replay.Enqueue(command);
++                Require(replay.RunToEnd().Hash == live.Outcome.Hash, "replay differs");
++            });
++        }
++
++        private static void CheckRoute(FixVec3 start, ShipOrder order)
++        {
++            var route = StagingGrid.Route(start, order);
++            Require(route[0].Equals(start), "route moved starting point");
++            bool crossed = false;
++            for (int i = 0; i < route.Length; i++)
++            {
++                var p = route[i];
++                if (p.X == Fix.Zero && p.Z == Fix.Zero && (order == ShipOrder.FlankNorth ? p.Y > Fix.Zero : p.Y < Fix.Zero)) crossed = true;
++                if (i > 0) Require(!FixMath.SegHitsSphere(route[i - 1], p, FixVec3.Zero, BattleTuning.MoonR + 1 - Fix.Ratio(1, 100000)), "route cuts through moon keep-out");
++            }
++            Require(crossed, "route missed requested crown");
++            Require(Fix.Abs(route[route.Length - 1].Length - 48) < Fix.Ratio(1, 100000), "route did not end on Far");
++        }
++    }
++}
+diff --git a/Tools/Orbit.SimCheck/Program.cs b/Tools/Orbit.SimCheck/Program.cs
+index 890aa1d..f41e40e 100644
+--- a/Tools/Orbit.SimCheck/Program.cs
++++ b/Tools/Orbit.SimCheck/Program.cs
+@@ -47,6 +47,8 @@ namespace Orbit.SimCheck
+             int seeds = 300;
+             for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--seeds") seeds = int.Parse(args[i + 1]);
+ 
++            OrbitalGridChecks.Run(Check);
++
+             Check("fixed-point maths matches double maths", () =>
+             {
+                 double worstSin = 0, worstAtan = 0, worstSqrt = 0;
+@@ -72,7 +74,7 @@ namespace Orbit.SimCheck
+                 Assert(worstSin < 1e-8 && worstAtan < 1e-6 && worstSqrt < 1e-8, "error too large");
+             });
+ 
+-            Check("default formation, seed 19 (JS prototype: 1 kill, 1 lost at the edge)", () =>
++            Check("default formation, seed 19 (outcome report)", () =>
+             {
+                 var b = new BattleSim(EnceladusScenario.DefaultSetup(Seed));
+                 b.RunToEnd();
+@@ -87,7 +89,7 @@ namespace Orbit.SimCheck
+                 Log($"hash {a.Hash:x16}");
+             });
+ 
+-            Check("flank north vs south on one seed (JS: north catches both, south lets B go)", () =>
++            Check("flank north vs south on one seed (new crown/Far routes; balance comparison)", () =>
+             {
+                 var n = new BattleSim(WithOl(Seed, ShipOrder.FlankNorth)); n.RunToEnd();
+                 var s = new BattleSim(WithOl(Seed, ShipOrder.FlankSouth)); s.RunToEnd();
+@@ -188,7 +190,7 @@ namespace Orbit.SimCheck
+                 Log($"tick views over the fight: {contacts} contact, {echoes} echo; internal attention tracked");
+             });
+ 
+-            Check($"aggregates over {seeds} seeds, OL-1 at 90°/Eq/High (JS yard: Hold 20%, Flank N 79%, Flank S 74%, Intercept 86%)", () =>
++            Check($"aggregates over {seeds} seeds, OL-1 at 90°/Eq/High (crown/Far routes; historical JS percentages no longer comparable)", () =>
+             {
+                 var orders = new[] { ShipOrder.Hold, ShipOrder.FlankNorth, ShipOrder.FlankSouth, ShipOrder.Intercept };
+                 int maxSteps = 0; long totalSteps = 0;

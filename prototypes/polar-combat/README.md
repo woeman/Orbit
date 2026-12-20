@@ -6,9 +6,11 @@ Playable orbital combat interaction proof and a review-only Unity patch, based o
 
 Open `index.html` through a web server, or build and open the standalone `Orbit-Polar-Silence.html` directly. The standalone embeds the existing GLB fleet, fonts, renderer and simulation and needs no network requests. `mobile.html` frames the real playable page at 390×844, 360×740 or landscape for review.
 
+From the repository root, run `python3 -m http.server 8000`, then open `http://localhost:8000/prototypes/polar-combat/`.
+
 The encounter starts paused. Select a hull, choose Sub/Ecliptic/High/Far, and tap a visible station. North and South are unique crown cells. Drag to orbit, pinch or scroll to zoom. Resume runs continuous combat; pause freezes its 20 Hz clock while inspection and queued orders remain available. Space pauses on desktop; 1–4 select decks. Reset restarts the same seed. Formation offers three different deployments.
 
-Stop all three scouts before one escapes or the 90-second interception window expires. Tape hulls can hold or take polar routes. The optical interceptor can hunt a confirmed contact and needs an unobstructed relay link for thrust.
+Stop all three scouts before one escapes or the 90-second interception window expires. Tape hulls can hold or take polar routes. The optical interceptor can hunt contacts or last-known echoes and needs an unobstructed relay link for thrust.
 
 ## What is real
 
@@ -18,7 +20,7 @@ Stop all three scouts before one escapes or the 90-second interception window ex
 - Seeded combat, health, firing, destruction, escape, win/loss, restart and replayable commands.
 - Moon occlusion blocks sensors, weapons and optical command links.
 - Enemy rendering consumes only public contacts or last-known echoes. Camera rotation never grants sensor knowledge.
-- Polar routes rise to Far, cross the actual crown cell and emerge on the opposite side.
+- Polar routes include an actual crown waypoint and reach Far. The browser heads toward a known contact or echo bearing; the Unity review route ends at the opposite longitude.
 - Three formations change actual engagement outcomes, rather than swapping captions.
 - Existing unmanned fleet assets, with sensor lenses, radiators, tanks and sealed hulls.
 

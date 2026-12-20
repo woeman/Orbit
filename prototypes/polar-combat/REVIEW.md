@@ -14,7 +14,7 @@ Cells are staging positions. Ships move continuously in three dimensions under t
 
 The battle starts paused with the polar ambush staged. Select a hull, choose an altitude and tap a visible station. The formation menu also exposes direct north/south crown placement and undo. Resume advances real-time combat. Pause freezes the simulation while the camera and orders remain usable. New orders apply on the next simulation tick. After first resume, formation placement remains locked until reset.
 
-A player can change a formation, hold a station, route over either pole, or send the optical interceptor after a confirmed contact. Weapon hits, health, destruction and escape drive a real outcome. The three-scout encounter ends in a win only when all scouts are intercepted; one escape ends it in defeat. Reset preserves the seed for a fair comparison.
+A player can change a formation, hold a station, route over either pole, or send the optical interceptor after contacts or last-known echoes. Weapon hits, health, destruction and escape drive a real outcome. The three-scout encounter ends in a win only when all scouts are intercepted; one escape ends it in defeat. Reset preserves the seed for a fair comparison.
 
 The same seed, 2240, gives these verified outcomes without injected results:
 
@@ -66,11 +66,13 @@ The branch includes the browser source and review material as well as the C# pat
 
 **Review:** a second agent independently checked canonical topology, route safety, staging lifecycle, occlusion feedback and landscape layout. Four initial issues were fixed and re-reviewed. No remaining blocker was identified in those areas. `git diff --check` passes.
 
-**Mobile UI:** the live HTML has been inspected in 390 × 844 and 360 × 740 framed viewports. At the narrower size, visible controls have at least 44 px height/width and the page has no horizontal overflow. Resume/pause and four-deck selection were exercised through the live UI. A landscape clipping issue was found and fixed with a scrolling command panel. Final verification notes accompany the delivered revision.
+**Patch:** `git apply --check` passes against an isolated archive of base `e2beb6b213d4200c44c7f9f3b0b8c2f39292d0ec`. It includes 11 C# files: eight modified and three added. See `proof/unity-patch-apply-check.txt`.
+
+**Mobile UI:** the live HTML has been inspected in 390 × 844, 360 × 740 and 844 × 390 framed viewports. At the narrower size, visible controls have at least 44 px height/width and the page has no horizontal overflow. Resume/pause, four-deck selection, direct crown placement and undo were exercised through the live UI. A landscape clipping issue was found and fixed with a scrolling command panel; the final check reached and activated Reset at the bottom of that panel. Detailed observations are in `proof/mobile-ui-checks.md`.
 
 ### Limits of the evidence
 
-The browser is an interaction proof, not a bit-for-bit Unity port. It uses double precision, three scouts instead of two, compact seeded arrivals at 68/75/82 with a northern bias, initial noisy fixes rather than periodic buoy sweeps, echo growth of 2 units/s capped at 35, and immediate defeat on the first escape. The C# foundation retains its existing two-scout scenario and fixed-point arithmetic. Route geometry changes its balance; the sample sweep is evidence for review, not a production tuning recommendation.
+The browser is an interaction proof, not a bit-for-bit Unity port. It uses double precision, three scouts instead of two, compact seeded arrivals at 68/75/82 with a northern bias, initial noisy fixes rather than periodic buoy sweeps, echo growth of 2 units/s capped at 35, and immediate defeat on the first escape. Browser polar routes rise to Far, cross the crown and approach a known contact or echo bearing. C# polar routes cross the crown at their starting radius, rise to Far and end at the opposite longitude. The C# foundation retains its existing two-scout scenario and fixed-point arithmetic. Route geometry changes its balance; the sample sweep is evidence for review, not a production tuning recommendation.
 
 No native Unity Editor/player build or Android/iOS hardware performance run was possible here. This repository is a source skeleton without `ProjectSettings/ProjectVersion.txt`, `Packages/manifest.json` or a scene, and the available Unity CLI found no Editor instance. The simulation compiled with .NET 8.0.428. Unity View/UI was statically reviewed; supplied NUnit tests still need execution in the complete project.
 
