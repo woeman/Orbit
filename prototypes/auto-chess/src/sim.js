@@ -1,0 +1,368 @@
+// Deterministic battle sim for one auto-chess fight on the hex sphere.
+// 10 ticks a second. No DOM, no Math.random: same input, same fight.
+import { BOARD, SHELL_R, LOW, HIGH, APPROACH, lineOfSight, dist, dot, norm, add, scale } from './geo.js';
+import { HULLS, ROLES, RULES } from './data.js';
+
+export function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+export function hashStr(s) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return h >>> 0;
+}
+
+const TICK = 1 / RULES.tickHz;
+const S = s => Math.round(s * RULES.tickHz);
+
+export function roleCounts(units) {
+  const c = { picket: 0, lance: 0, shade: 0, harrier: 0 };
+  for (const u of units) for (const r of u.roles) c[r]++;
+  return c;
+}
+export const tierOf = n => (n >= 3 ? 2 : n >= 2 ? 1 : 0);
+
+// Stats for one ship given its side's role counts. Shared with the UI so the
+// card shows exactly what the sim uses.
+export function shipStats(spec, counts) {
+  const hull = HULLS[spec.hull];
+  const main = ROLES[spec.roles[0]];
+  const second = spec.roles[1];
+  const has = r => spec.roles.includes(r);
+  const fit = k => (spec.refits || []).includes(k);
+  const t = r => tierOf(counts ? counts[r] : 0);
+  let hp = hull.hp * (main.hpMul || 1);
+  if (second === 'picket') hp *= 1.2;
+  if (fit('plate')) hp *= 1.3;
+  if (has('picket')) hp *= [1, 1.15, 1.3][t('picket')];
+  let range = main.gun.range;
+  if (second === 'lance') range += 0.3;
+  if (fit('spine')) range += 0.5;
+  if (has('lance')) range *= [1, 1.15, 1.15][t('lance')];
+  let dmg = main.gun.dmg * hull.dmgMul;
+  if (fit('coil')) dmg *= 1.25;
+  if (fit('spine')) dmg *= 1.15;
+  let moveS = hull.moveS / (main.speedMul || 1);
+  if (second === 'harrier') moveS /= 1.2;
+  if (fit('drive')) moveS /= 1.35;
+  if (has('harrier')) moveS /= [1, 1.2, 1.2][t('harrier')];
+  let cloakS = main.cloakS || 0;
+  if (second === 'shade') cloakS += 4;
+  if (fit('veil')) cloakS += 5;
+  if (has('shade') && cloakS > 0) cloakS += [0, 3, 6][t('shade')];
+  let evasion = hull.evasion + (fit('drive') ? 0.08 : 0);
+  return {
+    hp: Math.round(hp), range: +range.toFixed(2), dmg: +dmg.toFixed(1), everyS: main.gun.everyS,
+    moveS: +moveS.toFixed(2), cloakS, evasion: +evasion.toFixed(2),
+    sight: 3.1 + (fit('mast') ? 0.6 : 0), reveal: fit('mast') ? 2.0 : 0,
+    accuracy: 0.92 + (fit('mast') ? 0.08 : 0), flak: fit('flak'),
+    taunt: has('picket') && t('picket') === 2,
+    pierce: has('lance') && t('lance') === 2,
+    shadeStrike: has('shade') && t('shade') === 2,
+    harrierStrike: has('harrier') && t('harrier') === 2,
+  };
+}
+
+// side 0 = the armada (player), side 1 = the hunter.
+// spec: { uid, side, name, hull, roles, refits, shell, cell, hpFrac }
+export function createBattle(specs, seed, opts = {}) {
+  const counts = [roleCounts(specs.filter(s => s.side === 0)), roleCounts(specs.filter(s => s.side === 1))];
+  const units = specs.map(spec => {
+    const st = shipStats(spec, counts[spec.side]);
+    const pos = scale(BOARD[spec.cell].dir, SHELL_R[spec.shell]);
+    return {
+      ...spec, st, maxHp: st.hp, hp: Math.max(1, Math.round(st.hp * (spec.hpFrac ?? 1))),
+      alive: true, pos, shell: spec.shell, cell: spec.cell, move: null, cooldown: S(0.4 + (spec.uid % 5) * 0.12),
+      cloakLeft: S(st.cloakS), cloaked: st.cloakS > 0, revealUntil: 0, firedFromCloak: false,
+      facing: null, target: null, kills: 0, dealt: 0, firstSeenAt: -1, lastCombat: 0, surveyed: 0,
+    };
+  });
+  units.sort((a, b) => a.uid - b.uid);
+  const b = {
+    seed, tick: 0, capTicks: S(RULES.fightCapS), units, rand: rng(seed), events: [], over: false, result: null,
+    occ: new Map(), seen: [new Set(), new Set()], lastSeen: [new Map(), new Map()], approachDir: opts.approachDir || [1, 0, 0], survey: 0,
+    log: [],
+  };
+  for (const u of units) b.occ.set(key(u.shell, u.cell), u.uid);
+  // The Underline: armada ships that start on the far side from the wave lie
+  // in ambush. Their first three shots hit harder (Shades twice as hard).
+  for (const u of units) {
+    u.ambushShots = u.side === 0 && dot(BOARD[u.cell].dir, b.approachDir) < -0.35 ? 3 : 0;
+    u.underline = u.ambushShots > 0;
+  }
+  updateVisibility(b);
+  updateVisibility(b); // twice, so 'seen a moment ago' starts from the opening picture
+  // What the hunter saw at the start: used for its memory of this fight.
+  b.openingSeen = units.filter(u => u.side === 0).map(u => ({ uid: u.uid, seen: b.seen[1].has(u.uid) }));
+  return b;
+}
+
+const key = (shell, cell) => shell * 64 + cell;
+
+function visibleTo(b, side, e, ignoreCloak = false) {
+  for (const u of b.units) {
+    if (!u.alive || u.side !== side) continue;
+    const d = dist(u.pos, e.pos);
+    if (d > u.st.sight) continue;
+    if (!ignoreCloak && e.cloaked && !(u.st.reveal && d <= u.st.reveal)) continue;
+    if (lineOfSight(u.pos, e.pos)) return true;
+  }
+  return false;
+}
+
+function updateVisibility(b) {
+  for (const side of [0, 1]) {
+    const seen = new Set();
+    for (const e of b.units) {
+      if (!e.alive || e.side === side) continue;
+      if (visibleTo(b, side, e)) {
+        seen.add(e.uid);
+        b.lastSeen[side].set(e.uid, { pos: e.pos.slice(), tick: b.tick });
+        if (side === 0 && e.firstSeenAt < 0) { e.firstSeenAt = b.tick; b.events.push({ type: 'spot', uid: e.uid }); }
+      }
+    }
+    b.prevSeen = b.prevSeen || [new Set(), new Set()];
+    b.prevSeen[side] = b.seen[side];
+    b.seen[side] = seen;
+  }
+}
+
+function allowedShells(u) {
+  if (u.side === 0) return [LOW, HIGH];
+  return [LOW, HIGH, APPROACH];
+}
+function moveOptions(b, u) {
+  const out = [];
+  const shells = allowedShells(u);
+  for (const n of BOARD[u.cell].neighbours) out.push([u.shell, n]);
+  for (const s of shells) if (Math.abs(s - u.shell) === 1 && !(u.side === 1 && s === APPROACH)) out.push([s, u.cell]);
+  if (u.shell === APPROACH) { out.length = 0; out.push([HIGH, u.cell]); for (const n of BOARD[u.cell].neighbours) out.push([HIGH, n]); }
+  return out.filter(([s, c]) => shells.includes(s) && !b.occ.has(key(s, c)));
+}
+
+function candidates(b, u) {
+  const out = [];
+  for (const e of b.units) {
+    if (!e.alive || e.side === u.side || !b.seen[u.side].has(e.uid)) continue;
+    const d = dist(u.pos, e.pos);
+    if (d <= u.st.range && lineOfSight(u.pos, e.pos)) out.push({ e, d });
+  }
+  if (!out.length) return out;
+  const taunting = out.filter(c => c.e.st.taunt && c.e.roles.includes('picket'));
+  if (taunting.length) return taunting;
+  // Low orbit screens high orbit: ships in low orbit are shot first.
+  // Harriers ignore the screen and dive on the backline.
+  if (u.roles[0] === 'harrier') return out;
+  const low = out.filter(c => c.e.shell === LOW && !c.e.move);
+  return low.length ? low : out;
+}
+
+function pickTarget(u, cands) {
+  const role = u.roles[0];
+  let best = null, bs = Infinity;
+  for (const { e, d } of cands) {
+    let s = d;
+    if (role === 'harrier') s = e.hp / 60 + (e.shell === HIGH ? -1 : 0) + d * 0.3;
+    else if (role === 'lance') s = -HULLS[e.hull].points + e.hp / e.maxHp + d * 0.2;
+    else if (role === 'shade') s = e.hp / e.maxHp * 2 + d * 0.5;
+    if (u.target === e.uid) s -= 0.4; // stick to a target
+    if (s < bs) { bs = s; best = e; }
+  }
+  return best;
+}
+
+function goalFor(b, u) {
+  // Known foes: seen now, or seen in the last 12 s.
+  const known = [];
+  for (const e of b.units) {
+    if (!e.alive || e.side === u.side) continue;
+    if (b.seen[u.side].has(e.uid)) known.push({ e, pos: e.pos });
+    else {
+      const ls = b.lastSeen[u.side].get(e.uid);
+      if (ls && b.tick - ls.tick < S(12)) known.push({ e, pos: ls.pos });
+    }
+  }
+  const role = u.roles[0];
+  if (known.length) {
+    let best = null, bs = Infinity;
+    for (const k of known) {
+      let s = dist(u.pos, k.pos);
+      if (role === 'harrier') s += (k.e.shell === HIGH ? -0.8 : 0) + (k.e.roles[0] === 'lance' ? -0.6 : 0);
+      if (s < bs) { bs = s; best = k; }
+    }
+    return { pos: best.pos, direct: false };
+  }
+  if (u.side === 1) {
+    // Nothing in sight: the main wave drops to low orbit over its approach and
+    // surveys; a pincer group goes round to the far side.
+    const d = u.group === 'pincer' ? scale(b.approachDir, -1) : b.approachDir;
+    return { pos: scale(d, SHELL_R[u.roles[0] === 'lance' ? HIGH : LOW]), direct: true };
+  }
+  // The armada knows which side the wave came in on. Shades and Harriers go to
+  // meet it at once; Pickets and Lances hold for 6 s, then close in too.
+  const role2 = u.roles[0];
+  if (role2 === 'shade' || role2 === 'harrier' || b.tick > S(6)) return { pos: scale(b.approachDir, SHELL_R[HIGH]), direct: true };
+  return null;
+}
+
+function cellScore(b, u, shell, cell, goalObj) {
+  const goal = goalObj.pos;
+  const p = scale(BOARD[cell].dir, SHELL_R[shell]);
+  const d = dist(p, goal);
+  const role = u.roles[0];
+  if (goalObj.direct) return d + (shell === APPROACH ? 0.6 : 0);
+  const want = role === 'lance' ? u.st.range * 0.85 : role === 'shade' ? u.st.range * 0.6 : u.st.range * 0.7;
+  let s = Math.abs(d - want);
+  if (d > u.st.range || !lineOfSight(p, goal)) s += 1.2;
+  if (role === 'picket' && shell === HIGH) s += 0.4;
+  if (role === 'lance' && shell === LOW) s += 0.4;
+  if (shell === APPROACH) s += 0.6; // the hunter wants to close in
+  return s;
+}
+
+function planMove(b, u) {
+  const goal = goalFor(b, u);
+  if (!goal) return;
+  const stay = cellScore(b, u, u.shell, u.cell, goal);
+  let best = null, bs = stay - 0.05;
+  for (const [s, c] of moveOptions(b, u)) {
+    const sc = cellScore(b, u, s, c, goal);
+    if (sc < bs) { bs = sc; best = [s, c]; }
+  }
+  if (!best) return;
+  const [s, c] = best;
+  const vertical = s !== u.shell;
+  const dur = Math.max(2, S(u.st.moveS * (vertical ? 0.7 : 1) * (u.shell === APPROACH ? 0.8 : 1)));
+  b.occ.set(key(s, c), u.uid);
+  u.move = { fromShell: u.shell, fromCell: u.cell, toShell: s, toCell: c, t0: b.tick, t1: b.tick + dur };
+  b.events.push({ type: 'move', uid: u.uid });
+}
+
+function stepMove(b, u) {
+  const m = u.move;
+  const k = Math.min(1, (b.tick - m.t0) / (m.t1 - m.t0));
+  const e = k * k * (3 - 2 * k);
+  const d = norm(add(scale(BOARD[m.fromCell].dir, 1 - e), scale(BOARD[m.toCell].dir, e)));
+  const r = SHELL_R[m.fromShell] * (1 - e) + SHELL_R[m.toShell] * e;
+  u.pos = scale(d, r);
+  if (k >= 1) {
+    b.occ.delete(key(m.fromShell, m.fromCell));
+    u.shell = m.toShell; u.cell = m.toCell; u.move = null;
+  }
+}
+
+function fire(b, u, e) {
+  const st = u.st;
+  let dmg = st.dmg;
+  const tags = [];
+  const small = e.hull === 'corvette' || e.hull === 'destroyer';
+  let evasion = e.st.evasion;
+  if (st.flak && small) { dmg *= 1.5; evasion *= 0.5; }
+  // Ambush: the target's side could not see the shooter a moment ago.
+  if (u.ambushShots > 0) { dmg *= u.roles[0] === 'shade' ? 2 : 1.3; u.ambushShots--; tags.push('ambush'); }
+  else if (!b.prevSeen[e.side].has(u.uid)) { dmg *= 1.25; tags.push('unseen'); }
+  if (u.cloaked && st.shadeStrike && !u.firedFromCloak) { dmg *= 1.5; tags.push('cloak strike'); }
+  if (st.harrierStrike && e.shell === HIGH) dmg *= 1.25;
+  if (u.cloaked) { u.firedFromCloak = true; }
+  // Firing gives a cloaked ship away for 2.5 s.
+  if (u.cloakLeft > 0) { u.cloaked = false; u.revealUntil = b.tick + S(2.5); }
+  u.cooldown = S(st.everyS);
+  u.lastCombat = b.tick; e.lastCombat = b.tick;
+  u.target = e.uid;
+  u.facing = e.pos.slice();
+  const hit = b.rand() < Math.max(0.15, st.accuracy - evasion);
+  const ev = { type: 'fire', from: u.uid, to: e.uid, hit, dmg: 0, killed: false, tags, role: u.roles[0] };
+  if (hit) {
+    dmg = Math.round(dmg);
+    applyDamage(b, u, e, dmg, ev);
+    if (st.pierce) {
+      let near = null, nd = 0.9;
+      for (const o of b.units) {
+        if (!o.alive || o.side !== e.side || o === e) continue;
+        const d = dist(o.pos, e.pos);
+        if (d < nd) { nd = d; near = o; }
+      }
+      if (near) {
+        const pe = { type: 'pierce', from: u.uid, to: near.uid, hit: true, dmg: 0, killed: false, tags: ['pierce'] };
+        applyDamage(b, u, near, Math.round(dmg * 0.4), pe);
+        b.events.push(pe);
+      }
+    }
+  }
+  b.events.push(ev);
+}
+
+function applyDamage(b, u, e, dmg, ev) {
+  const real = Math.min(e.hp, dmg);
+  e.hp -= real; ev.dmg = real; u.dealt += real;
+  if (e.hp <= 0) {
+    e.alive = false; e.hp = 0; ev.killed = true; u.kills++;
+    b.occ.delete(key(e.shell, e.cell));
+    if (e.move) b.occ.delete(key(e.move.toShell, e.move.toCell));
+    b.events.push({ type: 'destroyed', uid: e.uid, by: u.uid });
+  }
+}
+
+export function step(b) {
+  if (b.over) return;
+  b.events = [];
+  b.tick++;
+  for (const u of b.units) {
+    if (!u.alive) continue;
+    if (u.cloakLeft > 0) {
+      if (!u.cloaked && b.tick >= u.revealUntil) { u.cloaked = true; b.events.push({ type: 'cloak', uid: u.uid }); }
+      // The cloak only burns while an enemy has a sightline: behind the moon it keeps.
+      if (u.cloaked && visibleTo(b, 1 - u.side, u, true)) {
+        u.cloakLeft--;
+        if (u.cloakLeft <= 0) { u.cloaked = false; b.events.push({ type: 'decloak', uid: u.uid }); }
+      }
+    }
+  }
+  for (const u of b.units) if (u.alive && u.move) stepMove(b, u);
+  updateVisibility(b);
+  for (const u of b.units) {
+    if (!u.alive) continue;
+    if (u.cooldown > 0) u.cooldown--;
+    if (u.move) continue;
+    // Ships still on the approach shell are dropping out of transfer orbit:
+    // they cannot fire until they reach high orbit.
+    const c = u.shell === APPROACH ? [] : candidates(b, u);
+    if (c.length) {
+      if (u.cooldown <= 0) fire(b, u, pickTarget(u, c));
+    } else if (u.cooldown <= S(0.3)) {
+      planMove(b, u);
+    }
+  }
+  // Survey: a hunter ship that nobody is fighting is looking for Earth.
+  for (const u of b.units) {
+    if (u.alive && u.side === 1 && u.shell !== APPROACH && b.tick - u.lastCombat > S(3)) { u.surveyed += TICK; b.survey += TICK; }
+  }
+  const alive = [0, 1].map(s => b.units.filter(u => u.alive && u.side === s));
+  if (!alive[1].length) end(b, 'win', 'The wave is destroyed.');
+  else if (!alive[0].length) end(b, 'loss', 'The armada is wiped out.');
+  else if (b.tick >= b.capTicks) {
+    // Time is up. The armada holds if it out-masses what is left of the wave two to one.
+    const pts = s => alive[s].reduce((t, u) => t + HULLS[u.hull].points * (u.hp / u.maxHp), 0);
+    if (pts(0) >= pts(1) * 2) end(b, 'win', 'The wave breaks off.');
+    else end(b, 'loss', 'The wave holds the sky.');
+  }
+}
+
+function end(b, result, why) {
+  b.over = true; b.result = result; b.why = why;
+  b.survivors = b.units.filter(u => u.alive && u.side === 1);
+  b.events.push({ type: 'end', result });
+}
+
+export function runToEnd(b) { while (!b.over) step(b); return b; }
+
+export function battleHash(b) {
+  return hashStr(b.result + '|' + b.tick + '|' + b.units.map(u => u.uid + ':' + u.hp + ':' + u.shell + ':' + u.cell).join(','));
+}
