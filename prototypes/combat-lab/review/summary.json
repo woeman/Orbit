@@ -1,0 +1,12 @@
+{
+  "version": "batch01.1",
+  "automatic_cases": 648,
+  "mirrored_cases": 108,
+  "outcomes": {"draw": 108, "win": 229, "loss": 229, "stalemate": 82},
+  "intervention_pairs": 36,
+  "intervention_outcome_changes": 12,
+  "ablation_cases": 60,
+  "engine_assertion_groups": 16,
+  "node_chromium_matches": 6,
+  "note": "Deterministic coverage, not human win rates. Different sensor-category sample sizes."
+}

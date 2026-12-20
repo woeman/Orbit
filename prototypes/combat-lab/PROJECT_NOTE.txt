@@ -1,0 +1,13 @@
+ORBIT / COMBAT LAB / BATCH 01 / 21 DECEMBER 2026
+
+Status: separate experiment requested by Will. No new rule approved for Claude integration.
+Branch: chatgpt/orbit-combat-lab; additions only under prototypes/combat-lab/.
+Main baseline: e2beb6b213d4200c44c7f9f3b0b8c2f39292d0ec.
+
+Implemented in the lab: four spherical shells, six equal-budget formation presets, symmetric combat, geometric screening, acceleration, polar routes, moon occlusion, local sensing/relay sharing, frozen lost contacts, a unique-hull vault with refit trade-offs, finite observed-habit adaptation, and automatic versus two-order modes.
+
+Tested: 648 automatic fixtures; 36 paired intervention cases; 60 symmetric ablation cases; 16 engine assertion groups; six Node/Chromium full-battle hash matches. Two orders changed 12/36 scripted outcomes. This is not evidence of human preference. High batteries can stall; supports can clump. These are review findings, not reasons to port balance values.
+
+The first Watch pair is seed 42, Polar Pincer versus Equator Picket, each against Layered Screen in THE NEW LAB. It is not the original Polar Silence benchmark and not Unity evidence. Both lose that fixture. A 22-second portrait MP4 captures the pair; the playable Watch tour is 54 seconds.
+
+Persistent salvage/repairs, a campaign economy, titans, physical-device/Safari validation and Unity runtime remain unimplemented or unverified. Local-storage persistence depends on browser permissions. No canonical docs, existing source files or sharing settings were changed. Wait for Will's response on automatic commitment versus limited intervention before an integration handoff.
