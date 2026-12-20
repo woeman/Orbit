@@ -1,0 +1,18 @@
+ok 42 unique stations on each of four decks; exact poles and canonical occupancy
+ok invalid coordinates/decks/seeds and commands are rejected without mutation
+ok moon blocks links; tangent/exterior segments remain clear
+ok every polar route reaches the actual crown and Far, with clear chords from all 168 starts
+ok deployment rejects duplicate stations, supports crowns and undo, locks after first resume
+ok pause freezes tick/positions/shots and queues a new order until resume
+   seed2240: picket lost 21.00s/2 kills; pincer won 26.15s/3 kills; shelter lost 40.45s/0 kills
+ok preset outcomes differ from real formation; crown pincer wins seed2240
+ok intercept order changes default encounter from loss to win
+ok optical relay occlusion is visible while staging and during combat
+ok echoes stay at last public fix rather than tracking a hidden enemy
+ok read model and command log are copies; caller mutation cannot change simulation
+ok identical command log reproduces final public state
+ok 1x and4x use identical fixed ticks and produce identical combat results
+ok running positions remain outside moon; simulation ends within90 seconds across seeds
+ok fresh reset clears time, effects, orders, undo and command history
+
+15 simulation checks passed.

@@ -22,6 +22,8 @@ namespace Orbit.Sim
         public int SpeedIndex { get; private set; } = 1;
         public int LastSpeedIndex { get; private set; } = 1;
         public bool Paused => SpeedIndex == 0;
+        /// <summary>Sticky until a new clock: resuming locks formation even before the first fixed tick.</summary>
+        public bool HasStarted { get; private set; }
         public int Speed => Speeds[SpeedIndex];
 
         /// <summary>Fraction (0..1) of the way from the previous tick to the next, for the view.</summary>
@@ -38,7 +40,7 @@ namespace Orbit.Sim
         {
             if (index < 0) index = 0;
             if (index >= Speeds.Length) index = Speeds.Length - 1;
-            if (index != 0) LastSpeedIndex = index;
+            if (index != 0) { LastSpeedIndex = index; HasStarted = true; }
             SpeedIndex = index;
         }
 
@@ -52,6 +54,7 @@ namespace Orbit.Sim
         public int Advance(double realSeconds)
         {
             if (Paused || realSeconds <= 0) return 0;
+            HasStarted = true;
             if (realSeconds > 0.25) realSeconds = 0.25;
             _accMicros += (long)(realSeconds * 1000000.0) * Speed;
             int n = (int)(_accMicros / _tickMicros);

@@ -3,3 +3,5 @@ proof/*.mp4
 proof/*.png
 proof/*.jpg
 proof/*.json
+
+src/fleet-fallback.png

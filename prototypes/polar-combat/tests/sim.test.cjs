@@ -32,6 +32,8 @@ test('invalid coordinates/decks/seeds and commands are rejected without mutation
   const s=Sim.create(),before=s.view();
   for(const [type,payload] of [['nope',{}],['speed',{value:3}],['formation',{name:'toString'}],['place',{shipId:'TH-1',stationId:'not-a-station'}],['order',{shipId:'TH-1',order:'Intercept'}],['order',{shipId:'OL-1',order:'Warp'}]])assert.equal(s.command(type,payload).ok,false);
   assert.deepEqual(s.view(),before);assert.equal(s.commandLog().length,0);
+  assert.equal(s.reset('__proto__').ok,false);assert.equal(s.reset('toString').ok,false);
+  assert.ok(Sim.polarRoute([24,0,0],'FlankNorth',[0,0,0]).every(p=>p.every(Number.isFinite)));
 });
 test('moon blocks links; tangent/exterior segments remain clear',()=>{
   assert.equal(Sim.clear([24,0,0],[-24,0,0]),false);
@@ -89,6 +91,10 @@ test('optical relay occlusion is visible while staging and during combat',()=>{
 test('echoes stay at last public fix rather than tracking a hidden enemy',()=>{
   const s=Sim.create();s.command('formation',{name:'shelter'});const first=s.view().enemies;
   assert.ok(first.every(k=>k.visibility==='echo'));
+  const probe=Sim.create(),fixes=probe.view().enemies;
+  probe.command('place',{shipId:'OL-1',stationId:'d3:0:30'});
+  assert.deepEqual(probe.view().enemies,fixes,'preplay placement must not scan hidden positions');
+  probe.command('undo');assert.deepEqual(probe.view().enemies,fixes);
   s.command('resume');let checks=0;
   for(let i=0;i<80;i++){
     s.advance(.05);for(const k of s.view().enemies){const old=first.find(x=>x.id===k.id);if(k.visibility==='echo'&&old){assert.deepEqual(k.pos,old.pos);assert.equal('hp' in k,false);assert.equal('vel' in k,false);assert.equal('path' in k,false);checks++;}}

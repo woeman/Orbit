@@ -75,6 +75,32 @@ namespace Orbit.SimCheck
                 Require(BattleSim.LinkClear(new FixVec3(-24, 11, 0), new FixVec3(24, 11, 0)), "above-limb ray blocked");
             });
 
+            check("first resume locks staging even when paused before the first fixed tick", () =>
+            {
+                var clock = new SimClock(); clock.SetSpeed(0);
+                Require(!clock.HasStarted, "new paused clock already locked");
+                clock.SetSpeed(1); clock.SetSpeed(0);
+                Require(clock.HasStarted && clock.Advance(.001) == 0, "rapid resume/pause reopened staging");
+                var fresh = new SimClock(); fresh.SetSpeed(0);
+                Require(!fresh.HasStarted, "new battle did not reset lifecycle");
+            });
+
+            check("paused optical-link preview reflects moon occlusion before tick zero", () =>
+            {
+                BattleSim At(int lon)
+                {
+                    var setup = EnceladusScenario.DefaultSetup(19);
+                    int optical = setup.Ships.FindIndex(s => s.Class == HullClass.OpticalLink);
+                    setup.Ships[optical] = new ShipEntry("OL-1", HullClass.OpticalLink, new Station(lon, 0, Deck.High, ShipOrder.Hold));
+                    return new BattleSim(setup);
+                }
+                var blocked = At(180); var clear = At(0);
+                int index = blocked.Ships.FindIndex(s => s.Class == HullClass.OpticalLink);
+                Require(blocked.StepIndex == 0 && !blocked.IsOpticalLinkClear(index), "far-side staged ship claims clear link");
+                Require(clear.StepIndex == 0 && clear.IsOpticalLinkClear(index), "same-side staged ship claims blocked link");
+                Require(blocked.Events.Count == 0, "preview advanced simulation");
+            });
+
             check("paused crown/Far formation orders resume and replay at the same tick", () =>
             {
                 BattleSetup Setup()

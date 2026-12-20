@@ -79,7 +79,7 @@
   function polarRoute(start,order,knownTarget) {
     if (!vectorOK(start)||!['FlankNorth','FlankSouth'].includes(order)||len(start)<11) return [];
     const [lon,lat]=angles(start), north=order==='FlankNorth', pole=north?90:-90;
-    let target=vectorOK(knownTarget)?knownTarget:sph(lon+180,lat,48);
+    let target=vectorOK(knownTarget)&&len(knownTarget)>1e-9?knownTarget:sph(lon+180,lat,48);
     const [endLon,endLat]=angles(target), out=[start.slice()], r=48;
     if (Math.abs(len(start)-r)>.01) out.push(sph(lon,lat,r));
     let n=Math.max(1,Math.ceil(Math.abs(pole-lat)/15));
@@ -130,10 +130,10 @@
     }
     function reset(value=state?state.seed:seed) {
       let nextSeed=typeof value==='object'&&value!==null?value.seed:value;
-      if(typeof nextSeed==='string'&&PRESETS[nextSeed])nextSeed=state?state.seed:seed;
+      if(typeof nextSeed==='string'&&Object.prototype.hasOwnProperty.call(PRESETS,nextSeed))nextSeed=state?state.seed:seed;
       if(nextSeed===undefined)nextSeed=state?state.seed:seed;
       if(!validSeed(nextSeed))return {ok:false,reason:'Invalid seed.'};
-      const name=typeof value==='string'&&PRESETS[value]?value:typeof value==='object'&&value&&PRESETS[value.formation]?value.formation:'picket';
+      const name=typeof value==='string'&&Object.prototype.hasOwnProperty.call(PRESETS,value)?value:typeof value==='object'&&value&&Object.prototype.hasOwnProperty.call(PRESETS,value.formation)?value.formation:'picket';
       const random=rng(nextSeed);
       state={seed:nextSeed,tick:0,paused:true,started:false,speed:1,acc:0,formation:name,ships:makeShips(name),enemies:[],random,log:[],pending:[],undo:[],shots:[],effects:[],events:[],metrics:{kills:0,escapes:0,losses:0,flanks:0,blocked:0},result:null};
       // Initial fixes are noisy, fixed public readings. They do not follow
@@ -238,6 +238,9 @@
       return fail('Unknown command.');
     }
     function refreshContact() {
+      // Preplay placement is planning, not a free sensor sweep. Initial noisy
+      // fixes remain unchanged until the first running simulation tick.
+      if(!state.started){for(const k of state.enemies)k.contact=false;return;}
       for(const k of state.enemies){
         if(k.dead||k.escaped){k.contact=false;continue;}
         const seen=state.ships.some(s=>!s.dead&&dist(s.pos,k.pos)<=SPECS[s.cls].sensor&&clear(s.pos,k.pos));

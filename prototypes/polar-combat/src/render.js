@@ -435,9 +435,9 @@ function makeGraphics(gl){
    G.drawArrays(G.TRIANGLES,0,p/9);
    for(let j=0;j<3;j++)G.disableVertexAttribArray(j)
  }
- // All four instrument shells and the solid moon share one cached unit sphere.
- // UV coordinates are continuous cell indices with the seam on meridian zero.
- // The pole caps belong to the moon only. No playable cell crosses a pole.
+ // Cached sphere for the moon. The legacy shell-grid shader remains private
+ // and is unused by Polar Combat: the adapter draws the exact 8×5 lattice
+ // and both unique octagonal polar crowns in the shared 2D overlay.
  let sphere;
  function globe(){
    const k=14,n=12*k,m=6*k,strip=n*6;
@@ -701,14 +701,21 @@ async function create(output,source={}){
  const ctx=output.getContext('2d',{alpha:false});
  if(!ctx)throw new Error('A two-dimensional canvas is required for the output surface.');
  const stage=document.createElement('canvas');
- let gl,engine,assets=[],sky,scales={},mode='webgl',error=null,cssW=1,cssH=1,DPR=1,disposed=false;
+ let gl,engine,assets=[],sky,scales={},mode='webgl',error=null,cssW=1,cssH=1,DPR=1,disposed=false,fallbackAtlas=null,fallbackSky=null;
  try{gl=stage.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});if(!gl)throw new Error('WebGL 2 is unavailable.');engine=makeGraphics(gl);
    const uploadImage=async(b,mime)=>{const img=await imageSource(b,mime);const tmp=document.createElement('canvas');tmp.width=img.width;tmp.height=img.height;const c=tmp.getContext('2d');c.drawImage(img,0,0);return engine.tex(tmp.width,tmp.height,c.getImageData(0,0,tmp.width,tmp.height).data);};
    for(const [index,name] of [[0,'Freighter'],[5,'Interceptor'],[6,'Relay'],[7,'Tick']]){if(!source[name])continue;assets[index]=await readAsset(arrayBuffer(source[name]),uploadImage,engine.mesh);scales[index]=dim(assets[index]);}
    if(!assets[0]||!assets[5]||!assets[7])throw new Error('Freighter, Interceptor and Tick model data are required.');
    if(source.sky)sky=await uploadImage(source.sky,'image/jpeg');else sky=engine.tex(1,1,new Uint8Array([13,17,24,255]));
  }catch(e){mode='canvas';error=e.message;gl=null;engine=null;}
- let lastCam=null,moonCache=null;
+ // A device without WebGL uses freshly rendered versions of these exact GLBs.
+ // Decode outside the WebGL try block so an unavailable context cannot skip them.
+ if(mode==='canvas'){
+   const images=await Promise.allSettled([source.fallback?imageSource(source.fallback,'image/png'):Promise.resolve(null),source.sky?imageSource(source.sky,'image/jpeg'):Promise.resolve(null)]);
+   if(images[0].status==='fulfilled')fallbackAtlas=images[0].value;
+   if(images[1].status==='fulfilled')fallbackSky=images[1].value;
+ }
+ let lastCam=null;
  const stationsByDeck=RADII.map((_,i)=>stationSet(i));
  const gridCache=RADII.map(r=>{
    const lines=[];
@@ -723,10 +730,12 @@ async function create(output,source={}){
  function cameraFor(c){
    const d=deckNumber(c.deck),zoom=Math.max(.7,Math.min(2.2,c.zoom||1)),aspect=cssW/cssH;
    const radius=c.overview?53:RADII[d]*1.15+2;
-   const direction=eyeDir(c.yaw??.75,c.pitch??.32),fov=.54,fit=Math.min(cssW-38,cssH-56);
+   const shortPortrait=aspect<1.05&&cssH<500,topMargin=shortPortrait?90:28,bottomMargin=shortPortrait?38:28;
+   const direction=eyeDir(c.yaw??.75,c.pitch??.32),fov=.54,fit=Math.min(cssW-38,cssH-topMargin-bottomMargin);
+   const shiftY=(bottomMargin-topMargin)/cssH;
    const fl=cssH/(2*Math.tan(fov/2));
    const dist=Math.hypot(radius*UNIT,2*radius*UNIT*fl/Math.max(90,fit))/zoom;
-   const result=camera(direction,[0,0,0],dist,aspect,0,0,fov);
+   const result=camera(direction,[0,0,0],dist,aspect,0,shiftY,fov);
    result.realEye=result.eye.map(v=>v/UNIT);
    result.focal=fl;
    return result;
@@ -843,19 +852,25 @@ async function create(output,source={}){
  }
  function drawFallback(v,c,cam,project,visible,ships,enemies){
    ctx.fillStyle='#11131d';ctx.fillRect(0,0,cssW,cssH);let grad=ctx.createRadialGradient(cssW*.65,cssH*.4,0,cssW*.5,cssH*.5,cssW);grad.addColorStop(0,'#232631');grad.addColorStop(1,'#11131d');ctx.fillStyle=grad;ctx.fillRect(0,0,cssW,cssH);
+   if(fallbackSky){const a=cssW/cssH,sw=Math.min(a/1.777,1)*.704*fallbackSky.width,sh=Math.min(1.777/a,1)*.704*fallbackSky.height;ctx.drawImage(fallbackSky,.384*fallbackSky.width-sw/2,.422*fallbackSky.height-sh/2,sw,sh,0,0,cssW,cssH);ctx.fillStyle='rgba(10,16,24,.2)';ctx.fillRect(0,0,cssW,cssH);}
    for(let i=0;i<96;i++){const x=((i*197.53)%997)/997*cssW,y=((i*314.17)%991)/991*cssH;ctx.globalAlpha=.15+(i%7)*.06;ctx.fillStyle=i%9?'#eadec6':'#cf743a';ctx.fillRect(x,y,i%6?1:1.5,i%6?1:1.5);}ctx.globalAlpha=1;
    const centre=project([0,0,0]),right=norm(cross([0,1,0],cam.realEye)),edge=project(scale(right,10)),radius=Math.hypot(edge.x-centre.x,edge.y-centre.y);
+   if(fallbackAtlas){const col=((Math.round((c.yaw||0)/(Math.PI/4))%8)+8)%8,diam=radius*2/.785;ctx.drawImage(fallbackAtlas,col*192,4*192,192,192,centre.x-diam/2,centre.y-diam/2,diam,diam);}
+   else{
    ctx.save();ctx.beginPath();ctx.arc(centre.x,centre.y,radius,0,tau);ctx.clip();const moon=ctx.createRadialGradient(centre.x-radius*.5,centre.y-radius*.5,1,centre.x,centre.y,radius*1.18);moon.addColorStop(0,'#c3c2b8');moon.addColorStop(.4,'#929e9e');moon.addColorStop(.72,'#4b636d');moon.addColorStop(1,'#15222c');ctx.fillStyle=moon;ctx.fillRect(centre.x-radius,centre.y-radius,2*radius,2*radius);
    ctx.strokeStyle='rgba(37,62,77,.26)';ctx.lineWidth=.8;for(let j=0;j<45;j++){let y=centre.y-radius+2*radius*j/44;ctx.beginPath();for(let k=0;k<48;k++){let x=centre.x-radius+2*radius*k/47,yy=y+Math.sin(k*.6+j)*radius*.035+Math.cos(k*.3-j*.8)*radius*.07;k?ctx.lineTo(x,yy):ctx.moveTo(x,yy);}ctx.stroke();}ctx.restore();
+   }
    const ordered=[...ships.map(s=>({...s,alien:false})),...enemies.filter(e=>e.visibility==='contact').map(e=>({...e,alien:true}))].sort((a,b)=>project(b.pos).depth-project(a.pos).depth);
-   for(const s of ordered){if(!visible(s.pos))continue;const p=project(s.pos),f=project(add(s.pos,s.vel||[0,0,1])),ang=Math.atan2(f.y-p.y,f.x-p.x)+Math.PI/2;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(ang);ctx.strokeStyle=s.alien?'#be89ff':'#a8b9af';ctx.fillStyle=s.alien?'#302137':'#6d807c';ctx.lineWidth=1;
+   for(const s of ordered){if(!visible(s.pos))continue;const p=project(s.pos);
+    if(fallbackAtlas){const vel=asVec(s.vel),forward=hypot(...vel)>.1?norm(vel):norm(cross([0,1,0],norm(s.pos))),az=Math.atan2(forward[0],forward[2]);const col=((Math.round(((c.yaw||0)-az)/(Math.PI/4))%8)+8)%8,row=s.alien?3:s.cls==='OpticalLink'?1:s.id===(v.relayId||ships[0]?.id)?2:0;const physical=s.alien?6.2:s.cls==='OpticalLink'?6:7.5,box=Math.max(21,Math.min(72,physical*UNIT*cam.focal/hypot(...sub(toGL(s.pos),cam.eye))/.8));ctx.drawImage(fallbackAtlas,col*192,row*192,192,192,p.x-box/2,p.y-box/2,box,box);continue;}
+    const f=project(add(s.pos,s.vel||[0,0,1])),ang=Math.atan2(f.y-p.y,f.x-p.x)+Math.PI/2;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(ang);ctx.strokeStyle=s.alien?'#be89ff':'#a8b9af';ctx.fillStyle=s.alien?'#302137':'#6d807c';ctx.lineWidth=1;
     if(s.alien){ctx.beginPath();ctx.moveTo(0,-13);ctx.lineTo(5,2);ctx.lineTo(1,11);ctx.lineTo(-4,2);ctx.closePath();ctx.fill();ctx.stroke();for(let a of [-1,1]){ctx.beginPath();ctx.moveTo(a*3,-4);ctx.lineTo(a*11,-9);ctx.lineTo(a*14,1);ctx.moveTo(a*2,4);ctx.lineTo(a*9,12);ctx.stroke();}}
     else{ctx.fillStyle='#d6c9aa';ctx.beginPath();ctx.ellipse(0,0,3.6,12,0,0,tau);ctx.fill();ctx.stroke();ctx.fillStyle='#2f7274';ctx.fillRect(-9,-4,6,12);ctx.fillRect(3,-4,6,12);ctx.strokeRect(-9,-4,6,12);ctx.strokeRect(3,-4,6,12);ctx.fillStyle='#cf743a';ctx.fillRect(-3,5,6,2);ctx.fillStyle='#e5aa56';ctx.beginPath();ctx.arc(0,-9,1.5,0,tau);ctx.fill();}ctx.restore();}
  }
  function pickStation(x,y,picks,maxDistance=30){let best=null,bd=maxDistance;for(const st of picks?.stations||[]){if(!st.visible)continue;const d=Math.hypot(x-st.x,y-st.y);if(d<bd){bd=d;best=st;}}return best;}
  function pickShip(x,y,picks,maxDistance=29){let best=null,bd=maxDistance;for(const s of picks?.ships||[]){const d=Math.hypot(x-s.x,y-s.y);if(d<bd){bd=d;best=s;}}return best;}
  function dispose(){disposed=true;if(gl){const ext=gl.getExtension('WEBGL_lose_context');ext?.loseContext();}assets=[];}
- return {render,resize,pickStation,pickShip,dispose,mode,error,stationCount:168};
+ return {render,resize,pickStation,pickShip,dispose,mode,error,fallback:fallbackAtlas?'raster':'vector',stationCount:168};
 }
 root.OrbitPolarRender={create};
 })(typeof window!=='undefined'?window:globalThis);

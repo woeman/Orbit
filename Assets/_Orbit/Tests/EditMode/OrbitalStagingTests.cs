@@ -67,6 +67,30 @@ namespace Orbit.Tests
         }
 
         [Test]
+        public void ResumeThenImmediatePauseKeepsFormationLocked()
+        {
+            var clock = new SimClock(); clock.SetSpeed(0);
+            Assert.IsFalse(clock.HasStarted);
+            clock.SetSpeed(1); clock.SetSpeed(0);
+            Assert.IsTrue(clock.HasStarted);
+            Assert.AreEqual(0, clock.Advance(.001));
+            var next = new SimClock(); next.SetSpeed(0);
+            Assert.IsFalse(next.HasStarted);
+        }
+
+        [Test]
+        public void LinkPreviewIsTruthfulBeforeFirstTick()
+        {
+            var setup = EnceladusScenario.DefaultSetup(19);
+            int i = setup.Ships.FindIndex(s => s.Class == HullClass.OpticalLink);
+            setup.Ships[i] = new ShipEntry("OL-1", HullClass.OpticalLink, new Station(180, 0, Deck.High, ShipOrder.Hold));
+            var battle = new BattleSim(setup);
+            Assert.IsFalse(battle.IsOpticalLinkClear(i));
+            Assert.AreEqual(0, battle.StepIndex);
+            Assert.IsEmpty(battle.Events);
+        }
+
+        [Test]
         public void MoonBlocksFarSideButCrownLegsAreClear()
         {
             var near = new Station(0, 0, Deck.Far, ShipOrder.Hold).Position;

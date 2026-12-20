@@ -1,0 +1,31 @@
+ok   orbital cage: four stable decks, 168 unique stations, eight exact crowns
+ok   staging validation rejects duplicate crowns, pole aliases and invalid decks
+ok   both polar flank paths clear the moon from every station and finish on Far
+ok   moon occlusion is symmetric and independent of altitude labels
+ok   first resume locks staging even when paused before the first fixed tick
+ok   paused optical-link preview reflects moon occlusion before tick zero
+ok   paused crown/Far formation orders resume and replay at the same tick
+     worst error: sin 4.5e-009, atan2 1.5e-007 deg, sqrt 1.2e-010
+ok   fixed-point maths matches double maths
+     kills 2, lost at edge 0, hulls lost 0, link breaks 0, hive A west swing, B south pole, 12.4s, unlock Xenobiology · Tick Gait Model, hash 8cd57e4e28f554a8
+ok   default formation, seed 19 (outcome report)
+     hash e6f6056f8e326d56
+ok   same setup twice gives the same hash
+     north: kills 1, lost at edge 1, hulls lost 0, link breaks 0, hive A west swing, B south pole, 30.9s, unlock Xenobiology · Tick Gait Model, hash e6f6056f8e326d56
+     south: kills 2, lost at edge 0, hulls lost 0, link breaks 0, hive A west swing, B south pole, 13.25s, unlock Xenobiology · Tick Gait Model, hash 10377a5e2abc74c1
+ok   flank north vs south on one seed (new crown/Far routes; balance comparison)
+     no order 8cd57e4e28f554a8 | order at 3 s 1e1b1ef7eb527c31 | replay 1e1b1ef7eb527c31
+     with order: kills 1, lost at edge 1, hulls lost 0, link breaks 1, hive A west swing, B south pole, 27.8s, unlock Xenobiology · Tick Gait Model, hash 1e1b1ef7eb527c31
+ok   real time with pause: a mid-battle order changes the fight and replays exactly
+     both 2c36a45e09ae4c0a
+ok   game speed does not change the result (1x at 60 fps vs 4x at 30 fps)
+     2 distinct route pairs from 4 rotations
+ok   the hive flanks: rotating one formation changes its routes
+ok   the moon breaks optical links
+     tick views over the fight: 341 contact, 111 echo; internal attention tracked
+ok   hidden state stays hidden
+     zero trace: hold 23% | flank over the north pole 28% | flank under the south pole 48% | intercept 83%
+     longest battle 641 of 1800 steps; 18.6 µs per step on this machine
+ok   aggregates over 60 seeds, OL-1 at 90°/Eq/High (crown/Far routes; historical JS percentages no longer comparable)
+
+17 passed, 0 failed

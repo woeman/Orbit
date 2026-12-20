@@ -13,6 +13,7 @@ namespace Orbit.View
     public sealed class GameLoop : MonoBehaviour
     {
         public ulong Seed = 19;
+        private float _framedAspect;
 
         public SimClock Clock { get; private set; }
         public BattleSim Battle { get; private set; }
@@ -21,7 +22,8 @@ namespace Orbit.View
         public Camera Cam { get; private set; }
 
         public int Selected => Presenter != null ? Presenter.Selected : -1;
-        public bool CanStage => Battle != null && Battle.StepIndex == 0 && Clock.Paused;
+        public bool CanStage => Battle != null && !Clock.HasStarted && Battle.StepIndex == 0 && Clock.Paused;
+        public bool CanPlace => CanStage && Presenter.IsolateDeck;
         public string StagingMessage { get; private set; } = "Select a hull. Tap a station.";
 
         private void Awake()
@@ -79,6 +81,7 @@ namespace Orbit.View
         {
             // Wider vertical field in portrait so the moon and the escape edge still fit across.
             Cam.fieldOfView = Cam.aspect < 1f ? 75f : 50f;
+            if (Mathf.Abs(_framedAspect - Cam.aspect) > .01f) FrameDeck();
             int n = Clock.Advance(Time.unscaledDeltaTime);
             for (int i = 0; i < n; i++)
             {
@@ -96,7 +99,7 @@ namespace Orbit.View
         {
             int i = Presenter.Pick(Cam, screen);
             if (i >= 0) { Select(i); return; }
-            if (CanStage && Selected >= 0 && Presenter.PickStation(Cam, screen, out var station))
+            if (CanPlace && Selected >= 0 && Presenter.PickStation(Cam, screen, out var station))
             {
                 StageSelected(station);
                 return;
@@ -115,15 +118,29 @@ namespace Orbit.View
         {
             Presenter.ShowDeck(deck, isolate);
             Rig.FocusOn(Vector3.zero);
+            FrameDeck();
+        }
+
+        /// <summary>Landscape HUD reserves a side panel; camera framing uses the remaining live area.</summary>
+        public void SetBattleViewport(Rect viewport)
+        {
+            if (Cam.rect == viewport) return;
+            Cam.rect = viewport;
+            FrameDeck();
+        }
+
+        private void FrameDeck()
+        {
+            _framedAspect = Cam.aspect;
             float vertical = (Cam.aspect < 1f ? 75f : 50f) * Mathf.Deg2Rad * 0.5f;
             float limiting = Mathf.Min(vertical, Mathf.Atan(Mathf.Tan(vertical) * Cam.aspect));
-            float radius = BattleTuning.DeckRadius(isolate ? deck : Deck.Far).ToFloat();
+            float radius = BattleTuning.DeckRadius(Presenter.IsolateDeck ? Presenter.ActiveDeck : Deck.Far).ToFloat();
             Rig.Distance = radius / Mathf.Sin(limiting) * 1.16f;
         }
 
         public bool StageSelected(Station station)
         {
-            if (!CanStage || Selected < 0) return false;
+            if (!CanPlace || Selected < 0) return false;
             station.Order = Battle.Setup.Ships[Selected].Station.Order;
             return RestageSelected(station);
         }

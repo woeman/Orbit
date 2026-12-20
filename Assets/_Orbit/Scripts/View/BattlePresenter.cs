@@ -243,7 +243,7 @@ namespace Orbit.View
                 beam.positionCount = 2;
                 beam.SetPosition(0, _ships[i].position);
                 beam.SetPosition(1, relayPos);
-                beam.startColor = beam.endColor = s.Linked ? Placeholders.Amber : Placeholders.Crimson;
+                beam.startColor = beam.endColor = _sim.IsOpticalLinkClear(i) ? Placeholders.Amber : Placeholders.Crimson;
             }
 
             bool anyKnown = false;

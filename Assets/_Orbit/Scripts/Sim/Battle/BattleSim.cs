@@ -145,6 +145,14 @@ namespace Orbit.Sim.Battle
 
         public static bool LinkClear(FixVec3 a, FixVec3 b) => !FixMath.SegHitsSphere(a, b, FixVec3.Zero, BattleTuning.LosR);
 
+        /// <summary>Current public link geometry, also truthful in paused staging before the first tick.</summary>
+        public bool IsOpticalLinkClear(int shipIndex)
+        {
+            if (shipIndex < 0 || shipIndex >= Ships.Count) return false;
+            var ship = Ships[shipIndex];
+            return ship.Class == HullClass.OpticalLink && !ship.Dead && !_relay.Dead && LinkClear(ship.Position, _relay.Position);
+        }
+
         // ------------------------------------------------------------ commands
 
         /// <summary>Queue an order. It applies at the start of the next tick that runs (or a later stamped tick).</summary>
