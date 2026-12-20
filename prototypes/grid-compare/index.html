@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Orbit · square or hex battle grid</title>
+<meta name="claude:search" content="Interactive test bench comparing a latitude/longitude square grid and a geodesic hex grid wrapped around a small moon for a phone strategy game. Drag to orbit, pick a deck and lanes, tap cells, and read measured tap sizes, neighbour spacing and lane fit.">
+<style>
+  :root { --void:#16121b; --ink:#100c14; --teal:#2f7274; --teal2:#63b4ae; --ochre:#cf743a; --violet:#6c4d94; --glow:#be89ff; --amber:#e5aa56; --cream:#eadec6; --red:#d45252; --dim:#8a7d70; --line:#2e2534; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--ink); color: var(--cream); font: 14px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  #app { max-width: 760px; margin: 0 auto; background: var(--void); min-height: 100vh; padding-bottom: env(safe-area-inset-bottom); }
+  header { display: flex; gap: 6px; padding: 8px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 13px; margin: 0 auto 0 0; letter-spacing: .08em; color: var(--amber); }
+  .seg { display: flex; gap: 4px; flex-wrap: wrap; }
+  button { min-height: 44px; min-width: 44px; padding: 0 12px; background: var(--ink); color: var(--cream); border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 13px; }
+  button.on { border-color: var(--teal2); background: #1d3134; }
+  button.lane.on { border-color: var(--glow); background: #2a1f3a; }
+  canvas { width: 100%; height: 52vh; min-height: 300px; display: block; background: var(--ink); touch-action: none; }
+  .row { display: flex; gap: 6px; padding: 6px 8px; flex-wrap: wrap; align-items: center; }
+  .row .lbl { color: var(--dim); font-size: 12px; width: 52px; }
+  #panel { padding: 8px 12px 16px; font-size: 13px; }
+  #panel table { width: 100%; border-collapse: collapse; }
+  #panel td { padding: 3px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  #panel td:first-child { color: var(--dim); width: 44%; }
+  .good { color: var(--teal2); } .bad { color: var(--red); } .warn { color: var(--amber); }
+  #note { color: var(--dim); font-size: 12px; padding: 0 12px 12px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>ORBIT · GRID TEST</h1>
+    <div class="seg" id="modes">
+      <button data-mode="square" class="on">Square</button>
+      <button data-mode="poles">Square + poles</button>
+      <button data-mode="hex">Hex</button>
+    </div>
+  </header>
+  <canvas id="c"></canvas>
+  <div class="row"><span class="lbl">Deck</span><div class="seg" id="decks"></div></div>
+  <div class="row"><span class="lbl">Lanes</span><div class="seg" id="lanes"></div></div>
+  <div id="panel"></div>
+  <div id="note">Drag to orbit, tap a cell to place a hull. Square is the current staging lattice (8 longitudes × 5 latitudes per deck). Square + poles adds one cell over each pole, so a pole pass has somewhere to stop. Hex is the nearest honest hex layout on a sphere: 42 cells per deck, 30 hexagons plus 12 pentagons, poles on pentagons. The pack comes in from the bottom-right (longitude 0). The dock vantage is on the far side (longitude 180).</div>
+</div>
+<script>
+'use strict';
+// ---------- maths ----------
+const D2R = Math.PI / 180;
+const v = (x, y, z) => ({ x, y, z });
+const add = (a, b) => v(a.x + b.x, a.y + b.y, a.z + b.z);
+const sub = (a, b) => v(a.x - b.x, a.y - b.y, a.z - b.z);
+const mul = (a, k) => v(a.x * k, a.y * k, a.z * k);
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const cross = (a, b) => v(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+const len = (a) => Math.hypot(a.x, a.y, a.z);
+const norm = (a) => mul(a, 1 / len(a));
+const sph = (lon, lat) => v(Math.cos(lat * D2R) * Math.cos(lon * D2R), Math.sin(lat * D2R), Math.cos(lat * D2R) * Math.sin(lon * D2R));
+const ang = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(norm(a), norm(b))))) / D2R;
+const slerp = (a, b, t) => { const o = ang(a, b) * D2R; if (o < 1e-6) return a; const s = Math.sin(o); return add(mul(a, Math.sin((1 - t) * o) / s), mul(b, Math.sin(t * o) / s)); };
+
+// Same numbers as docs/design/game-mechanics.md section 5.
+const DECKS = { Sub: 16, Ecliptic: 24, High: 34, Far: 48 };
+const MOON = 10;
+
+// ---------- square: the current lat/long staging lattice ----------
+function squareGrid(poles) {
+  const lons = [0, 45, 90, 135, 180, 225, 270, 315], lats = [-60, -30, 0, 30, 60];
+  const cells = [];
+  for (const lat of lats) for (const lon of lons) {
+    const poly = [];
+    const lo0 = lon - 22.5, lo1 = lon + 22.5, la0 = lat - 15, la1 = lat + 15;
+    for (let i = 0; i <= 6; i++) poly.push(sph(lo0 + 45 * i / 6, la0));
+    for (let i = 0; i <= 4; i++) poly.push(sph(lo1, la0 + 30 * i / 4));
+    for (let i = 0; i <= 6; i++) poly.push(sph(lo1 - 45 * i / 6, la1));
+    for (let i = 0; i <= 4; i++) poly.push(sph(lo0, la1 - 30 * i / 4));
+    cells.push({ c: sph(lon, lat), poly, sides: 4, key: `${lon},${lat}`, lon, lat });
+  }
+  // edge neighbours, longitude wraps; no cell above 75° so the poles are open sky
+  for (const a of cells) a.nb = cells.filter((b) => b !== a && (
+    (b.lat === a.lat && (Math.abs(b.lon - a.lon) === 45 || Math.abs(b.lon - a.lon) === 315)) ||
+    (b.lon === a.lon && Math.abs(b.lat - a.lat) === 30)));
+  const caps = [75, -75].map((la) => { const p = []; for (let i = 0; i <= 48; i++) p.push(sph(i * 7.5, la)); return p; });
+  if (!poles) return { name: 'Square (lat/long), as built', cells, caps };
+  // Recommended fix: one crown cell over each pole, touching the 8 cells of the top (or bottom) row.
+  for (const [la, poly] of [[90, caps[0]], [-90, caps[1]]]) {
+    const crown = { c: sph(0, la), poly, sides: 8, key: `pole${la}`, lon: 0, lat: la, nb: cells.filter((c) => c.lat === Math.sign(la) * 60) };
+    for (const n of crown.nb) n.nb.push(crown);
+    cells.push(crown);
+  }
+  return { name: 'Square (lat/long) + pole cells', cells, caps: [] };
+}
+
+// ---------- hex: Goldberg GP(2,0), the dual of a 2-frequency icosphere ----------
+function hexGrid() {
+  const t = Math.atan(0.5) / D2R, V = [sph(0, 90), sph(0, -90)];
+  for (let i = 0; i < 5; i++) V.push(sph(i * 72, t));
+  for (let i = 0; i < 5; i++) V.push(sph(i * 72 + 36, -t));
+  const F = [];
+  for (let i = 0; i < 5; i++) {
+    const u = 2 + i, u2 = 2 + (i + 1) % 5, d = 7 + i, d2 = 7 + (i + 1) % 5;
+    F.push([0, u, u2], [u, d, u2], [u2, d, d2], [1, d2, d]);
+  }
+  const key = (p) => `${p.x.toFixed(4)},${p.y.toFixed(4)},${p.z.toFixed(4)}`;
+  const verts = [], idx = new Map();
+  const vid = (p) => { p = norm(p); const k = key(p); if (!idx.has(k)) { idx.set(k, verts.length); verts.push(p); } return idx.get(k); };
+  const tris = [];
+  for (const [a, b, c] of F) {
+    const A = vid(V[a]), B = vid(V[b]), C = vid(V[c]);
+    const ab = vid(add(V[a], V[b])), bc = vid(add(V[b], V[c])), ca = vid(add(V[c], V[a]));
+    tris.push([A, ab, ca], [ab, B, bc], [ca, bc, C], [ab, bc, ca]);
+  }
+  const cells = verts.map((p, i) => {
+    const around = tris.filter((tr) => tr.includes(i));
+    const cents = around.map((tr) => norm(add(add(verts[tr[0]], verts[tr[1]]), verts[tr[2]])));
+    const ref = Math.abs(p.y) > 0.9 ? v(1, 0, 0) : v(0, 1, 0);
+    const e1 = norm(cross(p, ref)), e2 = cross(p, e1);
+    cents.sort((a, b) => Math.atan2(dot(a, e2), dot(a, e1)) - Math.atan2(dot(b, e2), dot(b, e1)));
+    const poly = [];
+    for (let k = 0; k < cents.length; k++) { const a = cents[k], b = cents[(k + 1) % cents.length]; for (let s = 0; s < 4; s++) poly.push(norm(slerp(a, b, s / 4))); }
+    poly.push(poly[0]);
+    const lat = Math.asin(p.y) / D2R, lon = ((Math.atan2(p.z, p.x) / D2R) + 360) % 360;
+    return { c: p, poly, sides: cents.length, key: 'h' + i, lon, lat, vi: i };
+  });
+  for (const a of cells) {
+    const nbs = new Set();
+    for (const tr of tris) if (tr.includes(a.vi)) for (const j of tr) if (j !== a.vi) nbs.add(j);
+    a.nb = [...nbs].map((j) => cells[j]);
+  }
+  return { name: 'Hex (geodesic)', cells, caps: [] };
+}
+const GRIDS = { square: squareGrid(false), poles: squareGrid(true), hex: hexGrid() };
+
+// ---------- lanes (section 4: east swing, west swing, north-pole pass, south-pole pass) ----------
+const PACK = sph(0, 0), VANTAGE = sph(180, 0);
+function lanePath(name) {
+  const pts = [];
+  for (let i = 0; i <= 60; i++) {
+    const s = i / 60;
+    if (name === 'East swing') pts.push(sph(180 * s, 8 * Math.sin(Math.PI * s)));
+    if (name === 'West swing') pts.push(sph(-180 * s, 8 * Math.sin(Math.PI * s)));
+    if (name === 'North pole') pts.push(s < 0.5 ? sph(0, 180 * s) : sph(180, 180 - 180 * s));
+    if (name === 'South pole') pts.push(s < 0.5 ? sph(0, -180 * s) : sph(180, -180 + 180 * s));
+  }
+  return pts;
+}
+const LANES = ['East swing', 'West swing', 'North pole', 'South pole'].map((n) => ({ name: n, pts: lanePath(n) }));
+// Cells a lane passes through: the cell nearest each sample point. Points nearer the open pole cap than any cell count as gaps.
+function laneCells(grid, lane) {
+  const out = [], gaps = [];
+  for (const p of lane.pts) {
+    let best = null, bd = 1e9;
+    for (const c of grid.cells) { const d = ang(p, c.c); if (d < bd) { bd = d; best = c; } }
+    const lat = Math.asin(p.y) / D2R;
+    if (grid.caps.length && Math.abs(lat) > 75) { if (!gaps.length || gaps[gaps.length - 1] !== 'cap') gaps.push('cap'); continue; }
+    if (!out.length || out[out.length - 1] !== best) out.push(best);
+  }
+  // how far each lane cell's centre sits off the lane line (degrees of arc); a row that follows the lane scores near 0
+  const uniq = [...new Set(out)];
+  const off = uniq.map((c) => Math.min(...lane.pts.map((p) => ang(p, c.c))));
+  return { cells: uniq, offMax: Math.max(...off), offMean: off.reduce((a, b) => a + b, 0) / off.length, gap: gaps.length > 0 };
+}
+
+// ---------- state ----------
+const S = { mode: 'square', deck: 'Ecliptic', yaw: -50, pitch: 18, lanes: new Set(['North pole', 'East swing']), sel: null, w: 0, h: 0, dpr: 1 };
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+
+function cam() {
+  const cy = Math.cos(S.yaw * D2R), sy = Math.sin(S.yaw * D2R), cp = Math.cos(S.pitch * D2R), sp = Math.sin(S.pitch * D2R);
+  const fwd = v(cp * cy, sp, cp * sy); // from origin toward the camera
+  const right = norm(cross(v(0, 1, 0), fwd)), up = cross(fwd, right);
+  // Isolate-style framing: the camera zooms so the chosen deck fills the view, as a phone build would.
+  const R = DECKS[S.deck], dist = R * 4, f = Math.min(S.w, S.h) * 0.5 * (dist - R) / (R * 1.08);
+  return { fwd, right, up, dist, f };
+}
+function proj(C, p) {
+  const z = dot(p, C.fwd), x = dot(p, C.right), y = dot(p, C.up), k = C.f / (C.dist - z);
+  return { x: S.w / 2 + x * k, y: S.h / 2 - y * k, z, k };
+}
+
+function resize() {
+  const r = cv.getBoundingClientRect();
+  S.dpr = Math.min(2, window.devicePixelRatio || 1); S.w = r.width; S.h = r.height;
+  cv.width = Math.round(S.w * S.dpr); cv.height = Math.round(S.h * S.dpr);
+  draw();
+}
+
+function polyPath(C, pts, R) {
+  g.beginPath();
+  pts.forEach((p, i) => { const q = proj(C, mul(p, R)); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); });
+}
+function areaPx(C, pts, R) {
+  let a = 0; const q = pts.map((p) => proj(C, mul(p, R)));
+  for (let i = 0; i < q.length - 1; i++) a += q[i].x * q[i + 1].y - q[i + 1].x * q[i].y;
+  return Math.abs(a) / 2;
+}
+
+let lastStats = null;
+function draw() {
+  const C = cam(), grid = GRIDS[S.mode], R = DECKS[S.deck];
+  g.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
+  g.fillStyle = '#100c14'; g.fillRect(0, 0, S.w, S.h);
+  // other decks as faint equator rings
+  for (const [d, r] of Object.entries(DECKS)) {
+    if (d === S.deck) continue;
+    g.strokeStyle = 'rgba(99,180,174,.16)'; g.lineWidth = 1;
+    const ring = []; for (let i = 0; i <= 72; i++) ring.push(sph(i * 5, 0));
+    polyPath(C, ring, r); g.stroke();
+  }
+  const facing = (p) => dot(norm(p), C.fwd);
+  const laneSets = LANES.filter((l) => S.lanes.has(l.name)).map((l) => laneCells(grid, l));
+  const laneCellSet = new Set(laneSets.flatMap((s) => s.cells));
+  // back cells first, faint
+  for (const c of grid.cells) if (facing(c.c) < 0) { polyPath(C, c.poly, R); g.strokeStyle = 'rgba(99,180,174,.10)'; g.lineWidth = 1; g.stroke(); }
+  // moon
+  const m = proj(C, v(0, 0, 0)); const mr = MOON * m.k;
+  const grd = g.createRadialGradient(m.x - mr * .35, m.y - mr * .35, mr * .1, m.x, m.y, mr);
+  grd.addColorStop(0, '#e8eef0'); grd.addColorStop(1, '#5d6a70');
+  g.fillStyle = grd; g.beginPath(); g.arc(m.x, m.y, mr, 0, 7); g.fill();
+  // front cells
+  const sizes = [];
+  for (const c of grid.cells) {
+    const f = facing(c.c); if (f < 0) continue;
+    polyPath(C, c.poly, R);
+    if (laneCellSet.has(c)) { g.fillStyle = 'rgba(190,137,255,.22)'; g.fill(); }
+    if (S.sel && S.sel.nb.includes(c)) { g.fillStyle = 'rgba(99,180,174,.18)'; g.fill(); }
+    if (S.sel === c) { g.fillStyle = 'rgba(229,170,86,.35)'; g.fill(); }
+    g.strokeStyle = c.sides === 5 ? 'rgba(229,170,86,.75)' : 'rgba(99,180,174,.55)'; g.lineWidth = 1.2; g.stroke();
+    if (f > 0.35) sizes.push(2 * Math.sqrt(areaPx(C, c.poly, R) / Math.PI));
+  }
+  for (const cap of grid.caps) if (facing(cap[0].y > 0 ? v(0, 1, 0) : v(0, -1, 0)) > 0) {
+    polyPath(C, cap, R); g.setLineDash([4, 4]); g.strokeStyle = 'rgba(212,82,82,.7)'; g.stroke(); g.setLineDash([]);
+  }
+  // lane paths
+  for (const l of LANES) if (S.lanes.has(l.name)) {
+    g.beginPath(); let pen = false;
+    for (const p of l.pts) { const pp = mul(p, R + 0.5); const q = proj(C, pp); if (facing(pp) < -0.05) { pen = false; continue; } pen ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); pen = true; }
+    g.strokeStyle = '#be89ff'; g.lineWidth = 2.5; g.stroke();
+  }
+  // pack and vantage markers
+  for (const [p, col, label] of [[PACK, '#cf743a', 'pack'], [VANTAGE, '#be89ff', 'vantage']]) {
+    if (facing(p) < 0) continue;
+    const q = proj(C, mul(p, R + 4)); g.fillStyle = col; g.beginPath(); g.arc(q.x, q.y, 5, 0, 7); g.fill();
+    g.font = '11px ui-monospace, monospace'; g.fillText(label, q.x + 8, q.y + 4);
+  }
+  // selected hull + its weapon range (TapeHull 22): range is a sphere in space, not a count of cells
+  if (S.sel) {
+    const p = mul(S.sel.c, R), q = proj(C, p);
+    g.fillStyle = '#eadec6'; g.beginPath(); g.moveTo(q.x, q.y - 8); g.lineTo(q.x + 6, q.y); g.lineTo(q.x, q.y + 8); g.lineTo(q.x - 6, q.y); g.fill();
+    const rr = 22 * q.k; g.strokeStyle = 'rgba(234,222,198,.45)'; g.setLineDash([3, 5]); g.beginPath(); g.arc(q.x, q.y, rr, 0, 7); g.stroke(); g.setLineDash([]);
+  }
+  sizes.sort((a, b) => a - b);
+  lastStats = { sizes, laneSets, C };
+  renderPanel();
+}
+
+function fmt(n, d = 0) { return n.toFixed(d); }
+function renderPanel() {
+  const grid = GRIDS[S.mode], R = DECKS[S.deck], st = lastStats; if (!st) return;
+  const s = st.sizes, small = s.filter((x) => x < 44).length;
+  const arc = (deg) => (deg * D2R * R);
+  const per = grid.cells.length;
+  const allArc = [];
+  for (const c of grid.cells) for (const n of c.nb) allArc.push(arc(ang(c.c, n.c)));
+  const minA = Math.min(...allArc), maxA = Math.max(...allArc);
+  let rows = `
+    <tr><td>Grid</td><td>${grid.name}</td></tr>
+    <tr><td>Cells per deck</td><td>${per}${S.mode === 'hex' ? ' (30 hex + 12 pentagons)' : S.mode === 'poles' ? ' (40 + 2 pole cells)' : ''} · ${per * 4} across 4 decks</td></tr>
+    <tr><td>Tap size, cells facing you</td><td>smallest ${fmt(s[0] || 0)} px · median ${fmt(s[Math.floor(s.length / 2)] || 0)} px · <span class="${small ? 'bad' : 'good'}">${small} of ${s.length} under 44 px</span></td></tr>
+    <tr><td>Neighbour spacing on ${S.deck}</td><td>${fmt(minA, 1)} to ${fmt(maxA, 1)} units <span class="${maxA / minA > 1.4 ? 'warn' : 'good'}">(×${fmt(maxA / minA, 2)})</span></td></tr>`;
+  for (const [i, l] of LANES.filter((l) => S.lanes.has(l.name)).entries()) {
+    const ls = st.laneSets[i];
+    rows += `<tr><td>${l.name} lane</td><td>${ls.cells.length} cells · cell centres off the lane line by up to <span class="${arc(ls.offMax) > 4 ? 'warn' : 'good'}">${fmt(arc(ls.offMax), 1)} units</span>${ls.gap ? ' · <span class="bad">crosses open pole cap</span>' : ''}</td></tr>`;
+  }
+  if (S.sel) {
+    const d = S.sel.nb.map((n) => arc(ang(S.sel.c, n.c)));
+    rows += `<tr><td>Selected cell</td><td>${S.sel.sides} sides · lon ${fmt(S.sel.lon)} lat ${fmt(S.sel.lat)} · ${S.sel.nb.length} neighbours at ${d.map((x) => fmt(x, 1)).join(', ')} units (TapeHull range 22)</td></tr>`;
+  }
+  document.getElementById('panel').innerHTML = `<table>${rows}</table>`;
+}
+
+// ---------- input ----------
+let drag = null;
+cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, yaw: S.yaw, pitch: S.pitch, moved: false }; });
+cv.addEventListener('pointermove', (e) => {
+  if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.hypot(dx, dy) > 6) drag.moved = true;
+  if (drag.moved) { S.yaw = drag.yaw - dx * 0.4; S.pitch = Math.max(-80, Math.min(80, drag.pitch + dy * 0.4)); draw(); }
+});
+cv.addEventListener('pointerup', (e) => {
+  if (drag && !drag.moved) pick(e);
+  drag = null;
+});
+function pick(e) {
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const C = cam(), R = DECKS[S.deck];
+  let best = null, bd = 1e9;
+  for (const c of GRIDS[S.mode].cells) {
+    if (dot(c.c, C.fwd) < 0) continue;
+    const q = proj(C, mul(c.c, R)), d = Math.hypot(q.x - x, q.y - y);
+    if (d < bd) { bd = d; best = c; }
+  }
+  S.sel = bd < 110 ? best : null; draw(); // snap to the nearest station: the hit area is bigger than the drawn cell
+}
+function mkButtons(el, items, isOn, onTap, cls = '') {
+  el.innerHTML = '';
+  for (const it of items) { const b = document.createElement('button'); b.textContent = it; b.className = cls + (isOn(it) ? ' on' : ''); b.onclick = () => { onTap(it); refresh(); }; el.appendChild(b); }
+}
+function refresh() {
+  document.querySelectorAll('#modes button').forEach((b) => b.classList.toggle('on', b.dataset.mode === S.mode));
+  mkButtons(document.getElementById('decks'), Object.keys(DECKS), (d) => d === S.deck, (d) => { S.deck = d; });
+  mkButtons(document.getElementById('lanes'), LANES.map((l) => l.name), (n) => S.lanes.has(n), (n) => { S.lanes.has(n) ? S.lanes.delete(n) : S.lanes.add(n); }, 'lane');
+  draw();
+}
+document.querySelectorAll('#modes button').forEach((b) => b.onclick = () => { S.mode = b.dataset.mode; S.sel = null; refresh(); });
+// URL hash for screenshots: #hex, #far, #top
+const h = location.hash;
+if (h.includes('hex')) S.mode = 'hex';
+if (h.includes('poles')) S.mode = 'poles';
+for (const d of Object.keys(DECKS)) if (h.toLowerCase().includes(d.toLowerCase())) S.deck = d;
+if (h.includes('top')) S.pitch = 80;
+window.addEventListener('resize', resize);
+window.ORBIT_GRID = { S, GRIDS, LANES, laneCells, stats: () => lastStats, draw };
+refresh(); resize();
+</script>
+</body>
+</html>
