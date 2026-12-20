@@ -88,7 +88,7 @@ namespace Orbit.View
             buoy.transform.localPosition = ToV3(BattleTuning.Buoy);
 
             var faint = new Color(Placeholders.Amber.r, Placeholders.Amber.g, Placeholders.Amber.b, 0.25f);
-            foreach (Deck d in new[] { Deck.Sub, Deck.Ecliptic, Deck.High })
+            foreach (Deck d in BattleTuning.Decks)
                 Placeholders.Circle(Placeholders.Line("Deck " + d, transform, faint, 0.15f, true), Vector3.zero, BattleTuning.DeckRadius(d).ToFloat(), Vector3.up, 64);
             var edge = new Color(Placeholders.Magenta.r, Placeholders.Magenta.g, Placeholders.Magenta.b, 0.35f);
             Placeholders.Circle(Placeholders.Line("Escape edge", transform, edge, 0.3f, true), Vector3.zero, BattleTuning.EscapeR.ToFloat(), Vector3.up, 96);

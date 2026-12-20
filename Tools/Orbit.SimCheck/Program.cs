@@ -168,6 +168,30 @@ namespace Orbit.SimCheck
                 Assert(b.Outcome.LinkBreaks > 0, "no break logged");
             });
 
+            Check("pole cells and the Far deck: valid stations, and a fight from them replays exactly", () =>
+            {
+                Assert(new Station(0, 90, Deck.Far, ShipOrder.Hold).IsValidCell, "north pole cell on Far rejected");
+                Assert(new Station(0, -90, Deck.Sub, ShipOrder.Hold).IsValidCell, "south pole cell rejected");
+                Assert(!new Station(45, 90, Deck.High, ShipOrder.Hold).IsValidCell, "a pole has one cell, at lon 0");
+                Assert(!new Station(10, 0, Deck.High, ShipOrder.Hold).IsValidCell, "lon 10 accepted");
+                Assert(BattleTuning.DeckRadius(Deck.Far) == 48, "Far deck is not 48 out");
+                BattleSetup Pole()
+                {
+                    var s = EnceladusScenario.DefaultSetup(Seed);
+                    int i = s.Ships.FindIndex(x => x.Id == "OL-1");
+                    s.Ships[i] = new ShipEntry("OL-1", HullClass.OpticalLink, new Station(0, 90, Deck.Far, ShipOrder.FlankNorth));
+                    int t = s.Ships.FindIndex(x => x.Id == "TH-2");
+                    s.Ships[t] = new ShipEntry("TH-2", HullClass.TapeHull, new Station(0, -90, Deck.Far, ShipOrder.Hold));
+                    return s;
+                }
+                var errs = EnceladusScenario.Validate(Pole());
+                Assert(errs.Count == 0, string.Join("; ", errs));
+                var a = new BattleSim(Pole()); a.RunToEnd();
+                var b = new BattleSim(Pole()); b.RunToEnd();
+                Assert(a.Outcome.Hash == b.Outcome.Hash, "pole setup is not deterministic");
+                Log(Brief(a));
+            });
+
             Check("hidden state stays hidden", () =>
             {
                 // Words from docs/design/deduction-screen-spec.md §9 plus the prototype's list.

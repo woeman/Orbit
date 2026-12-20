@@ -54,7 +54,7 @@ Spec: `docs/design/deduction-screen-spec.md` (on the Unity branch). The prototyp
 
 ## 5. Combat and flanking
 
-**Space.** Enceladus radius 10. Staging lattice: 8 longitudes × 5 latitudes × 4 decks (Sub 16, Ecliptic 24, High 34, **Far 48**). Arcade Newtonian motion with moon gravity. Line of sight is blocked by the moon (optical links, sensors, guns, Listener transmissions).
+**Space.** Enceladus radius 10. Staging lattice: 8 longitudes × 5 latitudes, plus one **pole cell** over each pole (lon 0, lat ±90), × 4 decks (Sub 16, Ecliptic 24, High 34, **Far 48**): 42 stations a deck. Will chose this square cage with pole cells on 20 Dec (see `battle-grid-choice.md`). Arcade Newtonian motion with moon gravity. Line of sight is blocked by the moon (optical links, sensors, guns, Listener transmissions).
 
 **Drums cut.** When the first parasite crosses 110 out, the engagement starts. TapeHulls lock to their last programme (Drum Compression research gives each one extra order). OpticalLinks still take orders while their laser beam to the relay holds; NeuralSwarms always do. The fight is capped at **90 s**: anything still alive slips away (Remoras burst, Listeners finish).
 

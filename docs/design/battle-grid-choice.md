@@ -1,6 +1,6 @@
 # Battle grid: square or hex
 
-Status: recommendation, waiting on Will. Nothing merged.
+Status: **decided 20 Dec 2026. Will picked the square cage with pole cells.** Pole cells and the Far deck are on branch `claude/pole-cells` (JS campaign and Unity sim).
 Mockup: `prototypes/grid-compare/index.html` (open the file directly; no build). Hosted copy: https://claude.ai/artifact/HE1jApnTC2g9iUxWDCSYG8
 
 ## Recommendation

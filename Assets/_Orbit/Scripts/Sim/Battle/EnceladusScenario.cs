@@ -58,7 +58,7 @@ namespace Orbit.Sim.Battle
             foreach (var sh in s.Ships)
             {
                 var st = sh.Station;
-                if (System.Array.IndexOf(BattleTuning.Lons, st.Lon) < 0 || System.Array.IndexOf(BattleTuning.Lats, st.Lat) < 0)
+                if (!st.IsValidCell)
                     errs.Add($"{sh.Id} is off the staging lattice.");
                 long key = ((long)st.Lon << 20) ^ ((long)(st.Lat + 90) << 4) ^ (long)st.Deck;
                 if (!seen.Add(key)) errs.Add($"Two ships share the station of {sh.Id}.");

@@ -82,6 +82,8 @@
     moonR: 10, losR: 10.5, gm: 600, startR: 300, routeR: 130, drumR: 110, escapeR: 150, alertR: 175,
     decks: { Sub: 16, Ecliptic: 24, High: 34, Far: 48 },
     lons: [0, 45, 90, 135, 180, 225, 270, 315], lats: [-60, -30, 0, 30, 60],
+    // One crown cell over each pole on every deck (Will, 20 Dec: square cage with pole cells). Pole stations always use lon 0.
+    poles: [90, -90],
     dock: v(0, -10.5, 0), vantage: v(0, -36, 0), host: v(3000, 400, 0), pingReach: 30, buoyEvery: sec(2), engageCap: 90,
     buoySites: [{ id: 'S-1', pos: v(600, 0, 0) }, { id: 'S-2', pos: v(150, 420, 380) }],
   };
@@ -175,6 +177,8 @@
   const has = (w, id) => w.research.owned.includes(id);
   const gateCap = (w) => BAL.gateCapacity + (has(w, 'ballast') ? BAL.ballastBonus : 0);
   const stationPos = (st) => sph(st.lon, st.lat, W.decks[st.deck]);
+  const isPole = (st) => W.poles.includes(st.lat);
+  const isStation = (st) => !!st && !!W.decks[st.deck] && (isPole(st) ? st.lon === 0 : W.lons.includes(st.lon) && W.lats.includes(st.lat));
   const linkClear = (a, b) => !segHitsSphere(a, b, v(0, 0, 0), W.losR);
   const liveShips = (w) => w.ships.filter((s) => !s.dead && s.theatre === 'Sol');
   const shipById = (w, id) => w.ships.find((s) => s.id === id);
@@ -234,7 +238,7 @@
         if (c.order === 'intercept' && !C.improvises) return 'TapeHulls cannot improvise.';
         if (c.order === 'move') {
           const st = c.station;
-          if (!st || !W.decks[st.deck] || !W.lons.includes(st.lon) || !W.lats.includes(st.lat)) return 'Off the staging lattice.';
+          if (!isStation(st)) return 'Off the staging lattice.';
           if (w.ships.some((o) => o !== s && !o.dead && o.theatre === 'Sol' && o.station.lon === st.lon && o.station.lat === st.lat && o.station.deck === st.deck)) return 'Another ship holds that station.';
         }
         return '';
@@ -244,7 +248,7 @@
   }
 
   function startFlank(w, s, order) {
-    const L = lonOf(s.pos), R = W.decks[s.station.deck], lat = s.station.lat;
+    const L = lonOf(s.pos), R = W.decks[s.station.deck], lat = isPole(s.station) ? Math.sign(s.station.lat) * 60 : s.station.lat;
     let q = null, bd = Infinity;
     for (const p of liveParasites(w)) { const x = p.contact ? p.pos : p.fix || p.lastSeenPos; if (x && dist(x, s.pos) < bd) { bd = dist(x, s.pos); q = x; } }
     const far = q ? lonOf(q) : (L + 180) % 360;
@@ -669,7 +673,7 @@
   function runCampaign(seed, log, policy) { const w = newWorld(seed), m = indexLog(log || []); while (!w.end) { const cmds = (m.get(w.tick) || []).slice(); if (policy) for (const c of policy(w) || []) { const cc = { t: w.tick, ...c }; if (!check(w, cc)) cmds.push(cc); } step(w, cmds); } return w; }
   function hashWorld(w) { const { alerts, log, keyframes, lastKeyframes, ...rest } = w; return hashStr(JSON.stringify([rest, alerts.map((a) => a.t + a.text)])); }
 
-  const Orbit = { HZ, sec, MONTH, CAMPAIGN_MONTHS, BAL, SHIPS, PARASITES, RESEARCH, EVENTS, W, Rng, sinD, cosD, sph, segHitsSphere, hashStr, stationPos, linkClear, lonOf,
+  const Orbit = { HZ, sec, MONTH, CAMPAIGN_MONTHS, BAL, SHIPS, PARASITES, RESEARCH, EVENTS, W, Rng, sinD, cosD, sph, segHitsSphere, hashStr, stationPos, isStation, isPole, linkClear, lonOf,
     replayFrames: (w) => w.lastKeyframes || [], newWorld, check, command: apply, step, publicView, estimateLanes, runLog, runCampaign, hashWorld };
   if (typeof module !== 'undefined' && module.exports) module.exports = Orbit; else root.Orbit = Orbit;
 })(typeof self !== 'undefined' ? self : this);

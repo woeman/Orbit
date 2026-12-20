@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Orbit.Sim.Battle
 {
     public enum HullClass : byte { TapeHull, OpticalLink }
-    public enum Deck : byte { Sub, Ecliptic, High }
+    public enum Deck : byte { Sub, Ecliptic, High, Far }
     public enum ShipOrder : byte { Hold, FlankNorth, FlankSouth, Intercept }
     public enum TickPhase : byte { Approach, Flee }
 
@@ -35,6 +35,9 @@ namespace Orbit.Sim.Battle
         public static readonly Fix StartR = 90;
         public static readonly int[] Lons = { 0, 45, 90, 135, 180, 225, 270, 315 };
         public static readonly int[] Lats = { -60, -30, 0, 30, 60 };
+        /// <summary>One crown cell over each pole on every deck (Will, 20 Dec). Pole stations always use Lon 0.</summary>
+        public static readonly int[] PoleLats = { 90, -90 };
+        public static readonly Deck[] Decks = { Deck.Sub, Deck.Ecliptic, Deck.High, Deck.Far };
         public static readonly FixVec3 Buoy = new FixVec3(260, 0, 0);
         public const int BuoyEvery = 40;
         public static readonly Fix BuoyNoise = 10;
@@ -47,7 +50,7 @@ namespace Orbit.Sim.Battle
         internal static readonly Fix AttOpticalDeployed = 1;
         internal static readonly Fix AttEscape = 3;
 
-        public static Fix DeckRadius(Deck d) => d == Deck.Sub ? 16 : d == Deck.Ecliptic ? 24 : (Fix)34;
+        public static Fix DeckRadius(Deck d) => d == Deck.Sub ? 16 : d == Deck.Ecliptic ? 24 : d == Deck.High ? (Fix)34 : (Fix)48;
 
         public static readonly ShipSpec TapeHull = new ShipSpec
         {
@@ -76,6 +79,12 @@ namespace Orbit.Sim.Battle
         public Station(int lon, int lat, Deck deck, ShipOrder order) { Lon = lon; Lat = lat; Deck = deck; Order = order; }
 
         public FixVec3 Position => FixMath.Sph(Lon, Lat, BattleTuning.DeckRadius(Deck));
+        public bool IsPole => Lat == 90 || Lat == -90;
+
+        /// <summary>On the staging lattice: a lon/lat cell, or a pole cell at Lon 0.</summary>
+        public bool IsValidCell =>
+            System.Array.IndexOf(BattleTuning.Decks, Deck) >= 0 &&
+            (IsPole ? Lon == 0 : System.Array.IndexOf(BattleTuning.Lons, Lon) >= 0 && System.Array.IndexOf(BattleTuning.Lats, Lat) >= 0);
     }
 
     public struct ShipEntry

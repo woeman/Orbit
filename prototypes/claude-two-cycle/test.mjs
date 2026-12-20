@@ -143,6 +143,23 @@ check('ping: resolves one point, deafens the buoy for a month, goes on the signa
   const w2 = O.newWorld(SEED); stepTo(w2, 10); O.command(w2, { t: 10, type: 'ping', target: [200, 150, -150] });
   assert.match(w2.alerts.at(-1).text, /nothing at that point/);
 });
+check('pole cells: one station over each pole per deck, reachable, and a flank from it lands on the lattice', () => {
+  const w = O.newWorld(SEED);
+  const mv = (ship, station) => ({ t: w.tick, type: 'order', ship, order: 'move', station });
+  assert.equal(O.check(w, mv('TH-2', { lon: 0, lat: 90, deck: 'Far' })), '');
+  assert.equal(O.check(w, mv('TH-2', { lon: 0, lat: -90, deck: 'Sub' })), '');
+  assert.notEqual(O.check(w, mv('TH-2', { lon: 45, lat: 90, deck: 'Far' })), '', 'a pole has one cell, at lon 0');
+  stepTo(w, 400, [mv('TH-2', { lon: 0, lat: 90, deck: 'Far' })]);
+  assert.notEqual(O.check(w, mv('TH-3', { lon: 0, lat: 90, deck: 'Far' })), '', 'two ships cannot share the pole cell');
+  const s = w.ships.find((x) => x.id === 'TH-2');
+  assert.ok(Math.abs(s.pos[1]) > 0 && s.pos[1] / Math.hypot(...s.pos) > 0.95, 'TH-2 sits over the north pole');
+  const f = O.newWorld(SEED); stepTo(f, 400, [{ t: 0, type: 'order', ship: 'OL-1', order: 'move', station: { lon: 0, lat: -90, deck: 'High' } }]);
+  while (!f.parasites.length && f.tick < 5000) O.step(f);
+  O.step(f, [{ t: f.tick, type: 'order', ship: 'OL-1', order: 'flankN' }]);
+  for (let i = 0; i < 2000 && !f.engagements.length && !f.end; i++) O.step(f);
+  const ol = f.ships.find((x) => x.id === 'OL-1');
+  assert.ok(O.isStation(ol.station), `OL-1 station after a flank from the pole: ${JSON.stringify(ol.station)}`);
+});
 check('lanes come from public records only', () => {
   const a = O.runLog(SEED, [], 80 * O.HZ), b = O.runLog(SEED, [], 80 * O.HZ);
   b.hidden.att += 50; for (const k of b.parasites) k.noise = k.noise.map((x) => 1 - x);
