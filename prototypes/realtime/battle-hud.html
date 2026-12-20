@@ -583,26 +583,26 @@
           <ellipse cx="0" cy="0" rx="16" ry="6.5" fill="#2f7274" stroke="#eadec6" stroke-width="1.1" />
           <path d="M-12,0 Q0,-4 12,0" fill="none" stroke="#cf743a" stroke-width="2.4" />
           <path d="M5,-3 A4,4 0 0 1 5,3" fill="none" stroke="#e5aa56" stroke-width="1.6" />
-          <text x="0" y="-14" text-anchor="middle" fill="#eadec6" font-size="7.5" font-weight="700">ARK-01 · 0</text>
+          <text x="0" y="-14" text-anchor="middle" fill="#eadec6" font-size="7.5" font-weight="700">TH-1 · 0</text>
         </g>
 
         <g id="svgFreighter" transform="translate(98, 456)">
           <path d="M-15,0 Q-9,-7 12,-4 Q18,0 12,5 Q-9,7 -15,0 Z" fill="#2f7274" stroke="#63b4ae" stroke-width="1.1" />
           <line x1="-2" y1="0" x2="20" y2="0" stroke="#eadec6" stroke-width="1.7" />
-          <text x="0" y="16" text-anchor="middle" fill="#63b4ae" font-size="7.5">TH-02 · -1</text>
+          <text x="0" y="16" text-anchor="middle" fill="#63b4ae" font-size="7.5">TH-2 · -1</text>
         </g>
 
         <g id="svgInterc" transform="translate(316, 316)">
           <circle id="selRingSvg" cx="0" cy="0" r="18" fill="none" stroke="#e5aa56" stroke-width="1.4" stroke-dasharray="3 3" />
           <path d="M-14,0 Q0,-8 15,0 Q0,8 -14,0 Z" fill="#63b4ae" stroke="#eadec6" stroke-width="1" />
           <polygon points="-2,0 2,-3 6,0 2,3" fill="#e5aa56" />
-          <text x="0" y="27" text-anchor="middle" fill="#e5aa56" font-size="7.5" font-weight="700">OL-01 · +1</text>
+          <text x="0" y="27" text-anchor="middle" fill="#e5aa56" font-size="7.5" font-weight="700">OL-1 · +1</text>
         </g>
 
         <g id="svgPrism" transform="translate(156, 496)">
-          <ellipse cx="0" cy="0" rx="13" ry="5" fill="#2f7274" stroke="#eadec6" stroke-width="1" />
-          <circle cx="0" cy="0" r="6" fill="none" stroke="#63b4ae" stroke-width="1.3" />
-          <text x="0" y="16" text-anchor="middle" fill="#63b4ae" font-size="7.5">PR-03 · -1</text>
+          <path d="M-15,0 Q-9,-7 12,-4 Q18,0 12,5 Q-9,7 -15,0 Z" fill="#2f7274" stroke="#63b4ae" stroke-width="1.1" />
+          <line x1="-2" y1="0" x2="20" y2="0" stroke="#eadec6" stroke-width="1.7" />
+          <text x="0" y="16" text-anchor="middle" fill="#63b4ae" font-size="7.5">TH-3 · -1</text>
         </g>
 
         <!-- Weapon Exchange -->
@@ -692,7 +692,7 @@
           <button class="ord-btn" data-ord="EVADE" type="button">EVADE</button>
         </div>
 
-        <div class="order-log" id="orderLog">PAUSED — OL-01 under Tick fire. Tap EVADE, then RESUME.</div>
+        <div class="order-log" id="orderLog">PAUSED — OL-1 under Tick fire. Tap EVADE, then RESUME.</div>
 
         <div class="thumb-bar">
           <button class="cmd-btn loud" id="btnPingHud" type="button">PING (LOUD)</button>
@@ -713,10 +713,10 @@
     let selectedId = "ol1";
 
     const fleet = [
-      { id: "ark", name: "Ark Flagship", code: "ARK-01", hull: "TapeHull", hp: 412, maxHp: 470, alt: "0", stance: "INTERCEPT", x: 114, y: 334 },
-      { id: "th2", name: "Rail-Freighter", code: "TH-02", hull: "TapeHull", hp: 274, maxHp: 355, alt: "-1", stance: "INTERCEPT", x: 98, y: 456 },
-      { id: "ol1", name: "Laser Interc.", code: "OL-01", hull: "OpticalLink", hp: 102, maxHp: 215, alt: "+1", stance: "INTERCEPT", x: 316, y: 316 },
-      { id: "pr3", name: "Prism Carrier", code: "PR-03", hull: "OpticalLink", hp: 204, maxHp: 255, alt: "-1", stance: "ORBIT", x: 156, y: 496 }
+      { id: "ark", name: "TapeHull · relay", code: "TH-1", hull: "TapeHull", hp: 412, maxHp: 470, alt: "0", stance: "INTERCEPT", x: 114, y: 334 },
+      { id: "th2", name: "TapeHull", code: "TH-2", hull: "TapeHull", hp: 274, maxHp: 355, alt: "-1", stance: "INTERCEPT", x: 98, y: 456 },
+      { id: "ol1", name: "OpticalLink", code: "OL-1", hull: "OpticalLink", hp: 102, maxHp: 215, alt: "+1", stance: "INTERCEPT", x: 316, y: 316 },
+      { id: "pr3", name: "TapeHull", code: "TH-3", hull: "TapeHull", hp: 204, maxHp: 355, alt: "-1", stance: "INTERCEPT", x: 156, y: 496 }
     ];
 
     const orderArcs = {
@@ -814,9 +814,9 @@
         if (s.id === "th2") {
           recutCount += 1;
           updateNoisePill();
-          document.getElementById("orderLog").textContent = `${paused ? "PAUSED" : "LIVE"} · TH-02 drum re-cut queued -> ${ord} (6s tight-beam pulse logged)`;
+          document.getElementById("orderLog").textContent = `${paused ? "PAUSED" : "LIVE"} · TH-2 drum re-cut queued -> ${ord} (6s tight-beam pulse logged)`;
         } else if (s.id === "ol1" && occluded) {
-          document.getElementById("orderLog").textContent = `QUEUED · OL-01 -> ${ord} (waiting for laser LOS past Enceladus)`;
+          document.getElementById("orderLog").textContent = `QUEUED · OL-1 -> ${ord} (waiting for laser LOS past Enceladus)`;
         } else {
           document.getElementById("orderLog").textContent = `${paused ? "PAUSED ORDER" : "LIVE ORDER"} · ${s.code} set to ${ord}`;
         }
@@ -870,7 +870,7 @@
     document.getElementById("btnPauseHud").addEventListener("click", togglePause);
     window.addEventListener("keydown", (e) => { if (e.code === "Space") { e.preventDefault(); togglePause(); } });
 
-    // Live RTWP simulation tick (demonstrates real hull loss risk if OL-01 stays in INTERCEPT vs EVADE!)
+    // Live RTWP simulation tick (demonstrates real hull loss risk if OL-1 stays in INTERCEPT vs EVADE!)
     setInterval(() => {
       if (paused) return;
       sec += 0.25 * speed;
@@ -882,14 +882,14 @@
           ol.hp = Math.min(ol.maxHp, ol.hp + 0.15 * speed); // kiting avoids Tick focus fire
           document.getElementById("tickFire").setAttribute("opacity", "0.2");
         } else {
-          ol.hp = Math.max(0, ol.hp - 1.15 * speed); // real risk of losing OL-01 under Tick focus!
+          ol.hp = Math.max(0, ol.hp - 1.15 * speed); // real risk of losing OL-1 under Tick focus!
           document.getElementById("tickFire").setAttribute("opacity", "0.85");
           if (ol.hp <= 0) {
             paused = true;
             document.getElementById("phoneFrame").classList.add("paused");
             document.getElementById("btnPauseHud").textContent = "▸ RESUME LIVE";
             document.getElementById("btnPauseHud").classList.remove("running");
-            document.getElementById("orderLog").textContent = "AUTO-PAUSED · OL-01 AI CORE LOST! Pause earlier to order EVADE.";
+            document.getElementById("orderLog").textContent = "AUTO-PAUSED · OL-1 AI CORE LOST! Pause earlier to order EVADE.";
           }
         }
       }
