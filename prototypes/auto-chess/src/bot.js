@@ -95,6 +95,13 @@ function guessApproach(s) {
 }
 
 export function smartSalvage(s) {
+  const i = smartSalvageIndex(s);
+  const title = s.salvage[i].title;
+  G.pickSalvage(s, i);
+  return 'Salvage: take ' + title + '.';
+}
+
+export function smartSalvageIndex(s) {
   const o = s.salvage;
   const damaged = s.fleet.filter(f => f.damaged).length;
   let i = o.findIndex(x => x.kind === 'repair' && damaged >= 2);
@@ -102,9 +109,7 @@ export function smartSalvage(s) {
   if (i < 0) i = o.findIndex(x => x.kind === 'part' && ['coil', 'plate', 'spine', 'veil'].includes(x.refit));
   if (i < 0) i = o.findIndex(x => x.kind === 'flux');
   if (i < 0) i = 0;
-  const title = o[i].title;
-  G.pickSalvage(s, i);
-  return 'Salvage: take ' + title + '.';
+  return i;
 }
 
 // ---- test bots ----

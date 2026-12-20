@@ -198,7 +198,9 @@ export function buildWave(s) {
   if (weights.lamp >= 2.5 && budget >= 2) { units.push('lamp'); budget -= 2; }
   let guard = 50;
   while (budget > 0 && guard-- > 0) {
-    const opts = Object.entries(weights).filter(([k, w]) => w > 0 && HULLS[HUNTER_PATTERNS[k].hull].points <= budget);
+    // Early waves are several small ships rather than one big one.
+    const maxPts = s.round <= 2 ? 2 : budget;
+    const opts = Object.entries(weights).filter(([k, w]) => w > 0 && HULLS[HUNTER_PATTERNS[k].hull].points <= Math.min(budget, maxPts));
     if (!opts.length) break;
     const tot = opts.reduce((t, [, w]) => t + w, 0);
     let x = r() * tot, pick = opts[0][0];

@@ -49,7 +49,7 @@ export const VAULT = [
   { id: 'tally',    name: 'Tally Nine',     hull: 'corvette',   roles: ['harrier'],          level: 1,
     note: 'Ninth of nine courier skiffs. The other eight are still on the books.' },
   { id: 'margin',   name: 'Margin Call',    hull: 'destroyer',  roles: ['picket'],           level: 1,
-    note: 'An ice tug with its plough welded shut and a tape drum bolted where the crew seat was.' },
+    note: 'An ice tug with its plough welded shut and a tape drum where the autopilot used to be.' },
   { id: 'escrow',   name: 'Escrow',         hull: 'destroyer',  roles: ['lance'],            level: 1,
     note: 'A survey sloop whose long lens now points a gun.' },
   { id: 'audit',    name: 'Night Audit',    hull: 'destroyer',  roles: ['shade', 'harrier'], level: 1,
