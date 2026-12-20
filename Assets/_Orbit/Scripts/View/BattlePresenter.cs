@@ -22,6 +22,9 @@ namespace Orbit.View
         private LineRenderer[][] _tickEchoes;
         private LineRenderer[] _cloud;
         private LineRenderer _selectRing;
+        private readonly Dictionary<Deck, GameObject> _deckRoots = new Dictionary<Deck, GameObject>();
+        public Deck ActiveDeck { get; private set; } = Deck.Ecliptic;
+        public bool IsolateDeck { get; private set; } = true;
 
         public int Selected { get; set; } = -1;
 
@@ -30,7 +33,7 @@ namespace Orbit.View
         public void Bind(BattleSim sim)
         {
             for (int i = transform.childCount - 1; i >= 0; i--) Destroy(transform.GetChild(i).gameObject);
-            _ships.Clear(); _routes.Clear(); _shipByCollider.Clear(); _beams.Clear();
+            _ships.Clear(); _routes.Clear(); _shipByCollider.Clear(); _beams.Clear(); _deckRoots.Clear();
             _sim = sim;
             Selected = -1;
             BuildScenery();
@@ -39,8 +42,7 @@ namespace Orbit.View
             {
                 var s = sim.Ships[i];
                 bool optical = s.Class == HullClass.OpticalLink;
-                var body = Placeholders.Body(PrimitiveType.Capsule, s.Id, transform, optical ? Placeholders.TealHi : Placeholders.Teal, optical ? 2.0f : 2.6f, true);
-                body.transform.localScale = new Vector3(1.2f, 2.0f, 1.2f) * (optical ? 0.9f : 1.1f);
+                var body = CreateUnmannedHull(s.Id, optical);
                 _shipByCollider[body.GetComponent<Collider>()] = i;
                 _ships.Add(body.transform);
                 var route = Placeholders.Line(s.Id + " route", transform, new Color(Placeholders.Amber.r, Placeholders.Amber.g, Placeholders.Amber.b, 0.45f), 0.25f, false);
@@ -87,19 +89,118 @@ namespace Orbit.View
             var buoy = Placeholders.Body(PrimitiveType.Sphere, "Saturn buoy", transform, Placeholders.Amber, 3f, false);
             buoy.transform.localPosition = ToV3(BattleTuning.Buoy);
 
-            var faint = new Color(Placeholders.Amber.r, Placeholders.Amber.g, Placeholders.Amber.b, 0.25f);
-            foreach (Deck d in new[] { Deck.Sub, Deck.Ecliptic, Deck.High })
-                Placeholders.Circle(Placeholders.Line("Deck " + d, transform, faint, 0.15f, true), Vector3.zero, BattleTuning.DeckRadius(d).ToFloat(), Vector3.up, 64);
+            foreach (Deck d in StagingGrid.Decks) BuildDeck(d);
+            ShowDeck(ActiveDeck, IsolateDeck);
             var edge = new Color(Placeholders.Magenta.r, Placeholders.Magenta.g, Placeholders.Magenta.b, 0.35f);
             Placeholders.Circle(Placeholders.Line("Escape edge", transform, edge, 0.3f, true), Vector3.zero, BattleTuning.EscapeR.ToFloat(), Vector3.up, 96);
         }
 
-        /// <summary>Which ship (index) a screen tap hit, or -1.</summary>
+        private GameObject CreateUnmannedHull(string id, bool optical)
+        {
+            var root = new GameObject(id);
+            root.transform.SetParent(transform, false);
+            root.AddComponent<SphereCollider>().radius = 2.4f;
+            Color paint = optical ? Placeholders.TealHi : Placeholders.Teal;
+            void Part(PrimitiveType type, string name, Vector3 scale, Vector3 p, Color colour)
+            {
+                var part = Placeholders.Body(type, name, root.transform, colour, 1f, false);
+                part.transform.localPosition = p;
+                part.transform.localScale = scale;
+                if (type == PrimitiveType.Cylinder) part.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            }
+            // Automated pressure vessels, radiators and sensor optics. No cabin, canopy or windows.
+            Part(PrimitiveType.Cylinder, "Instrument bus", new Vector3(1.25f, 1.65f, 1.25f), Vector3.zero, paint);
+            Part(PrimitiveType.Sphere, "Closed nose", new Vector3(1.24f, 1.24f, 0.72f), new Vector3(0f, 0f, 1.65f), Placeholders.Cream);
+            Part(PrimitiveType.Cylinder, "Optical sensor", new Vector3(0.46f, 0.09f, 0.46f), new Vector3(0f, 0f, 2.03f), Placeholders.Void);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Part(PrimitiveType.Capsule, "Foil tank", new Vector3(0.72f, 0.72f, 1.8f), new Vector3(side * 1.1f, 0f, -0.25f), Placeholders.Ochre);
+                Part(PrimitiveType.Sphere, "Radiator", new Vector3(1.9f, 0.12f, 1.5f), new Vector3(side * 1.9f, -0.25f, 0.1f), Placeholders.Teal);
+                Part(PrimitiveType.Cylinder, "Engine bell", new Vector3(0.5f, 0.32f, 0.5f), new Vector3(side * 0.65f, 0f, -1.8f), Placeholders.Void);
+            }
+            if (optical) root.transform.localScale = Vector3.one * 0.82f;
+            return root;
+        }
+
+        private void BuildDeck(Deck deck)
+        {
+            var root = new GameObject("Cage " + deck); root.transform.SetParent(transform, false);
+            _deckRoots.Add(deck, root);
+            float r = BattleTuning.DeckRadius(deck).ToFloat();
+            var faint = new Color(Placeholders.Amber.r, Placeholders.Amber.g, Placeholders.Amber.b, 0.22f);
+            foreach (int lat in new[] { -75, -45, -15, 15, 45, 75 })
+            {
+                float a = lat * Mathf.Deg2Rad;
+                var ring = Placeholders.Line("Latitude " + lat, root.transform, faint, 0.07f, true);
+                if (Mathf.Abs(lat) == 75)
+                {
+                    ring.positionCount = 8;
+                    for (int i = 0; i < 8; i++) ring.SetPosition(i, ToV3(FixMath.Sph(Fix.Ratio(i * 90 + 45, 2), lat, BattleTuning.DeckRadius(deck))));
+                }
+                else Placeholders.Circle(ring, new Vector3(0f, Mathf.Sin(a) * r, 0f), Mathf.Cos(a) * r, Vector3.up, 64);
+            }
+            foreach (int lon in BattleTuning.Lons)
+            {
+                var line = Placeholders.Line("Longitude " + lon, root.transform, faint, 0.07f, false);
+                line.positionCount = 31;
+                for (int i = 0; i <= 30; i++) line.SetPosition(i, ToV3(FixMath.Sph(Fix.Ratio(lon * 2 + 45, 2), -75 + i * 5, BattleTuning.DeckRadius(deck))));
+            }
+            foreach (var station in StagingGrid.Stations(deck))
+            {
+                var p = ToV3(station.Position);
+                var marker = Placeholders.Line(station.IsPole ? (station.Lat > 0 ? "North crown" : "South crown") : "Station", root.transform,
+                    station.IsPole ? Placeholders.TealHi : Placeholders.Amber, station.IsPole ? 0.18f : 0.1f, true);
+                Placeholders.Circle(marker, p, station.IsPole ? 1.1f : 0.33f, p.normalized, station.IsPole ? 8 : 12);
+            }
+        }
+
+        public void ShowDeck(Deck deck, bool isolate = true)
+        {
+            ActiveDeck = deck; IsolateDeck = isolate;
+            foreach (var pair in _deckRoots) pair.Value.SetActive(!isolate || pair.Key == deck);
+        }
+
+        private static bool CameraCanSee(Camera cam, Vector3 world)
+        {
+            if (cam.WorldToScreenPoint(world).z <= 0f) return false;
+            Vector3 a = cam.transform.position, d = world - a;
+            float t = Mathf.Clamp01(-Vector3.Dot(a, d) / Mathf.Max(d.sqrMagnitude, 0.0001f));
+            return (a + d * t).sqrMagnitude >= Mathf.Pow(BattleTuning.MoonR.ToFloat(), 2f);
+        }
+
+        /// <summary>Screen-space snapping gives a >=44-pixel target independent of tiny drawn cells.</summary>
+        public bool PickStation(Camera cam, Vector2 screen, out Station station)
+        {
+            station = default;
+            float radius = 28f * Mathf.Max(1f, Mathf.Min(Screen.width, Screen.height) / 390f);
+            float nearest = radius * radius; bool found = false;
+            foreach (var candidate in StagingGrid.Stations(ActiveDeck))
+            {
+                Vector3 world = ToV3(candidate.Position);
+                if (!CameraCanSee(cam, world)) continue;
+                Vector2 p = cam.WorldToScreenPoint(world);
+                float d = (p - screen).sqrMagnitude;
+                if (d > nearest) continue;
+                nearest = d; station = candidate; found = true;
+            }
+            return found;
+        }
+
+        /// <summary>Nearest visible ship under a generous touch target, never a far-side hull through the moon.</summary>
         public int Pick(Camera cam, Vector2 screen)
         {
-            var ray = cam.ScreenPointToRay(screen);
-            if (Physics.SphereCast(ray, 1.5f, out var hit, 2000f) && _shipByCollider.TryGetValue(hit.collider, out int i)) return i;
-            return -1;
+            int picked = -1;
+            float radius = 28f * Mathf.Max(1f, Mathf.Min(Screen.width, Screen.height) / 390f);
+            float nearest = radius * radius;
+            for (int i = 0; i < _ships.Count; i++)
+            {
+                if (_sim.Ships[i].Dead || !CameraCanSee(cam, _ships[i].position)) continue;
+                Vector2 p = cam.WorldToScreenPoint(_ships[i].position);
+                float d = (p - screen).sqrMagnitude;
+                if (d > nearest) continue;
+                nearest = d; picked = i;
+            }
+            return picked;
         }
 
         public Vector3 ShipPosition(int i) => _ships[i].position;
@@ -120,7 +221,7 @@ namespace Orbit.View
                 Vector3 p = Vector3.LerpUnclamped(prev, cur, alpha);
                 t.localPosition = p;
                 Vector3 vel = ToV3(s.Velocity);
-                if (vel.sqrMagnitude > 0.01f) t.localRotation = Quaternion.LookRotation(vel) * Quaternion.Euler(90f, 0f, 0f);
+                if (vel.sqrMagnitude > 0.01f) t.localRotation = Quaternion.LookRotation(vel);
                 if (s == relay) relayPos = p;
 
                 var route = _routes[i];

@@ -47,6 +47,8 @@ namespace Orbit.SimCheck
             int seeds = 300;
             for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--seeds") seeds = int.Parse(args[i + 1]);
 
+            OrbitalGridChecks.Run(Check);
+
             Check("fixed-point maths matches double maths", () =>
             {
                 double worstSin = 0, worstAtan = 0, worstSqrt = 0;
@@ -72,7 +74,7 @@ namespace Orbit.SimCheck
                 Assert(worstSin < 1e-8 && worstAtan < 1e-6 && worstSqrt < 1e-8, "error too large");
             });
 
-            Check("default formation, seed 19 (JS prototype: 1 kill, 1 lost at the edge)", () =>
+            Check("default formation, seed 19 (outcome report)", () =>
             {
                 var b = new BattleSim(EnceladusScenario.DefaultSetup(Seed));
                 b.RunToEnd();
@@ -87,7 +89,7 @@ namespace Orbit.SimCheck
                 Log($"hash {a.Hash:x16}");
             });
 
-            Check("flank north vs south on one seed (JS: north catches both, south lets B go)", () =>
+            Check("flank north vs south on one seed (new crown/Far routes; balance comparison)", () =>
             {
                 var n = new BattleSim(WithOl(Seed, ShipOrder.FlankNorth)); n.RunToEnd();
                 var s = new BattleSim(WithOl(Seed, ShipOrder.FlankSouth)); s.RunToEnd();
@@ -188,7 +190,7 @@ namespace Orbit.SimCheck
                 Log($"tick views over the fight: {contacts} contact, {echoes} echo; internal attention tracked");
             });
 
-            Check($"aggregates over {seeds} seeds, OL-1 at 90°/Eq/High (JS yard: Hold 20%, Flank N 79%, Flank S 74%, Intercept 86%)", () =>
+            Check($"aggregates over {seeds} seeds, OL-1 at 90°/Eq/High (crown/Far routes; historical JS percentages no longer comparable)", () =>
             {
                 var orders = new[] { ShipOrder.Hold, ShipOrder.FlankNorth, ShipOrder.FlankSouth, ShipOrder.Intercept };
                 int maxSteps = 0; long totalSteps = 0;

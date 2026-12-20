@@ -141,14 +141,7 @@ namespace Orbit.Sim.Battle
             t.RouteName = RouteNames[best];
         }
 
-        private static FixVec3[] RouteFor(FixVec3 start, ShipOrder order)
-        {
-            if (order != ShipOrder.FlankNorth && order != ShipOrder.FlankSouth) return new[] { start };
-            Fix r = start.Length;
-            Fix lon = FixMath.LongitudeOf(start), lat = FixMath.LatitudeOf(start);
-            int pole = order == ShipOrder.FlankNorth ? 80 : -80;
-            return new[] { start, FixMath.Sph(lon, pole, r), FixMath.Sph(lon + 180, lat, r) };
-        }
+        private static FixVec3[] RouteFor(FixVec3 start, ShipOrder order) => StagingGrid.Route(start, order);
 
         public static bool LinkClear(FixVec3 a, FixVec3 b) => !FixMath.SegHitsSphere(a, b, FixVec3.Zero, BattleTuning.LosR);
 

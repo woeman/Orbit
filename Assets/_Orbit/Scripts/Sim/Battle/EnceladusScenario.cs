@@ -58,9 +58,9 @@ namespace Orbit.Sim.Battle
             foreach (var sh in s.Ships)
             {
                 var st = sh.Station;
-                if (System.Array.IndexOf(BattleTuning.Lons, st.Lon) < 0 || System.Array.IndexOf(BattleTuning.Lats, st.Lat) < 0)
+                if (!StagingGrid.IsValid(st))
                     errs.Add($"{sh.Id} is off the staging lattice.");
-                long key = ((long)st.Lon << 20) ^ ((long)(st.Lat + 90) << 4) ^ (long)st.Deck;
+                long key = StagingGrid.Key(st);
                 if (!seen.Add(key)) errs.Add($"Two ships share the station of {sh.Id}.");
                 if (st.Order == ShipOrder.Intercept && sh.Class != HullClass.OpticalLink)
                     errs.Add($"{sh.Id} cannot take order Intercept.");

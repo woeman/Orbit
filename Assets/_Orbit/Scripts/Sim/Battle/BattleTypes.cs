@@ -3,7 +3,8 @@ using System.Collections.Generic;
 namespace Orbit.Sim.Battle
 {
     public enum HullClass : byte { TapeHull, OpticalLink }
-    public enum Deck : byte { Sub, Ecliptic, High }
+    // Persisted numeric values are stable for existing formations and replays.
+    public enum Deck : byte { Sub = 0, Ecliptic = 1, High = 2, Far = 3 }
     public enum ShipOrder : byte { Hold, FlankNorth, FlankSouth, Intercept }
     public enum TickPhase : byte { Approach, Flee }
 
@@ -47,7 +48,17 @@ namespace Orbit.Sim.Battle
         internal static readonly Fix AttOpticalDeployed = 1;
         internal static readonly Fix AttEscape = 3;
 
-        public static Fix DeckRadius(Deck d) => d == Deck.Sub ? 16 : d == Deck.Ecliptic ? 24 : (Fix)34;
+        public static Fix DeckRadius(Deck d)
+        {
+            switch (d)
+            {
+                case Deck.Sub: return 16;
+                case Deck.Ecliptic: return 24;
+                case Deck.High: return 34;
+                case Deck.Far: return 48;
+                default: throw new System.ArgumentOutOfRangeException(nameof(d));
+            }
+        }
 
         public static readonly ShipSpec TapeHull = new ShipSpec
         {
@@ -73,9 +84,22 @@ namespace Orbit.Sim.Battle
         public Deck Deck;
         public ShipOrder Order;
 
-        public Station(int lon, int lat, Deck deck, ShipOrder order) { Lon = lon; Lat = lat; Deck = deck; Order = order; }
+        public Station(int lon, int lat, Deck deck, ShipOrder order)
+        {
+            Lon = lat == 90 || lat == -90 ? 0 : lon;
+            Lat = lat; Deck = deck; Order = order;
+        }
 
-        public FixVec3 Position => FixMath.Sph(Lon, Lat, BattleTuning.DeckRadius(Deck));
+        public bool IsPole => Lat == 90 || Lat == -90;
+        public FixVec3 Position
+        {
+            get
+            {
+                Fix r = BattleTuning.DeckRadius(Deck);
+                // One exact crown per pole, without fixed-trig residues or eight longitude aliases.
+                return IsPole ? new FixVec3(0, Lat > 0 ? r : -r, 0) : FixMath.Sph(Lon, Lat, r);
+            }
+        }
     }
 
     public struct ShipEntry

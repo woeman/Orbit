@@ -21,6 +21,8 @@ namespace Orbit.View
         public Camera Cam { get; private set; }
 
         public int Selected => Presenter != null ? Presenter.Selected : -1;
+        public bool CanStage => Battle != null && Battle.StepIndex == 0 && Clock.Paused;
+        public string StagingMessage { get; private set; } = "Select a hull. Tap a station.";
 
         private void Awake()
         {
@@ -66,8 +68,11 @@ namespace Orbit.View
             Seed = seed;
             Battle = new BattleSim(EnceladusScenario.DefaultSetup(seed));
             Presenter.Bind(Battle);
+            Clock = new SimClock(BattleTuning.Hz);
             Clock.SetSpeed(0);
+            StagingMessage = "Select a hull. Tap a station.";
             Presenter.Render(1f);
+            ShowDeck(Deck.Ecliptic);
         }
 
         private void Update()
@@ -90,16 +95,69 @@ namespace Orbit.View
         private void OnTap(Vector2 screen)
         {
             int i = Presenter.Pick(Cam, screen);
-            Select(i);
+            if (i >= 0) { Select(i); return; }
+            if (CanStage && Selected >= 0 && Presenter.PickStation(Cam, screen, out var station))
+            {
+                StageSelected(station);
+                return;
+            }
+            Select(-1);
         }
 
         public void Select(int shipIndex)
         {
             Presenter.Selected = shipIndex;
-            if (shipIndex >= 0) Rig.FocusOn(Presenter.ShipPosition(shipIndex));
+            if (shipIndex >= 0 && !CanStage) Rig.FocusOn(Presenter.ShipPosition(shipIndex));
         }
 
-        /// <summary>Order the selected ship. Works while paused; applies at the next tick.</summary>
-        public bool OrderSelected(ShipOrder order) => Selected >= 0 && Battle.Issue(Selected, order);
+        /// <summary>Focus the chosen spherical deck using the narrower camera field, including portrait.</summary>
+        public void ShowDeck(Deck deck, bool isolate = true)
+        {
+            Presenter.ShowDeck(deck, isolate);
+            Rig.FocusOn(Vector3.zero);
+            float vertical = (Cam.aspect < 1f ? 75f : 50f) * Mathf.Deg2Rad * 0.5f;
+            float limiting = Mathf.Min(vertical, Mathf.Atan(Mathf.Tan(vertical) * Cam.aspect));
+            float radius = BattleTuning.DeckRadius(isolate ? deck : Deck.Far).ToFloat();
+            Rig.Distance = radius / Mathf.Sin(limiting) * 1.16f;
+        }
+
+        public bool StageSelected(Station station)
+        {
+            if (!CanStage || Selected < 0) return false;
+            station.Order = Battle.Setup.Ships[Selected].Station.Order;
+            return RestageSelected(station);
+        }
+
+        private bool RestageSelected(Station station)
+        {
+            int selected = Selected;
+            var old = Battle.Setup;
+            var setup = new BattleSetup
+            {
+                Seed = old.Seed, RelayIndex = old.RelayIndex,
+                RelayMirrors = old.RelayMirrors, TickGaitModel = old.TickGaitModel,
+                Ships = new System.Collections.Generic.List<ShipEntry>(old.Ships),
+                PingedTicks = new System.Collections.Generic.List<int>(old.PingedTicks),
+            };
+            var entry = setup.Ships[selected]; entry.Station = station; setup.Ships[selected] = entry;
+            var errors = EnceladusScenario.Validate(setup);
+            if (errors.Count > 0) { StagingMessage = errors[0]; return false; }
+            Battle = new BattleSim(setup);
+            Presenter.Bind(Battle); Presenter.Selected = selected; Presenter.Render(1f);
+            StagingMessage = entry.Id + " · " + station.Deck + (station.IsPole ? (station.Lat > 0 ? " · North crown" : " · South crown") : " · station set");
+            return true;
+        }
+
+        /// <summary>Staging changes initial orders; live orders remain tick-stamped and replayable.</summary>
+        public bool OrderSelected(ShipOrder order)
+        {
+            if (Selected < 0) return false;
+            if (CanStage)
+            {
+                var station = Battle.Setup.Ships[Selected].Station; station.Order = order;
+                return RestageSelected(station);
+            }
+            return Battle.Issue(Selected, order);
+        }
     }
 }
