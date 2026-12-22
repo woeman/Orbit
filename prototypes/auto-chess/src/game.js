@@ -5,6 +5,7 @@ import { BOARD, CELL_COUNT, LOW, HIGH, APPROACH, BEARINGS, dot, scale, norm, add
 import { HULLS, ROLES, REFITS, REFIT_ORDER, VAULT, DERELICTS, HUNTER_PATTERNS, RULES, VAULT_LEVEL_ROUND,
   MOVE_ENERGY, COLONY, DEFENCES, fleetCapAt, repairCost, sendBackRefund } from './data.js';
 import { rng, hashStr, createBattle, roleCounts, tierOf, SURFACE_R } from './sim.js';
+import HUNTER_LINES from '../../../docs/lore/grok/auto-chess/hunter-lines.json' with { type: 'json' };
 
 // The colony sits on a hex cell in the northern mid-latitudes, facing Saturn.
 export const COLONY_CELL = BOARD.filter(c => !c.pentagon && c.lat > 15 && c.lat < 45)
@@ -23,7 +24,7 @@ export function newRun(seed) {
     fleet: [], parts: [], nextUid: 1, scanned: false, wave: null, memory: [],
     history: [], salvage: null, over: null, derelictsLeft: DERELICTS.map(d => d.id),
     colony: { hp: COLONY.hp, known: false }, defences: [], roundStart: {},
-    log: [],
+    log: [], hunterSaid: [], lastScanned: false, colonyPatched: false, formations: [],
   };
   buildWave(s);
   return s;
@@ -187,6 +188,7 @@ export function repairColony(s) {
   if (s.flux < COLONY.repairCost) return fail('Not enough Flux.');
   s.flux -= COLONY.repairCost;
   s.colony.hp = Math.min(COLONY.hp, s.colony.hp + COLONY.repairPer);
+  s.colonyPatched = true;
   return ok('Colony patched.');
 }
 
@@ -230,6 +232,56 @@ export function learnedLines(memory) {
 }
 function colonyLine(s) {
   return s.colony.known ? 'It knows where the colony is. It is coming for it.' : null;
+}
+
+function formationKey(s) {
+  return deployed(s).map(f => f.placed ? f.uid + ':' + f.placed.shell + ':' + f.placed.cell : f.uid + ':none').sort().join('|');
+}
+function repeatedFormation(s) {
+  const f = s.formations || [];
+  return f.length >= 2 && f[f.length - 1] === f[f.length - 2];
+}
+function colonyWasHit(s) {
+  return (s.history || []).some(e => e.colonyDamage > 0);
+}
+// One flavour line a round, only from a habit the hunter has actually seen.
+// Tactical learnedLines stay first so the prep strip still says what it will do.
+function pickHunterLine(s, h) {
+  const said = new Set(s.hunterSaid || []);
+  const repeated = repeatedFormation(s);
+  const pools = [];
+  if (s.colony.known) {
+    pools.push(HUNTER_LINES.colony.filter(line => {
+      if (line.includes('scar') || line.includes('Damage on the ice') || line.includes('page I keep')) return colonyWasHit(s);
+      if (line.includes('patched')) return !!s.colonyPatched;
+      return true;
+    }));
+  }
+  if (h.hidden >= 0.34 || h.shade >= 1.5) pools.push(HUNTER_LINES.shade);
+  if (h.lance >= 1.6 || h.high >= 0.6) pools.push(HUNTER_LINES.lance);
+  if (h.picket >= 1.6) pools.push(HUNTER_LINES.picket);
+  if (h.harrier >= 1.6) pools.push(HUNTER_LINES.harrier);
+  if (s.lastScanned) pools.push(HUNTER_LINES.scans);
+  if (h.fights) {
+    pools.push(HUNTER_LINES.positions.filter(line => {
+      if (/Same fleet|returned every ship|Repetition|does not change|spent no Energy|arrangement twice|Unmoved hulls/.test(line)) return repeated;
+      return true;
+    }));
+  }
+  if (s.round >= 6 && h.fights) {
+    pools.push(HUNTER_LINES.late.filter(line => {
+      if (line.includes('Grave Bell') || line.includes('main fleet')) return s.round === RULES.boss;
+      return true;
+    }));
+  }
+  for (const pool of pools) {
+    const line = pool.find(x => !said.has(x));
+    if (line) {
+      s.hunterSaid = (s.hunterSaid || []).concat(line);
+      return line;
+    }
+  }
+  return null;
 }
 
 export function buildWave(s) {
@@ -302,6 +354,8 @@ export function buildWave(s) {
   }
   const lines = learnedLines(s.memory);
   const cl = colonyLine(s); if (cl) lines.unshift(cl);
+  const flavour = pickHunterLine(s, h);
+  if (flavour) lines.push(flavour);
   s.wave = { approach, pincer, ships, lines, boss };
   s.scanned = false;
 }
@@ -388,6 +442,7 @@ export function resolveFight(s, b) {
     if (!u.alive) { f.damaged = true; lost.push(f.name); }
   }
   s.memory.push(observe(s, b));
+  s.formations = (s.formations || []).concat(formationKey(s));
   const entry = { round: s.round, result: b.result, why: b.why, exposureDelta: delta, exposure: s.exposure, lost,
     kills: b.units.filter(u => u.side === 1 && !u.alive).length, waveSize: s.wave.ships.length, survivorPts,
     approach: s.wave.approach, seconds: Math.round(b.tick / RULES.tickHz), colonyDamage: b.colonyDamage, colonyExp,
@@ -463,6 +518,7 @@ function nextRound(s) {
   s.flux += inc.base + inc.win + inc.interest;
   s.salvage = null;
   s.phase = 'prep';
+  s.lastScanned = !!s.scanned;
   s.scanned = false;
   s.roundStart = {};
   for (const f of s.fleet) if (f.placed) s.roundStart[f.uid] = { ...f.placed };
