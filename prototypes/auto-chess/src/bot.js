@@ -14,10 +14,10 @@ const prefRank = id => { const i = PREF.indexOf(id); return i < 0 ? PREF.length 
 const FIT_PREF = { picket: ['plate', 'coil', 'flak'], lance: ['spine', 'coil', 'mast'], shade: ['veil', 'coil', 'drive'], harrier: ['drive', 'coil', 'flak'] };
 
 const POWER_VALUE = {
-  margin: 16, lien: 15, escrow: 18, diligence: 17, ledger: 14, copy: 15, tally: 14, petty: 16,
-  under: 18, receiver: 18, clause: 15, lost: 14, amort: 14, float: 12, hush: 15, bearer: 14,
-  opening: 14, stamp: 17, silent: 18, bid: 18, audit: 15, bylaw: 16, hold: 16, standing: 15,
-  paper: 13, blind: 15, session: 16, contingency: 16, sale: 14, hands: 17, minute: 15, bond: 16,
+  margin: 16, lien: 18, escrow: 18, diligence: 17, ledger: 16, copy: 15, tally: 14, petty: 16,
+  under: 18, receiver: 18, clause: 18, lost: 18, amort: 20, float: 19, hush: 19, bearer: 18,
+  opening: 16, stamp: 17, silent: 18, bid: 18, audit: 15, bylaw: 16, hold: 16, standing: 15,
+  paper: 17, blind: 15, session: 16, contingency: 19, sale: 18, hands: 17, minute: 15, bond: 19,
   sovereign: 20, consol: 20, sealed: 16, notice: 20, freight: 17, lantern: 14, widow: 16, ash: 18,
 };
 function shipValue(v) { return (POWER_VALUE[v.power] || 10) + v.roles.length * 2 - HULLS[v.hull].cost; }

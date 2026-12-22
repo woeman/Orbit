@@ -162,6 +162,7 @@ function applyOpeningPowers(b) {
         u.pos = scale(BOARD[u.cell].dir, SHELL_R[u.shell]);
       }
       u.startCell = u.cell;
+      u.undodge = true;
     }
     if (u.power === 'notice') {
       const foes = b.units.filter(o => o.alive && o.side === 1 && !o.fixed);
@@ -466,7 +467,9 @@ function fire(b, u, e) {
   const tags = [];
   const small = e.hull === 'corvette' || e.hull === 'destroyer';
   let evasion = e.st.evasion;
+  if (e.power === 'amort' && e.shell === e.startShell && e.cell === e.startCell) evasion = +(evasion + 0.08).toFixed(2);
   if (u.undodge) { evasion = 0; u.undodge = false; tags.push('undodge'); }
+  if (u.power === 'amort' && u.shell === u.startShell && u.cell === u.startCell) { evasion = 0; tags.push('undodge'); }
   if (u.power === 'clause' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell)) evasion = 0;
   if (st.flak && small) { dmg *= 1.5; evasion *= 0.5; }
   // Ambush: the target's side could not see the shooter a moment ago.
