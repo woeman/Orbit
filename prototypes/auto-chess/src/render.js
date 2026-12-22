@@ -4,92 +4,170 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HULL_GLBS } from 'virtual:hull-glbs';
+import { ENV_TEXTURES } from 'virtual:env-textures';
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, MOON_R, dot } from './geo.js';
 import { HULLS, ROLES } from './data.js';
 
 const C = {
-  void: 0x120e17, teal: 0x2f7274, tealLight: 0x63b4ae, ochre: 0xcf743a, cream: 0xeadec6, amber: 0xe5aa56,
-  crimson: 0xd45252, magenta: 0x94436e, violet: 0x6c4d94, glow: 0xbe89ff, charcoal: 0x2a2430,
+  void: 0x0e0d10, teal: 0x2f7274, tealLight: 0x6cb8b4, ochre: 0xcf743a, cream: 0xeae0c8,
+  amber: 0xeeb366, brassDim: 0xb89362, crimson: 0xd9564e, warn: 0xfa9579,
+  magenta: 0x94436e, violet: 0x7b5ca0, glow: 0xb694d4, charcoal: 0x26292b,
 };
 
-function rand(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+// Primary single-side key sun vector: grazing side-key carves a deep dramatic
+// shadow hemisphere & raking geological relief across Enceladus and Saturn (ice-shadow.png).
+const SUN_DIR = new THREE.Vector3(-0.91, 0.34, 0.24).normalize();
 
-// ---------- textures drawn once ----------
-function moonTexture() {
-  const w = 1024, h = 512, cv = document.createElement('canvas');
-  cv.width = w; cv.height = h;
-  const g = cv.getContext('2d');
-  const grad = g.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, '#e9e8e3'); grad.addColorStop(0.5, '#e2e2de'); grad.addColorStop(1, '#d6dcdc');
-  g.fillStyle = grad; g.fillRect(0, 0, w, h);
-  const r = rand(7);
-  // Soft mottling.
-  for (let i = 0; i < 900; i++) {
-    const x = r() * w, y = r() * h, s = 6 + r() * 40;
-    g.fillStyle = `rgba(${170 + r() * 50 | 0},${175 + r() * 50 | 0},${178 + r() * 50 | 0},${0.04 + r() * 0.06})`;
-    g.beginPath(); g.ellipse(x, y, s, s * (0.5 + r() * 0.5), 0, 0, Math.PI * 2); g.fill();
-  }
-  // Craters.
-  for (let i = 0; i < 140; i++) {
-    const x = r() * w, y = h * 0.08 + r() * h * 0.7, s = 2 + r() * r() * 22;
-    g.strokeStyle = 'rgba(120,124,128,0.3)'; g.lineWidth = 1 + s * 0.15;
-    g.beginPath(); g.arc(x, y, s, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = 'rgba(140,146,150,0.14)'; g.beginPath(); g.arc(x + s * 0.2, y + s * 0.2, s * 0.8, 0, Math.PI * 2); g.fill();
-  }
-  // Tiger stripes near the south pole: oxidised teal fractures.
-  g.lineCap = 'round';
-  for (let k = 0; k < 4; k++) {
-    const y0 = h * (0.8 + k * 0.035);
-    g.strokeStyle = 'rgba(47,114,116,0.55)'; g.lineWidth = 3;
-    g.beginPath();
-    for (let x = 0; x <= w; x += 16) { const y = y0 + Math.sin(x * 0.012 + k * 2) * 10 + (r() - 0.5) * 6; x === 0 ? g.moveTo(x, y) : g.lineTo(x, y); }
-    g.stroke();
-    g.strokeStyle = 'rgba(99,180,174,0.35)'; g.lineWidth = 1; g.stroke();
-  }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
+function rand(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
-function saturnTexture() {
-  const cv = document.createElement('canvas'); cv.width = 16; cv.height = 256;
-  const g = cv.getContext('2d');
-  const r = rand(3);
-  for (let y = 0; y < 256; y++) {
-    const b = Math.sin(y * 0.19) * 0.5 + Math.sin(y * 0.071 + 1) * 0.5;
-    const l = 150 + b * 30 + (r() - 0.5) * 14;
-    g.fillStyle = `rgb(${l + 40 | 0},${l + 8 | 0},${l - 40 | 0})`;
-    g.fillRect(0, y, 16, 1);
-  }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+// ---------- environment & procedural textures ----------
+function loadEnvTextures(maxAniso = 4) {
+  const aniso = Math.min(8, Math.max(1, maxAniso));
+  const map = {};
+  const specs = [
+    ['enceladusColor',  true,  THREE.RepeatWrapping, THREE.ClampToEdgeWrapping],
+    ['enceladusBump',   false, THREE.RepeatWrapping, THREE.ClampToEdgeWrapping],
+    ['enceladusNormal', false, THREE.RepeatWrapping, THREE.ClampToEdgeWrapping],
+    ['enceladusRough',  false, THREE.RepeatWrapping, THREE.ClampToEdgeWrapping],
+    ['saturnColor',     true,  THREE.RepeatWrapping, THREE.ClampToEdgeWrapping],
+    ['saturnRing',      true,  THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping],
+    ['nebulaSky',       true,  THREE.RepeatWrapping, THREE.ClampToEdgeWrapping],
+  ];
+  const promises = specs.map(([key, isColor, wrapS, wrapT]) => new Promise(resolve => {
+    const img = new Image();
+    const tex = new THREE.Texture(img);
+    tex.wrapS = wrapS;
+    tex.wrapT = wrapT;
+    tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.anisotropy = aniso;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    img.onload = () => { tex.needsUpdate = true; resolve(); };
+    img.onerror = () => resolve();
+    img.src = ENV_TEXTURES[key];
+    map[key] = tex;
+  }));
+  return { map, ready: Promise.all(promises) };
 }
 
-function ringTexture() {
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 4;
+// Subtle cosmic IBL for metallic ships and weathered colony domes so they remain
+// readable on Enceladus's deep shadow side without washing out the moon's shadow.
+function buildSpaceEnvMap(renderer) {
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 64;
   const g = cv.getContext('2d');
-  const r = rand(11);
-  for (let x = 0; x < 512; x++) {
-    const gap = (x > 300 && x < 318) ? 0.05 : 1;
-    const a = (0.25 + 0.55 * Math.abs(Math.sin(x * 0.05)) * r()) * gap * (x < 30 ? x / 30 : 1);
-    g.fillStyle = `rgba(222,200,160,${a.toFixed(3)})`; g.fillRect(x, 0, 1, 4);
-  }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  const bg = g.createLinearGradient(0, 0, 0, 64);
+  bg.addColorStop(0.0, '#2a333b');
+  bg.addColorStop(0.45, '#3b3430');
+  bg.addColorStop(0.75, '#2b3b42');
+  bg.addColorStop(1.0, '#222b32');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 128, 64);
+  // Warm sunward hemisphere lift
+  const sunG = g.createRadialGradient(26, 22, 2, 26, 22, 34);
+  sunG.addColorStop(0, 'rgba(242,226,196,0.95)');
+  sunG.addColorStop(0.5, 'rgba(218,186,144,0.40)');
+  sunG.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = sunG; g.fillRect(0, 0, 128, 64);
+  // Warm dusty ochre bounce from Saturn (+X)
+  const satG = g.createRadialGradient(96, 30, 2, 96, 30, 34);
+  satG.addColorStop(0, 'rgba(214,160,104,0.72)');
+  satG.addColorStop(0.55, 'rgba(156,112,76,0.28)');
+  satG.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = satG; g.fillRect(0, 0, 128, 64);
+  // Cool icy Enceladus bounce from below / far flank
+  const iceG = g.createRadialGradient(64, 52, 2, 64, 52, 36);
+  iceG.addColorStop(0, 'rgba(130,178,188,0.58)');
+  iceG.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = iceG; g.fillRect(0, 0, 128, 64);
+
+  const src = new THREE.CanvasTexture(cv);
+  src.mapping = THREE.EquirectangularReflectionMapping;
+  src.colorSpace = THREE.SRGBColorSpace;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const rt = pmrem.fromEquirectangular(src);
+  src.dispose();
+  pmrem.dispose();
+  return rt.texture;
 }
 
 function dotTexture(colour = '#ffffff', soft = true) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 64;
   const g = cv.getContext('2d');
   const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, colour); grad.addColorStop(soft ? 0.25 : 0.8, colour); grad.addColorStop(1, 'rgba(0,0,0,0)');
+  grad.addColorStop(0, colour);
+  grad.addColorStop(soft ? 0.24 : 0.72, colour);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
-  const t = new THREE.CanvasTexture(cv); return t;
+  return new THREE.CanvasTexture(cv);
 }
 
+// Fine crisp targeting ring with cardinal ticks (for selection & unseen echoes).
 function ringSpriteTexture() {
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
   const g = cv.getContext('2d');
-  g.strokeStyle = '#ffffff'; g.lineWidth = 7;
-  g.beginPath(); g.arc(64, 64, 52, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = '#eae0c8';
+  g.lineWidth = 2.5;
+  for (let i = 0; i < 4; i++) {
+    const a0 = i * Math.PI / 2 + 0.16;
+    const a1 = (i + 1) * Math.PI / 2 - 0.16;
+    g.beginPath(); g.arc(64, 64, 48, a0, a1); g.stroke();
+    const ang = i * Math.PI / 2;
+    g.beginPath();
+    g.moveTo(64 + Math.cos(ang) * 42, 64 + Math.sin(ang) * 42);
+    g.lineTo(64 + Math.cos(ang) * 56, 64 + Math.sin(ang) * 56);
+    g.stroke();
+  }
   return new THREE.CanvasTexture(cv);
+}
+
+// Faint feathery cryo-plume texture for Enceladus south-pole ice mist (NormalBlending, never bright white).
+function plumeTexture() {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256;
+  const g = cv.getContext('2d');
+  const r = rand(29);
+  for (let i = 0; i < 22; i++) {
+    const x0 = 64 + (r() - 0.5) * 10;
+    const spread = (r() - 0.5) * 92;
+    const w0 = 2.0 + r() * 3.5;
+    const w1 = 14 + r() * 24;
+    const warm = r() > 0.30;
+    const grad = g.createLinearGradient(x0, 250, x0 + spread, 14);
+    if (warm) {
+      grad.addColorStop(0.0, 'rgba(218,202,174,0.0)');
+      grad.addColorStop(0.07, 'rgba(218,202,174,0.16)');
+      grad.addColorStop(0.32, 'rgba(196,188,174,0.09)');
+      grad.addColorStop(0.68, 'rgba(156,174,180,0.035)');
+      grad.addColorStop(1.0, 'rgba(136,158,166,0.0)');
+    } else {
+      grad.addColorStop(0.0, 'rgba(176,198,204,0.0)');
+      grad.addColorStop(0.09, 'rgba(176,198,204,0.13)');
+      grad.addColorStop(0.45, 'rgba(150,176,186,0.065)');
+      grad.addColorStop(1.0, 'rgba(130,158,168,0.0)');
+    }
+    g.fillStyle = grad;
+    g.beginPath();
+    g.moveTo(x0 - w0, 254);
+    g.lineTo(x0 + w0, 254);
+    g.lineTo(x0 + spread + w1, 10);
+    g.lineTo(x0 + spread - w1, 10);
+    g.closePath();
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 function badgeTexture(ship, side) {
@@ -137,6 +215,7 @@ export function preloadHulls() {
             const ms = Array.isArray(o.material) ? o.material : [o.material];
             for (const mt of ms) {
               if (mt.emissiveMap) mt.emissiveIntensity = 1.75;
+              if ('envMapIntensity' in mt) mt.envMapIntensity = 1.65;
             }
           }
         });
@@ -150,20 +229,20 @@ export function preloadHulls() {
 
 function mats(side) {
   if (side === 0) return {
-    body: new THREE.MeshStandardMaterial({ color: C.teal, roughness: 0.75, metalness: 0.25 }),
-    trim: new THREE.MeshStandardMaterial({ color: C.cream, roughness: 0.8, metalness: 0.1 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x3a3640, roughness: 0.7, metalness: 0.4 }),
+    body: new THREE.MeshStandardMaterial({ color: C.teal, roughness: 0.72, metalness: 0.28, envMapIntensity: 1.25 }),
+    trim: new THREE.MeshStandardMaterial({ color: C.cream, roughness: 0.76, metalness: 0.14, envMapIntensity: 1.25 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x3a3640, roughness: 0.65, metalness: 0.42, envMapIntensity: 1.25 }),
     glow: new THREE.MeshBasicMaterial({ color: C.ochre }),
-    veil: new THREE.MeshStandardMaterial({ color: 0x3b2f52, roughness: 0.4, metalness: 0.2, emissive: C.violet, emissiveIntensity: 0.35 }),
-    core: new THREE.MeshBasicMaterial({ color: 0xffc070 }),
+    veil: new THREE.MeshStandardMaterial({ color: 0x3b2f52, roughness: 0.4, metalness: 0.2, emissive: C.violet, emissiveIntensity: 0.35, envMapIntensity: 1.1 }),
+    core: new THREE.MeshBasicMaterial({ color: 0xeeb366 }),
   };
   return {
-    body: new THREE.MeshStandardMaterial({ color: 0x5b4a54, roughness: 0.5, metalness: 0.4 }),
-    trim: new THREE.MeshStandardMaterial({ color: 0xb8a990, roughness: 0.65, metalness: 0.15 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x18141c, roughness: 0.5, metalness: 0.5 }),
+    body: new THREE.MeshStandardMaterial({ color: 0x5b4a54, roughness: 0.5, metalness: 0.4, envMapIntensity: 1.25 }),
+    trim: new THREE.MeshStandardMaterial({ color: 0xb8a990, roughness: 0.65, metalness: 0.15, envMapIntensity: 1.25 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x18141c, roughness: 0.5, metalness: 0.5, envMapIntensity: 1.25 }),
     glow: new THREE.MeshBasicMaterial({ color: C.crimson }),
-    veil: new THREE.MeshStandardMaterial({ color: 0x251a2c, roughness: 0.4, metalness: 0.2, emissive: C.magenta, emissiveIntensity: 0.4 }),
-    core: new THREE.MeshBasicMaterial({ color: 0xff3b3b }),
+    veil: new THREE.MeshStandardMaterial({ color: 0x251a2c, roughness: 0.4, metalness: 0.2, emissive: C.magenta, emissiveIntensity: 0.4, envMapIntensity: 1.1 }),
+    core: new THREE.MeshBasicMaterial({ color: 0xe64545 }),
   };
 }
 
@@ -182,10 +261,10 @@ const WAIST_R = { corvette: 0.088, destroyer: 0.175, cruiser: 0.178, battleship:
 
 let engineGlowTex = null;
 function enginePlume(side, size) {
-  if (!engineGlowTex) engineGlowTex = dotTexture('#ffffff', true);
+  if (!engineGlowTex) engineGlowTex = dotTexture('#f2e6cf', true);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({
     map: engineGlowTex,
-    color: side ? 0xff4c4c : 0xffb45c,
+    color: side ? 0xe84848 : 0xf0ad58,
     transparent: true,
     opacity: 0.72,
     blending: THREE.AdditiveBlending,
@@ -227,7 +306,6 @@ function attachRefit(kind, hull, m, side, hullRoot) {
   } else if (kind === 'veil') {
     for (const [s, hpName] of [[1, 'hp_veil_R'], [-1, 'hp_veil_L']]) {
       const g = new THREE.Group();
-      // Mounting strut tying the stealth vane cleanly into the hull flank.
       const strut = mesh(cyl(0.016, 0.018, 0.14, 6), m.dark, -s * 0.06, 0, 0);
       strut.rotation.z = Math.PI / 2;
       g.add(strut);
@@ -257,7 +335,6 @@ function attachRefit(kind, hull, m, side, hullRoot) {
   } else if (kind === 'drive') {
     for (const [s, hpName] of [[1, 'hp_drive_R'], [-1, 'hp_drive_L']]) {
       const g = new THREE.Group();
-      // Heavy thrust pylon bridging auxiliary engine pod cleanly into the hull stern.
       const pylon = mesh(cyl(0.022, 0.028, 0.18, 6), m.dark, -s * 0.08, 0.01, 0.02);
       pylon.rotation.z = Math.PI / 2;
       g.add(pylon);
@@ -279,7 +356,6 @@ export function buildShip(spec, side) {
   let muzzle = null;
   if (tpl) {
     const hullRoot = tpl.clone(true);
-    // Clone materials per ship instance so cloak/damage opacity never leaks across ships.
     hullRoot.traverse(o => {
       if (o.isMesh && o.material) {
         o.material = Array.isArray(o.material) ? o.material.map(mt => mt.clone()) : o.material.clone();
@@ -302,6 +378,423 @@ export function buildShip(spec, side) {
   return root;
 }
 
+// ---------- custom shaders for space, Enceladus rim, Saturn rings & colony shield ----------
+function buildStarfield(pixelRatio) {
+  const r = rand(19);
+  const n = 2600;
+  const pos = new Float32Array(n * 3);
+  const col = new Float32Array(n * 3);
+  const sizes = new Float32Array(n);
+  const alphas = new Float32Array(n);
+  const phases = new Float32Array(n);
+  // Natural astronomical warmth tints (never harsh neon or pure white)
+  const tints = [
+    [0.95, 0.89, 0.78], // warm parchment cream
+    [0.92, 0.77, 0.59], // dusty amber-ochre
+    [0.88, 0.85, 0.80], // warm ivory
+    [0.78, 0.86, 0.90], // pale cool blue-ivory
+    [0.87, 0.77, 0.78], // muted dusty rose
+  ];
+  for (let i = 0; i < n; i++) {
+    const u = r() * 2 - 1;
+    const t = r() * Math.PI * 2;
+    const s = Math.sqrt(1 - u * u);
+    const R = 175 + r() * 24;
+    pos.set([s * Math.cos(t) * R, u * R, s * Math.sin(t) * R], i * 3);
+    const tint = tints[Math.floor(r() * tints.length)];
+    col.set(tint, i * 3);
+    // Power-law distribution: overwhelmingly small & faint, with a few crisp medium stars
+    const tier = r();
+    if (tier < 0.76) {
+      sizes[i] = 1.6 + r() * 1.4;
+      alphas[i] = 0.14 + r() * 0.28;
+    } else if (tier < 0.955) {
+      sizes[i] = 2.8 + r() * 1.7;
+      alphas[i] = 0.36 + r() * 0.30;
+    } else {
+      sizes[i] = 4.3 + r() * 2.1;
+      alphas[i] = 0.64 + r() * 0.24;
+    }
+    phases[i] = r() * Math.PI * 2;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+  geo.setAttribute('aAlpha', new THREE.BufferAttribute(alphas, 1));
+  geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uPixelRatio: { value: pixelRatio },
+      uTime: { value: 0 },
+    },
+    vertexShader: `
+      attribute float aSize;
+      attribute float aAlpha;
+      attribute float aPhase;
+      varying vec3 vColor;
+      varying float vAlpha;
+      uniform float uPixelRatio;
+      uniform float uTime;
+      void main() {
+        vColor = color;
+        float tw = 0.90 + 0.10 * sin(uTime * 1.4 + aPhase);
+        vAlpha = aAlpha * tw;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        gl_PointSize = aSize * uPixelRatio;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vColor;
+      varying float vAlpha;
+      void main() {
+        vec2 c = gl_PointCoord - 0.5;
+        float d = dot(c, c) * 4.0;
+        if (d > 1.0) discard;
+        // Soft round star disk: crisp bright core + gentle optical halo, zero square edges
+        float core = exp(-d * 6.8);
+        float halo = exp(-d * 2.2) * 0.28;
+        float a = clamp((core + halo) * vAlpha, 0.0, 1.0);
+        gl_FragColor = vec4(vColor, a);
+      }
+    `,
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  pts.renderOrder = -2;
+  return { pts, mat };
+}
+
+function buildMoonRimShell(radius) {
+  return new THREE.Mesh(
+    new THREE.SphereGeometry(radius, 72, 48),
+    new THREE.ShaderMaterial({
+      uniforms: { uSunDir: { value: SUN_DIR.clone() } },
+      vertexShader: `
+        varying vec3 vNormalW;
+        varying vec3 vPosW;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vPosW = wp.xyz;
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vNormalW;
+        varying vec3 vPosW;
+        uniform vec3 uSunDir;
+        void main() {
+          vec3 N = normalize(vNormalW);
+          vec3 V = normalize(cameraPosition - vPosW);
+          float ndv = clamp(dot(N, V), 0.0, 1.0);
+          float sun = dot(N, uSunDir);
+          // Razor-thin sunlit ivory rim + crisp subtle dark-side edge rim (matching ice-shadow.png)
+          float litEdge = pow(1.0 - ndv, 3.8) * smoothstep(-0.20, 0.45, sun);
+          float darkEdge = pow(1.0 - ndv, 5.2) * (1.0 - smoothstep(-0.15, 0.30, sun));
+          vec3 col = vec3(0.92, 0.85, 0.72) * litEdge * 0.44 + vec3(0.56, 0.68, 0.72) * darkEdge * 0.34;
+          float a = clamp(litEdge * 0.44 + darkEdge * 0.34, 0.0, 0.65);
+          gl_FragColor = vec4(col, a);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.FrontSide,
+    }),
+  );
+}
+
+function buildSaturnRimShell(radius) {
+  return new THREE.Mesh(
+    new THREE.SphereGeometry(radius, 64, 42),
+    new THREE.ShaderMaterial({
+      uniforms: { uSunDir: { value: SUN_DIR.clone() } },
+      vertexShader: `
+        varying vec3 vNormalW;
+        varying vec3 vPosW;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vPosW = wp.xyz;
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vNormalW;
+        varying vec3 vPosW;
+        uniform vec3 uSunDir;
+        void main() {
+          vec3 N = normalize(vNormalW);
+          vec3 V = normalize(cameraPosition - vPosW);
+          float ndv = clamp(dot(N, V), 0.0, 1.0);
+          float sun = smoothstep(-0.12, 0.55, dot(N, uSunDir));
+          float edge = pow(1.0 - ndv, 3.8) * sun;
+          vec3 col = vec3(0.94, 0.78, 0.54) * edge * 0.42;
+          gl_FragColor = vec4(col, edge * 0.42);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+}
+
+function buildSaturnRingMaterial(ringTex, satPos, satRadius) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uMap: { value: ringTex },
+      uSunDir: { value: SUN_DIR.clone() },
+      uSatPos: { value: satPos.clone() },
+      uSatR: { value: satRadius },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vPosW;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vPosW = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D uMap;
+      uniform vec3 uSunDir;
+      uniform vec3 uSatPos;
+      uniform float uSatR;
+      varying vec2 vUv;
+      varying vec3 vPosW;
+      void main() {
+        vec4 tex = texture2D(uMap, vUv);
+        if (tex.a < 0.01) discard;
+        // Analytical ray-sphere shadow cast by Saturn across the rear arc of its rings
+        vec3 toSat = uSatPos - vPosW;
+        float proj = dot(toSat, uSunDir);
+        float shadow = 1.0;
+        if (proj > 0.0) {
+          float perp = length(toSat - uSunDir * proj);
+          shadow = mix(0.11, 1.0, smoothstep(uSatR * 0.94, uSatR * 1.03, perp));
+        }
+        // Gentle phase-angle warmth gradient across rings
+        vec3 radDir = normalize(vPosW - uSatPos);
+        float phase = 0.78 + 0.24 * clamp(dot(radDir, uSunDir) * 0.5 + 0.5, 0.0, 1.0);
+        vec3 col = tex.rgb * phase * shadow;
+        gl_FragColor = vec4(col, tex.a * 0.92);
+      }
+    `,
+    transparent: true,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+}
+
+// Delicate, faint fanning cryo-plumes erupting from Enceladus's south-pole fractures (ice-shadow.png).
+function buildSouthPlumes() {
+  const g = new THREE.Group();
+  const tex = plumeTexture();
+  // 4 separated, subtly angled warm-misty jets fanning softly outward (NormalBlending -> zero white spike)
+  const vents = [
+    { x: -0.09, z:  0.04, tiltX:  0.14, tiltZ: -0.34, h: 0.56, w: 0.26, op: 0.52 },
+    { x:  0.06, z:  0.08, tiltX:  0.24, tiltZ: -0.14, h: 0.46, w: 0.22, op: 0.42 },
+    { x: -0.02, z: -0.10, tiltX: -0.26, tiltZ: -0.22, h: 0.48, w: 0.22, op: 0.40 },
+    { x:  0.13, z: -0.04, tiltX: -0.10, tiltZ:  0.22, h: 0.38, w: 0.18, op: 0.34 },
+  ];
+  const planes = [];
+  for (const v of vents) {
+    const holder = new THREE.Group();
+    const rootY = -Math.sqrt(Math.max(0.01, MOON_R * MOON_R - v.x * v.x - v.z * v.z)) + 0.012;
+    holder.position.set(v.x, rootY, v.z);
+    holder.rotation.set(v.tiltX, 0, v.tiltZ);
+    const geo = new THREE.PlaneGeometry(v.w, v.h);
+    geo.rotateZ(Math.PI);
+    geo.translate(0, -v.h * 0.5, 0);
+    for (let k = 0; k < 2; k++) {
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        opacity: v.op,
+        blending: THREE.NormalBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const m = new THREE.Mesh(geo, mat);
+      m.rotation.y = k * Math.PI * 0.5 + v.x * 6.0;
+      m.renderOrder = 3;
+      holder.add(m);
+      planes.push({ m, baseOp: v.op, phase: v.x * 23 + v.z * 19 + k });
+    }
+    g.add(holder);
+  }
+  g.userData.planes = planes;
+  return g;
+}
+
+// Fine tactical crimson targeting reticle (replaces red cone & blocky dashed line).
+// Built purely from crisp hairline arcs, corner brackets, diamond fix, and inbound ticks
+// matching docs/art/mockups/06-ping.png & docs/art/concepts/saturn-gate.png.
+function buildStrikeReticle() {
+  const root = new THREE.Group();
+  const zRet = SHELL_R[HIGH] + 0.26;
+  const lineMat = new THREE.LineBasicMaterial({ color: C.crimson, transparent: true, opacity: 0.84, depthWrite: false });
+  const hiMat = new THREE.LineBasicMaterial({ color: C.warn, transparent: true, opacity: 0.92, depthWrite: false });
+  const dimMat = new THREE.LineBasicMaterial({ color: C.crimson, transparent: true, opacity: 0.48, depthWrite: false });
+
+  // Spinning outer reticle ring group (4 segmented arcs + 4 fine tick marks)
+  const spin = new THREE.Group();
+  spin.position.z = zRet;
+  const arcPts = [];
+  const rOut = 0.23;
+  for (let q = 0; q < 4; q++) {
+    const a0 = q * Math.PI / 2 + 0.20;
+    const a1 = (q + 1) * Math.PI / 2 - 0.20;
+    const steps = 12;
+    for (let i = 0; i < steps; i++) {
+      const t0 = a0 + (a1 - a0) * (i / steps);
+      const t1 = a0 + (a1 - a0) * ((i + 1) / steps);
+      arcPts.push(new THREE.Vector3(Math.cos(t0) * rOut, Math.sin(t0) * rOut, 0));
+      arcPts.push(new THREE.Vector3(Math.cos(t1) * rOut, Math.sin(t1) * rOut, 0));
+    }
+    const ca = q * Math.PI / 2;
+    arcPts.push(new THREE.Vector3(Math.cos(ca) * (rOut - 0.032), Math.sin(ca) * (rOut - 0.032), 0));
+    arcPts.push(new THREE.Vector3(Math.cos(ca) * (rOut + 0.06), Math.sin(ca) * (rOut + 0.06), 0));
+  }
+  const outerSegs = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(arcPts), lineMat);
+  outerSegs.renderOrder = 4;
+  spin.add(outerSegs);
+  root.add(spin);
+
+  // Inner fixed precision diamond + crosshair + corner brackets (like 06-ping.png Fix A)
+  const fixPts = [];
+  const rd = 0.095;
+  const dVerts = [[0, rd], [rd, 0], [0, -rd], [-rd, 0]];
+  for (let i = 0; i < 4; i++) {
+    const [x0, y0] = dVerts[i], [x1, y1] = dVerts[(i + 1) % 4];
+    fixPts.push(new THREE.Vector3(x0, y0, zRet), new THREE.Vector3(x1, y1, zRet));
+  }
+  // Orthogonal side-profile diamond along YZ & XZ so reticle reads clearly even viewed edge-on!
+  const dSide = [[0, rd], [rd, 0], [0, -rd], [-rd, 0]];
+  for (let i = 0; i < 4; i++) {
+    const [u0, v0] = dSide[i], [u1, v1] = dSide[(i + 1) % 4];
+    fixPts.push(new THREE.Vector3(0, v0, zRet + u0), new THREE.Vector3(0, v1, zRet + u1));
+  }
+  // Tiny inner + crosshair
+  const rc = 0.04;
+  fixPts.push(new THREE.Vector3(-rc, 0, zRet), new THREE.Vector3(rc, 0, zRet));
+  fixPts.push(new THREE.Vector3(0, -rc, zRet), new THREE.Vector3(0, rc, zRet));
+  // 4 crisp corner brackets framing the reticle
+  const rb = 0.295, bl = 0.06;
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      fixPts.push(new THREE.Vector3(sx * rb, sy * rb, zRet), new THREE.Vector3(sx * (rb - bl), sy * rb, zRet));
+      fixPts.push(new THREE.Vector3(sx * rb, sy * rb, zRet), new THREE.Vector3(sx * rb, sy * (rb - bl), zRet));
+    }
+  }
+  const fixSegs = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(fixPts), hiMat);
+  fixSegs.renderOrder = 5;
+  root.add(fixSegs);
+
+  // Fine inbound trajectory hairline + delicate range ticks + 2 open inward chevrons (ZERO pixel squares!)
+  const rayPts = [
+    new THREE.Vector3(0, 0, zRet + 0.12),
+    new THREE.Vector3(0, 0, 6.4),
+  ];
+  for (let z = zRet + 0.45; z <= 5.8; z += 0.65) {
+    const tw = 0.038;
+    rayPts.push(new THREE.Vector3(-tw, 0, z), new THREE.Vector3(tw, 0, z));
+    rayPts.push(new THREE.Vector3(0, -tw, z), new THREE.Vector3(0, tw, z));
+  }
+  const raySegs = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(rayPts), dimMat);
+  raySegs.renderOrder = 4;
+  root.add(raySegs);
+
+  // Two razor-thin open inward chevrons pointing toward Enceladus along the approach vector
+  const chevPts = [];
+  for (const cz of [zRet + 0.34, zRet + 0.78]) {
+    const cw = 0.082, cl = 0.115;
+    chevPts.push(new THREE.Vector3(-cw, 0, cz + cl), new THREE.Vector3(0, 0, cz));
+    chevPts.push(new THREE.Vector3( cw, 0, cz + cl), new THREE.Vector3(0, 0, cz));
+    chevPts.push(new THREE.Vector3(0, -cw, cz + cl), new THREE.Vector3(0, 0, cz));
+    chevPts.push(new THREE.Vector3(0,  cw, cz + cl), new THREE.Vector3(0, 0, cz));
+  }
+  const chevSegs = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(chevPts), hiMat);
+  chevSegs.renderOrder = 5;
+  root.add(chevSegs);
+
+  root.userData.spin = spin;
+  return root;
+}
+
+// Thin faint Fresnel energy shell for the colony shield (replaces loud bright wireframe bubble).
+function buildShieldShell(radius) {
+  const group = new THREE.Group();
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(0x7cc8d4) },
+      uOpacity: { value: 0.24 },
+    },
+    vertexShader: `
+      varying vec3 vNormalW;
+      varying vec3 vPosW;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vPosW = wp.xyz;
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vNormalW;
+      varying vec3 vPosW;
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      void main() {
+        vec3 N = normalize(vNormalW);
+        vec3 V = normalize(cameraPosition - vPosW);
+        float ndv = abs(dot(N, V));
+        // Transparent center, crisp delicate Fresnel rim shell
+        float rim = pow(1.0 - ndv, 2.8);
+        float a = clamp((0.02 + 0.98 * rim) * uOpacity, 0.0, 0.34);
+        gl_FragColor = vec4(uColor, a);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+  const shell = new THREE.Mesh(
+    new THREE.SphereGeometry(radius, 36, 18, 0, Math.PI * 2, 0, Math.PI * 0.52),
+    mat,
+  );
+  shell.renderOrder = 4;
+  group.add(shell);
+
+  // Subtle thin base perimeter ring seated on the ice
+  const ringPts = [];
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    ringPts.push(new THREE.Vector3(Math.cos(a) * radius, 0.004, Math.sin(a) * radius));
+  }
+  const baseRing = new THREE.LineLoop(
+    new THREE.BufferGeometry().setFromPoints(ringPts),
+    new THREE.LineBasicMaterial({ color: 0x7cc8d4, transparent: true, opacity: 0.24, depthWrite: false }),
+  );
+  baseRing.renderOrder = 4;
+  group.add(baseRing);
+
+  group.userData.shellMat = mat;
+  group.userData.ringMat = baseRing.material;
+  return group;
+}
+
 // ---------- the view ----------
 export class View {
   constructor(canvas) {
@@ -309,100 +802,158 @@ export class View {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.04;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(C.void);
-    this.camera = new THREE.PerspectiveCamera(40, 1, 0.05, 400);
+    this.scene.environment = buildSpaceEnvMap(this.renderer);
+    this.camera = new THREE.PerspectiveCamera(40, 1, 0.05, 500);
     this.cam = { yaw: 0.6, pitch: 0.35, dist: 6.6, tYaw: 0.6, tPitch: 0.35, tDist: 6.6 };
     this.ships = new Map();
     this.fx = [];
     this.shake = 0;
     this.shellView = 'both';
     this.highlight = { cells: null, zone: null };
+    const env = loadEnvTextures(this.renderer.capabilities.getMaxAnisotropy());
+    this.envTex = env.map;
     this.buildWorld();
     this.buildBoard();
     this.raycaster = new THREE.Raycaster();
     this.time = 0;
-    this.ready = preloadHulls();
+    this.ready = Promise.all([preloadHulls(), env.ready]);
   }
 
   buildWorld() {
     const sc = this.scene;
-    sc.add(new THREE.HemisphereLight(0xd0e2e8, 0x3e323c, 1.15));
-    const sun = new THREE.DirectionalLight(0xfff1df, 2.85);
-    sun.position.set(-6, 3, 5);
+    // Dramatic single-side lighting: strong side-key sun + very low ambient so
+    // Enceladus & Saturn carve deep dramatic shadow hemispheres, while ships & colony stay readable via IBL.
+    sc.add(new THREE.HemisphereLight(0x6e8b98, 0x100e16, 0.16));
+    const sun = new THREE.DirectionalLight(0xfff0d6, 3.6);
+    sun.position.copy(SUN_DIR).multiplyScalar(14);
     sc.add(sun);
-    // Soft Saturn warm rim + cool Enceladus back-rim so Armada & Hunter edges separate from black space on every flank.
-    const rim = new THREE.DirectionalLight(0xd8a06e, 0.95); rim.position.set(8, -1, 1); sc.add(rim);
-    const backRim = new THREE.DirectionalLight(0x8ec2cc, 0.85); backRim.position.set(4, 4, -7); sc.add(backRim);
-    // Stars.
-    const r = rand(5), n = 1400, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      const u = r() * 2 - 1, t = r() * Math.PI * 2, s = Math.sqrt(1 - u * u), R = 150;
-      pos.set([s * Math.cos(t) * R, u * R, s * Math.sin(t) * R], i * 3);
-      const w = 0.5 + r() * 0.5; col.set([w, w * 0.92, w * 0.8], i * 3);
-    }
-    const sg = new THREE.BufferGeometry();
-    sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    sg.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    sc.add(new THREE.Points(sg, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.8 })));
-    // Saturn off the +X side, so "the Saturn side" means something on screen.
+    // Whisper-faint Saturn-side graze so shadowed ice ridges keep a hint of dark sculptural form
+    const satGraze = new THREE.DirectionalLight(0xb88050, 0.10);
+    satGraze.position.set(10, 1, 2);
+    sc.add(satGraze);
+
+    // Dusty sepia & bruised violet nebula sky sphere (matches ice-shadow.png & saturn-gate.png)
+    const sky = new THREE.Mesh(
+      new THREE.SphereGeometry(220, 48, 32),
+      new THREE.MeshBasicMaterial({ map: this.envTex.nebulaSky, side: THREE.BackSide, depthWrite: false }),
+    );
+    sky.renderOrder = -3;
+    sc.add(sky);
+
+    // Small round multi-size, varied-warmth stars (mostly faint)
+    const starObj = buildStarfield(this.renderer.getPixelRatio());
+    this.starMat = starObj.mat;
+    sc.add(starObj.pts);
+
+    // Saturn off the +X side, painted to match saturn-gate.png with cast ring shadow
     const sat = new THREE.Group();
-    const planet = new THREE.Mesh(new THREE.SphereGeometry(16, 48, 32), new THREE.MeshStandardMaterial({ map: saturnTexture(), roughness: 1 }));
+    const satPos = new THREE.Vector3(95, 11, 18);
+    const satR = 20;
+    const planet = new THREE.Mesh(
+      new THREE.SphereGeometry(satR, 64, 42),
+      new THREE.MeshStandardMaterial({ map: this.envTex.saturnColor, roughness: 0.94, metalness: 0, envMapIntensity: 0 }),
+    );
     sat.add(planet);
-    const ringG = new THREE.RingGeometry(20, 36, 96, 1);
+    sat.add(buildSaturnRimShell(satR * 1.006));
+    const ringG = new THREE.RingGeometry(24.5, 46, 128, 1);
     const uv = ringG.attributes.uv, p = ringG.attributes.position;
-    for (let i = 0; i < uv.count; i++) { const d = Math.hypot(p.getX(i), p.getY(i)); uv.setXY(i, (d - 20) / 16, 0.5); }
-    const ring = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ map: ringTexture(), transparent: true, side: THREE.DoubleSide, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2 + 0.12;
+    for (let i = 0; i < uv.count; i++) {
+      const d = Math.hypot(p.getX(i), p.getY(i));
+      uv.setXY(i, (d - 24.5) / 21.5, 0.5);
+    }
+    const ringMat = buildSaturnRingMaterial(this.envTex.saturnRing, satPos, satR);
+    const ring = new THREE.Mesh(ringG, ringMat);
+    ring.rotation.x = -Math.PI / 2 + 0.16;
     sat.add(ring);
-    sat.position.set(95, 9, 18);
-    sat.rotation.z = 0.35;
+    sat.position.copy(satPos);
+    sat.rotation.z = 0.36;
     sc.add(sat);
     this.saturn = sat;
-    // The moon.
-    this.moon = new THREE.Mesh(new THREE.SphereGeometry(MOON_R, 64, 48), new THREE.MeshStandardMaterial({ map: moonTexture(), roughness: 0.95, metalness: 0 }));
+
+    // Enceladus: seamless 3D-spherical colour, normal, bump & roughness maps + thin rim + south-pole plumes
+    this.moon = new THREE.Mesh(
+      new THREE.SphereGeometry(MOON_R, 96, 64),
+      new THREE.MeshStandardMaterial({
+        map: this.envTex.enceladusColor,
+        normalMap: this.envTex.enceladusNormal,
+        normalScale: new THREE.Vector2(1.18, 1.18),
+        bumpMap: this.envTex.enceladusBump,
+        bumpScale: 0.010,
+        roughnessMap: this.envTex.enceladusRough,
+        roughness: 1.0,
+        metalness: 0,
+        envMapIntensity: 0,
+      }),
+    );
     sc.add(this.moon);
-    // Faint atmosphere-like halo to lift the silhouette.
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTexture('rgba(150,190,200,0.35)'), transparent: true, depthWrite: false }));
-    halo.scale.setScalar(2.9); sc.add(halo);
-    this.tex = { dot: dotTexture('#ffffff'), ring: ringSpriteTexture() };
-    // Approach marker.
-    this.approach = new THREE.Group();
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 10), new THREE.MeshBasicMaterial({ color: C.crimson, transparent: true, opacity: 0.75 }));
-    cone.rotation.x = -Math.PI / 2; cone.position.z = SHELL_R[APPROACH] + 0.45;
-    const lineG = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, SHELL_R[APPROACH] + 0.6), new THREE.Vector3(0, 0, 9)]);
-    const line = new THREE.Line(lineG, new THREE.LineDashedMaterial({ color: C.crimson, dashSize: 0.15, gapSize: 0.1, transparent: true, opacity: 0.8 }));
-    line.computeLineDistances();
-    this.approach.add(cone, line);
+    sc.add(buildMoonRimShell(MOON_R * 1.006));
+    this.plumes = buildSouthPlumes();
+    sc.add(this.plumes);
+
+    this.tex = {
+      dot: dotTexture('#f2e6d0', true),
+      spark: dotTexture('#f5e8d0', false),
+      ring: ringSpriteTexture(),
+    };
+
+    // Fine precision crimson strike targeting reticles (main wave + pincer)
+    this.approach = buildStrikeReticle();
     this.approach.visible = false;
-    this.pincer = this.approach.clone(); this.pincer.visible = false;
+    this.pincer = buildStrikeReticle();
+    this.pincer.visible = false;
     sc.add(this.approach, this.pincer);
   }
 
   buildBoard() {
     this.cellMeshes = [[], []];
+    this.cellOutlines = [[], []];
     this.gridLines = [];
     for (const shell of [LOW, HIGH]) {
       const R = SHELL_R[shell];
       const pts = [];
       for (const c of BOARD) {
         const centre = new THREE.Vector3(...c.dir).multiplyScalar(R);
-        const corners = c.corners.map(k => new THREE.Vector3(...k).multiplyScalar(R).lerp(centre, 0.1));
+        const corners = c.corners.map(k => new THREE.Vector3(...k).multiplyScalar(R).lerp(centre, 0.08));
         for (let i = 0; i < corners.length; i++) pts.push(corners[i], corners[(i + 1) % corners.length]);
-        // Fill for picking and highlights.
+
+        // Subtle fill mesh (also used for raycast picking)
         const g = new THREE.BufferGeometry();
-        const verts = [centre, ...corners.map(k => k.clone().lerp(centre, 0.06))];
+        const verts = [centre, ...corners.map(k => k.clone().lerp(centre, 0.04))];
         const arr = [];
-        for (let i = 0; i < corners.length; i++) arr.push(...verts[0].toArray(), ...verts[1 + i].toArray(), ...verts[1 + (i + 1) % corners.length].toArray());
+        for (let i = 0; i < corners.length; i++) {
+          arr.push(...verts[0].toArray(), ...verts[1 + i].toArray(), ...verts[1 + (i + 1) % corners.length].toArray());
+        }
         g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
-        const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: C.amber, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+        const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({
+          color: C.amber, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false,
+        }));
         m.userData = { shell, cell: c.id };
         m.renderOrder = 2;
         this.scene.add(m);
         this.cellMeshes[shell].push(m);
+
+        // Per-cell active border outline (only lit when cell is occupied, selected, legal target, or zone)
+        const og = new THREE.BufferGeometry().setFromPoints(corners);
+        const outline = new THREE.LineLoop(og, new THREE.LineBasicMaterial({
+          color: C.amber, transparent: true, opacity: 0, depthWrite: false,
+        }));
+        outline.visible = false;
+        outline.renderOrder = 3;
+        this.scene.add(outline);
+        this.cellOutlines[shell].push(outline);
       }
       const lg = new THREE.BufferGeometry().setFromPoints(pts);
-      const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: shell === LOW ? C.amber : C.tealLight, transparent: true, opacity: 0.4, depthWrite: false }));
+      // Thin faint amber orbital hairlines for both shells (brass-amber low, muted warm-gold high)
+      const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({
+        color: shell === LOW ? C.amber : C.brassDim,
+        transparent: true,
+        opacity: 0.11,
+        depthWrite: false,
+      }));
       lines.renderOrder = 1;
       this.scene.add(lines);
       this.gridLines.push(lines);
@@ -412,6 +963,9 @@ export class View {
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return;
+    const pr = Math.min(window.devicePixelRatio || 1, 2);
+    this.renderer.setPixelRatio(pr);
+    if (this.starMat) this.starMat.uniforms.uPixelRatio.value = pr;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // Keep the high shell on screen in portrait.
@@ -423,7 +977,6 @@ export class View {
   rotate(dYaw, dPitch) { this.cam.tYaw += dYaw; this.cam.tPitch = Math.max(-1.45, Math.min(1.45, this.cam.tPitch + dPitch)); }
   zoom(f) { this.cam.tDist = Math.max(3.6, Math.min(11, this.cam.tDist * f)); }
   lookAtDir(dir, pitchBias = 0.25, side = 0.75) {
-    // Stand off to one side of the approach so the wave and the moon both show.
     const yaw = Math.atan2(dir[0], dir[2]) + side;
     let dy = yaw - this.cam.tYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     this.cam.tYaw += dy;
@@ -444,7 +997,7 @@ export class View {
 
   // ---------- board state ----------
   setShellView(v) { this.shellView = v; }
-  // highlight: { place: Set of 'shell:cell' free cells, zones: approachDir or null, selected: 'shell:cell' }
+  // highlight: { place: Set, occupied: Set, zones: approachDir or null, selected: 'shell:cell' }
   setHighlight(h) { this.highlight = h; }
 
   setApproach(dir, pincerDir) {
@@ -459,27 +1012,60 @@ export class View {
   updateBoard(phase) {
     const fight = phase === 'fight';
     const h = this.highlight || {};
+    const pulse = 0.5 + 0.5 * Math.sin(this.time * 3.8);
     for (const shell of [LOW, HIGH]) {
       const shown = this.shellView === 'both' || (this.shellView === 'low' && shell === LOW) || (this.shellView === 'high' && shell === HIGH);
       const lines = this.gridLines[shell];
       lines.visible = shown || !fight;
-      lines.material.opacity = fight ? 0.12 : shown ? (this.shellView === 'both' ? 0.32 : 0.55) : 0.06;
-      for (const m of this.cellMeshes[shell]) {
+      // Whisper-faint amber orbital grid lines; only cells actively in use brighten cleanly.
+      const baseOp = shell === LOW ? 0.11 : 0.075;
+      lines.material.opacity = fight
+        ? (shell === LOW ? 0.045 : 0.03)
+        : shown
+          ? (this.shellView === 'both' ? baseOp : baseOp * 1.45)
+          : 0.025;
+
+      const meshes = this.cellMeshes[shell];
+      const outlines = this.cellOutlines[shell];
+      for (let idx = 0; idx < meshes.length; idx++) {
+        const m = meshes[idx];
+        const ol = outlines[idx];
         const key = shell + ':' + m.userData.cell;
-        let op = 0, col = C.amber;
+        let fillOp = 0, lineOp = 0, col = C.amber;
+
         if (!fight && shown) {
-          // Zones only tint the low shell when both are shown, to keep it readable.
+          // Subtle scanned zone outlines (front threat in terracotta-crimson, far Underline in dusty violet)
           if (h.zones && (this.shellView !== 'both' || shell === LOW)) {
             const z = dot(BOARD[m.userData.cell].dir, h.zones);
-            const k = this.shellView === 'both' ? 0.7 : 1;
-            if (z > 0.35) { op = 0.10 * k; col = C.crimson; } else if (z < -0.35) { op = 0.14 * k; col = C.glow; }
+            const k = this.shellView === 'both' ? 0.78 : 1.0;
+            if (z > 0.35) { fillOp = 0.038 * k; lineOp = 0.28 * k; col = C.crimson; }
+            else if (z < -0.35) { fillOp = 0.044 * k; lineOp = 0.26 * k; col = C.glow; }
           }
-          if (h.place && h.place.has(key)) { op = Math.max(op, 0.16 + 0.06 * Math.sin(this.time * 4)); col = shell === LOW ? C.amber : C.tealLight; }
-          if (h.selected === key) { op = 0.5; col = C.cream; }
+          // Occupied cell: brightened crisp amber border showing ships currently stationed here
+          if (h.occupied && h.occupied.has(key)) {
+            fillOp = Math.max(fillOp, 0.055);
+            lineOp = Math.max(lineOp, 0.56);
+            col = shell === LOW ? C.amber : 0xdfb97a;
+          }
+          // Active placement targets when placing a ship
+          if (h.place && h.place.has(key)) {
+            fillOp = Math.max(fillOp, 0.07 + 0.045 * pulse);
+            lineOp = Math.max(lineOp, 0.42 + 0.16 * pulse);
+            col = shell === LOW ? C.amber : C.tealLight;
+          }
+          // Selected cell
+          if (h.selected === key) {
+            fillOp = 0.18;
+            lineOp = 0.92;
+            col = C.cream;
+          }
         }
-        m.material.opacity = op;
+        m.material.opacity = fillOp;
         m.material.color.setHex(col);
-        m.visible = op > 0.001;
+        m.visible = fillOp > 0.001;
+        ol.material.opacity = lineOp;
+        ol.material.color.setHex(col);
+        ol.visible = lineOp > 0.001;
       }
     }
   }
@@ -509,7 +1095,7 @@ export class View {
     bg.center.set(0, 0.5); fill.center.set(0, 0.5);
     const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTexture(s.spec, s.side), transparent: true, opacity: 1, depthTest: false }));
     const sel = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.ring, color: C.cream, transparent: true, depthTest: false }));
-    const echo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.ring, color: C.crimson, transparent: true, opacity: 0.45, depthTest: false }));
+    const echo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.ring, color: C.crimson, transparent: true, opacity: 0.52, depthTest: false }));
     for (const sp of [bg, fill, badge, sel, echo]) { sp.renderOrder = 10; this.scene.add(sp); }
     const hit = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
     this.scene.add(hit);
@@ -551,7 +1137,6 @@ export class View {
       const show = s.alive && s.visible;
       e.obj.visible = show;
       e.obj.position.copy(e.pos);
-      // Orient: up away from the moon, nose toward the target or along the orbit.
       const up = e.pos.clone().normalize();
       let fwd;
       if (s.face) fwd = new THREE.Vector3(...s.face).sub(e.pos);
@@ -562,7 +1147,7 @@ export class View {
       if (!e.face) e.face = fwd.clone(); else e.face.lerp(fwd, 1 - Math.exp(-dt * 6)).normalize();
       const m = new THREE.Matrix4().lookAt(new THREE.Vector3(), e.face.clone().negate(), up);
       e.obj.quaternion.setFromRotationMatrix(m);
-      // Cloak: our own cloaked ships go ghostly; the hunter's simply vanish.
+
       const ghost = s.cloaked && s.side === 0;
       e.obj.traverse(o => {
         if (o.material && o.isMesh) {
@@ -575,7 +1160,7 @@ export class View {
           o.material.opacity = ghost ? 0.22 : 0.72;
         }
       });
-      // Compact HP bar and name badge positioned cleanly ABOVE the ship in screen space.
+
       const shipSpan = HULLS[s.spec.hull].size * SHIP_SCALE;
       const bw = 0.27 * scaleK, bh = 0.036 * scaleK;
       const badgeW = 0.25 * scaleK, badgeH = 0.074 * scaleK;
@@ -600,7 +1185,6 @@ export class View {
       e.hit.position.copy(e.pos); e.hit.visible = show;
       e.hit.scale.setScalar(Math.max(1, HULLS[s.spec.hull].size * 3));
 
-      // Project ship silhouette box and tag box to NDC for overlap fading.
       if (show) {
         const dShip = Math.max(0.5, this.camera.position.distanceTo(e.pos));
         const sp = e.pos.clone().project(this.camera);
@@ -621,7 +1205,6 @@ export class View {
       }
     }
 
-    // Fade tags smoothly whenever they overlap another ship or a closer/higher-priority tag.
     tagList.sort((a, b) => (b.selected - a.selected) || (a.z - b.z) || (a.side - b.side));
     const placed = [];
     const hits = (a, b) => Math.abs(a.x - b.x) < (a.rx + b.rx) && Math.abs(a.y - b.y) < (a.ry + b.ry);
@@ -645,52 +1228,149 @@ export class View {
     }
   }
 
-  // ---------- colony and defences ----------
-  // A glowing settlement on the ice with six sites round it for defences.
+  // ---------- weathered industrial colony & defences set into the ice ----------
   buildColony(dir, sites) {
     const up = new THREE.Vector3(...dir);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
     const g = new THREE.Group();
-    g.position.copy(up.clone().multiplyScalar(MOON_R * 0.995));
+    // Recessed solidly into the icy surface so structures feel excavated & anchored
+    g.position.copy(up.clone().multiplyScalar(MOON_R * 0.990));
     g.quaternion.copy(q);
-    g.scale.setScalar(1.25);
-    const shell = new THREE.MeshStandardMaterial({ color: C.cream, roughness: 0.5, metalness: 0.2 });
-    const lit = new THREE.MeshBasicMaterial({ color: 0xffd08a });
-    const dark = new THREE.MeshStandardMaterial({ color: C.teal, roughness: 0.7 });
-    const domes = [[0, 0, 0.07], [0.09, 0.03, 0.045], [-0.07, 0.06, 0.05], [0.02, -0.1, 0.045], [-0.08, -0.07, 0.035], [0.1, -0.07, 0.03]];
-    for (const [x, z, r] of domes) {
-      const d = new THREE.Mesh(cached('dome' + r, () => new THREE.SphereGeometry(r, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2)), shell);
-      d.position.set(x, 0, z); g.add(d);
-      const band = new THREE.Mesh(cached('band' + r, () => new THREE.TorusGeometry(r * 0.92, r * 0.12, 4, 18).rotateX(Math.PI / 2)), lit);
-      band.position.set(x, r * 0.3, z); g.add(band);
-    }
-    // Walkways between the domes.
-    for (const [x, z] of domes.slice(1)) {
+    g.scale.setScalar(1.22);
+
+    // Weathered matte materials (matching saturn-gate.png industrial outpost aesthetic)
+    const shellMat   = new THREE.MeshStandardMaterial({ color: 0xc2b69e, roughness: 0.78, metalness: 0.18, envMapIntensity: 1.45 });
+    const tealMat    = new THREE.MeshStandardMaterial({ color: 0x3b6568, roughness: 0.72, metalness: 0.32, envMapIntensity: 1.50 });
+    const steelMat   = new THREE.MeshStandardMaterial({ color: 0x33373d, roughness: 0.60, metalness: 0.48, envMapIntensity: 1.50 });
+    const rustMat    = new THREE.MeshStandardMaterial({ color: 0x764f3a, roughness: 0.80, metalness: 0.25, envMapIntensity: 1.35 });
+    const winMat     = new THREE.MeshBasicMaterial({ color: 0xeeb058 });
+    const winDimMat  = new THREE.MeshBasicMaterial({ color: 0xc4863c });
+
+    // Helper: build a ribbed weathered dome embedded directly into Enceladus's ice crust
+    // (deep steel footing sinks below the local sphere curvature so zero circular pad seam appears)
+    const addDome = (x, z, r, hScale, bodyMat, ribCount, winCount) => {
+      const dg = new THREE.Group();
+      const sag = -(x * x + z * z) * 0.45;
+      dg.position.set(x, sag + 0.004, z);
+      // Deep foundation collar embedded seamlessly into the ice
+      const skirt = new THREE.Mesh(cached('dsk' + r, () => new THREE.CylinderGeometry(r * 1.01, r * 1.07, 0.024, 16)), steelMat);
+      skirt.position.y = 0.0;
+      dg.add(skirt);
+      // Flattened heavy pressure dome
+      const dome = new THREE.Mesh(cached('wdome' + r, () => new THREE.SphereGeometry(r, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.52)), bodyMat);
+      dome.scale.y = hScale;
+      dome.position.y = 0.008;
+      dg.add(dome);
+      // Structural exterior arched ribs
+      for (let k = 0; k < ribCount; k++) {
+        const rib = new THREE.Mesh(cached('drib' + r, () => new THREE.TorusGeometry(r * 1.005, 0.0032, 5, 16, Math.PI)), steelMat);
+        rib.scale.y = hScale;
+        rib.rotation.y = (k / ribCount) * Math.PI;
+        rib.position.y = 0.008;
+        dg.add(rib);
+      }
+      // Subtle discrete recessed amber slit windows around the habitable lower deck
+      for (let k = 0; k < winCount; k++) {
+        const ang = (k / winCount) * Math.PI * 2 + 0.3;
+        const arcLen = Math.min(0.28, (Math.PI * 2 / winCount) * 0.36);
+        const wGeo = cached(`win_${r}_${arcLen.toFixed(2)}`, () =>
+          new THREE.CylinderGeometry(r * 1.016, r * 1.016, 0.0068, 5, 1, true, -arcLen * 0.5, arcLen),
+        );
+        const wMesh = new THREE.Mesh(wGeo, k % 3 === 0 ? winDimMat : winMat);
+        wMesh.position.y = 0.016;
+        wMesh.rotation.y = ang;
+        dg.add(wMesh);
+      }
+      g.add(dg);
+    };
+
+    // Main central reactor/records dome + surrounding weathered habitat & refinery structures
+    addDome(0, 0, 0.068, 0.74, shellMat, 4, 8);
+    // Top cupola on main dome
+    const cupola = new THREE.Mesh(cached('cupola', () => new THREE.CylinderGeometry(0.020, 0.028, 0.020, 10)), tealMat);
+    cupola.position.set(0, 0.068, 0);
+    g.add(cupola);
+
+    addDome(0.088, 0.032, 0.042, 0.76, tealMat, 3, 5);
+    addDome(-0.072, 0.056, 0.046, 0.72, shellMat, 3, 6);
+    addDome(0.018, -0.092, 0.042, 0.75, tealMat, 3, 5);
+    addDome(-0.076, -0.062, 0.032, 0.80, rustMat, 2, 4);
+
+    // Cylindrical industrial cryo-silo & comms-tower pod (NO cubes!)
+    const silo = new THREE.Mesh(cached('csilo', () => new THREE.CylinderGeometry(0.022, 0.025, 0.052, 12)), shellMat);
+    silo.position.set(0.092, 0.040, -0.058);
+    g.add(silo);
+    const siloCap = new THREE.Mesh(cached('csiloc', () => new THREE.CylinderGeometry(0.014, 0.023, 0.014, 12)), steelMat);
+    siloCap.position.set(0.092, 0.072, -0.058);
+    g.add(siloCap);
+
+    // Pressurised cylindrical conduit tubes linking domes (replaces BoxGeometry walkways)
+    const links = [[0.088, 0.032], [-0.072, 0.056], [0.018, -0.092], [-0.076, -0.062], [0.092, -0.058]];
+    for (const [x, z] of links) {
       const len = Math.hypot(x, z);
-      const w = new THREE.Mesh(cached('walk' + len.toFixed(3), () => new THREE.BoxGeometry(0.012, 0.012, len)), dark);
-      w.position.set(x / 2, 0.006, z / 2); w.rotation.y = Math.atan2(x, z); g.add(w);
+      const pipe = new THREE.Mesh(cached('cpipe' + len.toFixed(3), () => new THREE.CylinderGeometry(0.007, 0.008, len, 8).rotateX(Math.PI / 2)), steelMat);
+      pipe.position.set(x * 0.5, 0.024, z * 0.5);
+      pipe.rotation.y = Math.atan2(x, z);
+      g.add(pipe);
     }
-    const mast = new THREE.Mesh(cached('cmast', () => new THREE.CylinderGeometry(0.006, 0.01, 0.2, 6)), dark);
-    mast.position.set(0, 0.1, 0); g.add(mast);
-    const beacon = new THREE.Mesh(ball(0.016), new THREE.MeshBasicMaterial({ color: 0xffe2a8 }));
-    beacon.position.set(0, 0.21, 0); g.add(beacon);
+
+    // Two slender industrial communications/sensor towers + fine dish rings + tiny dim nav pinpoint
+    const addTower = (x, z, h, hasDish) => {
+      const base = new THREE.Mesh(cached('tbase', () => new THREE.CylinderGeometry(0.012, 0.018, 0.026, 8)), steelMat);
+      base.position.set(x, 0.030, z);
+      g.add(base);
+      const mast = new THREE.Mesh(cached('tmast' + h, () => new THREE.CylinderGeometry(0.0022, 0.0075, h, 8)), steelMat);
+      mast.position.set(x, 0.035 + h * 0.5, z);
+      g.add(mast);
+      // Fine ring collars along tower
+      for (const f of [0.35, 0.68]) {
+        const colRing = new THREE.Mesh(cached('tring', () => new THREE.TorusGeometry(0.011, 0.0018, 5, 12).rotateX(Math.PI / 2)), rustMat);
+        colRing.position.set(x, 0.035 + h * f, z);
+        g.add(colRing);
+      }
+      if (hasDish) {
+        const dish = new THREE.Mesh(cached('tdish', () => new THREE.SphereGeometry(0.022, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.35)), shellMat);
+        dish.position.set(x + 0.008, 0.035 + h * 0.76, z);
+        dish.rotation.z = -1.1;
+        g.add(dish);
+      }
+    };
+    addTower(-0.024, 0.022, 0.175, true);
+    addTower(0.048, -0.028, 0.125, false);
+
+    // Tiny muted navigation beacon pinpoint on the tallest mast (no glowing ball!)
+    const beacon = new THREE.Mesh(ball(0.0055), new THREE.MeshBasicMaterial({ color: 0xeeb366 }));
+    beacon.position.set(-0.024, 0.214, 0.022);
+    g.add(beacon);
+
     this.scene.add(g);
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.dot, color: 0xffb860, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
-    glow.position.copy(up.clone().multiplyScalar(MOON_R + 0.03));
+
+    // Subtle localized warm window bounce on the ice (deliberately faint, never a glowing orb)
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: this.tex.dot, color: 0xd99646, transparent: true, opacity: 0.16,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    glow.position.copy(up.clone().multiplyScalar(MOON_R + 0.025));
     this.scene.add(glow);
-    const light = new THREE.PointLight(0xffc070, 0.35, 0.45, 2);
-    light.position.copy(up.clone().multiplyScalar(MOON_R + 0.15));
+    const light = new THREE.PointLight(0xe5a250, 0.22, 0.42, 2);
+    light.position.copy(up.clone().multiplyScalar(MOON_R + 0.14));
     this.scene.add(light);
-    const shieldMat = new THREE.MeshBasicMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.27, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), shieldMat);
-    const wire = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.SphereGeometry(0.271, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2)), new THREE.LineBasicMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.14, depthWrite: false }));
-    dome.add(wire); g.add(dome); dome.visible = false;
-    const bars = this.makeBars(0xffc070);
+
+    // Whisper-thin faint translucent Fresnel shield shell
+    const dome = buildShieldShell(0.275);
+    g.add(dome);
+    dome.visible = false;
+
+    const bars = this.makeBars(0xeeb366);
     this.colony = { g, glow, light, beacon, dome, bars, up, state: { hp: 1, maxHp: 1, shield: 0, alive: true } };
-    // Sites.
+
+    // Six surface defence sites around the colony
     this.sites = sites.map((d, i) => {
       const u = new THREE.Vector3(...d);
-      const marker = new THREE.Mesh(cached('sitering', () => new THREE.RingGeometry(0.03, 0.04, 6)), new THREE.MeshBasicMaterial({ color: C.amber, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
+      const marker = new THREE.Mesh(
+        cached('sitering', () => new THREE.RingGeometry(0.032, 0.038, 6)),
+        new THREE.MeshBasicMaterial({ color: C.amber, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }),
+      );
       marker.position.copy(u.clone().multiplyScalar(MOON_R + 0.004));
       marker.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), u);
       this.scene.add(marker);
@@ -703,6 +1383,7 @@ export class View {
     this.colonyHit.position.copy(up.clone().multiplyScalar(MOON_R + 0.05));
     this.scene.add(this.colonyHit);
   }
+
   makeBars(colour) {
     const bg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x16121b, transparent: true, opacity: 0.8, depthTest: false }));
     const fill = new THREE.Sprite(new THREE.SpriteMaterial({ color: colour, depthTest: false }));
@@ -719,7 +1400,6 @@ export class View {
     b.fill.material.color.setHex(frac < 0.35 ? C.crimson : b.colour);
     b.bg.visible = b.fill.visible = show;
   }
-  // colony: { hp, maxHp, shield, alive, bars }  defences: [{ site, type, hp, maxHp, alive }]
   setColony(c) { if (this.colony) this.colony.state = c; }
   setDefences(list, { markers = true, selected = -1 } = {}) {
     if (!this.sites) return;
@@ -736,71 +1416,89 @@ export class View {
       st.state = d || null;
     });
   }
+
   buildDefence(type, up) {
     const g = new THREE.Group();
-    g.position.copy(up.clone().multiplyScalar(MOON_R * 0.998));
+    g.position.copy(up.clone().multiplyScalar(MOON_R * 0.994));
     g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
-    const body = new THREE.MeshStandardMaterial({ color: C.cream, roughness: 0.5, metalness: 0.3 });
-    const dark = new THREE.MeshStandardMaterial({ color: C.charcoal, roughness: 0.6 });
+    const body = new THREE.MeshStandardMaterial({ color: 0xc2b69e, roughness: 0.74, metalness: 0.24, envMapIntensity: 1.15 });
+    const teal = new THREE.MeshStandardMaterial({ color: 0x3b6568, roughness: 0.70, metalness: 0.32, envMapIntensity: 1.15 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2d3035, roughness: 0.62, metalness: 0.45, envMapIntensity: 1.15 });
     const glowM = (c) => new THREE.MeshBasicMaterial({ color: c });
-    const base = new THREE.Mesh(cached('dbase', () => new THREE.CylinderGeometry(0.035, 0.045, 0.02, 6)), dark);
-    base.position.y = 0.01; g.add(base);
+    // Tapered octagonal base foundation anchored into the ice
+    const base = new THREE.Mesh(cached('dbase', () => new THREE.CylinderGeometry(0.032, 0.048, 0.022, 8)), dark);
+    base.position.y = 0.008; g.add(base);
     if (type === 'flak') {
-      const turret = new THREE.Mesh(ball(0.025), body); turret.position.y = 0.035; g.add(turret);
-      for (const x of [-0.012, 0.012]) {
-        const b = new THREE.Mesh(cached('flakb', () => new THREE.CylinderGeometry(0.005, 0.005, 0.06, 5)), dark);
-        b.position.set(x, 0.06, 0.012); b.rotation.x = 0.6; g.add(b);
+      const turret = new THREE.Mesh(cached('flakt', () => new THREE.CylinderGeometry(0.020, 0.026, 0.026, 10)), teal);
+      turret.position.y = 0.030; g.add(turret);
+      for (const x of [-0.011, 0.011]) {
+        const b = new THREE.Mesh(cached('flakb', () => new THREE.CylinderGeometry(0.004, 0.0055, 0.062, 6)), dark);
+        b.position.set(x, 0.056, 0.012); b.rotation.x = 0.58; g.add(b);
       }
     } else if (type === 'rail') {
-      const tower = new THREE.Mesh(cached('railt', () => new THREE.CylinderGeometry(0.012, 0.02, 0.12, 6)), body); tower.position.y = 0.07; g.add(tower);
-      for (const x of [-0.012, 0.012]) {
-        const r = new THREE.Mesh(cached('railr', () => new THREE.BoxGeometry(0.006, 0.1, 0.006)), glowM(0x9fe8ff));
-        r.position.set(x, 0.16, 0); g.add(r);
+      const tower = new THREE.Mesh(cached('railt', () => new THREE.CylinderGeometry(0.012, 0.022, 0.115, 8)), body);
+      tower.position.y = 0.068; g.add(tower);
+      // Slim cylindrical magnetic rails + coil rings (zero BoxGeometry!)
+      for (const x of [-0.010, 0.010]) {
+        const r = new THREE.Mesh(cached('railc', () => new THREE.CylinderGeometry(0.0028, 0.0042, 0.095, 6)), dark);
+        r.position.set(x, 0.155, 0); g.add(r);
+      }
+      for (const y of [0.125, 0.160]) {
+        const coil = new THREE.Mesh(cached('railring', () => new THREE.TorusGeometry(0.012, 0.002, 5, 10).rotateX(Math.PI / 2)), glowM(0x7cc8d4));
+        coil.position.y = y; g.add(coil);
       }
     } else if (type === 'shield') {
-      const p = new THREE.Mesh(cached('shp', () => new THREE.CylinderGeometry(0.008, 0.016, 0.07, 6)), body); p.position.y = 0.045; g.add(p);
-      const orb = new THREE.Mesh(ball(0.02), glowM(0x8fdcff)); orb.position.y = 0.09; g.add(orb);
+      const p = new THREE.Mesh(cached('shp', () => new THREE.CylinderGeometry(0.008, 0.018, 0.068, 8)), teal);
+      p.position.y = 0.044; g.add(p);
+      // Emitter ring cage instead of a glowing ball
+      const r1 = new THREE.Mesh(cached('shring1', () => new THREE.TorusGeometry(0.018, 0.0026, 6, 14)), dark);
+      r1.position.y = 0.088; g.add(r1);
+      const r2 = new THREE.Mesh(cached('shring2', () => new THREE.TorusGeometry(0.018, 0.0022, 6, 14).rotateY(Math.PI / 2)), glowM(0x7cc8d4));
+      r2.position.y = 0.088; g.add(r2);
     } else if (type === 'spire') {
-      const n = new THREE.Mesh(cached('spn', () => new THREE.ConeGeometry(0.014, 0.16, 5)), body); n.position.y = 0.09; g.add(n);
-      const eye = new THREE.Mesh(ball(0.011), glowM(0xbe89ff)); eye.position.y = 0.13; g.add(eye);
+      const n = new THREE.Mesh(cached('spn', () => new THREE.ConeGeometry(0.013, 0.155, 6)), body);
+      n.position.y = 0.086; g.add(n);
+      const collar = new THREE.Mesh(cached('spcol', () => new THREE.TorusGeometry(0.014, 0.002, 5, 12).rotateX(Math.PI / 2)), dark);
+      collar.position.y = 0.11; g.add(collar);
+      const eye = new THREE.Mesh(ball(0.0065), glowM(0xb896d8));
+      eye.position.y = 0.132; g.add(eye);
       g.userData.blink = eye;
     }
     this.scene.add(g);
     return g;
   }
+
   updateColony(phase) {
     if (!this.colony) return;
     const camDir = this.camera.position.clone().normalize();
     const co = this.colony, st = co.state;
     const facing = co.up.dot(camDir) > 0.15;
-    const pulse = 0.5 + 0.5 * Math.sin(this.time * 2.2);
-    co.glow.scale.setScalar(st.alive ? 0.26 + 0.05 * pulse : 0.12);
-    co.glow.material.opacity = 0.45;
-    co.glow.material.color.setHex(st.alive ? 0xffb860 : 0x6a3a30);
-    co.light.intensity = st.alive ? 0.25 + 0.15 * pulse : 0;
-    co.beacon.material.color.setHex(Math.sin(this.time * 6) > 0 ? 0xffe2a8 : 0x6a5030);
+    const pulse = 0.5 + 0.5 * Math.sin(this.time * 2.0);
+    co.glow.scale.setScalar(st.alive ? 0.14 + 0.015 * pulse : 0.06);
+    co.glow.material.opacity = st.alive ? 0.10 : 0.05;
+    co.glow.material.color.setHex(st.alive ? 0xd99646 : 0x5c3028);
+    co.light.intensity = st.alive ? 0.09 + 0.03 * pulse : 0;
+    co.beacon.material.color.setHex(Math.sin(this.time * 5) > 0 ? 0xeeb366 : 0x5a462a);
     co.dome.visible = st.alive && st.shield > 0;
-    co.dome.material.opacity = 0.05 + 0.03 * pulse;
+    if (co.dome.visible && co.dome.userData.shellMat) {
+      co.dome.userData.shellMat.uniforms.uOpacity.value = 0.22 + 0.05 * pulse;
+      co.dome.userData.ringMat.opacity = 0.22 + 0.06 * pulse;
+    }
     const at = co.up.clone().multiplyScalar(MOON_R + 0.42);
     this.placeBars(co.bars, at, Math.max(0, st.hp / st.maxHp), facing && st.bars !== false && st.alive, 0.5);
     for (const sitex of this.sites) {
       const d = sitex.state;
       sitex.marker.visible = this.siteMarkers && phase !== 'fight' && !sitex.type;
-      sitex.marker.material.opacity = (this.siteSelected === this.sites.indexOf(sitex) ? 1 : 0.45) + 0.15 * pulse;
+      sitex.marker.material.opacity = (this.siteSelected === this.sites.indexOf(sitex) ? 0.9 : 0.35) + 0.12 * pulse;
       sitex.marker.material.color.setHex(this.siteSelected === this.sites.indexOf(sitex) ? C.cream : C.amber);
       if (sitex.obj && sitex.obj.userData.blink) sitex.obj.userData.blink.visible = Math.sin(this.time * 3 + 1) > -0.3;
       const show = facing && !!d && d.alive !== false && phase === 'fight' && d.hp < d.maxHp;
       this.placeBars(sitex.bars, sitex.up.clone().multiplyScalar(MOON_R + 0.2), d ? Math.max(0, d.hp / d.maxHp) : 0, show, 0.22);
     }
   }
-  pulseShield(p) { if (this.colony) this.flash(p, 0x6ec4e8, 0.2, 0.24, { opacity: 0.45 }); }
+  pulseShield(p) { if (this.colony) this.flash(p, 0x6ec4e8, 0.2, 0.24, { opacity: 0.42 }); }
 
   // ---------- effects ----------
-  // Attacks look different at every cost: tracers, laser pulses, missiles,
-  // a broadside of shells, and the Titan's charged beam. onImpact fires when
-  // the shot lands, so hull bars drop on the hit, not on the trigger.
-  // Combat flashes use capped NormalBlending tinted orange/crimson so hits
-  // and explosions over pale Enceladus never white out the ships.
   attack(style, from, to, side, hit, onImpact) {
     const A = new THREE.Vector3(...from), B = new THREE.Vector3(...to);
     if (!hit) B.add(new THREE.Vector3(Math.sin(this.time * 37), Math.cos(this.time * 23), Math.sin(this.time * 11)).multiplyScalar(0.22));
@@ -846,7 +1544,6 @@ export class View {
       });
       this.shake = Math.max(this.shake, 0.012);
     } else if (style === 'titan') {
-      // Charge, then fire a thick tinted beam with a shockwave.
       this.flash(A.toArray(), side ? 0xd93838 : 0xe48834, 0.1, 0.5, { opacity: 0.65 });
       this.fx[this.fx.length - 1].kind = 'charge';
       this.later(0.45, () => {
@@ -904,7 +1601,6 @@ export class View {
     this.fx.push({ obj: r, t: 0, life: 0.52, kind: 'shock', maxScale, base: 0.58 });
   }
   flash(p, colour, size, life, { opacity = 0.58, additive = false } = {}) {
-    // Cap simultaneous combat flashes so stacked salvos over pale Enceladus never wash out ships.
     let activeFlashes = 0;
     for (const f of this.fx) if (f.kind === 'flash') activeFlashes++;
     const capMul = activeFlashes > 10 ? 0.65 : 1;
@@ -936,7 +1632,16 @@ export class View {
       vel.push(v);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: side ? 0xd45252 : 0xd87434, size: 3, sizeAttenuation: false, transparent: true }));
+    // Round radial spark sprite so debris never draws square WebGL pixels
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({
+      color: side ? 0xd45252 : 0xd87434,
+      map: this.tex.spark,
+      size: 4.5,
+      sizeAttenuation: false,
+      transparent: true,
+      alphaTest: 0.05,
+      depthWrite: false,
+    }));
     this.scene.add(pts);
     this.fx.push({ obj: pts, t: 0, life: 1.05, kind: 'debris', vel });
   }
@@ -945,7 +1650,6 @@ export class View {
     this.fx[this.fx.length - 1].kind = 'gate';
   }
   updateFx(dt) {
-    // Effects can spawn effects (timers, smoke), so collect those separately.
     const cur = this.fx;
     this.fx = [];
     const kept = cur.filter(f => {
@@ -1004,7 +1708,6 @@ export class View {
       const ch = this.raycaster.intersectObject(this.colonyHit).find(near);
       if (ch) return { colony: true };
     }
-    // Cells: nearest hit on a shown shell, but not one hidden behind the moon.
     const moonHit = this.raycaster.intersectObject(this.moon)[0];
     const meshes = shells.flatMap(s => this.cellMeshes[s]);
     meshes.forEach(m => { m.visible = true; });
@@ -1016,6 +1719,14 @@ export class View {
 
   frame(dt, phase) {
     this.time += dt;
+    if (this.starMat) this.starMat.uniforms.uTime.value = this.time;
+    if (this.plumes && this.plumes.userData.planes) {
+      for (const p of this.plumes.userData.planes) {
+        p.m.material.opacity = p.baseOp * (0.86 + 0.14 * Math.sin(this.time * 0.9 + p.phase));
+      }
+    }
+    if (this.approach.visible && this.approach.userData.spin) this.approach.userData.spin.rotation.z = this.time * 0.18;
+    if (this.pincer.visible && this.pincer.userData.spin) this.pincer.userData.spin.rotation.z = -this.time * 0.18;
     this.updateCamera(dt);
     this.updateBoard(phase);
     this.updateShips(dt);
