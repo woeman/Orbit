@@ -188,7 +188,6 @@ function applyOpeningPowers(b) {
     if (u.power === 'copy') u.undodge = true;
     if (u.power === 'opening' && u.shell === HIGH) u.st = { ...u.st, range: +(u.st.range + 0.6).toFixed(2) };
     if (u.power === 'escrow' && u.shell === HIGH) u.st = { ...u.st, evasion: +(u.st.evasion + 0.10).toFixed(2) };
-    if (u.power === 'freight') u.st = { ...u.st, evasion: +(u.st.evasion + 0.12).toFixed(2) };
     if (u.power === 'ash') u.st = { ...u.st, cloakS: u.st.cloakS + 3 };
     if (u.power === 'sale') {
       const n = u.survived || 0;
@@ -199,7 +198,6 @@ function applyOpeningPowers(b) {
       u.cloakLeft = S(u.st.cloakS); u.cloaked = u.st.cloakS > 0;
     }
     if (u.power === 'hold') u.st = { ...u.st, evasion: +(u.st.evasion + 0.10).toFixed(2) };
-    if (u.power === 'paper') u.st = { ...u.st, evasion: +(u.st.evasion + 0.15).toFixed(2) };
     if (u.power === 'margin' && u.shell === LOW) u.st = { ...u.st, evasion: +(u.st.evasion + 0.12).toFixed(2) };
     if (u.power === 'receiver') { u.maxHp += 60; u.hp += 60; }
     if (u.power === 'under') {
@@ -299,6 +297,7 @@ function candidates(b, u) {
   const throughMoon = u.power === 'bond' && b.tick >= S(30);
   for (const e of b.units) {
     if (!e.alive || e.side === u.side || !b.seen[u.side].has(e.uid)) continue;
+    if (u.side === 1 && e.power === 'paper' && !e.powerFired) continue;
     if (e.power === 'bearer' && !e.powerFired) {
       const crowded = b.units.some(o => o !== e && o.alive && o.side === e.side && !o.fixed && o.shell === e.shell && adjacentCells(o.cell, e.cell));
       if (!crowded) continue;

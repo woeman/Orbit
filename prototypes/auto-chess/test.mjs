@@ -375,7 +375,7 @@ const N = 100;
     ticks(b, 20);
     const e = b.units.find(u => u.uid === 100);
     const plain = shipStats({ hull: 'destroyer', roles: ['lance', 'shade'], refits: [] }, null);
-    check('Paper Trail dodges 0.15 more often', unit(b, 'paper').st.evasion >= plain.evasion + 0.15); }
+    check('Paper Trail is not shot until it fires', !e.target || e.target !== 1 || unit(b, 'paper').powerFired); }
 
   { const b = fight([ship(1, 0, 'blind', 'corvette', ['shade', 'harrier'], LOW, far), foe(100, 'destroyer', ['lance'], LOW, nFar)]);
     const blind = unit(b, 'blind'); blind.cloaked = false; blind.cloakLeft = 0;
@@ -444,7 +444,7 @@ const N = 100;
     s.flux = 9; const refused = G.repair(s, 1);
     const b = fight([ship(1, 0, 'freight', 'destroyer', ['picket'], LOW, far, { hpFrac: 0.6 })]);
     const plain = shipStats({ hull: 'destroyer', roles: ['picket'], refits: [] }, null);
-    check('Unclaimed Freight starts whole, can be repaired, and dodges more', refused.ok && unit(b, 'freight').hp === unit(b, 'freight').maxHp && unit(b, 'freight').st.evasion >= plain.evasion + 0.12); }
+    check('Unclaimed Freight starts whole and cannot be repaired', !refused.ok && unit(b, 'freight').hp === unit(b, 'freight').maxHp); }
 
   { const b = fight([ship(1, 0, 'lantern', 'corvette', ['lance'], LOW, far), foe(100, 'destroyer', ['lance'], LOW, nFar)]);
     ticks(b, 2);

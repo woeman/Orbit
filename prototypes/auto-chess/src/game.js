@@ -193,6 +193,7 @@ export function refit(s, uid, refitId, { free = false } = {}) {
 export function repair(s, uid) {
   const f = s.fleet.find(x => x.uid === uid);
   if (!f || !f.damaged || s.phase !== 'prep') return fail('Nothing to repair.');
+  if (f.power === 'freight') return fail('Unclaimed Freight cannot be repaired.');
   const c = repairCost(f.hull);
   if (s.flux < c) return fail('Not enough Flux.');
   s.flux -= c; f.damaged = false;
