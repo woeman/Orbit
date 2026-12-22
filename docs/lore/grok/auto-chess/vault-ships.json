@@ -1,0 +1,194 @@
+[
+  {
+    "id": "petty",
+    "name": "Petty Cash",
+    "hull": "corvette",
+    "roles": ["harrier"],
+    "level": 1,
+    "note": "A harbour launch paid from a mayor's float and never returned to the wharf."
+  },
+  {
+    "id": "stamp",
+    "name": "Rubber Stamp",
+    "hull": "corvette",
+    "roles": ["picket"],
+    "level": 1,
+    "note": "A permit drone still waiting on a signature the office no longer employs anyone to give."
+  },
+  {
+    "id": "copy",
+    "name": "Carbon Copy",
+    "hull": "corvette",
+    "roles": ["shade"],
+    "level": 1,
+    "note": "A twin of a customs drone whose original remains listed as the only unit built."
+  },
+  {
+    "id": "opening",
+    "name": "Opening Balance",
+    "hull": "corvette",
+    "roles": ["lance"],
+    "level": 1,
+    "note": "A ranging buoy rebuilt as a hull after a survey budget closed with an unclaimed surplus."
+  },
+  {
+    "id": "lien",
+    "name": "Lien Holder",
+    "hull": "destroyer",
+    "roles": ["picket"],
+    "level": 1,
+    "note": "A salvage tug whose last claim named a company that dissolved the day before the hearing."
+  },
+  {
+    "id": "diligence",
+    "name": "Due Diligence",
+    "hull": "destroyer",
+    "roles": ["lance"],
+    "level": 1,
+    "note": "A compliance inspector that photographed a whole yard and filed nothing of use, on purpose."
+  },
+  {
+    "id": "silent",
+    "name": "Silent Partner",
+    "hull": "destroyer",
+    "roles": ["shade"],
+    "level": 1,
+    "note": "Listed as a sleeping investor in three firms and as a hull in none of them."
+  },
+  {
+    "id": "bid",
+    "name": "Hostile Bid",
+    "hull": "destroyer",
+    "roles": ["harrier"],
+    "level": 1,
+    "note": "Taken overnight from a rival yard that woke to an empty berth and a polite invoice."
+  },
+  {
+    "id": "lost",
+    "name": "Lost Property",
+    "hull": "corvette",
+    "roles": ["picket", "harrier"],
+    "level": 2,
+    "note": "Signed out of a transfer-dock cage to a department that does not exist."
+  },
+  {
+    "id": "blind",
+    "name": "Blind Item",
+    "hull": "corvette",
+    "roles": ["shade", "harrier"],
+    "level": 2,
+    "note": "A gossip courier whose manifests list only parcels with no sender and no addressee."
+  },
+  {
+    "id": "standing",
+    "name": "Standing Order",
+    "hull": "corvette",
+    "roles": ["lance", "picket"],
+    "level": 2,
+    "note": "A quarterly purchase that kept arriving after the purchaser died and the order did not."
+  },
+  {
+    "id": "hold",
+    "name": "Holding Action",
+    "hull": "destroyer",
+    "roles": ["picket", "lance"],
+    "level": 2,
+    "note": "Kept in dry dock for eleven years while two ministries argued about the colour of the paint."
+  },
+  {
+    "id": "session",
+    "name": "Closed Session",
+    "hull": "destroyer",
+    "roles": ["shade", "harrier"],
+    "level": 2,
+    "note": "Its last recorded job was carrying minutes from a meeting that was never minuted."
+  },
+  {
+    "id": "paper",
+    "name": "Paper Trail",
+    "hull": "destroyer",
+    "roles": ["lance", "shade"],
+    "level": 2,
+    "note": "Built to move sealed folders between stations, then classified itself as cargo."
+  },
+  {
+    "id": "contingency",
+    "name": "Contingency",
+    "hull": "cruiser",
+    "roles": ["picket"],
+    "level": 2,
+    "note": "Commissioned as a spare for a disaster plan archived before the keel was laid."
+  },
+  {
+    "id": "float",
+    "name": "Cash Float",
+    "hull": "cruiser",
+    "roles": ["lance"],
+    "level": 2,
+    "note": "A treasury barge that parked a surplus off-world and mislaid the parking orbit."
+  },
+  {
+    "id": "bearer",
+    "name": "Bearer Bond",
+    "hull": "cruiser",
+    "roles": ["shade"],
+    "level": 2,
+    "note": "Whoever holds the paper is said to own it, and the paper is missing."
+  },
+  {
+    "id": "sale",
+    "name": "Forced Sale",
+    "hull": "cruiser",
+    "roles": ["harrier"],
+    "level": 2,
+    "note": "Auctioned to a bidder whose name the clerk left blank."
+  },
+  {
+    "id": "receiver",
+    "name": "Receivership",
+    "hull": "battleship",
+    "roles": ["picket"],
+    "level": 2,
+    "note": "Taken in charge when a shipping line failed, and never released when the line was wound up."
+  },
+  {
+    "id": "minute",
+    "name": "Board Minute",
+    "hull": "cruiser",
+    "roles": ["picket", "shade"],
+    "level": 3,
+    "note": "Approved in a footnote so small that later readers assumed a typesetting error."
+  },
+  {
+    "id": "bond",
+    "name": "Long Bond",
+    "hull": "battleship",
+    "roles": ["lance"],
+    "level": 3,
+    "note": "Financed by a thirty-year instrument that matured with nobody left to collect."
+  },
+  {
+    "id": "sealed",
+    "name": "Sealed Bid",
+    "hull": "battleship",
+    "roles": ["harrier", "shade"],
+    "level": 3,
+    "note": "The winning offer is still in an envelope the vault has not opened."
+  },
+  {
+    "id": "consol",
+    "name": "Consolidated Statement",
+    "hull": "titan",
+    "roles": ["lance"],
+    "level": 3,
+    "note": "Assembled from parts charged to forty cost centres, none of which lists a ship."
+  },
+  {
+    "id": "notice",
+    "name": "Final Notice",
+    "hull": "titan",
+    "roles": ["harrier"],
+    "level": 3,
+    "note": "The last reminder sent to a debtor already struck off the public roll."
+  }
+]

@@ -1,0 +1,98 @@
+{
+  "picket": [
+    "Your Pickets still hold the low cells I already measured.",
+    "The front line has not moved. I have brought longer guns.",
+    "I know which hulls will take the first fire for you.",
+    "A Picket that never leaves its cell is a door I time.",
+    "You keep thickening the same low screen. I have counted it.",
+    "The soak hulls arrive first. I have stopped being surprised.",
+    "Low orbit is a habit. I will not waste the opening shot.",
+    "I have watched your Pickets wait. Waiting is a kind of map.",
+    "The front holds until it does not. I am learning the until.",
+    "Your wall is honest. Honesty is easy to range."
+  ],
+  "lance": [
+    "Your Lances hang high and fire late. I noted the delay.",
+    "High guns need a clear lane. I am closing the lane.",
+    "I have seen the long shots. I am building Seekers.",
+    "The backline speaks from height. Height is a tell.",
+    "You keep Lances above the curve. I am climbing to meet them.",
+    "A Lance that never drops is a clock I can set.",
+    "I remember which high cells your long guns prefer.",
+    "Range is not safety. I treat it as a schedule.",
+    "Your high orbit is patient. Patience still leaves a bearing.",
+    "The long guns open after the screen. I am arriving before that."
+  ],
+  "shade": [
+    "Your Shades start dark. I am fitting masts.",
+    "Cloak is a delay, not an absence. I have timed the delay.",
+    "Ambushed from the far side. A third of me goes round.",
+    "The first shot from cloak is the one I now expect.",
+    "Dark hulls leave a pattern when they fire. I keep the pattern.",
+    "You hide behind the moon. I use both faces.",
+    "A Shade that opens from the same shadow is no longer hidden.",
+    "I have learned your cloak's length. I wait longer.",
+    "The far side is quiet until it is not. I send eyes.",
+    "Cloaked ships still occupy cells. Empty cells are a rumour I check."
+  ],
+  "harrier": [
+    "Your Harriers dive the backline. I am bringing Wardens to meet them.",
+    "The flankers ignore the screen. I have stopped relying on the screen.",
+    "Speed is a path. I mark the path, not the hull.",
+    "A Harrier that takes the same dive is a delivery I catch.",
+    "You send them at my rear. My rear is no longer unattended.",
+    "I have counted how fast they close. Armour still holds.",
+    "The dive comes after first exchange. I keep a reserve.",
+    "Flankers need a gap. I am closing the gaps you used.",
+    "Your fast hulls announce themselves by leaving the line.",
+    "High orbit is where they finish. I am putting Pickets there."
+  ],
+  "positions": [
+    "Same fleet, same cells. I do not need a second look.",
+    "You returned every ship to its last station. I kept the stations.",
+    "Repetition is a gift. I accept it without comment.",
+    "I remember which side you left thin. I come from there.",
+    "A formation that does not change is a map I keep.",
+    "You spent no Energy to move. The old map still holds.",
+    "The cells you favour are warmer in my record than the rest.",
+    "I have seen this arrangement twice. The third time is mine.",
+    "Unmoved hulls save you Energy. They cost you surprise.",
+    "I will arrive where you stood last. You told me."
+  ],
+  "scans": [
+    "You scanned. I do not change the wave for a look.",
+    "The scan buys my approach. It does not buy my memory.",
+    "You paid Energy to see me. I was already coming.",
+    "A scan lights your intent. I file the lighting with the rest.",
+    "You looked. I noted that you needed to look.",
+    "Seeing the wave does not unmake the habit that built it.",
+    "Your scan is thorough. Thoroughness is also a pattern.",
+    "I do not hide the approach. I hide what I already know.",
+    "You scanned late. The wave was already built from earlier fights.",
+    "A look is not a move. I wait for the move."
+  ],
+  "colony": [
+    "The colony glowed. I have the bearing now.",
+    "Damage on the ice is a sentence I can finish later.",
+    "I did not know where it sat. Your defence told me.",
+    "Once seen, the settlement stays seen. I come from its side.",
+    "A scar on the colony is a coordinate. I keep coordinates.",
+    "You patched the domes. The patch does not erase the bearing.",
+    "I am no longer searching the moon. I am returning.",
+    "The glow was enough. I do not need a second introduction.",
+    "Every hit on the colony is a page I keep.",
+    "You can repair hull. You cannot repair the fact that I looked."
+  ],
+  "late": [
+    "Late rounds are quieter work. I have fewer questions.",
+    "The main fleet comes with everything I have learned.",
+    "I am not hurrying. The last rounds are for closing the file.",
+    "You have fewer surprises left. I have fewer doubts.",
+    "Round by round the moon becomes smaller in my record.",
+    "I bring the Grave Bell because the earlier answers were incomplete.",
+    "Late fire is careful fire. Care is how a search ends.",
+    "I have watched long enough. The habits are stable.",
+    "The last waves do not invent. They apply.",
+    "I can wait one more round. Waiting has been the method."
+  ]
+}

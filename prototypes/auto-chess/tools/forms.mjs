@@ -15,7 +15,7 @@ const forms = {
 for (const [name, fn] of Object.entries(forms)) {
   let w = 0, exp = 0; const N = 100;
   for (let i = 1; i <= N; i++) {
-    const s = G.newRun(i); s.round = round; G.buildWave(s); s.flux = 99;
+    const s = G.newRun(i); s.round = round; G.buildWave(s); s.flux = 99; s.offers = ids.slice();
     for (const id of ids) G.pull(s, id);
     fn(s);
     const b = G.startFight(s).battle; runToEnd(b);

@@ -135,7 +135,7 @@ function vaultCard(v) {
   const open = G.vaultOpen(app.s, v);
   return `<button class="card ${open ? '' : 'locked'} ${app.sel === 'v' + v.id ? 'sel' : ''}" data-vault="${v.id}">
     <span class="cost">${HULLS[v.hull].cost}</span><div class="nm">${esc(v.name)}</div><div class="hl">${HULLS[v.hull].name} · ${ATTACKS[v.hull].name}</div>${roleChips(v.roles)}${fitChips(v.refits)}
-    <div class="tag">${open ? '' : 'Opens round ' + VAULT_LEVEL_ROUND[v.level]}</div></button>`;
+    <div class="tag">${app.s.held === v.id ? 'Held' : open ? '' : 'Opens round ' + VAULT_LEVEL_ROUND[v.level]}</div></button>`;
 }
 function hunterCard(w, i) {
   return `<button class="card" data-hunter="${i}"><div class="nm">${esc(w.name)}</div><div class="hl">${HULLS[w.hull].name}${w.group === 'pincer' ? ' · far side' : ''}</div>${roleChips(w.roles)}${fitChips(w.refits)}</button>`;
@@ -147,8 +147,11 @@ function renderCards() {
     html = s.fleet.length ? s.fleet.map(shipCard).join('') : '<div class="empty">No ships yet. Open the vault.</div>';
     if (s.parts.length) html += `<div class="card" style="cursor:default"><div class="nm">Spare parts</div>${fitChips(s.parts)}<div class="hl">Fit from a ship's card.</div></div>`;
   } else if (app.tab === 'vault') {
-    const list = s.vault.slice().sort((a, b) => (G.vaultOpen(s, b) - G.vaultOpen(s, a)) || a.level - b.level);
-    html = list.map(vaultCard).join('') || '<div class="empty">The vault is empty.</div>';
+    const held = s.held ? s.vault.find(v => v.id === s.held) : null;
+    const list = (s.offers || []).map(id => s.vault.find(v => v.id === id)).filter(Boolean);
+    html = `<button class="card" data-reroll="1"><div class="nm">New offer</div><div class="hl">1 Flux for a new six</div></button>`;
+    if (held) html += vaultCard(held);
+    html += list.map(vaultCard).join('') || '<div class="empty">No ships on offer.</div>';
   } else if (app.tab === 'colony') {
     const c = s.colony;
     html = `<button class="card colony" data-colony="1"><div class="nm" style="color:#ffc070">The colony</div><div class="hl">${c.hp}/${COLONY.hp} hull</div><div class="ebar"><i style="width:${100 * c.hp / COLONY.hp}%"></i></div>
@@ -213,7 +216,8 @@ function openSheet(what, quiet) {
     const st = shipStats(v, null);
     const open = G.vaultOpen(s, v);
     html += `<h2>${esc(v.name)}</h2><div class="sub">${HULLS[v.hull].name} · ${HULLS[v.hull].slots} refit slots · one of a kind</div>${attackLine(v.hull)}${rolesBlock(v.roles)}${statsGrid(st, v)}${v.refits.length ? fitChips(v.refits) : ''}<div class="note">${esc(v.note)}</div>
-      <div class="row" style="margin-top:10px"><button class="primary" id="shPull" ${!open || s.flux < HULLS[v.hull].cost || s.phase !== 'prep' ? 'disabled' : ''}><b>${open ? 'Pull through the gate · ' + HULLS[v.hull].cost + ' Flux' : 'Vault level opens round ' + VAULT_LEVEL_ROUND[v.level]}</b><small>${G.fleetRoom(s) ? 'It arrives before the fight' : 'Fleet is full: send a ship back first'}</small></button></div>`;
+      <div class="row" style="margin-top:10px"><button class="primary" id="shPull" ${!open || s.flux < HULLS[v.hull].cost || s.phase !== 'prep' ? 'disabled' : ''}><b>${open ? 'Pull through the gate · ' + HULLS[v.hull].cost + ' Flux' : 'Vault level opens round ' + VAULT_LEVEL_ROUND[v.level]}</b><small>${G.fleetRoom(s) ? 'It arrives before the fight' : 'Fleet is full: send a ship back first'}</small></button>
+      <button id="shHold" ${s.phase !== 'prep' ? 'disabled' : ''}><b>${s.held === v.id ? 'Held for next round' : 'Hold for next round'}</b><small>Keeps this ship on offer after the fight</small></button></div>`;
   } else if (what.hunter != null) {
     const w = app.battle ? app.battle.units.find(u => u.uid === what.hunter) : s.wave.ships[what.hunter];
     if (!w) return closeSheet();
@@ -253,6 +257,7 @@ function openSheet(what, quiet) {
   $('shClose').onclick = closeSheet;
   const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
   on('shPull', () => { const r = act(G.pull(s, what.vault)); if (r.ok) { app.tab = 'fleet'; app.placing = r.uid; app.line = lineOf(fleetShip(r.uid).roles[0]); app.sel = 'f' + r.uid; closeSheet(); refresh(); } });
+  on('shHold', () => act(G.holdOffer(s, what.vault)));
   on('shPlace', () => { app.placing = what.uid; app.line = lineOf(fleetShip(what.uid).roles[0]); closeSheet(); refresh(); });
   on('shBench', () => { act(G.unplace(s, what.uid)); });
   on('shRepair', () => act(G.repair(s, what.uid)));
@@ -283,7 +288,7 @@ function titleScreen() {
 function helpScreen() {
   const back = app.s ? '<button id="hBack" class="primary"><b>Back</b></button>' : '<button id="hBack" class="primary"><b>Back</b></button>';
   showModal(`<h1>How it works</h1><ul>
-    <li><b>The vault.</b> Every ship is one of a kind. Spend Flux to pull it through the gate. No shop, no rerolls, no copies. Deeper vault levels open in rounds ${VAULT_LEVEL_ROUND[2]} and ${VAULT_LEVEL_ROUND[3]}.</li>
+    <li><b>The vault.</b> Every ship is one of a kind. Each round the vault shows 6 ships, with at least one of each role and at least two you can afford. Spend Flux to pull one through the gate. Hold one ship to keep it for the next round, or spend 1 Flux to see a new 6. A ship sent back can be offered again later. Deeper vault levels open in rounds ${VAULT_LEVEL_ROUND[2]} and ${VAULT_LEVEL_ROUND[3]}.</li>
     <li><b>Hulls.</b> Corvette (twin cannons), Destroyer (pulse laser), Cruiser (missile salvo), Battleship (broadside), Titan (spinal beam). Small hulls dodge and move fast; big hulls hit hard and take a beating.</li>
     <li><b>Flux and Energy.</b> Flux pulls ships through the gate, refits them and builds defences. Energy (${RULES.energy} a round, never banked) pays for scans (${RULES.scanEnergy}) and for moving ships that have already fought: Corvette or Destroyer 1, Cruiser or Battleship 2, Titan 3. A new ship's first placement is free, and putting a ship back where it started the round is free.</li>
     <li><b>The colony.</b> ${COLONY.hp} hull, carried between rounds. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure; if it falls, the run is lost. Once the hunter has seen it, later waves come for it. Patch it for ${COLONY.repairCost} Flux. Six sites round it take a flak battery (shoots down small ships), rail tower (long-range heavy shot), shield dome (soaks hits on the colony) or sensor spire (sees cloaked ships).</li>
@@ -380,10 +385,13 @@ function fightTick(dt) {
     while (app.acc >= T && !b.over && n < 40) { step(b); handleEvents(b); app.acc -= T; n++; }
   }
   const t = Math.floor(b.tick / RULES.tickHz);
-  $('clock').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') + ' / 0:' + RULES.fightCapS;
-  if (b.colony) $('colonyPill').textContent = 'Colony ' + Math.max(0, Math.round(b.colony.hp + (app.pend.get(b.colony.uid) || 0))) + (b.shieldLeft > 0 ? ' · shield ' + Math.round(b.shieldLeft) : '');
+  $('clock').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') + '/' + RULES.fightCapS + 's';
+  if (b.colony) {
+    const chp = Math.max(0, Math.round(b.colony.hp + (app.pend.get(b.colony.uid) || 0)));
+    $('colonyPill').innerHTML = 'Col ' + chp + (b.shieldLeft > 0 ? ' <span style="color:#8fdcff">+' + Math.round(b.shieldLeft) + '</span>' : '');
+  }
   const alive = s => b.units.filter(u => u.alive && u.side === s && !u.kind).length;
-  $('tally').textContent = alive(0) + ' : ' + alive(1);
+  $('tally').textContent = alive(0) + ':' + alive(1);
   if (b.over && !app.resultShown) { app.resultShown = true; setTimeout(showResult, 900); }
 }
 
@@ -583,7 +591,8 @@ function setupInput() {
       if (app.s.phase === 'prep' && !f.placed && app.placing !== uid) { app.placing = uid; app.line = lineOf(f.roles[0]); app.sel = 'f' + uid; closeSheet(); }
       else { app.placing = null; app.sel = 'f' + uid; openSheet({ uid }); }
       refresh();
-    } else if (c.dataset.vault) { app.sel = 'v' + c.dataset.vault; openSheet({ vault: c.dataset.vault }); refresh(); }
+    } else if (c.dataset.reroll) act(G.rerollOffers(app.s));
+    else if (c.dataset.vault) { app.sel = 'v' + c.dataset.vault; openSheet({ vault: c.dataset.vault }); refresh(); }
     else if (c.dataset.hunter) openSheet({ hunter: +c.dataset.hunter });
     else if (c.dataset.colony) openSheet({ colony: true });
     else if (c.dataset.site) { openSheet({ site: +c.dataset.site }); refresh(); }

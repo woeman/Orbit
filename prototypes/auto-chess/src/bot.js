@@ -6,10 +6,41 @@ import { norm, add, scale } from './geo.js';
 import * as G from './game.js';
 import { rng, hashStr } from './sim.js';
 
-const PREF = ['margin', 'escrow', 'ledger', 'bylaw', 'audit', 'amort', 'under', 'hush', 'clause', 'tally', 'hands', 'sovereign'];
+const PREF = ['margin', 'escrow', 'ledger', 'bylaw', 'audit', 'amort', 'under', 'hush', 'clause', 'tally', 'hands', 'sovereign',
+  'lien', 'stamp', 'diligence', 'opening', 'silent', 'copy', 'bid', 'petty',
+  'receiver', 'contingency', 'hold', 'float', 'paper', 'bearer', 'session', 'sale', 'lost', 'standing', 'blind',
+  'bond', 'minute', 'sealed', 'consol', 'notice'];
+const prefRank = id => { const i = PREF.indexOf(id); return i < 0 ? PREF.length : i; };
 const FIT_PREF = { picket: ['plate', 'coil', 'flak'], lance: ['spine', 'coil', 'mast'], shade: ['veil', 'coil', 'drive'], harrier: ['drive', 'coil', 'flak'] };
 
-function shipValue(v) { return HULLS[v.hull].points * 10 - HULLS[v.hull].cost + v.roles.length * 2; }
+const POWER_VALUE = {
+  margin: 16, lien: 19, escrow: 17, diligence: 17, ledger: 18, copy: 17, tally: 15, petty: 16,
+  under: 18, receiver: 18, clause: 18, lost: 19, amort: 18, float: 18, hush: 17, bearer: 18,
+  opening: 18, stamp: 16, silent: 17, bid: 17, audit: 16, bylaw: 16, hold: 16, standing: 16,
+  paper: 18, blind: 19, session: 16, contingency: 17, sale: 19, hands: 17, minute: 16, bond: 17,
+  sovereign: 19, consol: 19, sealed: 16, notice: 19, freight: 16, lantern: 15, widow: 16, ash: 17,
+};
+function shipValue(v) { return (POWER_VALUE[v.power] || 10) + v.roles.length * 2 - HULLS[v.hull].cost; }
+// How well a ship fits the fleet already pulled: a missing role, its power, and a cheap hull.
+function fleetFit(s, v) {
+  const have = { picket: 0, lance: 0, shade: 0, harrier: 0 };
+  for (const f of s.fleet) for (const r of f.roles) have[r]++;
+  let score = v.roles.filter(r => have[r] === 0).length * 22;
+  score += POWER_VALUE[v.power] || 10;
+  score += HULLS[v.hull].points * 2;
+  const cheap = s.fleet.filter(f => HULLS[f.hull].cost <= 3).length;
+  const heavy = s.fleet.filter(f => HULLS[f.hull].cost >= 4).length;
+  if (HULLS[v.hull].cost <= 3 && cheap < 2) score += 12;
+  if (HULLS[v.hull].cost >= 4 && heavy < 2) score += 10;
+  if (!s.fleet.some(f => f.id === v.id)) score += 6;
+  if (v.roles.length > 1) score += 5;
+  if (v.power === 'escrow' && have.picket) score += 8;
+  if (v.power === 'tally' && have.harrier) score += 8;
+  if (v.power === 'minute' && have.shade) score += 8;
+  if (v.power === 'widow' && have.harrier) score += 8;
+  if (v.power === 'standing' && (have.lance < 2 || have.picket < 2)) score += 6;
+  return score;
+}
 
 // Cells for a role, best first, around a guessed approach direction.
 export function formationCells(roleName, approachDir) {
@@ -70,20 +101,24 @@ export function smartPrep(s) {
   const room = () => s.fleet.length < G.cap(s);
   let guard = 10;
   while (room() && guard-- > 0) {
-    const open = s.vault.filter(v => G.vaultOpen(s, v) && HULLS[v.hull].cost <= s.flux);
+    let open = G.offeredShips(s).filter(v => HULLS[v.hull].cost <= s.flux);
+    if (!open.length && s.flux >= 3) { G.rerollOffers(s); open = G.offeredShips(s).filter(v => HULLS[v.hull].cost <= s.flux); }
     if (!open.length) break;
-    open.sort((a, b) => PREF.indexOf(a.id) - PREF.indexOf(b.id));
+    open.sort((a, b) => fleetFit(s, b) - fleetFit(s, a) || shipValue(b) - shipValue(a) || (hashStr(s.seed + ':' + s.round + ':' + a.id) % 97) - (hashStr(s.seed + ':' + s.round + ':' + b.id) % 97) || prefRank(a.id) - prefRank(b.id));
     const v = open[0];
     act(G.pull(s, v.id), 'Pull ' + v.name + ' through the gate: a ' + HULLS[v.hull].name + ', ' + v.roles.map(r => ROLES[r].name).join(' and ') + ', for ' + HULLS[v.hull].cost + ' Flux.');
   }
-  // Upgrade: once the fleet is full and Flux is high, trade a Corvette for something bigger.
-  if (!room() && s.flux >= 5) {
-    const small = s.fleet.filter(f => f.hull === 'corvette' && !f.refits.length).sort((a, b) => a.uid - b.uid)[0];
-    const big = s.vault.filter(v => G.vaultOpen(s, v) && HULLS[v.hull].points >= 3).sort((a, b) => shipValue(b) - shipValue(a))
-      .find(v => HULLS[v.hull].cost <= s.flux + 1);
-    if (small && big) {
-      act(G.sendBack(s, small.uid), 'Send ' + small.name + ' back to the vault for 1 Flux to make room.');
-      act(G.pull(s, big.id), 'Pull ' + big.name + ', a ' + HULLS[big.hull].name + '.');
+  // Upgrade: once the fleet is full and Flux is high, trade a smaller ship for one that fits better.
+  if (!room() && s.flux >= 2) {
+    const drop = s.fleet.filter(f => !f.refits.length)
+      .sort((a, b) => fleetFit(s, a) - fleetFit(s, b) || a.uid - b.uid)[0];
+    const refund = drop ? Math.floor(HULLS[drop.hull].cost / 2) : 0;
+    const heavy = s.fleet.filter(f => HULLS[f.hull].cost >= 4).length;
+    const take = G.offeredShips(s).filter(v => drop && !s.fleet.some(f => f.id === v.id) && HULLS[v.hull].cost <= s.flux + refund && (heavy >= 2 || HULLS[v.hull].cost >= 4 || HULLS[drop.hull].cost <= 3))
+      .sort((a, b) => fleetFit(s, b) - fleetFit(s, a) || HULLS[b.hull].cost - HULLS[a.hull].cost)[0];
+    if (drop && take && fleetFit(s, take) > fleetFit(s, drop)) {
+      act(G.sendBack(s, drop.uid), 'Send ' + drop.name + ' back to the vault for ' + refund + ' Flux to make room.');
+      act(G.pull(s, take.id), 'Pull ' + take.name + ', a ' + HULLS[take.hull].name + '.');
     }
   }
   // Defences: a flak battery first, then a rail tower and a shield dome.
@@ -150,7 +185,9 @@ export function repeatPrep(s, variant = 0) {
   for (const f of s.fleet) if (f.damaged && s.flux >= G.repairCostOf(f)) G.repair(s, f.uid);
   let guard = 10;
   while (s.fleet.length < G.cap(s) && guard-- > 0) {
-    const v = s.vault.filter(x => G.vaultOpen(s, x) && HULLS[x.hull].cost <= s.flux).sort((a, b) => PREF.indexOf(a.id) - PREF.indexOf(b.id))[0];
+    let offered = G.offeredShips(s).filter(x => HULLS[x.hull].cost <= s.flux);
+    if (!offered.length && s.flux >= 3) { G.rerollOffers(s); offered = G.offeredShips(s).filter(x => HULLS[x.hull].cost <= s.flux); }
+    const v = offered.sort((a, b) => prefRank(a.id) - prefRank(b.id))[0];
     if (!v) break; G.pull(s, v.id);
   }
   autoPlace(s, BEARINGS[variant].dir);
@@ -165,7 +202,7 @@ export function randomPrep(s) {
   const r = rng(hashStr('random:' + s.seed + ':' + s.round));
   let guard = 10;
   while (guard-- > 0 && s.fleet.length < G.cap(s)) {
-    const open = s.vault.filter(x => G.vaultOpen(s, x) && HULLS[x.hull].cost <= s.flux);
+    const open = G.offeredShips(s).filter(x => HULLS[x.hull].cost <= s.flux);
     if (!open.length) break;
     G.pull(s, open[Math.floor(r() * open.length)].id);
   }
