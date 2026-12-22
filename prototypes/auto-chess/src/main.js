@@ -380,10 +380,13 @@ function fightTick(dt) {
     while (app.acc >= T && !b.over && n < 40) { step(b); handleEvents(b); app.acc -= T; n++; }
   }
   const t = Math.floor(b.tick / RULES.tickHz);
-  $('clock').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') + ' / 0:' + RULES.fightCapS;
-  if (b.colony) $('colonyPill').textContent = 'Colony ' + Math.max(0, Math.round(b.colony.hp + (app.pend.get(b.colony.uid) || 0))) + (b.shieldLeft > 0 ? ' · shield ' + Math.round(b.shieldLeft) : '');
+  $('clock').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') + '/' + RULES.fightCapS + 's';
+  if (b.colony) {
+    const chp = Math.max(0, Math.round(b.colony.hp + (app.pend.get(b.colony.uid) || 0)));
+    $('colonyPill').innerHTML = 'Col ' + chp + (b.shieldLeft > 0 ? ' <span style="color:#8fdcff">+' + Math.round(b.shieldLeft) + '</span>' : '');
+  }
   const alive = s => b.units.filter(u => u.alive && u.side === s && !u.kind).length;
-  $('tally').textContent = alive(0) + ' : ' + alive(1);
+  $('tally').textContent = alive(0) + ':' + alive(1);
   if (b.over && !app.resultShown) { app.resultShown = true; setTimeout(showResult, 900); }
 }
 
