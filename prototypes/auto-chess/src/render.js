@@ -93,19 +93,19 @@ function ringSpriteTexture() {
 }
 
 function badgeTexture(ship, side) {
-  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 40;
+  const cv = document.createElement('canvas'); cv.width = 112; cv.height = 34;
   const g = cv.getContext('2d');
   const label = HULLS[ship.hull].name[0] + (ship.hull === 'cruiser' ? 'r' : '');
-  g.fillStyle = side ? 'rgba(60,20,24,0.85)' : 'rgba(22,18,27,0.85)';
-  g.beginPath(); g.roundRect(4, 4, 120, 32, 8); g.fill();
+  g.fillStyle = side ? 'rgba(56,18,22,0.88)' : 'rgba(22,18,27,0.88)';
+  g.beginPath(); g.roundRect(3, 3, 106, 28, 7); g.fill();
   g.strokeStyle = side ? '#d45252' : '#63b4ae'; g.lineWidth = 2; g.stroke();
-  g.font = '700 22px system-ui, sans-serif'; g.fillStyle = '#eadec6'; g.textBaseline = 'middle';
-  g.fillText(label, 12, 21);
+  g.font = '700 18px system-ui, sans-serif'; g.fillStyle = '#eadec6'; g.textBaseline = 'middle';
+  g.fillText(label, 10, 18);
   ship.roles.forEach((r, i) => {
     g.fillStyle = ROLES[r].colour;
-    g.beginPath(); g.arc(58 + i * 26, 20, 9, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#16121b'; g.font = '700 12px system-ui, sans-serif';
-    g.fillText(ROLES[r].name[0], 54 + i * 26, 21);
+    g.beginPath(); g.arc(52 + i * 22, 17, 7.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#16121b'; g.font = '700 10.5px system-ui, sans-serif';
+    g.fillText(ROLES[r].name[0], 48.5 + i * 22, 17.5);
   });
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
@@ -505,16 +505,16 @@ export class View {
     const obj = buildShip(s.spec, s.side);
     this.scene.add(obj);
     const bg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x16121b, transparent: true, opacity: 0.8, depthTest: false }));
-    const fill = new THREE.Sprite(new THREE.SpriteMaterial({ color: s.side ? C.crimson : C.tealLight, depthTest: false }));
+    const fill = new THREE.Sprite(new THREE.SpriteMaterial({ color: s.side ? C.crimson : C.tealLight, transparent: true, opacity: 1, depthTest: false }));
     bg.center.set(0, 0.5); fill.center.set(0, 0.5);
-    const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTexture(s.spec, s.side), transparent: true, depthTest: false }));
+    const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTexture(s.spec, s.side), transparent: true, opacity: 1, depthTest: false }));
     const sel = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.ring, color: C.cream, transparent: true, depthTest: false }));
     const echo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.ring, color: C.crimson, transparent: true, opacity: 0.45, depthTest: false }));
     for (const sp of [bg, fill, badge, sel, echo]) { sp.renderOrder = 10; this.scene.add(sp); }
     const hit = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
     this.scene.add(hit);
     hit.userData.key = s.key;
-    return { obj, bg, fill, badge, sel, echo, hit, sig, pos: new THREE.Vector3(...s.pos), face: null };
+    return { obj, bg, fill, badge, sel, echo, hit, sig, pos: new THREE.Vector3(...s.pos), face: null, tagOp: 1 };
   }
 
   removeShip(k) {
@@ -536,7 +536,14 @@ export class View {
 
   updateShips(dt) {
     const camUp = new THREE.Vector3().copy(this.camera.up).applyQuaternion(this.camera.quaternion);
+    const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
     const scaleK = this.cam.dist / 7.2;
+    const tagList = [];
+    const shipBoxes = [];
+    this.camera.updateMatrixWorld();
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
+    const aspect = this.camera.aspect || 1;
+
     for (const e of this.ships.values()) {
       const s = e.state;
       const target = new THREE.Vector3(...s.pos);
@@ -568,28 +575,73 @@ export class View {
           o.material.opacity = ghost ? 0.22 : 0.72;
         }
       });
-      // HP bar and badge just above the ship, in screen-facing sprites.
-      const lift = up.clone().multiplyScalar(HULLS[s.spec.hull].size * SHIP_SCALE * 0.45 + 0.1);
-      const bw = 0.42 * scaleK, bh = 0.055 * scaleK;
-      const at = e.pos.clone().add(lift).add(camUp.clone().multiplyScalar(0.05 * scaleK));
-      const left = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion).multiplyScalar(-bw / 2);
+      // Compact HP bar and name badge positioned cleanly ABOVE the ship in screen space.
+      const shipSpan = HULLS[s.spec.hull].size * SHIP_SCALE;
+      const bw = 0.27 * scaleK, bh = 0.036 * scaleK;
+      const badgeW = 0.25 * scaleK, badgeH = 0.074 * scaleK;
+      const at = e.pos.clone().addScaledVector(camUp, shipSpan * 0.56 + 0.085 * scaleK);
+      const left = camRight.clone().multiplyScalar(-bw / 2);
       e.bg.position.copy(at).add(left); e.bg.scale.set(bw, bh, 1);
       e.fill.position.copy(at).add(left);
       const frac = Math.max(0, s.hp / s.maxHp);
-      e.fill.scale.set(Math.max(0.001, bw * frac), bh * 0.7, 1);
+      e.fill.scale.set(Math.max(0.001, bw * frac), bh * 0.72, 1);
       e.fill.material.color.setHex(s.side ? C.crimson : frac < 0.35 ? C.ochre : C.tealLight);
-      e.badge.position.copy(at).add(camUp.clone().multiplyScalar(0.11 * scaleK));
-      e.badge.scale.set(0.42 * scaleK, 0.13 * scaleK, 1);
+      const badgePos = at.clone().addScaledVector(camUp, 0.068 * scaleK);
+      e.badge.position.copy(badgePos);
+      e.badge.scale.set(badgeW, badgeH, 1);
       const showBars = show && s.bars !== false;
       e.bg.visible = e.fill.visible = showBars && s.showHp !== false;
       e.badge.visible = showBars;
       e.sel.visible = show && !!s.selected;
-      e.sel.position.copy(e.pos); e.sel.scale.setScalar(HULLS[s.spec.hull].size * SHIP_SCALE + 0.3);
+      e.sel.position.copy(e.pos); e.sel.scale.setScalar(shipSpan + 0.26);
       e.sel.material.opacity = 0.6 + 0.3 * Math.sin(this.time * 5);
       e.echo.visible = s.alive && !s.visible && !!s.echo;
       if (s.echo) { e.echo.position.set(...s.echo); e.echo.scale.setScalar(0.28 + 0.04 * Math.sin(this.time * 3)); }
       e.hit.position.copy(e.pos); e.hit.visible = show;
       e.hit.scale.setScalar(Math.max(1, HULLS[s.spec.hull].size * 3));
+
+      // Project ship silhouette box and tag box to NDC for overlap fading.
+      if (show) {
+        const dShip = Math.max(0.5, this.camera.position.distanceTo(e.pos));
+        const sp = e.pos.clone().project(this.camera);
+        const hH = tanHalf * dShip, hW = hH * aspect;
+        shipBoxes.push({ e, x: sp.x, y: sp.y, rx: (shipSpan * 0.56) / hW, ry: (shipSpan * 0.48) / hH });
+        if (showBars) {
+          const mid = at.clone().addScaledVector(camUp, 0.036 * scaleK);
+          const dTag = Math.max(0.5, this.camera.position.distanceTo(mid));
+          const tp = mid.project(this.camera);
+          const thH = tanHalf * dTag, thW = thH * aspect;
+          tagList.push({
+            e, selected: !!s.selected, side: s.side, z: tp.z,
+            x: tp.x, y: tp.y,
+            rx: (Math.max(bw, badgeW) * 0.56) / thW,
+            ry: ((bh + badgeH + 0.035 * scaleK) * 0.54) / thH,
+          });
+        }
+      }
+    }
+
+    // Fade tags smoothly whenever they overlap another ship or a closer/higher-priority tag.
+    tagList.sort((a, b) => (b.selected - a.selected) || (a.z - b.z) || (a.side - b.side));
+    const placed = [];
+    const hits = (a, b) => Math.abs(a.x - b.x) < (a.rx + b.rx) && Math.abs(a.y - b.y) < (a.ry + b.ry);
+    const fadeK = dt > 0 ? 1 - Math.exp(-dt * 12) : 1;
+    for (const t of tagList) {
+      let targetOp = 1;
+      if (!t.selected) {
+        const coversShip = shipBoxes.some(sb => sb.e !== t.e && hits(t, sb));
+        const hitsTag = placed.some(p => hits(t, p));
+        if (coversShip) targetOp = 0.14;
+        else if (hitsTag) targetOp = 0.24;
+      }
+      if (targetOp > 0.5) placed.push(t);
+      t.e.tagOp = (t.e.tagOp ?? 1) + (targetOp - (t.e.tagOp ?? 1)) * fadeK;
+      const op = t.e.tagOp;
+      const ro = op > 0.5 ? 10 : 9;
+      t.e.badge.material.opacity = op;
+      t.e.bg.material.opacity = 0.8 * op;
+      t.e.fill.material.opacity = op;
+      t.e.badge.renderOrder = t.e.bg.renderOrder = t.e.fill.renderOrder = ro;
     }
   }
 
@@ -741,82 +793,101 @@ export class View {
       this.placeBars(sitex.bars, sitex.up.clone().multiplyScalar(MOON_R + 0.2), d ? Math.max(0, d.hp / d.maxHp) : 0, show, 0.22);
     }
   }
-  pulseShield(p) { if (this.colony) this.flash(p, 0x8fdcff, 0.22, 0.25); }
+  pulseShield(p) { if (this.colony) this.flash(p, 0x6ec4e8, 0.2, 0.24, { opacity: 0.45 }); }
 
   // ---------- effects ----------
   // Attacks look different at every cost: tracers, laser pulses, missiles,
   // a broadside of shells, and the Titan's charged beam. onImpact fires when
   // the shot lands, so hull bars drop on the hit, not on the trigger.
+  // Combat flashes use capped NormalBlending tinted orange/crimson so hits
+  // and explosions over pale Enceladus never white out the ships.
   attack(style, from, to, side, hit, onImpact) {
     const A = new THREE.Vector3(...from), B = new THREE.Vector3(...to);
     if (!hit) B.add(new THREE.Vector3(Math.sin(this.time * 37), Math.cos(this.time * 23), Math.sin(this.time * 11)).multiplyScalar(0.22));
-    const col = side ? C.crimson : C.amber, hot = side ? 0xff8a7a : 0xffd79a;
-    const land = (size, delay) => this.later(delay, () => { if (hit) this.flash(B.toArray(), hot, size, 0.3); onImpact && onImpact(); });
+    const col = side ? C.crimson : C.ochre;
+    const hot = side ? 0xd94444 : 0xe47e32;
+    const land = (size, delay) => this.later(delay, () => { if (hit) this.flash(B.toArray(), hot, size, 0.28, { opacity: 0.56 }); onImpact && onImpact(); });
     const dist = A.distanceTo(B);
     if (style === 'corvette' || style === 'flak') {
-      for (let i = 0; i < 2; i++) this.projectile(A, B, { colour: hot, size: 0.08, life: 0.14 + dist * 0.04, delay: i * 0.07, trail: 0.15 });
+      for (let i = 0; i < 2; i++) this.projectile(A, B, { colour: hot, size: 0.075, life: 0.14 + dist * 0.04, delay: i * 0.07, trail: 0.15 });
       land(0.12, 0.22 + dist * 0.04);
-      this.flash(A.toArray(), col, 0.08, 0.08);
+      this.flash(A.toArray(), col, 0.08, 0.08, { opacity: 0.5 });
     } else if (style === 'destroyer') {
-      for (let i = 0; i < 3; i++) this.projectile(A, B, { colour: side ? 0xff5060 : 0x9fe8ff, size: 0.07, life: 0.18 + dist * 0.03, delay: i * 0.06, streak: 0.35 });
-      land(0.16, 0.3 + dist * 0.03);
-      this.flash(A.toArray(), side ? 0xff5060 : 0x9fe8ff, 0.1, 0.1);
+      for (let i = 0; i < 3; i++) this.projectile(A, B, { colour: side ? 0xe04854 : 0x7fd8f0, size: 0.07, life: 0.18 + dist * 0.03, delay: i * 0.06, streak: 0.35 });
+      land(0.15, 0.3 + dist * 0.03);
+      this.flash(A.toArray(), side ? 0xd4404a : 0x70c8e0, 0.1, 0.1, { opacity: 0.5 });
     } else if (style === 'cruiser') {
       const up = A.clone().add(B).multiplyScalar(0.5).normalize().multiplyScalar(0.6 + dist * 0.2);
       for (let i = 0; i < 2; i++) {
         const side2 = new THREE.Vector3().subVectors(B, A).cross(A).normalize().multiplyScalar(i ? 0.35 : -0.35);
         const ctrl = A.clone().add(B).multiplyScalar(0.5).add(up).add(side2);
-        this.projectile(A, B, { colour: hot, size: 0.1, life: 0.55 + dist * 0.05, delay: i * 0.12, ctrl, smoke: true });
+        this.projectile(A, B, { colour: hot, size: 0.095, life: 0.55 + dist * 0.05, delay: i * 0.12, ctrl, smoke: true });
       }
-      this.later(0.7 + dist * 0.05, () => { if (hit) { this.flash(B.toArray(), hot, 0.32, 0.4); this.flash(B.toArray(), 0xffffff, 0.12, 0.15); } onImpact && onImpact(); });
+      this.later(0.7 + dist * 0.05, () => {
+        if (hit) {
+          this.flash(B.toArray(), col, 0.26, 0.36, { opacity: 0.58 });
+          this.flash(B.toArray(), hot, 0.13, 0.18, { opacity: 0.65 });
+        }
+        onImpact && onImpact();
+      });
     } else if (style === 'battleship') {
       const across = new THREE.Vector3().subVectors(B, A).cross(A).normalize();
       for (let i = 0; i < 4; i++) {
         const o = A.clone().add(across.clone().multiplyScalar((i - 1.5) * 0.07));
-        this.flash(o.toArray(), 0xffe0a0, 0.16, 0.18);
-        this.projectile(o, B.clone().add(across.clone().multiplyScalar((i - 1.5) * 0.05)), { colour: side ? 0xff7050 : 0xffe0a0, size: 0.13, life: 0.32 + dist * 0.05, delay: i * 0.05, trail: 0.25 });
+        this.flash(o.toArray(), hot, 0.13, 0.15, { opacity: 0.52 });
+        this.projectile(o, B.clone().add(across.clone().multiplyScalar((i - 1.5) * 0.05)), { colour: side ? 0xe05248 : 0xe89642, size: 0.12, life: 0.32 + dist * 0.05, delay: i * 0.05, trail: 0.25 });
       }
-      this.later(0.45 + dist * 0.05, () => { if (hit) { for (let i = 0; i < 3; i++) this.flash(B.toArray(), hot, 0.3 + i * 0.1, 0.35 + i * 0.1); } onImpact && onImpact(); });
+      this.later(0.45 + dist * 0.05, () => {
+        if (hit) {
+          this.flash(B.toArray(), col, 0.30, 0.38, { opacity: 0.60 });
+          this.flash(B.toArray(), hot, 0.16, 0.20, { opacity: 0.66 });
+        }
+        onImpact && onImpact();
+      });
       this.shake = Math.max(this.shake, 0.012);
     } else if (style === 'titan') {
-      // Charge, then fire a thick beam with a shockwave.
-      const charge = this.flash(A.toArray(), side ? 0xff3030 : 0xffc070, 0.1, 0.5);
+      // Charge, then fire a thick tinted beam with a shockwave.
+      this.flash(A.toArray(), side ? 0xd93838 : 0xe48834, 0.1, 0.5, { opacity: 0.65 });
       this.fx[this.fx.length - 1].kind = 'charge';
       this.later(0.45, () => {
         const dir = new THREE.Vector3().subVectors(B, A), L = dir.length();
-        const geo = new THREE.CylinderGeometry(0.035, 0.035, L, 8, 1, true);
+        const geo = new THREE.CylinderGeometry(0.032, 0.032, L, 8, 1, true);
         geo.translate(0, L / 2, 0); geo.rotateX(Math.PI / 2);
-        const mat = new THREE.MeshBasicMaterial({ color: side ? 0xff4040 : 0xfff0c0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+        const mat = new THREE.MeshBasicMaterial({ color: side ? 0xe84242 : 0xf0a64c, transparent: true, opacity: 0.9, depthWrite: false });
         const beam = new THREE.Mesh(geo, mat);
         beam.position.copy(A); beam.lookAt(B);
         this.scene.add(beam);
-        this.fx.push({ obj: beam, t: 0, life: 0.55, kind: 'beamMesh' });
-        const glow = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
-        glow.position.copy(A); glow.lookAt(B); glow.scale.set(3.2, 3.2, 1);
+        this.fx.push({ obj: beam, t: 0, life: 0.55, kind: 'beamMesh', base: 0.9 });
+        const glow = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.32, depthWrite: false }));
+        glow.position.copy(A); glow.lookAt(B); glow.scale.set(2.6, 2.6, 1);
         this.scene.add(glow);
-        this.fx.push({ obj: glow, t: 0, life: 0.55, kind: 'beamMesh', base: 0.35 });
-        if (hit) { this.flash(B.toArray(), 0xffffff, 0.3, 0.3); this.flash(B.toArray(), hot, 0.7, 0.6); this.ring(B, side); }
+        this.fx.push({ obj: glow, t: 0, life: 0.55, kind: 'beamMesh', base: 0.32 });
+        if (hit) {
+          this.flash(B.toArray(), col, 0.44, 0.5, { opacity: 0.62 });
+          this.flash(B.toArray(), hot, 0.22, 0.26, { opacity: 0.70 });
+          this.ring(B, side, 0.48);
+        }
         this.shake = 0.05;
         onImpact && onImpact();
       });
     } else if (style === 'rail') {
       const g = new THREE.BufferGeometry().setFromPoints([A, B]);
-      const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xc8f4ff, transparent: true, depthWrite: false }));
+      const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x9fe4f8, transparent: true, depthWrite: false }));
       this.scene.add(l); this.fx.push({ obj: l, t: 0, life: 0.3, kind: 'beam' });
-      this.flash(A.toArray(), 0xc8f4ff, 0.18, 0.2);
-      land(0.22, 0.02);
+      this.flash(A.toArray(), 0x7ad4ec, 0.14, 0.18, { opacity: 0.52 });
+      land(0.18, 0.02);
     } else {
       land(0.1, 0.1);
     }
   }
   later(delay, fn) { this.fx.push({ t: 0, life: delay, kind: 'timer', fn }); }
   projectile(A, B, o) {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.dot, color: o.colour, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.dot, color: o.colour, transparent: true, opacity: 0.9, depthWrite: false }));
     sp.scale.setScalar(o.size); sp.visible = false; sp.renderOrder = 6;
     this.scene.add(sp);
     let streak = null;
     if (o.streak || o.trail) {
-      streak = new THREE.Line(new THREE.BufferGeometry().setFromPoints([A, A]), new THREE.LineBasicMaterial({ color: o.colour, transparent: true, opacity: 0.8, depthWrite: false }));
+      streak = new THREE.Line(new THREE.BufferGeometry().setFromPoints([A, A]), new THREE.LineBasicMaterial({ color: o.colour, transparent: true, opacity: 0.85, depthWrite: false }));
       streak.visible = false; this.scene.add(streak);
     }
     this.fx.push({ obj: sp, t: -(o.delay || 0), life: o.life, kind: 'proj', A: A.clone(), B: B.clone(), ctrl: o.ctrl || null, streak, len: o.streak || o.trail || 0, smoke: o.smoke });
@@ -826,22 +897,38 @@ export class View {
     const a = f.A.clone().lerp(f.ctrl, k), b = f.ctrl.clone().lerp(f.B, k);
     return a.lerp(b, k);
   }
-  ring(p, side) {
-    const r = new THREE.Mesh(cached('shock', () => new THREE.RingGeometry(0.8, 1, 32)), new THREE.MeshBasicMaterial({ color: side ? 0xff5050 : 0xffd090, transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  ring(p, side, maxScale = 0.45) {
+    const r = new THREE.Mesh(cached('shock', () => new THREE.RingGeometry(0.82, 1, 32)), new THREE.MeshBasicMaterial({ color: side ? 0xd43e44 : 0xe0742c, transparent: true, opacity: 0.58, side: THREE.DoubleSide, depthWrite: false }));
     r.position.copy(p); r.lookAt(this.camera.position); r.scale.setScalar(0.05);
     this.scene.add(r);
-    this.fx.push({ obj: r, t: 0, life: 0.6, kind: 'shock' });
+    this.fx.push({ obj: r, t: 0, life: 0.52, kind: 'shock', maxScale, base: 0.58 });
   }
-  flash(p, colour, size, life) {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.dot, color: colour, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-    s.position.set(...p); s.scale.setScalar(size); s.renderOrder = 6;
+  flash(p, colour, size, life, { opacity = 0.58, additive = false } = {}) {
+    // Cap simultaneous combat flashes so stacked salvos over pale Enceladus never wash out ships.
+    let activeFlashes = 0;
+    for (const f of this.fx) if (f.kind === 'flash') activeFlashes++;
+    const capMul = activeFlashes > 10 ? 0.65 : 1;
+    const base = Math.min(0.72, opacity * capMul);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: this.tex.dot,
+      color: colour,
+      transparent: true,
+      opacity: base,
+      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      depthWrite: false,
+    }));
+    s.position.set(...p); s.scale.setScalar(size); s.renderOrder = 5;
     this.scene.add(s);
-    this.fx.push({ obj: s, t: 0, life, kind: 'flash', size });
+    this.fx.push({ obj: s, t: 0, life, kind: 'flash', size: Math.min(size, 0.62), base });
     return s;
   }
   explode(p, side, size) {
-    this.flash(p, side ? 0xff6a50 : 0xffc070, size * 2.2, 0.7);
-    this.flash(p, 0xffffff, size, 0.25);
+    const outer = side ? 0xc42e36 : 0xd45e22;
+    const core = side ? 0xe64c44 : 0xec8e38;
+    const r = Math.min(0.56, size * 1.38);
+    this.flash(p, outer, r, 0.58, { opacity: 0.62 });
+    this.flash(p, core, r * 0.5, 0.24, { opacity: 0.72 });
+    this.ring(new THREE.Vector3(...p), side, Math.min(0.46, size * 1.05));
     const n = 24, pos = new Float32Array(n * 3), vel = [];
     for (let i = 0; i < n; i++) {
       pos.set(p, i * 3);
@@ -849,12 +936,12 @@ export class View {
       vel.push(v);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: side ? 0xd45252 : 0xcf743a, size: 3, sizeAttenuation: false, transparent: true }));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: side ? 0xd45252 : 0xd87434, size: 3, sizeAttenuation: false, transparent: true }));
     this.scene.add(pts);
-    this.fx.push({ obj: pts, t: 0, life: 1.1, kind: 'debris', vel });
+    this.fx.push({ obj: pts, t: 0, life: 1.05, kind: 'debris', vel });
   }
   gateFlash(p) {
-    this.flash(p, C.glow, 0.2, 0.9);
+    this.flash(p, C.glow, 0.2, 0.85, { opacity: 0.62, additive: true });
     this.fx[this.fx.length - 1].kind = 'gate';
   }
   updateFx(dt) {
@@ -880,16 +967,16 @@ export class View {
           const back = this.pathAt(f, Math.max(0, k - f.len / Math.max(0.3, f.A.distanceTo(f.B))));
           f.streak.visible = true; f.streak.geometry.setFromPoints([back, p]);
         }
-        if (f.smoke && Math.random() < 0.45) { this.flash(p.toArray(), 0x6a625c, 0.04, 0.45); this.fx[this.fx.length - 1].kind = 'smoke'; }
+        if (f.smoke && Math.random() < 0.45) { this.flash(p.toArray(), 0x5c534c, 0.04, 0.42, { opacity: 0.28 }); this.fx[this.fx.length - 1].kind = 'smoke'; }
         return true;
       }
       if (f.kind === 'beam') f.obj.material.opacity = 1 - k;
-      else if (f.kind === 'beamMesh') { f.obj.material.opacity = (f.base ?? 1) * (1 - k); f.obj.scale.x = f.obj.scale.y = (f.base ? 3.2 : 1) * (1 - k * 0.6); }
-      else if (f.kind === 'charge') { f.obj.material.opacity = 0.6 + 0.4 * k; f.obj.scale.setScalar(0.1 + k * 0.45); }
-      else if (f.kind === 'shock') { f.obj.material.opacity = 1 - k; f.obj.scale.setScalar(0.05 + k * 0.6); }
-      else if (f.kind === 'smoke') { f.obj.material.opacity = 0.3 * (1 - k); f.obj.scale.setScalar(0.05 + k * 0.08); }
-      else if (f.kind === 'flash') { f.obj.material.opacity = 1 - k; f.obj.scale.setScalar(f.size * (1 + k)); }
-      else if (f.kind === 'gate') { f.obj.material.opacity = 1 - k; f.obj.scale.setScalar(0.2 + k * 0.9); }
+      else if (f.kind === 'beamMesh') { f.obj.material.opacity = (f.base ?? 0.9) * (1 - k); f.obj.scale.x = f.obj.scale.y = (f.base < 0.5 ? 2.6 : 1) * (1 - k * 0.55); }
+      else if (f.kind === 'charge') { f.obj.material.opacity = (f.base ?? 0.65) * (0.6 + 0.4 * k); f.obj.scale.setScalar(0.08 + k * 0.34); }
+      else if (f.kind === 'shock') { f.obj.material.opacity = (f.base ?? 0.58) * (1 - k); f.obj.scale.setScalar(0.05 + k * (f.maxScale ?? 0.45)); }
+      else if (f.kind === 'smoke') { f.obj.material.opacity = 0.26 * (1 - k); f.obj.scale.setScalar(0.04 + k * 0.07); }
+      else if (f.kind === 'flash') { f.obj.material.opacity = (f.base ?? 0.58) * (1 - k); f.obj.scale.setScalar(f.size * (0.85 + 0.45 * k)); }
+      else if (f.kind === 'gate') { f.obj.material.opacity = (f.base ?? 0.62) * (1 - k); f.obj.scale.setScalar(0.2 + k * 0.8); }
       else if (f.kind === 'debris') {
         const a = f.obj.geometry.attributes.position;
         for (let i = 0; i < a.count; i++) a.setXYZ(i, a.getX(i) + f.vel[i].x * dt * 0.3, a.getY(i) + f.vel[i].y * dt * 0.3, a.getZ(i) + f.vel[i].z * dt * 0.3);
