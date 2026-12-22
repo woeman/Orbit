@@ -13,22 +13,30 @@ const PREF = ['margin', 'escrow', 'ledger', 'bylaw', 'audit', 'amort', 'under', 
 const prefRank = id => { const i = PREF.indexOf(id); return i < 0 ? PREF.length : i; };
 const FIT_PREF = { picket: ['plate', 'coil', 'flak'], lance: ['spine', 'coil', 'mast'], shade: ['veil', 'coil', 'drive'], harrier: ['drive', 'coil', 'flak'] };
 
-function shipValue(v) { return HULLS[v.hull].points * 10 - HULLS[v.hull].cost + v.roles.length * 2; }
-// How well a ship fits the fleet already pulled: a missing role first, then hull value, then a pairing power.
+const POWER_VALUE = {
+  margin: 16, lien: 15, escrow: 18, diligence: 17, ledger: 14, copy: 15, tally: 14, petty: 16,
+  under: 18, receiver: 18, clause: 15, lost: 14, amort: 14, float: 12, hush: 15, bearer: 14,
+  opening: 14, stamp: 17, silent: 18, bid: 18, audit: 15, bylaw: 16, hold: 16, standing: 15,
+  paper: 13, blind: 15, session: 16, contingency: 16, sale: 14, hands: 17, minute: 15, bond: 16,
+  sovereign: 20, consol: 20, sealed: 16, notice: 20, freight: 17, lantern: 14, widow: 16, ash: 18,
+};
+function shipValue(v) { return (POWER_VALUE[v.power] || 10) + v.roles.length * 2 - HULLS[v.hull].cost; }
+// How well a ship fits the fleet already pulled: a missing role, its power, then a cheap hull.
 function fleetFit(s, v) {
   const have = { picket: 0, lance: 0, shade: 0, harrier: 0 };
   for (const f of s.fleet) for (const r of f.roles) have[r]++;
-  let score = v.roles.filter(r => have[r] === 0).length * 40;
-  score += HULLS[v.hull].points * 3 - HULLS[v.hull].cost;
-  if (v.roles.length > 1) score += 9;
+  let score = v.roles.filter(r => have[r] === 0).length * 28;
+  score += POWER_VALUE[v.power] || 10;
+  score += HULLS[v.hull].points * 2;
+  const cheap = s.fleet.filter(f => HULLS[f.hull].cost <= 3).length;
+  if (HULLS[v.hull].cost <= 3 && cheap < 2) score += 10;
+  if (v.roles.length > 1) score += 6;
   if (v.power === 'escrow' && have.picket) score += 8;
   if (v.power === 'tally' && have.harrier) score += 8;
   if (v.power === 'minute' && have.shade) score += 8;
   if (v.power === 'widow' && have.harrier) score += 8;
-  if (v.power === 'under' || v.power === 'receiver') score += 4;
-  if (v.power === 'standing' && (have.lance < 2 || have.picket < 2)) score += 16;
-  const level = v.level ?? VAULT.find(x => x.id === v.id)?.level;
-  if (level === 2 && v.roles.length > 1 && HULLS[v.hull].points <= 1) score += 18;
+  if (v.power === 'sovereign' && s.fleet.length) score += 6;
+  if (v.power === 'standing' && (have.lance < 2 || have.picket < 2)) score += 8;
   return score;
 }
 
@@ -100,10 +108,10 @@ export function smartPrep(s) {
   }
   // Upgrade: once the fleet is full and Flux is high, trade a smaller ship for one that fits better.
   if (!room() && s.flux >= 5) {
-    const small = s.fleet.filter(f => f.hull !== 'titan' && !f.refits.length && (!f.fresh || fleetFit(s, f) < 24))
-      .sort((a, b) => HULLS[a.hull].points - HULLS[b.hull].points || a.uid - b.uid)[0];
+    const small = s.fleet.filter(f => f.hull !== 'titan' && !f.refits.length && HULLS[f.hull].cost <= 3 && s.fleet.filter(o => HULLS[o.hull].cost <= 3).length > 2)
+      .sort((a, b) => fleetFit(s, a) - fleetFit(s, b) || a.uid - b.uid)[0];
     const refund = small ? Math.floor(HULLS[small.hull].cost / 2) : 0;
-    const big = G.offeredShips(s).filter(v => small && HULLS[v.hull].points > HULLS[small.hull].points)
+    const big = G.offeredShips(s).filter(v => small && fleetFit(s, v) >= fleetFit(s, small) + 8)
       .sort((a, b) => fleetFit(s, b) - fleetFit(s, a))
       .find(v => HULLS[v.hull].cost <= s.flux + refund);
     if (small && big) {

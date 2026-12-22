@@ -221,7 +221,7 @@ export const RULES = {
   reserveMax: 3,
   damagedHp: 0.6,
   // Hunter wave size in hull points (Corvette 1, Destroyer 2, Cruiser 3, Battleship 5, Titan 8).
-  waveBudget: [3, 5, 8, 11, 15, 18, 21, 24],
+  waveBudget: [3, 5, 8, 11, 14, 16, 19, 22],
   boss: 8,
   exposure: { lossBase: 8, perSurvivorPoint: 2, bossLossBase: 35, escapePoint: 1, max: 100 },
   fightCapS: 45,
