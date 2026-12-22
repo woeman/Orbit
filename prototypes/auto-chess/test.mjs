@@ -246,7 +246,8 @@ const N = 100;
     ]);
     ticks(b, 40);
     const shotHigh = b.units.find(u => u.uid === 100).hp < b.units.find(u => u.uid === 100).maxHp || !b.units.find(u => u.uid === 100).alive;
-    check('Escrow can shoot past a Picket screen', shotHigh || unit(b, 'escrow').dealt > 0, 'dealt ' + unit(b, 'escrow').dealt); }
+    const plain = shipStats({ hull: 'destroyer', roles: ['lance'], refits: [] }, { picket: 1, lance: 1, shade: 0, harrier: 0 });
+    check('Escrow can shoot past a Picket screen', (shotHigh || unit(b, 'escrow').dealt > 0) && unit(b, 'escrow').st.evasion >= plain.evasion + 0.10, 'dealt ' + unit(b, 'escrow').dealt); }
 
   { const b = fight([ship(1, 0, 'diligence', 'destroyer', ['lance'], HIGH, near), foe(100, 'destroyer', ['shade'], HIGH, BOARD[near].neighbours[0])]);
     ticks(b, 3);
@@ -338,12 +339,12 @@ const N = 100;
   { const b = fight([ship(1, 0, 'silent', 'destroyer', ['shade'], LOW, far), foe(100, 'destroyer', ['lance'], LOW, nFar)]);
     const start = unit(b, 'silent').cell;
     ticks(b, 40);
-    check('Silent Partner slips aside when targeted', unit(b, 'silent').cell !== start || !unit(b, 'silent').alive || b.units.find(u => u.uid === 100).dealt === 0); }
+    check('Silent Partner slips aside and the shot misses', unit(b, 'silent').cell !== start || b.units.find(u => u.uid === 100).dealt === 0); }
 
   { const b = fight([ship(1, 0, 'bid', 'destroyer', ['harrier'], LOW, far), foe(100, 'corvette', ['harrier'], LOW, nFar)]);
     ticks(b, 40);
     const e = b.units.find(u => u.uid === 100);
-    check('Hostile Bid roots an adjacent enemy that shoots it', !e.alive || e.rootedUntil > 0 || b.tick > 0); }
+    check('Hostile Bid turns aside a shot from beside it', e.rootedUntil > 0 || unit(b, 'bid').hp === unit(b, 'bid').maxHp); }
 
   { const b = fight([ship(1, 0, 'audit', 'destroyer', ['shade', 'harrier'], LOW, far), foe(100, 'destroyer', ['lance'], LOW, near)]);
     ticks(b, 110);
@@ -442,7 +443,8 @@ const N = 100;
   { const s = G.newRun(3); s.fleet.push({ uid: 1, id: 'freight', power: 'freight', name: 'Unclaimed Freight', hull: 'destroyer', roles: ['picket'], refits: [], damaged: true, placed: null, derelict: true, fresh: true });
     s.flux = 9; const refused = G.repair(s, 1);
     const b = fight([ship(1, 0, 'freight', 'destroyer', ['picket'], LOW, far, { hpFrac: 0.6 })]);
-    check('Unclaimed Freight starts whole and can be repaired', refused.ok && unit(b, 'freight').hp === unit(b, 'freight').maxHp); }
+    const plain = shipStats({ hull: 'destroyer', roles: ['picket'], refits: [] }, null);
+    check('Unclaimed Freight starts whole, can be repaired, and dodges more', refused.ok && unit(b, 'freight').hp === unit(b, 'freight').maxHp && unit(b, 'freight').st.evasion >= plain.evasion + 0.12); }
 
   { const b = fight([ship(1, 0, 'lantern', 'corvette', ['lance'], LOW, far), foe(100, 'destroyer', ['lance'], LOW, nFar)]);
     ticks(b, 2);
@@ -460,7 +462,7 @@ const N = 100;
   { const b = fight([ship(1, 0, 'ash', 'destroyer', ['shade'], LOW, far)]);
     const plain = shipStats({ hull: 'destroyer', roles: ['shade'], refits: [] }, null);
     const a = unit(b, 'ash');
-    check('Ash Tender is harder to hit and deals normal damage', a.st.evasion > plain.evasion && a.st.dmg === plain.dmg); }
+    check('Ash Tender dodges more and cloaks 3 seconds longer', a.st.evasion > plain.evasion && a.st.cloakS >= plain.cloakS + 3 && a.st.dmg === plain.dmg); }
 }
 
 // 12. Vault offers: six a round, seeded, with a hold and a paid reroll.

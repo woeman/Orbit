@@ -186,12 +186,16 @@ function applyOpeningPowers(b) {
     if (u.power === 'stamp') u.st = { ...u.st, range: +(u.st.range + 1.1).toFixed(2), evasion: +(u.st.evasion + 0.10).toFixed(2) };
     if (u.power === 'copy') u.undodge = true;
     if (u.power === 'opening' && u.shell === HIGH) u.st = { ...u.st, range: +(u.st.range + 0.6).toFixed(2) };
+    if (u.power === 'escrow' && u.shell === HIGH) u.st = { ...u.st, evasion: +(u.st.evasion + 0.10).toFixed(2) };
+    if (u.power === 'freight') u.st = { ...u.st, evasion: +(u.st.evasion + 0.12).toFixed(2) };
+    if (u.power === 'ash') u.st = { ...u.st, cloakS: u.st.cloakS + 3 };
     if (u.power === 'sale') {
       const n = u.survived || 0;
       u.st = { ...u.st, moveS: +(u.st.moveS / (1 + 0.15 * n)).toFixed(2), evasion: +(u.st.evasion + 0.05 * n).toFixed(2) };
     }
     if (u.power === 'ash') {
       u.st = { ...u.st, evasion: Math.min(0.9, u.st.evasion * 2) };
+      u.cloakLeft = S(u.st.cloakS); u.cloaked = u.st.cloakS > 0;
     }
     if (u.power === 'hold') u.st = { ...u.st, evasion: +(u.st.evasion + 0.10).toFixed(2) };
     if (u.power === 'paper') u.st = { ...u.st, evasion: +(u.st.evasion + 0.15).toFixed(2) };
@@ -446,14 +450,17 @@ function fire(b, u, e) {
     b.events.push({ type: 'fire', from: u.uid, to: e.uid, hit: false, dmg: 0, killed: false, tags: ['stamp'], role: u.roles[0] });
     return;
   }
+  let slipped = false;
   if (e.power === 'silent') {
     const free = neighbours(e.cell).find(n => !b.occ.has(key(e.shell, n)));
     if (free != null) {
       b.occ.delete(key(e.shell, e.cell));
       e.cell = free; e.pos = scale(BOARD[e.cell].dir, SHELL_R[e.shell]);
       b.occ.set(key(e.shell, e.cell), e.uid);
+      slipped = true;
     }
   }
+  const bidGuard = e.power === 'bid' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell);
   const st = u.st;
   let dmg = st.dmg;
   const tags = [];
@@ -476,7 +483,7 @@ function fire(b, u, e) {
   u.lastCombat = b.tick; e.lastCombat = b.tick;
   u.target = e.uid;
   u.facing = e.pos.slice();
-  const hit = b.rand() < Math.max(0.15, st.accuracy - evasion);
+  const hit = !slipped && !bidGuard && b.rand() < Math.max(0.15, st.accuracy - evasion);
   const ev = { type: 'fire', from: u.uid, to: e.uid, hit, dmg: 0, killed: false, tags, role: u.roles[0] };
   if (!hit && e.power === 'hands' && e.cloaked) {
     applyDamage(b, e, u, Math.max(1, Math.round(st.dmg)), { type: 'reflect', dmg: 0, killed: false });
@@ -513,7 +520,7 @@ function fire(b, u, e) {
   if (u.power === 'clause' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell)) e.rootedUntil = b.tick + S(2);
   if (u.power === 'petty' && tags.includes('undodge') && !e.fixed) e.rootedUntil = b.tick + S(2);
   if (u.power === 'diligence' && u.shell === HIGH && !u.diligenceRoot && hit && !e.fixed) { e.rootedUntil = b.tick + S(3); u.diligenceRoot = true; }
-  if (e.power === 'bid' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell)) u.rootedUntil = b.tick + S(2);
+  if (bidGuard) u.rootedUntil = b.tick + S(3);
 }
 
 function applyDamage(b, u, e, dmg, ev) {

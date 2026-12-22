@@ -72,7 +72,7 @@ export const REFIT_ORDER = ['coil', 'spine', 'flak', 'veil', 'mast', 'plate', 'd
 export const POWERS = {
   margin: 'In low orbit, enemies within 1 cell cannot climb, and dodge grows 0.12.',
   lien: 'Stops and roots the first same-hull enemy beside it for 6 seconds.',
-  escrow: 'High orbit adds 0.8 range; a low Picket lets it ignore the screen.',
+  escrow: 'High orbit: range grows 0.8, dodge grows 0.10, low Picket drops screen.',
   diligence: 'High orbit: it sees cloaks, range grows by 1.2, first hit roots 3s.',
   ledger: 'On the far side its cloak lasts until it fires.',
   copy: 'Its first shot cannot be dodged, and the hunter counts it as two.',
@@ -88,8 +88,8 @@ export const POWERS = {
   bearer: 'With no adjacent ally, it cannot be targeted until it fires.',
   opening: 'In high orbit it reveals cloaks and range grows by 0.6.',
   stamp: 'The first shot at an ally misses; range grows 1.1, dodge 0.10.',
-  silent: 'When shot at, it slips to a free neighbouring cell.',
-  bid: 'An adjacent enemy that shoots it cannot move for 2 seconds.',
+  silent: 'If it can slip aside, the shot aimed at it misses.',
+  bid: 'A shot from beside it misses, and the shooter cannot move for 3s.',
   audit: 'After 10 seconds its cloak returns for 4 seconds.',
   bylaw: 'Low-orbit enemies shoot Bylaw first, and Bylaw gains 40 hull.',
   hold: 'It counts as Picket and Lance for doctrine, and dodge grows 0.10.',
@@ -106,10 +106,10 @@ export const POWERS = {
   consol: 'Each shot hits every enemy in sight, and it fires every 5.4 seconds.',
   sealed: 'Before firing, hunters see a Shade, and that first shot cannot be dodged.',
   notice: 'Leaps to the nearest hunter, roots neighbours 3s; fire and move slow.',
-  freight: 'It starts every fight at full hull, even after a lost fight.',
+  freight: 'It starts every fight at full hull, and dodge grows by 0.12.',
   lantern: 'Hunter ships within three cells are revealed, even behind the moon.',
   widow: 'If an allied Harrier is destroyed, Widow Clause fires twice at once.',
-  ash: 'Its dodge doubles, up to 0.90.',
+  ash: 'Its dodge doubles, up to 0.90, and its cloak lasts 3 seconds longer.',
 };
 
 // The vault: one-off ships, each unique. Level 2 opens at round 3, level 3 at round 5.
