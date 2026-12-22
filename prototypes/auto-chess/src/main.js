@@ -345,7 +345,10 @@ function handleEvents(b) {
         if (e.killed) blowUp(t);
       };
       if (e.type === 'pierce') { setTimeout(land, 250); continue; }
-      if (seenA) view.attack(attackStyle(a), a.pos, t.pos, a.side, e.hit, land);
+      if (seenA) {
+        const from = a.kind ? a.pos : view.muzzlePos((a.side ? 'h:' : 'a:') + a.uid, a.pos);
+        view.attack(attackStyle(a), from, t.pos, a.side, e.hit, land);
+      }
       else land();
       if (e.tags.includes('ambush') && a.side === 0 && a.ambushShots === 2) pushFeed(esc(a.name) + ' strikes from the Underline', '#be89ff');
     } else if (e.type === 'destroyed') {
