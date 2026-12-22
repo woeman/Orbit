@@ -184,9 +184,8 @@ function applyOpeningPowers(b) {
       }
       u.startCell = u.cell;
     }
-    if (u.power === 'stamp') u.st = { ...u.st, range: +(u.st.range + 1.1).toFixed(2), evasion: +(u.st.evasion + 0.10).toFixed(2) };
+    if (u.power === 'stamp') u.st = { ...u.st, evasion: +(u.st.evasion + 0.10).toFixed(2) };
     if (u.power === 'copy') u.undodge = true;
-    if (u.power === 'opening' && u.shell === HIGH) u.st = { ...u.st, range: +(u.st.range + 0.6).toFixed(2) };
     if (u.power === 'escrow' && u.shell === HIGH) u.st = { ...u.st, evasion: +(u.st.evasion + 0.10).toFixed(2) };
     if (u.power === 'ash') u.st = { ...u.st, cloakS: u.st.cloakS + 3 };
     if (u.power === 'sale') {
@@ -228,7 +227,7 @@ function applyOpeningPowers(b) {
       }
     }
     if (u.power === 'standing' && u.lastCell && u.lastCell.shell === u.shell && u.lastCell.cell === u.cell) {
-      u.st = { ...u.st, range: +(u.st.range + 0.5).toFixed(2), evasion: +(u.st.evasion + 0.10).toFixed(2) };
+      u.st = { ...u.st, evasion: +(u.st.evasion + 0.10).toFixed(2) };
     }
     if (u.power === 'sealed') u.hunterRoles = ['shade'];
   }
@@ -289,11 +288,33 @@ function moveOptions(b, u) {
   return out.filter(([s, c]) => shells.includes(s) && !b.occ.has(key(s, c)));
 }
 
+// Extra shot reach is counted in cells past the farthest cell the gun already covers.
+function extraCells(u) {
+  if (u.power === 'amort' && u.shell === u.startShell && u.cell === u.startCell) return 2;
+  if (u.power === 'diligence' && u.shell === HIGH) return 1;
+  if (u.power === 'escrow' && u.shell === HIGH) return 1;
+  if (u.power === 'opening' && u.shell === HIGH) return 1;
+  if (u.power === 'stamp') return 1;
+  if (u.power === 'standing' && u.lastCell && u.lastCell.shell === u.shell && u.lastCell.cell === u.cell) return 1;
+  return 0;
+}
+function gunCellReach(u) {
+  let best = 0;
+  for (let cell = 0; cell < BOARD.length; cell++) {
+    const gap = cellGap(u.cell, cell);
+    if (gap <= best) continue;
+    for (const shell of [LOW, HIGH, APPROACH]) {
+      if (dist(u.pos, scale(BOARD[cell].dir, SHELL_R[shell])) <= u.st.range) { best = gap; break; }
+    }
+  }
+  return best;
+}
+
 function candidates(b, u) {
   const out = [];
-  let range = u.power === 'amort' && u.shell === u.startShell && u.cell === u.startCell ? u.st.range + 1.6 : u.st.range;
-  if (u.power === 'diligence' && u.shell === HIGH) range += 1.2;
-  if (u.power === 'escrow' && u.shell === HIGH) range += 0.8;
+  const range = u.st.range;
+  const extra = extraCells(u);
+  const cellReach = extra ? gunCellReach(u) + extra : 0;
   const throughMoon = u.power === 'bond' && b.tick >= S(30);
   for (const e of b.units) {
     if (!e.alive || e.side === u.side || !b.seen[u.side].has(e.uid)) continue;
@@ -304,7 +325,8 @@ function candidates(b, u) {
     }
     const d = dist(u.pos, e.pos);
     const los = lineOfSight(u.pos, e.pos) || (throughMoon && e.shell === LOW);
-    if (d <= range && los) out.push({ e, d });
+    const inRange = d <= range || (extra && !e.fixed && cellGap(u.cell, e.cell) <= cellReach);
+    if (inRange && los) out.push({ e, d });
   }
   if (!out.length) return out;
   const bylaw = out.filter(c => c.e.power === 'bylaw' && u.shell === LOW);
@@ -313,7 +335,7 @@ function candidates(b, u) {
   if (taunting.length) return taunting;
   // Low orbit screens high orbit: ships in low orbit are shot first.
   // Harriers ignore the screen and dive on the backline.
-  // Escrow ignores that screen when a Picket stands in front of it.
+  // Escrow ignores that screen when any allied Picket is in low orbit.
   const escrowScreen = u.power === 'escrow' && u.shell === HIGH && b.units.some(o => o.alive && o.side === 0 && o.roles.includes('picket') && o.shell === LOW);
   if (u.roles[0] === 'harrier' || escrowScreen) return out;
   const low = out.filter(c => !c.e.fixed && c.e.shell === LOW && !c.e.move);

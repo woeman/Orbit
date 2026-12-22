@@ -365,7 +365,7 @@ const N = 100;
 
   { const b = fight([ship(1, 0, 'standing', 'corvette', ['lance', 'picket'], HIGH, near, { lastCell: { shell: HIGH, cell: near } })]);
     const plain = shipStats({ hull: 'corvette', roles: ['lance', 'picket'], refits: [] }, null);
-    check('Standing Order gains range and dodge in last round\'s cell', unit(b, 'standing').st.range >= plain.range + 0.5 && unit(b, 'standing').st.evasion >= plain.evasion + 0.10); }
+    check('Standing Order gains dodge in last round\'s cell', unit(b, 'standing').st.evasion >= plain.evasion + 0.10); }
 
   { const b = fight([
       ship(1, 0, 'paper', 'destroyer', ['lance', 'shade'], LOW, far),
