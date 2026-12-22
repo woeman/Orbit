@@ -150,34 +150,53 @@ function applyOpeningPowers(b) {
   const approach = b.approachDir;
   for (const u of b.units) {
     if (!u.alive || u.fixed || u.side !== 0) continue;
-    if (u.power === 'float' || u.power === 'notice') {
-      const steps = 1;
-      const toward = true;
-      for (let i = 0; i < steps; i++) {
-        let best = null, bs = dot(BOARD[u.cell].dir, approach);
-        for (const n of neighbours(u.cell)) {
-          const taken = b.units.some(o => o !== u && o.alive && !o.fixed && o.shell === u.shell && o.cell === n);
-          const d = dot(BOARD[n].dir, approach);
-          if (!taken && (toward ? d > bs : d < bs)) { bs = d; best = n; }
-        }
-        if (best == null) break;
+    if (u.power === 'float') {
+      let best = null, bs = dot(BOARD[u.cell].dir, approach);
+      for (const n of neighbours(u.cell)) {
+        const taken = b.units.some(o => o !== u && o.alive && !o.fixed && o.shell === u.shell && o.cell === n);
+        const d = dot(BOARD[n].dir, approach);
+        if (!taken && d > bs) { bs = d; best = n; }
+      }
+      if (best != null) {
         u.cell = best;
         u.pos = scale(BOARD[u.cell].dir, SHELL_R[u.shell]);
       }
       u.startCell = u.cell;
+      u.undodge = true;
     }
-    if (u.power === 'stamp') u.st = { ...u.st, range: +(u.st.range + 1.1).toFixed(2), evasion: +(u.st.evasion + 0.10).toFixed(2) };
+    if (u.power === 'notice') {
+      const foes = b.units.filter(o => o.alive && o.side === 1 && !o.fixed);
+      let prey = null, pd = Infinity;
+      for (const o of foes) {
+        const d = dist(u.pos, o.pos);
+        if (d < pd) { pd = d; prey = o; }
+      }
+      if (prey) {
+        const spots = [prey.cell, ...neighbours(prey.cell)];
+        const free = spots.find(c => c === u.cell || !b.units.some(o => o !== u && o.alive && !o.fixed && o.shell === prey.shell && o.cell === c));
+        if (free != null) {
+          u.shell = prey.shell; u.cell = free;
+          u.pos = scale(BOARD[u.cell].dir, SHELL_R[u.shell]);
+        }
+        for (const o of foes) {
+          if (o.shell === u.shell && adjacentCells(o.cell, u.cell)) o.rootedUntil = S(3);
+        }
+      }
+      u.startCell = u.cell;
+    }
+    if (u.power === 'stamp') u.st = { ...u.st, evasion: +(u.st.evasion + 0.10).toFixed(2) };
     if (u.power === 'copy') u.undodge = true;
-    if (u.power === 'opening' && u.shell === HIGH) u.st = { ...u.st, range: +(u.st.range + 0.6).toFixed(2) };
+    if (u.power === 'escrow' && u.shell === HIGH) u.st = { ...u.st, evasion: +(u.st.evasion + 0.10).toFixed(2) };
+    if (u.power === 'ash') u.st = { ...u.st, cloakS: u.st.cloakS + 3 };
     if (u.power === 'sale') {
       const n = u.survived || 0;
       u.st = { ...u.st, moveS: +(u.st.moveS / (1 + 0.15 * n)).toFixed(2), evasion: +(u.st.evasion + 0.05 * n).toFixed(2) };
     }
     if (u.power === 'ash') {
       u.st = { ...u.st, evasion: Math.min(0.9, u.st.evasion * 2) };
+      u.cloakLeft = S(u.st.cloakS); u.cloaked = u.st.cloakS > 0;
     }
     if (u.power === 'hold') u.st = { ...u.st, evasion: +(u.st.evasion + 0.10).toFixed(2) };
-    if (u.power === 'paper') u.st = { ...u.st, evasion: +(u.st.evasion + 0.15).toFixed(2) };
     if (u.power === 'margin' && u.shell === LOW) u.st = { ...u.st, evasion: +(u.st.evasion + 0.12).toFixed(2) };
     if (u.power === 'receiver') { u.maxHp += 60; u.hp += 60; }
     if (u.power === 'under') {
@@ -187,8 +206,16 @@ function applyOpeningPowers(b) {
       }
     }
     if (u.power === 'consol') u.st = { ...u.st, everyS: +(u.st.everyS * 3).toFixed(2) };
-    if (u.power === 'sovereign') u.st = { ...u.st, moveS: +(u.st.moveS * 2.2).toFixed(2) };
+    if (u.power === 'sovereign') {
+      u.st = { ...u.st, moveS: +(u.st.moveS * 2).toFixed(2), everyS: +(u.st.everyS * 1.8).toFixed(2) };
+      for (const o of b.units) {
+        if (!o.alive || o.fixed || o.side !== 0 || o === u) continue;
+        o.maxHp += 80; o.hp += 80;
+      }
+    }
+    if (u.power === 'notice') u.st = { ...u.st, everyS: +(u.st.everyS * 2).toFixed(2) };
     if (u.power === 'session') u.undodge = true;
+    if (u.power === 'bylaw') { u.maxHp += 40; u.hp += 40; }
     if (u.power === 'ledger' && dot(BOARD[u.cell].dir, approach) < -0.35) {
       u.st = { ...u.st, cloakS: 99 }; u.cloakLeft = S(99); u.cloaked = true;
     }
@@ -200,11 +227,7 @@ function applyOpeningPowers(b) {
       }
     }
     if (u.power === 'standing' && u.lastCell && u.lastCell.shell === u.shell && u.lastCell.cell === u.cell) {
-      u.st = { ...u.st, range: +(u.st.range + 0.5).toFixed(2), evasion: +(u.st.evasion + 0.10).toFixed(2) };
-    }
-    if (u.power === 'sovereign') {
-      const sizes = new Set(b.units.filter(o => o !== u && o.alive && o.side === 0 && !o.fixed && o.shell === u.shell && adjacentCells(o.cell, u.cell) && o.hull !== u.hull).map(o => o.hull));
-      if (sizes.size) u.st = { ...u.st, range: +(u.st.range + 0.4).toFixed(2) };
+      u.st = { ...u.st, evasion: +(u.st.evasion + 0.10).toFixed(2) };
     }
     if (u.power === 'sealed') u.hunterRoles = ['shade'];
   }
@@ -265,21 +288,45 @@ function moveOptions(b, u) {
   return out.filter(([s, c]) => shells.includes(s) && !b.occ.has(key(s, c)));
 }
 
+// Extra shot reach is counted in cells past the farthest cell the gun already covers.
+function extraCells(u) {
+  if (u.power === 'amort' && u.shell === u.startShell && u.cell === u.startCell) return 2;
+  if (u.power === 'diligence' && u.shell === HIGH) return 1;
+  if (u.power === 'escrow' && u.shell === HIGH) return 1;
+  if (u.power === 'opening' && u.shell === HIGH) return 1;
+  if (u.power === 'stamp') return 1;
+  if (u.power === 'standing' && u.lastCell && u.lastCell.shell === u.shell && u.lastCell.cell === u.cell) return 1;
+  return 0;
+}
+function gunCellReach(u) {
+  let best = 0;
+  for (let cell = 0; cell < BOARD.length; cell++) {
+    const gap = cellGap(u.cell, cell);
+    if (gap <= best) continue;
+    for (const shell of [LOW, HIGH, APPROACH]) {
+      if (dist(u.pos, scale(BOARD[cell].dir, SHELL_R[shell])) <= u.st.range) { best = gap; break; }
+    }
+  }
+  return best;
+}
+
 function candidates(b, u) {
   const out = [];
-  let range = u.power === 'amort' && u.shell === u.startShell && u.cell === u.startCell ? u.st.range + 1.6 : u.st.range;
-  if (u.power === 'diligence' && u.shell === HIGH) range += 1.2;
-  if (u.power === 'escrow' && u.shell === HIGH) range += 0.8;
+  const range = u.st.range;
+  const extra = extraCells(u);
+  const cellReach = extra ? gunCellReach(u) + extra : 0;
   const throughMoon = u.power === 'bond' && b.tick >= S(30);
   for (const e of b.units) {
     if (!e.alive || e.side === u.side || !b.seen[u.side].has(e.uid)) continue;
+    if (u.side === 1 && e.power === 'paper' && !e.powerFired) continue;
     if (e.power === 'bearer' && !e.powerFired) {
       const crowded = b.units.some(o => o !== e && o.alive && o.side === e.side && !o.fixed && o.shell === e.shell && adjacentCells(o.cell, e.cell));
       if (!crowded) continue;
     }
     const d = dist(u.pos, e.pos);
     const los = lineOfSight(u.pos, e.pos) || (throughMoon && e.shell === LOW);
-    if (d <= range && los) out.push({ e, d });
+    const inRange = d <= range || (extra && !e.fixed && cellGap(u.cell, e.cell) <= cellReach);
+    if (inRange && los) out.push({ e, d });
   }
   if (!out.length) return out;
   const bylaw = out.filter(c => c.e.power === 'bylaw' && u.shell === LOW);
@@ -288,7 +335,7 @@ function candidates(b, u) {
   if (taunting.length) return taunting;
   // Low orbit screens high orbit: ships in low orbit are shot first.
   // Harriers ignore the screen and dive on the backline.
-  // Escrow ignores that screen when a Picket stands in front of it.
+  // Escrow ignores that screen when any allied Picket is in low orbit.
   const escrowScreen = u.power === 'escrow' && u.shell === HIGH && b.units.some(o => o.alive && o.side === 0 && o.roles.includes('picket') && o.shell === LOW);
   if (u.roles[0] === 'harrier' || escrowScreen) return out;
   const low = out.filter(c => !c.e.fixed && c.e.shell === LOW && !c.e.move);
@@ -425,20 +472,25 @@ function fire(b, u, e) {
     b.events.push({ type: 'fire', from: u.uid, to: e.uid, hit: false, dmg: 0, killed: false, tags: ['stamp'], role: u.roles[0] });
     return;
   }
+  let slipped = false;
   if (e.power === 'silent') {
     const free = neighbours(e.cell).find(n => !b.occ.has(key(e.shell, n)));
     if (free != null) {
       b.occ.delete(key(e.shell, e.cell));
       e.cell = free; e.pos = scale(BOARD[e.cell].dir, SHELL_R[e.shell]);
       b.occ.set(key(e.shell, e.cell), e.uid);
+      slipped = true;
     }
   }
+  const bidGuard = e.power === 'bid' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell);
   const st = u.st;
   let dmg = st.dmg;
   const tags = [];
   const small = e.hull === 'corvette' || e.hull === 'destroyer';
   let evasion = e.st.evasion;
+  if (e.power === 'amort' && e.shell === e.startShell && e.cell === e.startCell) evasion = +(evasion + 0.08).toFixed(2);
   if (u.undodge) { evasion = 0; u.undodge = false; tags.push('undodge'); }
+  if (u.power === 'amort' && u.shell === u.startShell && u.cell === u.startCell) { evasion = 0; tags.push('undodge'); }
   if (u.power === 'clause' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell)) evasion = 0;
   if (st.flak && small) { dmg *= 1.5; evasion *= 0.5; }
   // Ambush: the target's side could not see the shooter a moment ago.
@@ -455,7 +507,7 @@ function fire(b, u, e) {
   u.lastCombat = b.tick; e.lastCombat = b.tick;
   u.target = e.uid;
   u.facing = e.pos.slice();
-  const hit = b.rand() < Math.max(0.15, st.accuracy - evasion);
+  const hit = !slipped && !bidGuard && b.rand() < Math.max(0.15, st.accuracy - evasion);
   const ev = { type: 'fire', from: u.uid, to: e.uid, hit, dmg: 0, killed: false, tags, role: u.roles[0] };
   if (!hit && e.power === 'hands' && e.cloaked) {
     applyDamage(b, e, u, Math.max(1, Math.round(st.dmg)), { type: 'reflect', dmg: 0, killed: false });
@@ -471,7 +523,7 @@ function fire(b, u, e) {
     if (u.power === 'consol') {
       for (const o of b.units) {
         if (!o.alive || o.side === u.side || o === e) continue;
-        if (dist(u.pos, o.pos) <= u.st.range && lineOfSight(u.pos, o.pos)) applyDamage(b, u, o, Math.round(dmg), { type: 'volley', dmg: 0, killed: false });
+        if (b.seen[u.side].has(o.uid) && lineOfSight(u.pos, o.pos)) applyDamage(b, u, o, Math.round(dmg), { type: 'volley', dmg: 0, killed: false });
       }
     }
     if (st.pierce) {
@@ -492,7 +544,7 @@ function fire(b, u, e) {
   if (u.power === 'clause' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell)) e.rootedUntil = b.tick + S(2);
   if (u.power === 'petty' && tags.includes('undodge') && !e.fixed) e.rootedUntil = b.tick + S(2);
   if (u.power === 'diligence' && u.shell === HIGH && !u.diligenceRoot && hit && !e.fixed) { e.rootedUntil = b.tick + S(3); u.diligenceRoot = true; }
-  if (e.power === 'bid' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell)) u.rootedUntil = b.tick + S(2);
+  if (bidGuard) u.rootedUntil = b.tick + S(3);
 }
 
 function applyDamage(b, u, e, dmg, ev) {
@@ -544,10 +596,10 @@ export function step(b) {
   b.tick++;
   for (const u of b.units) {
     if (!u.alive) continue;
+    if (u.power === 'audit' && b.tick === S(10) && !u.cloaked) { u.cloakLeft = Math.max(u.cloakLeft, S(4)); u.cloaked = true; }
     if (u.cloakLeft > 0) {
       if (!u.cloaked && b.tick >= u.revealUntil) { u.cloaked = true; b.events.push({ type: 'cloak', uid: u.uid }); }
       // The cloak only burns while an enemy has a sightline: behind the moon it keeps.
-      if (u.power === 'audit' && b.tick === S(10) && !u.cloaked) { u.cloakLeft = Math.max(u.cloakLeft, S(4)); u.cloaked = true; }
       const holdCloak = u.power === 'ledger' && u.underline && !u.powerFired;
       if (!holdCloak && u.cloaked && visibleTo(b, 1 - u.side, u, true)) {
         u.cloakLeft--;

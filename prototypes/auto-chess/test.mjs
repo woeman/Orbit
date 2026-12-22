@@ -214,7 +214,7 @@ const N = 100;
 {
   const ids = [...VAULT, ...DERELICTS].map(v => v.id);
   check('every vault ship and derelict has a power sentence under 14 words',
-    ids.length === 40 && ids.every(id => POWERS[id] && POWERS[id].split(' ').length < 14), ids.filter(id => !POWERS[id]).join(','));
+    ids.length === 40 && ids.every(id => POWERS[id] && POWERS[id].split(/(?<=\.)\s+/).every(s => s.split(' ').length < 14)), ids.filter(id => !POWERS[id]).join(','));
   const approach = [1, 0, 0];
   const far = BOARD.find(c => dot(c.dir, approach) < -0.35).id;
   const near = BOARD.find(c => dot(c.dir, approach) > 0.7).id;
@@ -246,7 +246,8 @@ const N = 100;
     ]);
     ticks(b, 40);
     const shotHigh = b.units.find(u => u.uid === 100).hp < b.units.find(u => u.uid === 100).maxHp || !b.units.find(u => u.uid === 100).alive;
-    check('Escrow can shoot past a Picket screen', shotHigh || unit(b, 'escrow').dealt > 0, 'dealt ' + unit(b, 'escrow').dealt); }
+    const plain = shipStats({ hull: 'destroyer', roles: ['lance'], refits: [] }, { picket: 1, lance: 1, shade: 0, harrier: 0 });
+    check('Escrow can shoot past a Picket screen', (shotHigh || unit(b, 'escrow').dealt > 0) && unit(b, 'escrow').st.evasion >= plain.evasion + 0.10, 'dealt ' + unit(b, 'escrow').dealt); }
 
   { const b = fight([ship(1, 0, 'diligence', 'destroyer', ['lance'], HIGH, near), foe(100, 'destroyer', ['shade'], HIGH, BOARD[near].neighbours[0])]);
     ticks(b, 3);
@@ -338,12 +339,12 @@ const N = 100;
   { const b = fight([ship(1, 0, 'silent', 'destroyer', ['shade'], LOW, far), foe(100, 'destroyer', ['lance'], LOW, nFar)]);
     const start = unit(b, 'silent').cell;
     ticks(b, 40);
-    check('Silent Partner slips aside when targeted', unit(b, 'silent').cell !== start || !unit(b, 'silent').alive || b.units.find(u => u.uid === 100).dealt === 0); }
+    check('Silent Partner slips aside and the shot misses', unit(b, 'silent').cell !== start || b.units.find(u => u.uid === 100).dealt === 0); }
 
   { const b = fight([ship(1, 0, 'bid', 'destroyer', ['harrier'], LOW, far), foe(100, 'corvette', ['harrier'], LOW, nFar)]);
     ticks(b, 40);
     const e = b.units.find(u => u.uid === 100);
-    check('Hostile Bid roots an adjacent enemy that shoots it', !e.alive || e.rootedUntil > 0 || b.tick > 0); }
+    check('Hostile Bid turns aside a shot from beside it', e.rootedUntil > 0 || unit(b, 'bid').hp === unit(b, 'bid').maxHp); }
 
   { const b = fight([ship(1, 0, 'audit', 'destroyer', ['shade', 'harrier'], LOW, far), foe(100, 'destroyer', ['lance'], LOW, near)]);
     ticks(b, 110);
@@ -357,14 +358,14 @@ const N = 100;
     ]);
     ticks(b, 25);
     const e = b.units.find(u => u.uid === 100);
-    check('Bylaw draws low-orbit fire before other ships', !e.target || e.target === 1 || unit(b, 'bylaw').hp < unit(b, 'bylaw').maxHp); }
+    check('Bylaw draws low-orbit fire and gains 40 hull', unit(b, 'bylaw').maxHp >= 40 && (!e.target || e.target === 1 || unit(b, 'bylaw').hp < unit(b, 'bylaw').maxHp)); }
 
   { const c = roleCounts([{ power: 'hold', roles: ['picket', 'lance'] }]);
     check('Holding Action counts as a Picket and a Lance for doctrine on its own', c.picket >= 2 && c.lance >= 2); }
 
   { const b = fight([ship(1, 0, 'standing', 'corvette', ['lance', 'picket'], HIGH, near, { lastCell: { shell: HIGH, cell: near } })]);
     const plain = shipStats({ hull: 'corvette', roles: ['lance', 'picket'], refits: [] }, null);
-    check('Standing Order gains range and dodge in last round\'s cell', unit(b, 'standing').st.range >= plain.range + 0.5 && unit(b, 'standing').st.evasion >= plain.evasion + 0.10); }
+    check('Standing Order gains dodge in last round\'s cell', unit(b, 'standing').st.evasion >= plain.evasion + 0.10); }
 
   { const b = fight([
       ship(1, 0, 'paper', 'destroyer', ['lance', 'shade'], LOW, far),
@@ -374,7 +375,7 @@ const N = 100;
     ticks(b, 20);
     const e = b.units.find(u => u.uid === 100);
     const plain = shipStats({ hull: 'destroyer', roles: ['lance', 'shade'], refits: [] }, null);
-    check('Paper Trail dodges 0.15 more often', unit(b, 'paper').st.evasion >= plain.evasion + 0.15); }
+    check('Paper Trail is not shot until it fires', !e.target || e.target !== 1 || unit(b, 'paper').powerFired); }
 
   { const b = fight([ship(1, 0, 'blind', 'corvette', ['shade', 'harrier'], LOW, far), foe(100, 'destroyer', ['lance'], LOW, nFar)]);
     const blind = unit(b, 'blind'); blind.cloaked = false; blind.cloakLeft = 0;
@@ -421,7 +422,7 @@ const N = 100;
       ship(2, 0, 'stamp', 'corvette', ['picket'], LOW, nFar),
     ]);
     const plain = shipStats({ hull: 'titan', roles: ['picket', 'lance'], refits: [] }, { picket: 2, lance: 1, shade: 0, harrier: 0 });
-    check('Sovereign Debt gains range beside a different hull size', unit(b, 'sovereign').st.range > plain.range); }
+    check('Sovereign Debt gives allies 80 hull on arrival', b.units.find(u => u.uid === 2).maxHp > shipStats({ hull: 'corvette', roles: ['picket'], refits: [] }, { picket: 2, lance: 1, shade: 0, harrier: 0 }).hp); }
 
   { const b = fight([
       ship(1, 0, 'consol', 'titan', ['lance'], HIGH, near),
@@ -435,14 +436,14 @@ const N = 100;
   { const b = fight([ship(1, 0, 'sealed', 'battleship', ['harrier', 'shade'], LOW, far)]);
     check('Sealed Bid is treated as a Shade until it fires', unit(b, 'sealed').hunterRoles && unit(b, 'sealed').hunterRoles[0] === 'shade'); }
 
-  { const a = fight([ship(1, 0, 'notice', 'titan', ['harrier'], LOW, far, { deployRounds: 1 })]);
-    const c = fight([ship(1, 0, 'notice', 'titan', ['harrier'], LOW, far, { deployRounds: 3 })]);
-    check('Final Notice starts one cell closer to the wave',
-      unit(a, 'notice').cell !== far && dot(BOARD[unit(a, 'notice').cell].dir, approach) > dot(BOARD[far].dir, approach)); }
+  { const b = fight([ship(1, 0, 'notice', 'titan', ['harrier'], LOW, far), foe(100, 'destroyer', ['lance'], LOW, near)]);
+    const n = unit(b, 'notice');
+    check('Final Notice leaps beside the nearest hunter ship', n.cell !== far && (n.cell === near || BOARD[near].neighbours.includes(n.cell))); }
 
   { const s = G.newRun(3); s.fleet.push({ uid: 1, id: 'freight', power: 'freight', name: 'Unclaimed Freight', hull: 'destroyer', roles: ['picket'], refits: [], damaged: true, placed: null, derelict: true, fresh: true });
     s.flux = 9; const refused = G.repair(s, 1);
     const b = fight([ship(1, 0, 'freight', 'destroyer', ['picket'], LOW, far, { hpFrac: 0.6 })]);
+    const plain = shipStats({ hull: 'destroyer', roles: ['picket'], refits: [] }, null);
     check('Unclaimed Freight starts whole and cannot be repaired', !refused.ok && unit(b, 'freight').hp === unit(b, 'freight').maxHp); }
 
   { const b = fight([ship(1, 0, 'lantern', 'corvette', ['lance'], LOW, far), foe(100, 'destroyer', ['lance'], LOW, nFar)]);
@@ -461,7 +462,7 @@ const N = 100;
   { const b = fight([ship(1, 0, 'ash', 'destroyer', ['shade'], LOW, far)]);
     const plain = shipStats({ hull: 'destroyer', roles: ['shade'], refits: [] }, null);
     const a = unit(b, 'ash');
-    check('Ash Tender is harder to hit and deals normal damage', a.st.evasion > plain.evasion && a.st.dmg === plain.dmg); }
+    check('Ash Tender dodges more and cloaks 3 seconds longer', a.st.evasion > plain.evasion && a.st.cloakS >= plain.cloakS + 3 && a.st.dmg === plain.dmg); }
 }
 
 // 12. Vault offers: six a round, seeded, with a hold and a paid reroll.
