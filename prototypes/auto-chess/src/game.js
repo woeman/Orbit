@@ -24,7 +24,7 @@ export function newRun(seed) {
     fleet: [], parts: [], nextUid: 1, scanned: false, wave: null, memory: [],
     history: [], salvage: null, over: null, derelictsLeft: DERELICTS.map(d => d.id),
     colony: { hp: COLONY.hp, known: false }, defences: [], roundStart: {},
-    log: [], hunterSaid: [], lastScanned: false, colonyPatched: false, formations: [],
+    log: [], hunterSaid: [], hunterSubject: null, hunterSubjects: [], lastScanned: false, colonyPatched: false, formations: [],
     offers: [], held: null, offerRoll: 0,
   };
   refreshOffers(s);
@@ -299,44 +299,48 @@ function repeatedFormation(s) {
 function colonyWasHit(s) {
   return (s.history || []).some(e => e.colonyDamage > 0);
 }
-// One flavour line a round, only from a habit the hunter has actually seen.
-// Tactical learnedLines stay first so the prep strip still says what it will do.
+// One voice line a round, from every habit that is true. Prefer a subject the
+// hunter has not used yet, and never the same subject two rounds running.
 function pickHunterLine(s, h) {
   const said = new Set(s.hunterSaid || []);
   const repeated = repeatedFormation(s);
-  const pools = [];
+  const subjects = [];
+  const add = (name, lines) => { if (lines.length) subjects.push({ name, lines }); };
   if (s.colony.known) {
-    pools.push(HUNTER_LINES.colony.filter(line => {
+    add('colony', HUNTER_LINES.colony.filter(line => {
       if (line.includes('scar') || line.includes('Damage on the ice') || line.includes('page I keep')) return colonyWasHit(s);
       if (line.includes('patched')) return !!s.colonyPatched;
       return true;
     }));
   }
-  if (h.hidden >= 0.34 || h.shade >= 1.5) pools.push(HUNTER_LINES.shade);
-  if (h.lance >= 1.6 || h.high >= 0.6) pools.push(HUNTER_LINES.lance);
-  if (h.picket >= 1.6) pools.push(HUNTER_LINES.picket);
-  if (h.harrier >= 1.6) pools.push(HUNTER_LINES.harrier);
-  if (s.lastScanned) pools.push(HUNTER_LINES.scans);
+  if (h.hidden >= 0.34 || h.shade >= 1.5) add('shade', HUNTER_LINES.shade);
+  if (h.lance >= 1.6 || h.high >= 0.6) add('lance', HUNTER_LINES.lance);
+  if (h.picket >= 1.6) add('picket', HUNTER_LINES.picket);
+  if (h.harrier >= 1.6) add('harrier', HUNTER_LINES.harrier);
+  if (s.lastScanned) add('scans', HUNTER_LINES.scans);
   if (h.fights) {
-    pools.push(HUNTER_LINES.positions.filter(line => {
+    add('positions', HUNTER_LINES.positions.filter(line => {
       if (/Same fleet|returned every ship|Repetition|does not change|spent no Energy|arrangement twice|Unmoved hulls/.test(line)) return repeated;
       return true;
     }));
   }
   if (s.round >= 6 && h.fights) {
-    pools.push(HUNTER_LINES.late.filter(line => {
+    add('late', HUNTER_LINES.late.filter(line => {
       if (line.includes('Grave Bell') || line.includes('main fleet')) return s.round === RULES.boss;
       return true;
     }));
   }
-  for (const pool of pools) {
-    const line = pool.find(x => !said.has(x));
-    if (line) {
-      s.hunterSaid = (s.hunterSaid || []).concat(line);
-      return line;
-    }
-  }
-  return null;
+  if (!subjects.length) return null;
+  const fresh = subjects.filter(x => x.name !== s.hunterSubject);
+  const pool = fresh.length ? fresh : subjects;
+  const seen = new Set(s.hunterSubjects || []);
+  const unused = pool.filter(x => !seen.has(x.name));
+  const choice = (unused.length ? unused : pool)[0];
+  const line = choice.lines.find(x => !said.has(x)) || choice.lines[0];
+  s.hunterSaid = (s.hunterSaid || []).concat(line);
+  s.hunterSubject = choice.name;
+  s.hunterSubjects = (s.hunterSubjects || []).concat(choice.name);
+  return line;
 }
 
 export function buildWave(s) {
@@ -409,9 +413,8 @@ export function buildWave(s) {
   }
   const lines = learnedLines(s.memory);
   const cl = colonyLine(s); if (cl) lines.unshift(cl);
-  const flavour = pickHunterLine(s, h);
-  if (flavour) lines.push(flavour);
-  s.wave = { approach, pincer, ships, lines, boss };
+  const voice = pickHunterLine(s, h);
+  s.wave = { approach, pincer, ships, lines, voice, boss };
   s.scanned = false;
 }
 

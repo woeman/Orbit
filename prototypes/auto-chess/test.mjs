@@ -480,5 +480,28 @@ const N = 100;
   check('a held ship can still be pulled', G.pull(a, held).ok);
 }
 
+// 13. Hunter voice is separate from the tactical lines, and does not stay on the colony.
+{
+  const { s } = playRun(4, 'smart');
+  const voices = s.history.map((_, i) => i);
+  const seen = [];
+  const replay = G.newRun(4);
+  const subjects = [];
+  while (replay.phase !== 'over') {
+    B.smartPrep(replay);
+    if (replay.wave.voice) seen.push(replay.wave.voice);
+    subjects.push(replay.hunterSubject);
+    const fight = G.startFight(replay); runToEnd(fight.battle); G.resolveFight(replay, fight.battle);
+    if (replay.phase === 'salvage') B.smartSalvage(replay);
+  }
+  const colonyOnly = seen.length > 1 && seen.every(line => /colony|bearing|settlement|domes|ice/i.test(line));
+  let repeated = false;
+  for (let i = 1; i < subjects.length; i++) if (subjects[i] && subjects[i] === subjects[i - 1]) repeated = true;
+  check('hunter voice is stored apart from the tactical lines', Array.isArray(replay.wave.lines) && (replay.wave.voice == null || !replay.wave.lines.includes(replay.wave.voice)));
+  check('hunter voice is not only about the colony', !colonyOnly, seen.join(' | '));
+  check('hunter voice does not keep the same subject two rounds running', !repeated, subjects.join(','));
+  check('hunter voice lines are not repeated in a run', new Set(seen).size === seen.length, seen.length + ' lines');
+}
+
 console.log('\n' + pass + ' passed, ' + failN + ' failed');
 process.exit(failN ? 1 : 0);
