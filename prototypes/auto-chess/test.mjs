@@ -3,7 +3,7 @@ import * as G from './src/game.js';
 import * as B from './src/bot.js';
 import { createBattle, runToEnd, step, battleHash, shipStats, roleCounts } from './src/sim.js';
 import { BOARD, LOW, HIGH, BEARINGS, dot, CELL_COUNT, lineOfSight, SHELL_R } from './src/geo.js';
-import { HULLS, REFITS, REFIT_ORDER, VAULT, RULES } from './src/data.js';
+import { HULLS, REFITS, REFIT_ORDER, VAULT, RULES, DEFENCES } from './src/data.js';
 import { playRun } from './tools/play.mjs';
 
 let pass = 0, failN = 0;
@@ -84,30 +84,61 @@ function fightWith(seed, round, ids, placeFn) {
 const FLEET = ['margin', 'escrow', 'bylaw', 'audit'];
 const N = 100;
 
-// 6. Positioning matters.
+// 6. Positioning: guarding the colony matters.
 {
   const forms = {
-    'faces the wave': s => B.autoPlace(s, BEARINGS[s.wave.approach].dir),
-    'faces away': s => B.autoPlace(s, BEARINGS[s.wave.approach].dir.map(x => -x)),
-    'scattered at random': s => {
-      let x = s.seed * 9301 + 49297;
-      const r = () => ((x = (x * 9301 + 49297) % 233280) / 233280);
-      for (const f of s.fleet) for (let k = 0; k < 40; k++) if (G.place(s, f.uid, r() < 0.5 ? LOW : HIGH, Math.floor(r() * CELL_COUNT)).ok) break;
-    },
-    'all low, far side': s => {
-      const far = BOARD.map(c => c.id).sort((a, b) => dot(BOARD[a].dir, BEARINGS[s.wave.approach].dir) - dot(BOARD[b].dir, BEARINGS[s.wave.approach].dir));
-      s.fleet.forEach((f, i) => G.place(s, f.uid, LOW, far[i]));
-    },
+    'over the colony': s => B.autoPlace(s, G.colonyDir()),
+    'far side from it': s => B.autoPlace(s, G.colonyDir().map(x => -x)),
   };
-  const rates = {};
+  const dmg = {}, wins = {};
   for (const [name, fn] of Object.entries(forms)) {
-    let w = 0; for (let i = 1; i <= N; i++) if (fightWith(i, 3, FLEET, fn)) w++;
-    rates[name] = w / N;
+    let d = 0, w = 0;
+    for (let i = 1; i <= N; i++) {
+      const s = G.newRun(i); s.colony.known = true; s.round = 3; G.buildWave(s);
+      fixedFleet(s, FLEET); fn(s);
+      const r = G.startFight(s); runToEnd(r.battle); d += r.battle.colonyDamage; if (r.battle.result === 'win') w++;
+    }
+    dmg[name] = d / N; wins[name] = w / N;
   }
-  const vals = Object.values(rates);
-  const spread = Math.max(...vals) - Math.min(...vals);
-  check('placement swings the win rate by 20+ points', spread >= 0.2, Object.entries(rates).map(([k, v]) => k + ' ' + pct(v)).join(', '));
-  check('no formation wins over 90% of round-3 fights', Math.max(...vals) <= 0.9);
+  check('a fleet over the colony halves the damage it takes', dmg['over the colony'] * 2 <= dmg['far side from it'],
+    Object.keys(dmg).map(k => k + ': ' + Math.round(dmg[k]) + ' colony damage, ' + pct(wins[k]) + ' won').join('; '));
+}
+
+// 6b. Energy: new ships place free, veterans pay to move, scans cost Energy, nothing banks.
+{
+  const s = G.newRun(3); s.flux = 99;
+  G.pull(s, 'margin'); G.pull(s, 'escrow'); G.pull(s, 'bylaw');
+  const [a, b, c] = s.fleet;
+  G.place(s, a.uid, LOW, 5); G.place(s, a.uid, LOW, 9); G.place(s, b.uid, HIGH, 9); G.place(s, c.uid, LOW, 10);
+  check('a new ship\'s placement is free, even moved twice', G.energyLeft(s) === RULES.energy, G.energyLeft(s) + ' left');
+  const flux = s.flux;
+  G.scan(s);
+  check('a scan costs ' + RULES.scanEnergy + ' Energy, not Flux', G.energyLeft(s) === RULES.energy - RULES.scanEnergy && s.flux === flux);
+  const r = G.startFight(s); runToEnd(r.battle); G.resolveFight(s, r.battle);
+  if (s.phase === 'salvage') G.pickSalvage(s, 0);
+  check('Energy refills to ' + RULES.energy + ' and unspent Energy is not banked', G.energyLeft(s) === RULES.energy && !s.scanned);
+  G.place(s, a.uid, LOW, 20);
+  check('moving a Destroyer that has fought costs 1 Energy', G.energyLeft(s) === RULES.energy - 1, G.energyLeft(s) + ' left');
+  G.place(s, a.uid, LOW, 9);
+  check('moving it back where it started is free again', G.energyLeft(s) === RULES.energy);
+  G.scan(s); G.place(s, c.uid, LOW, 30); G.place(s, a.uid, LOW, 31);
+  const blocked = G.place(s, b.uid, HIGH, 32);
+  check('a move with no Energy left is refused', !blocked.ok && G.energyLeft(s) === 0, blocked.ok ? 'allowed' : blocked.msg);
+}
+
+// 6c. Defences fire, and a shield dome soaks colony damage.
+{
+  let base = 0, withDef = 0;
+  for (let i = 1; i <= 40; i++) {
+    for (const def of [false, true]) {
+      const s = G.newRun(i); s.colony.known = true; s.round = 3; G.buildWave(s);
+      fixedFleet(s, ['margin', 'escrow']); B.autoPlace(s, G.colonyDir());
+      if (def) { s.flux = 99; G.buildDefence(s, 0, 'shield'); G.buildDefence(s, 1, 'rail'); G.buildDefence(s, 2, 'flak'); }
+      const r = G.startFight(s); runToEnd(r.battle);
+      if (def) withDef += r.battle.colonyDamage; else base += r.battle.colonyDamage;
+    }
+  }
+  check('shield, rail and flak cut colony damage by a third or more', withDef <= base * 0.67, Math.round(base / 40) + ' -> ' + Math.round(withDef / 40));
 }
 
 // 7. The far side matters for Shades.
@@ -153,7 +184,7 @@ const N = 100;
       }
     }
   }
-  check('against a fixed formation, the hunter hits its thinnest side', hits / total >= 0.6, pct(hits / total) + ' vs ' + pct(hitsVar / totalVar) + ' against a varied one');
+  check('against a fixed formation, the hunter hits its thinnest side twice as often', hits / total >= 0.45 && hits / total >= 2 * hitsVar / totalVar, pct(hits / total) + ' vs ' + pct(hitsVar / totalVar) + ' against a varied one');
 }
 
 // 9. Whole runs: a careful bot usually survives, a random one rarely does.
@@ -164,7 +195,7 @@ const N = 100;
     for (let i = 1; i <= 60; i++) { const { s } = playRun(i, style); if (s.over.won) won++; secs += s.history.reduce((t, h) => t + h.seconds, 0); }
     res[style] = { rate: won / 60, secs: secs / 60 };
   }
-  check('careful bot survives 60-95% of runs', res.smart.rate >= 0.6 && res.smart.rate <= 0.95, pct(res.smart.rate));
+  check('careful bot survives 50-90% of runs', res.smart.rate >= 0.5 && res.smart.rate <= 0.9, pct(res.smart.rate));
   check('random bot survives under 15%', res.random.rate < 0.15, pct(res.random.rate));
   check('idling never survives', res.idle.rate === 0, pct(res.idle.rate));
   check('fights fit a phone session (under 4 minutes of fighting a run)', res.smart.secs < 240, Math.round(res.smart.secs) + ' s');

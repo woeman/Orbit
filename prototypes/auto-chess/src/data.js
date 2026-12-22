@@ -7,6 +7,32 @@ export const HULLS = {
   battleship: { name: 'Battleship', cost: 6, hp: 320, moveS: 1.8, evasion: 0.04, slots: 3, dmgMul: 1.9,  points: 5, size: 0.38 },
   titan:      { name: 'Titan',      cost: 9, hp: 520, moveS: 2.6, evasion: 0.0,  slots: 4, dmgMul: 2.6,  points: 8, size: 0.5 },
 };
+// How each hull class fights on screen: the bigger the hull, the bigger the show.
+export const ATTACKS = {
+  corvette:   { name: 'Twin cannons',   blurb: 'Quick tracer rounds.' },
+  destroyer:  { name: 'Pulse laser',    blurb: 'Bursts of laser bolts.' },
+  cruiser:    { name: 'Missile salvo',  blurb: 'Missiles that arc in and burst.' },
+  battleship: { name: 'Broadside',      blurb: 'A row of heavy shells at once.' },
+  titan:      { name: 'Spinal beam',    blurb: 'Charges, then a beam that shakes the sky.' },
+};
+// Moving a ship that has already fought costs Energy; bigger hulls cost more.
+export const MOVE_ENERGY = { corvette: 1, destroyer: 1, cruiser: 2, battleship: 2, titan: 3 };
+
+// The colony: one glowing settlement on the surface. Defences go on the six
+// sites round it, paid for with Flux.
+export const COLONY = { hp: 600, repairPer: 150, repairCost: 2, exposurePerDamage: 15 };
+export const DEFENCES = {
+  flak:   { name: 'Flak battery',  cost: 3, hp: 90,  gun: { range: 1.5, dmg: 4,  everyS: 0.6 }, flak: true,
+            blurb: 'Fast guns. Shreds Corvettes and Destroyers overhead.' },
+  rail:   { name: 'Rail tower',    cost: 5, hp: 120, gun: { range: 2.4, dmg: 22, everyS: 2.6 },
+            blurb: 'Slow, heavy, long range. Cracks big hulls.' },
+  shield: { name: 'Shield dome',   cost: 3, hp: 140, shield: 160,
+            blurb: 'Soaks the first 160 damage aimed at the colony each fight.' },
+  spire:  { name: 'Sensor spire',  cost: 2, hp: 80,  reveal: 2.4, sight: 3.6,
+            blurb: 'Sees cloaked ships near the colony and spots the wave early.' },
+};
+export const DEFENCE_ORDER = ['flak', 'rail', 'shield', 'spire'];
+
 export const HULL_ORDER = ['corvette', 'destroyer', 'cruiser', 'battleship', 'titan'];
 
 // A ship's first role sets its main gun; a second role adds a smaller trait.
@@ -97,14 +123,15 @@ export const RULES = {
   income: 6,
   winBonus: 1,
   interestPer: 10, interestMax: 2,
-  scanCost: 2,
+  energy: 6,        // refills every round; unspent Energy is lost
+  scanEnergy: 3,
   fleetCap: { 1: 3, 3: 4, 5: 5, 7: 6 },
   reserveMax: 3,
   damagedHp: 0.6,
   // Hunter wave size in hull points (Corvette 1, Destroyer 2, Cruiser 3, Battleship 5, Titan 8).
-  waveBudget: [3, 5, 8, 11, 13, 16, 19, 21],
+  waveBudget: [3, 5, 8, 12, 14, 17, 20, 22],
   boss: 8,
-  exposure: { lossBase: 8, perSurvivorPoint: 2, bossLossBase: 35, escapePoint: 1, surveyPerPoint: 8, surveyMax: 8, max: 100 },
+  exposure: { lossBase: 8, perSurvivorPoint: 2, bossLossBase: 35, escapePoint: 1, max: 100 },
   fightCapS: 45,
   tickHz: 10,
 };

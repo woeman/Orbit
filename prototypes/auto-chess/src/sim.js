@@ -1,7 +1,7 @@
 // Deterministic battle sim for one auto-chess fight on the hex sphere.
 // 10 ticks a second. No DOM, no Math.random: same input, same fight.
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, lineOfSight, dist, dot, norm, add, scale } from './geo.js';
-import { HULLS, ROLES, RULES } from './data.js';
+import { HULLS, ROLES, RULES, DEFENCES, COLONY } from './data.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -24,7 +24,7 @@ const S = s => Math.round(s * RULES.tickHz);
 
 export function roleCounts(units) {
   const c = { picket: 0, lance: 0, shade: 0, harrier: 0 };
-  for (const u of units) for (const r of u.roles) c[r]++;
+  for (const u of units) for (const r of u.roles || []) c[r]++;
   return c;
 }
 export const tierOf = n => (n >= 3 ? 2 : n >= 2 ? 1 : 0);
@@ -70,31 +70,52 @@ export function shipStats(spec, counts) {
   };
 }
 
+// The colony and its defences sit on the surface and never move.
+export const SURFACE_R = 1.06;
+export function staticStats(spec) {
+  if (spec.kind === 'colony') return { hp: spec.maxHp || COLONY.hp, range: 0, dmg: 0, everyS: 99, moveS: 0, cloakS: 0, evasion: 0, sight: 3.6, reveal: 0, accuracy: 0, flak: false };
+  const d = DEFENCES[spec.type];
+  return { hp: d.hp, range: d.gun ? d.gun.range : 0, dmg: d.gun ? d.gun.dmg : 0, everyS: d.gun ? d.gun.everyS : 99, moveS: 0, cloakS: 0,
+    evasion: 0, sight: d.sight || 3.1, reveal: d.reveal || 0, accuracy: 0.9, flak: !!d.flak, shield: d.shield || 0 };
+}
+
 // side 0 = the armada (player), side 1 = the hunter.
+// Ships: { uid, side, name, hull, roles, refits, shell, cell, hpFrac }.
+// Surface: { uid, side: 0, kind: 'colony' | 'defence', type, name, pos, hp, maxHp }.
 // spec: { uid, side, name, hull, roles, refits, shell, cell, hpFrac }
 export function createBattle(specs, seed, opts = {}) {
-  const counts = [roleCounts(specs.filter(s => s.side === 0)), roleCounts(specs.filter(s => s.side === 1))];
+  const ships = specs.filter(sp => !sp.kind);
+  const counts = [roleCounts(ships.filter(s => s.side === 0)), roleCounts(ships.filter(s => s.side === 1))];
   const units = specs.map(spec => {
+    if (spec.kind) {
+      const st = staticStats(spec);
+      return { ...spec, roles: [], refits: [], hull: null, st, maxHp: spec.maxHp || st.hp, hp: spec.hp ?? st.hp, alive: true, pos: spec.pos.slice(),
+        shell: -1, cell: -1, move: null, cooldown: S(0.6 + (spec.uid % 5) * 0.1), cloakLeft: 0, cloaked: false, revealUntil: 0,
+        facing: null, target: null, kills: 0, dealt: 0, firstSeenAt: -1, lastCombat: 0, fixed: true };
+    }
     const st = shipStats(spec, counts[spec.side]);
     const pos = scale(BOARD[spec.cell].dir, SHELL_R[spec.shell]);
     return {
       ...spec, st, maxHp: st.hp, hp: Math.max(1, Math.round(st.hp * (spec.hpFrac ?? 1))),
       alive: true, pos, shell: spec.shell, cell: spec.cell, move: null, cooldown: S(0.4 + (spec.uid % 5) * 0.12),
       cloakLeft: S(st.cloakS), cloaked: st.cloakS > 0, revealUntil: 0, firedFromCloak: false,
-      facing: null, target: null, kills: 0, dealt: 0, firstSeenAt: -1, lastCombat: 0, surveyed: 0,
+      facing: null, target: null, kills: 0, dealt: 0, firstSeenAt: -1, lastCombat: 0,
     };
   });
   units.sort((a, b) => a.uid - b.uid);
   const b = {
     seed, tick: 0, capTicks: S(RULES.fightCapS), units, rand: rng(seed), events: [], over: false, result: null,
-    occ: new Map(), seen: [new Set(), new Set()], lastSeen: [new Map(), new Map()], approachDir: opts.approachDir || [1, 0, 0], survey: 0,
+    occ: new Map(), seen: [new Set(), new Set()], lastSeen: [new Map(), new Map()], approachDir: opts.approachDir || [1, 0, 0],
+    colonyKnown: !!opts.colonyKnown, colonyDamage: 0, colonyFell: false,
+    shieldLeft: units.filter(u => u.kind === 'defence' && u.st.shield).reduce((t, u) => t + u.st.shield, 0),
     log: [],
   };
-  for (const u of units) b.occ.set(key(u.shell, u.cell), u.uid);
+  b.colony = units.find(u => u.kind === 'colony') || null;
+  for (const u of units) if (!u.fixed) b.occ.set(key(u.shell, u.cell), u.uid);
   // The Underline: armada ships that start on the far side from the wave lie
   // in ambush. Their first three shots hit harder (Shades twice as hard).
   for (const u of units) {
-    u.ambushShots = u.side === 0 && dot(BOARD[u.cell].dir, b.approachDir) < -0.35 ? 3 : 0;
+    u.ambushShots = u.side === 0 && !u.fixed && dot(BOARD[u.cell].dir, b.approachDir) < -0.35 ? 3 : 0;
     u.underline = u.ambushShots > 0;
   }
   updateVisibility(b);
@@ -125,6 +146,7 @@ function updateVisibility(b) {
       if (visibleTo(b, side, e)) {
         seen.add(e.uid);
         b.lastSeen[side].set(e.uid, { pos: e.pos.slice(), tick: b.tick });
+        if (side === 1 && e.kind === 'colony' && !b.colonyKnown) { b.colonyKnown = true; b.colonySeenNow = true; b.events.push({ type: 'colonyFound' }); }
         if (side === 0 && e.firstSeenAt < 0) { e.firstSeenAt = b.tick; b.events.push({ type: 'spot', uid: e.uid }); }
       }
     }
@@ -160,7 +182,7 @@ function candidates(b, u) {
   // Low orbit screens high orbit: ships in low orbit are shot first.
   // Harriers ignore the screen and dive on the backline.
   if (u.roles[0] === 'harrier') return out;
-  const low = out.filter(c => c.e.shell === LOW && !c.e.move);
+  const low = out.filter(c => !c.e.fixed && c.e.shell === LOW && !c.e.move);
   return low.length ? low : out;
 }
 
@@ -169,8 +191,16 @@ function pickTarget(u, cands) {
   let best = null, bs = Infinity;
   for (const { e, d } of cands) {
     let s = d;
+    if (u.fixed) { if (s < bs) { bs = s; best = e; } continue; }
+    if (e.fixed) {
+      // The hunter's heavy guns go for the colony; its fast ships hunt the fleet.
+      const heavy = role === 'lance' || role === 'picket';
+      s = d + (e.kind === 'colony' ? (heavy ? -2 : 1) : (heavy ? -0.5 : 0.8));
+      if (s < bs) { bs = s; best = e; }
+      continue;
+    }
     if (role === 'harrier') s = e.hp / 60 + (e.shell === HIGH ? -1 : 0) + d * 0.3;
-    else if (role === 'lance') s = -HULLS[e.hull].points + e.hp / e.maxHp + d * 0.2;
+    else if (role === 'lance') s = -HULLS[e.hull].points + e.hp / e.maxHp + d * 0.2 + (u.side === 1 ? 2 : 0);
     else if (role === 'shade') s = e.hp / e.maxHp * 2 + d * 0.5;
     if (u.target === e.uid) s -= 0.4; // stick to a target
     if (s < bs) { bs = s; best = e; }
@@ -190,11 +220,15 @@ function goalFor(b, u) {
     }
   }
   const role = u.roles[0];
+  if (u.side === 1 && b.colonyKnown && b.colony && b.colony.alive && (role === 'lance' || role === 'picket' || !known.some(k => !k.e.fixed))) {
+    return { pos: scale(norm(b.colony.pos), SHELL_R[LOW]), direct: false };
+  }
   if (known.length) {
     let best = null, bs = Infinity;
     for (const k of known) {
       let s = dist(u.pos, k.pos);
       if (role === 'harrier') s += (k.e.shell === HIGH ? -0.8 : 0) + (k.e.roles[0] === 'lance' ? -0.6 : 0);
+      if (k.e.fixed) s += 0.5;
       if (s < bs) { bs = s; best = k; }
     }
     return { pos: best.pos, direct: false };
@@ -202,7 +236,12 @@ function goalFor(b, u) {
   if (u.side === 1) {
     // Nothing in sight: the main wave drops to low orbit over its approach and
     // surveys; a pincer group goes round to the far side.
-    const d = u.group === 'pincer' ? scale(b.approachDir, -1) : b.approachDir;
+    // Searching: drop in over the approach, then sweep round toward the far side.
+    const sweep = Math.min(1, Math.max(0, (b.tick - S(6)) / S(18)));
+    const a = u.group === 'pincer' ? scale(b.approachDir, -1) : b.approachDir;
+    let perp = norm([a[2] - a[1], a[0] - a[2], a[1] - a[0]]);
+    const ang = sweep * Math.PI;
+    const d = norm(add(scale(a, Math.cos(ang)), scale(perp, Math.sin(ang))));
     return { pos: scale(d, SHELL_R[u.roles[0] === 'lance' ? HIGH : LOW]), direct: true };
   }
   // The armada knows which side the wave came in on. Shades and Harriers go to
@@ -267,7 +306,7 @@ function fire(b, u, e) {
   if (st.flak && small) { dmg *= 1.5; evasion *= 0.5; }
   // Ambush: the target's side could not see the shooter a moment ago.
   if (u.ambushShots > 0) { dmg *= u.roles[0] === 'shade' ? 2 : 1.3; u.ambushShots--; tags.push('ambush'); }
-  else if (!b.prevSeen[e.side].has(u.uid)) { dmg *= 1.25; tags.push('unseen'); }
+  else if (!u.fixed && !b.prevSeen[e.side].has(u.uid)) { dmg *= 1.25; tags.push('unseen'); }
   if (u.cloaked && st.shadeStrike && !u.firedFromCloak) { dmg *= 1.5; tags.push('cloak strike'); }
   if (st.harrierStrike && e.shell === HIGH) dmg *= 1.25;
   if (u.cloaked) { u.firedFromCloak = true; }
@@ -300,12 +339,19 @@ function fire(b, u, e) {
 }
 
 function applyDamage(b, u, e, dmg, ev) {
+  if (e.kind === 'colony' && b.shieldLeft > 0) {
+    const soak = Math.min(b.shieldLeft, dmg);
+    b.shieldLeft -= soak; dmg -= soak; ev.shielded = soak;
+    if (dmg <= 0) { ev.dmg = 0; return; }
+  }
   const real = Math.min(e.hp, dmg);
+  if (e.kind === 'colony') b.colonyDamage += real;
   e.hp -= real; ev.dmg = real; u.dealt += real;
   if (e.hp <= 0) {
     e.alive = false; e.hp = 0; ev.killed = true; u.kills++;
-    b.occ.delete(key(e.shell, e.cell));
+    if (!e.fixed) b.occ.delete(key(e.shell, e.cell));
     if (e.move) b.occ.delete(key(e.move.toShell, e.move.toCell));
+    if (e.kind === 'colony') b.colonyFell = true;
     b.events.push({ type: 'destroyed', uid: e.uid, by: u.uid });
   }
 }
@@ -336,17 +382,14 @@ export function step(b) {
     const c = u.shell === APPROACH ? [] : candidates(b, u);
     if (c.length) {
       if (u.cooldown <= 0) fire(b, u, pickTarget(u, c));
-    } else if (u.cooldown <= S(0.3)) {
+    } else if (u.cooldown <= S(0.3) && !u.fixed) {
       planMove(b, u);
     }
   }
-  // Survey: a hunter ship that nobody is fighting is looking for Earth.
-  for (const u of b.units) {
-    if (u.alive && u.side === 1 && u.shell !== APPROACH && b.tick - u.lastCombat > S(3)) { u.surveyed += TICK; b.survey += TICK; }
-  }
-  const alive = [0, 1].map(s => b.units.filter(u => u.alive && u.side === s));
+  const alive = [0, 1].map(s => b.units.filter(u => u.alive && u.side === s && !u.fixed));
   if (!alive[1].length) end(b, 'win', 'The wave is destroyed.');
-  else if (!alive[0].length) end(b, 'loss', 'The armada is wiped out.');
+  else if (b.colonyFell) end(b, 'loss', 'The colony has fallen.');
+  else if (!alive[0].length && !b.units.some(u => u.alive && u.kind === 'defence' && u.st.dmg > 0) && !b.colony) end(b, 'loss', 'The armada is wiped out.');
   else if (b.tick >= b.capTicks) {
     // Time is up. The armada holds if it out-masses what is left of the wave two to one.
     const pts = s => alive[s].reduce((t, u) => t + HULLS[u.hull].points * (u.hp / u.maxHp), 0);
@@ -358,11 +401,12 @@ export function step(b) {
 function end(b, result, why) {
   b.over = true; b.result = result; b.why = why;
   b.survivors = b.units.filter(u => u.alive && u.side === 1);
+  b.colonyHp = b.colony ? b.colony.hp : null;
   b.events.push({ type: 'end', result });
 }
 
 export function runToEnd(b) { while (!b.over) step(b); return b; }
 
 export function battleHash(b) {
-  return hashStr(b.result + '|' + b.tick + '|' + b.units.map(u => u.uid + ':' + u.hp + ':' + u.shell + ':' + u.cell).join(','));
+  return hashStr(b.result + '|' + b.tick + '|' + b.colonyDamage + '|' + b.units.map(u => u.uid + ':' + u.hp + ':' + u.shell + ':' + u.cell).join(','));
 }

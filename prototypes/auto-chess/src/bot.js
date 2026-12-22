@@ -1,7 +1,8 @@
 // Bots that play a run through the same commands as the page. The smart bot
 // drives watch mode and explains each choice in a caption.
 import { BOARD, LOW, HIGH, BEARINGS, dot } from './geo.js';
-import { HULLS, ROLES, REFITS, VAULT, RULES } from './data.js';
+import { HULLS, ROLES, REFITS, VAULT, RULES, DEFENCES, COLONY } from './data.js';
+import { norm, add, scale } from './geo.js';
 import * as G from './game.js';
 import { rng, hashStr } from './sim.js';
 
@@ -19,16 +20,33 @@ export function formationCells(roleName, approachDir) {
   return { shell, cells };
 }
 
+// Place the fleet round a facing direction without overspending Energy.
+// New ships place free; ships that have fought move only if Energy allows,
+// biggest hulls first, and only when they are badly out of place.
 export function autoPlace(s, approachDir, captions) {
-  // Bench everyone, then place by role, biggest hulls first.
-  for (const f of s.fleet) f.placed = null;
+  const want = f => formationCells(f.roles[0], approachDir);
+  const target = f => ({ picket: 0.95, lance: 0.7, shade: -0.35, harrier: 0.2 }[f.roles[0]]);
+  const misfit = f => !f.placed ? 9 : Math.abs(dot(BOARD[f.placed.cell].dir, approachDir) - target(f)) + (f.placed.shell !== want(f).shell ? 0.5 : 0);
   const order = s.fleet.slice().sort((a, b) => (a.damaged - b.damaged) || HULLS[b.hull].points - HULLS[a.hull].points);
-  let n = 0;
-  for (const f of order) {
+  const chosen = order.slice(0, G.cap(s));
+  // Bench anyone not chosen (free).
+  for (const f of s.fleet) if (!chosen.includes(f) && f.placed) G.unplace(s, f.uid);
+  // Decide who moves: fresh ships always; veterans if out of place and affordable.
+  let budget = G.energyLeft(s);
+  const movers = [];
+  for (const f of chosen) {
+    if (f.fresh) { movers.push(f); continue; }
+    if (f.placed && misfit(f) < 0.45) continue;
+    const c = G.moveQuote(s, f, -1, -1);
+    if (!f.placed || c <= budget) { if (f.placed) budget -= c; movers.push(f); }
+  }
+  for (const f of movers) if (f.placed) G.unplace(s, f.uid);
+  let n = G.deployed(s).length;
+  for (const f of movers) {
     if (n >= G.cap(s)) break;
-    const { shell, cells } = formationCells(f.roles[0], approachDir);
+    const { shell, cells } = want(f);
     for (const c of cells) {
-      if (!G.occupant(s, shell, c)) { G.place(s, f.uid, shell, c); n++; break; }
+      if (!G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { n++; break; }
     }
   }
   if (captions) captions.push('Pickets go low and in front, Lances high behind them, Shades low on the far side, Harriers high on the flank.');
@@ -40,9 +58,14 @@ export function smartPrep(s) {
   const act = (res, text) => { if (res.ok && text) cap.push(text); return res.ok; };
   // Repair what is worth repairing.
   for (const f of s.fleet) if (f.damaged && s.flux >= G.repairCostOf(f)) act(G.repair(s, f.uid), 'Repair ' + f.name + ' (' + G.repairCostOf(f) + ' Flux).');
-  // Scan from round 2 if there is spare Flux: knowing the side is worth more than a refit.
-  if (s.round === 1) act(G.scan(s), 'The first scan is free: it shows where the wave comes from.');
-  else if (s.flux >= RULES.scanCost + 2) act(G.scan(s), 'Spend 2 Flux on a scan to see the approach and the wave.');
+  // Scan when the fleet is mostly new (placing new ships is free, so the
+  // Energy is spare) or the hunter has not found the colony yet. Once it knows
+  // where the colony is, it will come at it: skip the scan and keep the Energy
+  // to move veterans over the colony.
+  const veterans = s.fleet.filter(f => !f.fresh).length;
+  if (!s.colony.known || veterans <= 1) act(G.scan(s), 'Spend ' + RULES.scanEnergy + ' Energy on a scan to see the approach and the wave.');
+  else cap.push('No scan: the hunter knows where the colony is, so keep the Energy for moving ships.');
+  if (s.colony.hp <= COLONY.hp - COLONY.repairPer && s.flux >= COLONY.repairCost + 2) act(G.repairColony(s), 'Patch the colony (' + COLONY.repairCost + ' Flux).');
   // Grow the fleet up to the cap, best value first.
   const room = () => s.fleet.length < G.cap(s);
   let guard = 10;
@@ -63,6 +86,14 @@ export function smartPrep(s) {
       act(G.pull(s, big.id), 'Pull ' + big.name + ', a ' + HULLS[big.hull].name + '.');
     }
   }
+  // Defences: a flak battery first, then a rail tower and a shield dome.
+  for (const type of ['flak', 'rail', 'shield']) {
+    if (s.round < (type === 'flak' ? 2 : type === 'rail' ? 3 : 5)) continue;
+    if (s.defences.some(d => d.type === type)) continue;
+    if (s.flux < DEFENCES[type].cost + 2) continue;
+    const site = [0, 1, 2, 3, 4, 5].find(i => !s.defences.some(d => d.site === i));
+    if (site != null) act(G.buildDefence(s, site, type), 'Build a ' + DEFENCES[type].name.toLowerCase() + ' by the colony for ' + DEFENCES[type].cost + ' Flux.');
+  }
   // Fit spare parts, then buy refits but keep 2 Flux toward interest.
   for (const part of s.parts.slice()) {
     const f = s.fleet.filter(x => x.refits.length < HULLS[x.hull].slots && !x.refits.includes(part))
@@ -79,9 +110,10 @@ export function smartPrep(s) {
     }
     if (!done) break;
   }
-  const dir = s.scanned ? BEARINGS[s.wave.approach].dir : guessApproach(s);
+  // Face the wave if scanned, else stand over the colony.
+  const dir = s.scanned ? norm(add(BEARINGS[s.wave.approach].dir, scale(G.colonyDir(), 0.6))) : G.colonyDir();
   autoPlace(s, dir, cap);
-  if (!s.scanned) cap.push('No scan this round, so it guesses the hunter will hit the side it left thinnest last time.');
+  if (!s.scanned) cap.push('Without a scan, the fleet forms up over the colony.');
   return cap;
 }
 
