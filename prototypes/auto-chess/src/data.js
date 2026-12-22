@@ -72,7 +72,7 @@ export const REFIT_ORDER = ['coil', 'spine', 'flak', 'veil', 'mast', 'plate', 'd
 export const POWERS = {
   margin: 'In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.',
   lien: 'Roots the first same-hull enemy beside it for 6 seconds.',
-  escrow: 'High-orbit: one cell farther, dodge rises 10 percent, low Picket skips front ships.',
+  escrow: 'In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line.',
   diligence: 'High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.',
   ledger: 'On the far side it stays cloaked until it fires.',
   copy: 'First shot cannot be dodged, and the hunter counts it as two.',
@@ -105,7 +105,7 @@ export const POWERS = {
   sovereign: 'Allies gain 80 hull; moves every 5.2 seconds, fires every 1.8 seconds.',
   consol: 'Each shot hits every seen enemy, and it fires every 5.4 seconds.',
   sealed: 'Before firing, hunters see a Shade, and the first shot cannot be dodged.',
-  notice: 'Leaps beside nearest, roots neighbours 3 seconds, moves 3.09 seconds, fires 1.2 seconds.',
+  notice: 'Leaps beside nearest foe, roots neighbours 3 seconds, and fires every 1.2 seconds.',
   freight: 'Starts every fight at full hull, and cannot be repaired between rounds.',
   lantern: 'Hunter ships within three cells are revealed, even behind the moon.',
   widow: 'If an allied Harrier is destroyed, Widow Clause fires twice at once.',
