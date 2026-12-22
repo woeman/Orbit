@@ -2,6 +2,8 @@
 // with their refits on the hull, and fight effects. Reads game and battle
 // state; never changes it.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { HULL_GLBS } from 'virtual:hull-glbs';
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, MOON_R, dot } from './geo.js';
 import { HULLS, ROLES } from './data.js';
 
@@ -108,10 +110,43 @@ function badgeTexture(ship, side) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-// ---------- ship models ----------
+// ---------- ship models (GLB hulls + hardpoint-mounted refits) ----------
 export const SHIP_SCALE = 1.6;
 const geoCache = new Map();
 function cached(key, make) { if (!geoCache.has(key)) geoCache.set(key, make()); return geoCache.get(key); }
+
+const hullTemplates = new Map();
+let hullsLoaded = false;
+let hullLoadPromise = null;
+
+function base64ToArrayBuffer(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+
+export function preloadHulls() {
+  if (hullLoadPromise) return hullLoadPromise;
+  const loader = new GLTFLoader();
+  hullLoadPromise = Promise.all(
+    Object.entries(HULL_GLBS).map(([key, b64]) => new Promise((resolve, reject) => {
+      loader.parse(base64ToArrayBuffer(b64), '', gltf => {
+        gltf.scene.traverse(o => {
+          if (o.isMesh && o.material) {
+            const ms = Array.isArray(o.material) ? o.material : [o.material];
+            for (const mt of ms) {
+              if (mt.emissiveMap) mt.emissiveIntensity = 1.75;
+            }
+          }
+        });
+        hullTemplates.set(key, gltf.scene);
+        resolve();
+      }, reject);
+    })),
+  ).then(() => { hullsLoaded = true; });
+  return hullLoadPromise;
+}
 
 function mats(side) {
   if (side === 0) return {
@@ -124,7 +159,7 @@ function mats(side) {
   };
   return {
     body: new THREE.MeshStandardMaterial({ color: 0x5b4a54, roughness: 0.5, metalness: 0.4 }),
-    trim: new THREE.MeshStandardMaterial({ color: 0x8a3a40, roughness: 0.6, metalness: 0.2, emissive: 0x6a1a20, emissiveIntensity: 0.6 }),
+    trim: new THREE.MeshStandardMaterial({ color: 0xb8a990, roughness: 0.65, metalness: 0.15 }),
     dark: new THREE.MeshStandardMaterial({ color: 0x18141c, roughness: 0.5, metalness: 0.5 }),
     glow: new THREE.MeshBasicMaterial({ color: C.crimson }),
     veil: new THREE.MeshStandardMaterial({ color: 0x251a2c, roughness: 0.4, metalness: 0.2, emissive: C.magenta, emissiveIntensity: 0.4 }),
@@ -133,165 +168,100 @@ function mats(side) {
 }
 
 // Ships point along +Z, with +Y away from the moon.
-function capsule(r, l) { return cached('cap' + r + l, () => new THREE.CapsuleGeometry(r, l, 4, 10).rotateX(Math.PI / 2)); }
 function cyl(r1, r2, l, seg = 10) { return cached('cyl' + r1 + r2 + l + seg, () => new THREE.CylinderGeometry(r1, r2, l, seg).rotateX(Math.PI / 2)); }
 function ball(r) { return cached('ball' + r, () => new THREE.SphereGeometry(r, 10, 8)); }
 function torus(r, t) { return cached('tor' + r + t, () => new THREE.TorusGeometry(r, t, 6, 18)); }
 
 function mesh(g, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; }
 
-function fin(m, w, h, sweep = 0.6) {
-  const g = cached('fin' + w + h + sweep, () => {
-    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(-w, 0); sh.lineTo(-w * (1 + sweep), h); sh.lineTo(-w * sweep * 0.6, h); sh.closePath();
-    return new THREE.ShapeGeometry(sh);
-  });
-  const o = new THREE.Mesh(g, m); o.material.side = THREE.DoubleSide; return o;
-}
-function cone(r, l, seg = 10) { return cached('cone' + r + l + seg, () => new THREE.ConeGeometry(r, l, seg).rotateX(Math.PI / 2)); }
-
-// Five silhouettes that read apart at a glance, small to huge:
-// Corvette dart, Destroyer fork, Cruiser ring, Battleship hammerhead, Titan spire.
-function buildHull(hull, m) {
-  const g = new THREE.Group();
-  const add = o => (g.add(o), o);
-  if (hull === 'corvette') {
-    add(mesh(cone(0.12, 0.5), m.body, 0, 0, 0.2));
-    add(mesh(cyl(0.12, 0.1, 0.35), m.trim, 0, 0, -0.22));
-    for (const [rx, rz] of [[0, 0], [0, Math.PI * 2 / 3], [0, -Math.PI * 2 / 3]]) {
-      const f = fin(m.trim, 0.32, 0.26); f.rotation.set(0, -Math.PI / 2, 0);
-      const holder = new THREE.Group(); holder.add(f); f.position.z = -0.05; holder.rotation.z = rz + Math.PI / 2; add(holder);
-    }
-    add(mesh(cyl(0.07, 0.1, 0.1), m.dark, 0, 0, -0.43));
-  } else if (hull === 'destroyer') {
-    add(mesh(cyl(0.13, 0.15, 0.75), m.body, 0, 0, -0.15));
-    add(mesh(cyl(0.15, 0.15, 0.1), m.trim, 0, 0, 0.15));
-    // The fork: two long prongs past the bow.
-    for (const sx of [-1, 1]) { add(mesh(cyl(0.04, 0.05, 0.75), m.body, sx * 0.13, 0, 0.45)); add(mesh(cyl(0.05, 0.05, 0.06), m.trim, sx * 0.13, 0, 0.82)); }
-    const dorsal = fin(m.trim, 0.4, 0.22, 0.3); dorsal.rotation.set(0, -Math.PI / 2, 0); dorsal.position.set(0, 0.12, -0.1); add(dorsal);
-    add(mesh(cyl(0.1, 0.14, 0.12), m.dark, 0, 0, -0.6));
-  } else if (hull === 'cruiser') {
-    add(mesh(capsule(0.13, 1.0), m.body));
-    add(mesh(torus(0.46, 0.06), m.trim, 0, 0, 0.0));
-    const spoke = cached('spoke', () => new THREE.CylinderGeometry(0.025, 0.025, 0.46, 5).rotateZ(Math.PI / 2));
-    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; add(mesh(spoke, m.dark, Math.cos(a) * 0.23, Math.sin(a) * 0.23, 0)).rotation.z = a; }
-    // Radiator wings above and below.
-    for (const sy of [-1, 1]) { const w = new THREE.Mesh(cached('rad', () => new THREE.PlaneGeometry(0.22, 0.6)), m.dark); w.material.side = THREE.DoubleSide; w.rotation.set(Math.PI / 2, 0, 0); w.position.set(0, sy * 0.3, -0.35); add(w); }
-    add(mesh(cyl(0.12, 0.17, 0.14), m.dark, 0, 0, -0.72));
-  } else if (hull === 'battleship') {
-    add(mesh(cyl(0.26, 0.3, 1.2, 12), m.body, 0, 0, -0.1));
-    // Hammerhead bow across the front.
-    const head = add(mesh(cached('hammer', () => new THREE.CapsuleGeometry(0.15, 0.7, 4, 10).rotateZ(Math.PI / 2)), m.body, 0, 0, 0.6));
-    add(mesh(cyl(0.27, 0.27, 0.12, 12), m.trim, 0, 0, 0.25));
-    add(mesh(cyl(0.29, 0.29, 0.12, 12), m.trim, 0, 0, -0.35));
-    // Three dorsal turrets stepped down the spine.
-    for (let k = 0; k < 3; k++) {
-      add(mesh(cyl(0.09, 0.1, 0.07), m.dark, 0, 0.29, 0.25 - k * 0.3)).rotation.x = Math.PI / 2;
-      for (const sx of [-1, 1]) add(mesh(cyl(0.015, 0.015, 0.22, 5), m.trim, sx * 0.04, 0.31, 0.36 - k * 0.3));
-    }
-    for (const sx of [-1, 1]) add(mesh(capsule(0.1, 0.8), m.body, sx * 0.38, -0.05, -0.15));
-    for (const [x, y] of [[0, 0.1], [-0.14, -0.1], [0.14, -0.1]]) add(mesh(cyl(0.09, 0.14, 0.2), m.dark, x, y, -0.8));
-    head.scale.set(1, 0.7, 1);
-  } else {
-    // Titan: a long tapering spire with a glowing core and three rings.
-    const lathe = cached('spire', () => {
-      const pts = [[0, -1.1], [0.3, -1.0], [0.36, -0.6], [0.3, -0.1], [0.34, 0.2], [0.22, 0.7], [0.12, 1.0], [0.02, 1.2]].map(([r, y]) => new THREE.Vector2(r, y));
-      return new THREE.LatheGeometry(pts, 16).rotateX(Math.PI / 2);
-    });
-    add(mesh(lathe, m.body));
-    for (const [z, r] of [[0.45, 0.42], [-0.05, 0.62], [-0.55, 0.5]]) add(mesh(torus(r, 0.04), m.trim, 0, 0, z));
-    add(mesh(ball(0.2), m.core, 0, 0, -0.05));
-    for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; const sp = add(mesh(cone(0.05, 0.4, 6), m.trim, Math.cos(a) * 0.16, Math.sin(a) * 0.16, 1.05)); sp.rotation.set(Math.sin(a) * 0.3, -Math.cos(a) * 0.3, 0); }
-    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; add(mesh(cyl(0.09, 0.15, 0.22), m.dark, Math.cos(a) * 0.24, Math.sin(a) * 0.24, -1.15)); }
-  }
-  return g;
-}
-
-// The hunter's hulls grow thorns and a red eye: same classes, a nastier read.
-function addThorns(g, hull, m) {
-  const n = { corvette: 3, destroyer: 5, cruiser: 7, battleship: 10, titan: 16 }[hull];
-  const L = LEN[hull], R = RAD[hull];
-  let seed = hull.length * 97;
-  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < n; i++) {
-    const a = r() * Math.PI * 2, z = (r() - 0.5) * L * 0.8, len = R * (1.2 + r() * 1.8);
-    const t = mesh(cone(R * 0.18, len, 5), m.trim, Math.cos(a) * R, Math.sin(a) * R, z);
-    t.lookAt(new THREE.Vector3(Math.cos(a) * 3, Math.sin(a) * 3, z - 1.5));
-    g.add(t);
-  }
-  g.add(mesh(ball(R * 0.32), m.core, 0, R * 0.4, L * 0.38));
-}
-
-// Where refit parts sit, per hull (in model units before scaling).
+// Hull model lengths & radii (in model units before scaling, matching art/hulls GLBs).
 export const LEN = { corvette: 0.9, destroyer: 1.3, cruiser: 1.4, battleship: 1.75, titan: 2.4 };
 export const RAD = { corvette: 0.12, destroyer: 0.15, cruiser: 0.15, battleship: 0.3, titan: 0.34 };
 
-function buildRefit(kind, hull, m) {
+// Parent each refit directly to its named hp_* empty inside the loaded GLB hull.
+function attachRefit(kind, hull, m, hullRoot) {
   const L = LEN[hull], R = RAD[hull];
-  const g = new THREE.Group();
+  const mount = (name, obj) => {
+    const hp = hullRoot.getObjectByName(name);
+    (hp || hullRoot).add(obj);
+  };
   if (kind === 'coil') {
-    // Twin-barrel turret on the dorsal spine.
-    g.add(mesh(cyl(0.07, 0.08, 0.06), m.dark, 0, R + 0.03, L * 0.12)).rotation.x = Math.PI / 2;
-    for (const s of [-1, 1]) g.add(mesh(cyl(0.015, 0.015, 0.3, 6), m.trim, s * 0.035, R + 0.06, L * 0.12 + 0.15));
+    const g = new THREE.Group();
+    g.add(mesh(cyl(0.07, 0.08, 0.06), m.dark, 0, 0, 0)).rotation.x = Math.PI / 2;
+    for (const s of [-1, 1]) g.add(mesh(cyl(0.015, 0.015, 0.3, 6), m.trim, s * 0.035, 0.03, 0.15));
+    mount('hp_coil', g);
   } else if (kind === 'spine') {
-    // A long spinal gun past the bow.
-    g.add(mesh(cyl(0.03, 0.04, L * 0.9, 8), m.dark, 0, R * 0.55, L * 0.45));
-    g.add(mesh(cyl(0.05, 0.05, 0.06), m.trim, 0, R * 0.55, L * 0.88));
+    const g = new THREE.Group();
+    g.add(mesh(cyl(0.03, 0.04, L * 0.9, 8), m.dark, 0, 0, -L * 0.43));
+    g.add(mesh(cyl(0.05, 0.05, 0.06), m.trim, 0, 0, 0));
+    mount('hp_spine', g);
   } else if (kind === 'flak') {
-    // A lattice ring of small barrels round the waist.
-    const ring = mesh(torus(R + 0.05, 0.015), m.trim, 0, 0, L * 0.05);
-    g.add(ring);
+    const g = new THREE.Group();
+    g.add(mesh(torus(R + 0.05, 0.015), m.trim, 0, 0, 0));
     for (let k = 0; k < 8; k++) {
       const a = k * Math.PI / 4;
-      const b = mesh(cyl(0.012, 0.012, 0.12, 5), m.dark, Math.cos(a) * (R + 0.05), Math.sin(a) * (R + 0.05), L * 0.05 + 0.06);
-      g.add(b);
+      g.add(mesh(cyl(0.012, 0.012, 0.12, 5), m.dark, Math.cos(a) * (R + 0.05), Math.sin(a) * (R + 0.05), 0.06));
     }
+    mount('hp_flak', g);
   } else if (kind === 'veil') {
-    // Folded dark vanes along both flanks.
-    for (const s of [-1, 1]) {
+    for (const [s, hpName] of [[1, 'hp_veil_R'], [-1, 'hp_veil_L']]) {
       const vane = new THREE.Mesh(cached('vaneplane' + hull, () => {
         const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(L * 0.55, 0.02); sh.lineTo(L * 0.35, R * 1.1); sh.lineTo(0, R * 0.7); sh.closePath();
         return new THREE.ShapeGeometry(sh);
       }), m.veil);
       vane.material.side = THREE.DoubleSide;
       vane.rotation.set(0, -Math.PI / 2, s * 0.9);
-      vane.position.set(s * R * 0.9, 0, -L * 0.25);
-      g.add(vane);
+      mount(hpName, vane);
     }
   } else if (kind === 'mast') {
-    // A sensor dish on a short mast.
-    g.add(mesh(cyl(0.012, 0.012, 0.22, 5), m.dark, 0, R + 0.11, -L * 0.15)).rotation.x = 0;
-    const pole = g.children[g.children.length - 1]; pole.rotation.x = Math.PI / 2;
-    const dish = mesh(cached('dish', () => new THREE.SphereGeometry(0.1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.6)), m.trim, 0, R + 0.24, -L * 0.15);
+    const g = new THREE.Group();
+    const pole = mesh(cyl(0.012, 0.012, 0.22, 5), m.dark, 0, 0, 0);
+    pole.rotation.x = Math.PI / 2;
+    g.add(pole);
+    const dish = mesh(cached('dish', () => new THREE.SphereGeometry(0.1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.6)), m.trim, 0, 0.13, 0);
     dish.rotation.x = -0.6;
-    dish.material = m.trim;
     g.add(dish);
+    mount('hp_mast', g);
   } else if (kind === 'plate') {
-    // Cream armour sleeves.
-    g.add(mesh(cyl(R * 1.18, R * 1.18, L * 0.22, 12), m.trim, 0, 0, L * 0.12));
-    g.add(mesh(cyl(R * 1.12, R * 1.12, L * 0.14, 12), m.trim, 0, 0, -L * 0.18));
+    const g = new THREE.Group();
+    g.add(mesh(cyl(R * 1.18, R * 1.18, L * 0.22, 12), m.trim, 0, 0, 0));
+    g.add(mesh(cyl(R * 1.12, R * 1.12, L * 0.14, 12), m.trim, 0, 0, -L * 0.30));
+    mount('hp_plate', g);
   } else if (kind === 'drive') {
-    // Extra engine bells with an ochre bloom.
-    for (const s of [-1, 1]) {
-      g.add(mesh(cyl(0.05, 0.09, 0.16, 8), m.dark, s * (R + 0.04), -0.02, -L * 0.42));
-      g.add(mesh(ball(0.05), m.glow, s * (R + 0.04), -0.02, -L * 0.52));
+    for (const hpName of ['hp_drive_R', 'hp_drive_L']) {
+      const g = new THREE.Group();
+      g.add(mesh(cyl(0.05, 0.09, 0.16, 8), m.dark, 0, 0, 0));
+      g.add(mesh(ball(0.05), m.glow, 0, 0, -0.10));
+      mount(hpName, g);
     }
   }
-  return g;
 }
 
 export function buildShip(spec, side) {
   const m = mats(side);
   const root = new THREE.Group();
   const model = new THREE.Group();
-  model.add(buildHull(spec.hull, m));
-  if (side === 1) addThorns(model, spec.hull, m);
-  // Engine glow.
-  model.add(mesh(ball(RAD[spec.hull] * 0.45), m.glow, 0, 0, -LEN[spec.hull] * 0.58));
-  for (const r of spec.refits || []) model.add(buildRefit(r, spec.hull, m));
+  const key = `${spec.hull}-${side ? 'hunter' : 'armada'}`;
+  const tpl = hullTemplates.get(key);
+  let muzzle = null;
+  if (tpl) {
+    const hullRoot = tpl.clone(true);
+    // Clone materials per ship instance so cloak/damage opacity never leaks across ships.
+    hullRoot.traverse(o => {
+      if (o.isMesh && o.material) {
+        o.material = Array.isArray(o.material) ? o.material.map(mt => mt.clone()) : o.material.clone();
+      }
+    });
+    const engHp = hullRoot.getObjectByName('hp_engine');
+    if (engHp) engHp.add(mesh(ball(RAD[spec.hull] * 0.32), m.glow, 0, 0, 0));
+    for (const r of spec.refits || []) attachRefit(r, spec.hull, m, hullRoot);
+    muzzle = hullRoot.getObjectByName('hp_muzzle') || null;
+    model.add(hullRoot);
+  }
   const s = HULLS[spec.hull].size * SHIP_SCALE / LEN[spec.hull];
   model.scale.setScalar(s);
   root.add(model);
-  root.userData = { model, mats: m, side };
+  root.userData = { model, mats: m, side, muzzle };
   return root;
 }
 
@@ -315,15 +285,16 @@ export class View {
     this.buildBoard();
     this.raycaster = new THREE.Raycaster();
     this.time = 0;
+    this.ready = preloadHulls();
   }
 
   buildWorld() {
     const sc = this.scene;
-    sc.add(new THREE.HemisphereLight(0xbfd0d8, 0x2a1f26, 0.7));
-    const sun = new THREE.DirectionalLight(0xfff1df, 2.6);
+    sc.add(new THREE.HemisphereLight(0xc8d8e0, 0x342630, 0.95));
+    const sun = new THREE.DirectionalLight(0xfff1df, 2.75);
     sun.position.set(-6, 3, 5);
     sc.add(sun);
-    const rim = new THREE.DirectionalLight(0xcf9a6a, 0.35); rim.position.set(8, -1, 0); sc.add(rim); // Saturn shine
+    const rim = new THREE.DirectionalLight(0xcf9a6a, 0.65); rim.position.set(8, -1, 0); sc.add(rim); // Saturn shine
     // Stars.
     const r = rand(5), n = 1400, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
@@ -480,7 +451,7 @@ export class View {
     for (const s of list) {
       keep.add(s.key);
       let e = this.ships.get(s.key);
-      const sig = s.spec.hull + '|' + (s.spec.refits || []).join(',') + '|' + s.side;
+      const sig = s.spec.hull + '|' + (s.spec.refits || []).join(',') + '|' + s.side + '|' + (hullsLoaded ? 1 : 0);
       if (!e || e.sig !== sig) {
         if (e) this.removeShip(s.key);
         e = this.makeShipEntry(s, sig);
@@ -514,6 +485,16 @@ export class View {
     this.ships.delete(k);
   }
 
+  muzzlePos(key, fallback) {
+    const e = this.ships.get(key);
+    const m = e && e.obj && e.obj.userData && e.obj.userData.muzzle;
+    if (!m) return fallback;
+    e.obj.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    m.getWorldPosition(v);
+    return [v.x, v.y, v.z];
+  }
+
   updateShips(dt) {
     const camUp = new THREE.Vector3().copy(this.camera.up).applyQuaternion(this.camera.quaternion);
     const scaleK = this.cam.dist / 7.2;
@@ -538,9 +519,12 @@ export class View {
       // Cloak: our own cloaked ships go ghostly; the hunter's simply vanish.
       const ghost = s.cloaked && s.side === 0;
       e.obj.traverse(o => {
-        if (o.material && o.material !== undefined && o.isMesh) {
-          o.material.transparent = ghost || s.damaged;
-          o.material.opacity = ghost ? 0.32 : s.damaged ? 0.7 : 1;
+        if (o.material && o.isMesh) {
+          const ms = Array.isArray(o.material) ? o.material : [o.material];
+          for (const mt of ms) {
+            mt.transparent = ghost || s.damaged;
+            mt.opacity = ghost ? 0.32 : s.damaged ? 0.72 : 1;
+          }
         }
       });
       // HP bar and badge just above the ship, in screen-facing sprites.
