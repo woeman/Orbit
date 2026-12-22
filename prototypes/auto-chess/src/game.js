@@ -83,8 +83,8 @@ export function pull(s, vaultId) {
   if (!fleetRoom(s)) return fail('The fleet is full. Send a ship back first.');
   s.flux -= cost;
   s.vault = s.vault.filter(x => x !== v);
-  const ship = { uid: s.nextUid++, id: v.id, name: v.name, hull: v.hull, roles: v.roles.slice(), refits: v.refits.slice(),
-    damaged: false, placed: null, note: v.note, arrived: s.round, fresh: true };
+  const ship = { uid: s.nextUid++, id: v.id, power: v.power || v.id, name: v.name, hull: v.hull, roles: v.roles.slice(), refits: v.refits.slice(),
+    damaged: false, placed: null, note: v.note, arrived: s.round, fresh: true, survived: 0, deployRounds: 0, lastCell: null };
   s.fleet.push(ship);
   say(s, ship.name + ' comes through the gate.');
   return { ok: true, msg: ship.name + ' is through.', uid: ship.uid };
@@ -139,6 +139,7 @@ export function refit(s, uid, refitId, { free = false } = {}) {
 export function repair(s, uid) {
   const f = s.fleet.find(x => x.uid === uid);
   if (!f || !f.damaged || s.phase !== 'prep') return fail('Nothing to repair.');
+  if (f.power === 'freight') return fail('Unclaimed Freight cannot be repaired.');
   const c = repairCost(f.hull);
   if (s.flux < c) return fail('Not enough Flux.');
   s.flux -= c; f.damaged = false;
@@ -371,8 +372,9 @@ function antipode(bi) {
 export function battleSpecs(s) {
   const specs = [];
   for (const f of deployed(s)) {
-    specs.push({ uid: f.uid, side: 0, name: f.name, hull: f.hull, roles: f.roles, refits: f.refits,
-      shell: f.placed.shell, cell: f.placed.cell, hpFrac: f.damaged ? RULES.damagedHp : 1 });
+    specs.push({ uid: f.uid, side: 0, id: f.id, power: f.power || f.id, name: f.name, hull: f.hull, roles: f.roles, refits: f.refits,
+      shell: f.placed.shell, cell: f.placed.cell, hpFrac: f.power === 'freight' ? 1 : (f.damaged ? RULES.damagedHp : 1),
+      survived: f.survived || 0, deployRounds: f.deployRounds || 0, lastCell: f.lastCell || null });
   }
   s.wave.ships.forEach((w, i) => {
     specs.push({ uid: 100 + i, side: 1, name: w.name, hull: w.hull, roles: w.roles, refits: w.refits,
@@ -412,7 +414,8 @@ function observe(s, b) {
     if (!opening.get(f.uid)) hidden++;
     if (f.hull === 'battleship' || f.hull === 'titan') big++;
     if (f.hull === 'corvette') small++;
-    BEARINGS.forEach((bb, bi) => { if (dot(BOARD[st.cell].dir, bb.dir) > 0.35) sideStrength[bi] += HULLS[f.hull].points; });
+    const pts = HULLS[f.hull].points * (f.power === 'copy' ? 2 : 1);
+    BEARINGS.forEach((bb, bi) => { if (dot(BOARD[st.cell].dir, bb.dir) > 0.35) sideStrength[bi] += pts; });
   }
   const n = Math.max(1, seen.length);
   return { round: s.round, seen: seen.length, roles, highFrac: high / n, hiddenFrac: hidden / n, big, small, sideStrength,
@@ -440,6 +443,11 @@ export function resolveFight(s, b) {
     const f = s.fleet.find(x => x.uid === u.uid);
     f.fresh = false;
     if (!u.alive) { f.damaged = true; lost.push(f.name); }
+    else if (f.power === 'sale') f.survived = (f.survived || 0) + 1;
+    if (f.placed) {
+      f.lastCell = { shell: f.placed.shell, cell: f.placed.cell };
+      f.deployRounds = (f.deployRounds || 0) + 1;
+    }
   }
   s.memory.push(observe(s, b));
   s.formations = (s.formations || []).concat(formationKey(s));
@@ -505,8 +513,8 @@ export function pickSalvage(s, i) {
   else if (o.kind === 'derelict' && fleetRoom(s)) {
     const d = DERELICTS.find(x => x.id === o.id);
     s.derelictsLeft = s.derelictsLeft.filter(x => x !== o.id);
-    s.fleet.push({ uid: s.nextUid++, id: d.id, name: d.name, hull: d.hull, roles: d.roles.slice(), refits: [], damaged: true,
-      placed: null, derelict: true, note: 'Salvaged. Its last owner is not in any record.', arrived: s.round, fresh: true });
+    s.fleet.push({ uid: s.nextUid++, id: d.id, power: d.power || d.id, name: d.name, hull: d.hull, roles: d.roles.slice(), refits: [], damaged: d.power !== 'freight',
+      placed: null, derelict: true, note: 'Salvaged. Its last owner is not in any record.', arrived: s.round, fresh: true, survived: 0, deployRounds: 0, lastCell: null });
   }
   nextRound(s);
   return ok(o.title);
