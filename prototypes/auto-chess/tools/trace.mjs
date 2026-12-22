@@ -4,6 +4,7 @@ import { runToEnd, step } from '../src/sim.js';
 import { BOARD, BEARINGS, dot } from '../src/geo.js';
 const seed = +process.argv[2] || 2, flip = process.argv[3] === 'away';
 const s = G.newRun(seed); s.round = +(process.argv[4] || 3); G.buildWave(s); s.flux = 99;
+s.offers = ['margin', 'escrow', 'ledger', 'bylaw', 'audit'];
 for (const id of ['margin', 'escrow', 'ledger', 'bylaw', 'audit']) G.pull(s, id);
 const a = BEARINGS[s.wave.approach].dir;
 B.autoPlace(s, flip ? a.map(x => -x) : a);

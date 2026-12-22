@@ -6,7 +6,7 @@ const round = +process.argv[2] || 2, ids = (process.argv[3] || 'margin,escrow,le
 for (const target of [-0.9, -0.35, 0, 0.5, 0.95]) {
   let w = 0;
   for (let i = 1; i <= 100; i++) {
-    const s = G.newRun(i); s.round = 5; s.flux = 99; for (const id of ids) G.pull(s, id); s.round = round; G.buildWave(s);
+    const s = G.newRun(i); s.round = 5; s.flux = 99; s.offers = ids.slice(); for (const id of ids) G.pull(s, id); s.round = round; G.buildWave(s);
     const a = BEARINGS[s.wave.approach].dir;
     for (const f of s.fleet) {
       const role = f.roles[0];

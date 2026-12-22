@@ -1,0 +1,415 @@
+[
+  {
+    "id": "ledger",
+    "name": "Quiet Ledger",
+    "source": "vault",
+    "hull": "corvette",
+    "roles": [
+      "shade"
+    ],
+    "file": "Memo, harbour clerk. Quiet Ledger was a customs cutter for a breakwater never finished. Two scrap filings remain, one for a storm and one for that storm’s withdrawal. A pale weld runs from bow lamp to hold hatch, too straight for weather. On waking, the cutter still asks clearance from a berth number never allocated."
+  },
+  {
+    "id": "tally",
+    "name": "Tally Nine",
+    "source": "vault",
+    "hull": "corvette",
+    "roles": [
+      "harrier"
+    ],
+    "file": "Inventory, courier combine. Nine skiffs left. Eight arrived. Tally Nine is listed as a navigation error, yet the route book still shows a complete set. Line nine is blank, then filled in a different hand. The transponder recess is empty and taped. In the vault the hull answers a ping meant for Tally Four, then goes quiet."
+  },
+  {
+    "id": "margin",
+    "name": "Margin Call",
+    "source": "vault",
+    "hull": "destroyer",
+    "roles": [
+      "picket"
+    ],
+    "file": "Maintenance log, ice concession. Plough welded shut. Tape drum fitted where the autopilot used to sit. Recovery agents listed plough, heaters and drum as three assets; none added up to a ship. The weld stays colder than the hull. Each watch the drum clicks once, checking a course nobody entered."
+  },
+  {
+    "id": "escrow",
+    "name": "Escrow",
+    "source": "vault",
+    "hull": "destroyer",
+    "roles": [
+      "lance"
+    ],
+    "file": "Insurance letter. Escrow was a survey sloop for courts that never sat. Title passed as a kit and a mast; the hull was packaging. The long lens still occupies the bow. The optics are gone. A gun uses the same cradle, and after each shot the housing ticks a survey interval the courts no longer recognise."
+  },
+  {
+    "id": "audit",
+    "name": "Night Audit",
+    "source": "vault",
+    "hull": "destroyer",
+    "roles": [
+      "shade",
+      "harrier"
+    ],
+    "file": "Complaint, warehouse tenant. Night Audit was signed out as a camera platform and never signed back. The firm repossessed nothing, because it never noticed the hull was gone. Blank sockets ring the midline, each filled with a darker plug. The plugs warm on the old shift change, though the night desk has been empty for years."
+  },
+  {
+    "id": "bylaw",
+    "name": "Bylaw",
+    "source": "vault",
+    "hull": "cruiser",
+    "roles": [
+      "picket",
+      "lance"
+    ],
+    "file": "Clerk’s note. Bylaw hauled belt ore under a rule that every load declare its origin. An undeclared hold was closed as paperwork, with a fine nobody paid. A rail gun sits in the ore channel, bolted through the old sample hatches. Fine dust still sifts from those hatches, though the hold has been empty since the last declared load."
+  },
+  {
+    "id": "amort",
+    "name": "Amortiser",
+    "source": "vault",
+    "hull": "cruiser",
+    "roles": [
+      "lance"
+    ],
+    "file": "Pension circular. Amortiser was prepaid infrastructure for a toll road between two moons. The road was never laid. Payments continued until an auditor folded the line into a rounding adjustment. Empty booth brackets line the dorsal spine. They open and close on the old collection hour, expecting a vehicle that will never pass."
+  },
+  {
+    "id": "hush",
+    "name": "Hush Fund",
+    "source": "vault",
+    "hull": "cruiser",
+    "roles": [
+      "shade"
+    ],
+    "file": "I should have stopped looking. Hush Fund carried settlements that could not appear on a public ledger. The paying office dissolved with no successor. Radiators fold flat. The paint drinks light until the hull is a gap in a star field. In the vault dark they tick open, then shut, listening for a payment that has not arrived."
+  },
+  {
+    "id": "clause",
+    "name": "Dust Clause",
+    "source": "vault",
+    "hull": "corvette",
+    "roles": [
+      "picket",
+      "harrier"
+    ],
+    "file": "Joint complaint, four governments. Dust Clause cleared debris under a clause each of us funded and none agreed to operate. Each file names the others as owner. The folder was archived as a dispute, not a vessel. The intake grate is warped by a burn no log records. When the vault doors cycle, the grate still draws dust."
+  },
+  {
+    "id": "under",
+    "name": "Underwriter",
+    "source": "vault",
+    "hull": "battleship",
+    "roles": [
+      "picket"
+    ],
+    "file": "Claim closed. Underwriter, a cryogenics barge, was paid out for a solar storm the consortium’s sensors never recorded. Frost marks remain in the shape of tank cradles. The tanks are gone. In the empty bay a temperature probe reports a patient reading, steady and human-range, with no tank to explain it."
+  },
+  {
+    "id": "hands",
+    "name": "Clean Hands",
+    "source": "vault",
+    "hull": "battleship",
+    "roles": [
+      "lance",
+      "shade"
+    ],
+    "file": "Approval plate. Clean Hands has no named sponsor, which was the point. No minute records the keel. No yard admits the launch. The hull left the books by never entering them. The signature field is polished blank, not scratched. When a vault lamp passes, that blank holds the reflection for a moment after the lamp has moved on."
+  },
+  {
+    "id": "sovereign",
+    "name": "Sovereign Debt",
+    "source": "vault",
+    "hull": "titan",
+    "roles": [
+      "picket",
+      "lance"
+    ],
+    "file": "Consolidated inventory. Sovereign Debt came from appropriations that each funded a component and none funded a ship. No line was large enough to require a hull registration. The plating is mismatched sheets, each stamped with a different treasury mark. At rest the lattice ticks. The parts are still settling into a shape none of the treasuries authorised."
+  },
+  {
+    "id": "freight",
+    "name": "Unclaimed Freight",
+    "source": "derelict",
+    "hull": "destroyer",
+    "roles": [
+      "picket"
+    ],
+    "file": "Salvage intake. Unclaimed Freight drifted in with the hold sealed and the claimant window expired. The books show cargo uncollected and the runner returned. The yard has no record of the return. An unbroken customs seal covers a hatch forced from the inside of the seal, not the hull. The ink is still wet enough to mark a glove."
+  },
+  {
+    "id": "lantern",
+    "name": "Cold Lantern",
+    "source": "derelict",
+    "hull": "corvette",
+    "roles": [
+      "lance"
+    ],
+    "file": "Corridor strike-off. Cold Lantern was a lamp-ship for traffic that never came. When the corridor left the charts, the hull was listed as extinguished equipment. The lamp housing is cracked and dark. A long gun sits in the old cradle. Once a cycle the housing warms to the temperature a lamp would hold if someone were still watching."
+  },
+  {
+    "id": "widow",
+    "name": "Widow Clause",
+    "source": "derelict",
+    "hull": "cruiser",
+    "roles": [
+      "harrier"
+    ],
+    "file": "Beneficiary notice. Widow Clause transferred if the commissioning office ceased. The office ceased. The beneficiary was a legal formula with nowhere to take delivery. The name line on the plate is filled with clause numbers. The plate is warm. Someone, or something, has recently checked that the numbers are still there."
+  },
+  {
+    "id": "ash",
+    "name": "Ash Tender",
+    "source": "derelict",
+    "hull": "destroyer",
+    "roles": [
+      "shade"
+    ],
+    "file": "Refinery denial. Ash Tender carried catalyst ash until the refinery claimed it had never produced ash. If there was no ash, there had been no tender. A grey bloom lies along the stern vents, too even for battle scoring. The bloom does not reflect. A sample weighs less the second time, with no loss of volume."
+  },
+  {
+    "id": "petty",
+    "name": "Petty Cash",
+    "source": "vault",
+    "hull": "corvette",
+    "roles": [
+      "harrier"
+    ],
+    "file": "Mayor’s float, reconciled to zero. Petty Cash was a harbour launch paid from a sum too small for review. It was treated as a completed errand, and never returned to the wharf. A fare-box slot is welded shut on the flank. Coins still rattle behind the weld when the hull turns. The rattle keeps a count that matches no fare."
+  },
+  {
+    "id": "stamp",
+    "name": "Rubber Stamp",
+    "source": "vault",
+    "hull": "corvette",
+    "roles": [
+      "picket"
+    ],
+    "file": "Stationery write-off. Rubber Stamp carried approvals between offices that no longer shared a corridor. The last office automated its stamp and declared the drone surplus. A worn pad on the nose is stained with ink that outlasted the offices. The pad still descends once, softly, against empty space. No document is ever there."
+  },
+  {
+    "id": "copy",
+    "name": "Carbon Copy",
+    "source": "vault",
+    "hull": "corvette",
+    "roles": [
+      "shade"
+    ],
+    "file": "Parts-kit entry. Carbon Copy used the same jig and serial mask as a drone still listed as the only unit built. The twin was entered as a spare kit and never broken down. The last serial digit is filed off, leaving a bright rectangle. Query the listed drone and it answers twice. The second answer comes from this hull."
+  },
+  {
+    "id": "opening",
+    "name": "Opening Balance",
+    "source": "vault",
+    "hull": "corvette",
+    "roles": [
+      "lance"
+    ],
+    "file": "Budget close. Opening Balance began as a ranging buoy. An unclaimed survey surplus paid for the rebuild, then the account closed at zero. The buoy’s old collar is still bolted midships, too wide and packed with shims. The ranging lamp still sweeps a sector the survey never finished. The sweep pauses on a bearing with no charted object."
+  },
+  {
+    "id": "lien",
+    "name": "Lien Holder",
+    "source": "vault",
+    "hull": "destroyer",
+    "roles": [
+      "picket"
+    ],
+    "file": "Closed docket. Lien Holder’s last claim named a company that dissolved the day before the hearing. Tug, claim and debtor vanished together. A boarding clamp is locked around nothing, jaws scored by a hull no longer there. The clamp tightens when a ship of similar mass passes, then releases. Nobody has said who may still call the hearing."
+  },
+  {
+    "id": "diligence",
+    "name": "Due Diligence",
+    "source": "vault",
+    "hull": "destroyer",
+    "roles": [
+      "lance"
+    ],
+    "file": "I kept the last image. Due Diligence photographed a whole yard, including itself, and filed nothing of use, on purpose. The camera contract expired. All but one lens port is shuttered. The open port faces inward, toward its own hull. The image it last stored is a close study of a weld that should not have been visible from outside."
+  },
+  {
+    "id": "silent",
+    "name": "Silent Partner",
+    "source": "vault",
+    "hull": "destroyer",
+    "roles": [
+      "shade"
+    ],
+    "file": "Ownership query. Silent Partner was capital from three firms that each listed a sleeping investor and none listed a hull. A sleeping investor is not a ship. Three plaques, each naming a different firm, are stacked over the same bolts. When the vault asks who owns the hull, all three answer. The order of the answers changes each time."
+  },
+  {
+    "id": "bid",
+    "name": "Hostile Bid",
+    "source": "vault",
+    "hull": "destroyer",
+    "roles": [
+      "harrier"
+    ],
+    "file": "Two closed files. Hostile Bid left a rival yard overnight, with an empty berth and a polite invoice. The rival recorded a theft. The buyer recorded an acquisition. Insurers paid out on a missing hull and cleared both books. A cut mooring line is still knotted to the bow, end melted. The knot tightens when the hull is touched."
+  },
+  {
+    "id": "lost",
+    "name": "Lost Property",
+    "source": "vault",
+    "hull": "corvette",
+    "roles": [
+      "picket",
+      "harrier"
+    ],
+    "file": "Sign-out form. Lost Property sat in a transfer-dock cage after no department claimed it. A clerk signed it out to a department that does not exist. The form required a signature. A cage tag is still wired to the rail, faded to a number. The cage was dismantled. The number points at empty dock. The wire is warm."
+  },
+  {
+    "id": "blind",
+    "name": "Blind Item",
+    "source": "vault",
+    "hull": "corvette",
+    "roles": [
+      "shade",
+      "harrier"
+    ],
+    "file": "Manifest, parties blank. Blind Item carried parcels with no sender and no addressee. Unauditable traffic was struck as clerical noise. Unmarked lockers line the hold, each with a different keyhole and no keys. One locker is cold. When opened it is empty. The cold remains in that locker longer than in the hull around it."
+  },
+  {
+    "id": "standing",
+    "name": "Standing Order",
+    "source": "vault",
+    "hull": "corvette",
+    "roles": [
+      "lance",
+      "picket"
+    ],
+    "file": "Receiving bay, office shut. Standing Order treated each quarterly hull as a replacement for the last. The purchaser died. The order did not. This hull is the latest delivery, still sitting where an office no longer opens. The stencil leaves the quarter blank. After each wake the blank fills with the current quarter, in paint nobody applied."
+  },
+  {
+    "id": "hold",
+    "name": "Holding Action",
+    "source": "vault",
+    "hull": "destroyer",
+    "roles": [
+      "picket",
+      "lance"
+    ],
+    "file": "Paint dispute, eleven years. Holding Action sat in dry dock while two ministries argued colour. It was disputed property, then stored equipment, then a line neither would carry. Two coats remain, one grey over the other, unfinished at a waterline the dock no longer has. A third colour shows in the scratches. Neither catalogue contains it."
+  },
+  {
+    "id": "session",
+    "name": "Closed Session",
+    "source": "vault",
+    "hull": "destroyer",
+    "roles": [
+      "shade",
+      "harrier"
+    ],
+    "file": "Transcript, incomplete. Closed Session carried minutes from a meeting never minuted. The offices later denied the meeting. If there were no minutes, there had been no courier. A sealed tube runs along the spine, heavier than paper should make it. Tap the tube. It answers with a second tap from inside, delayed by the length of a sentence."
+  },
+  {
+    "id": "paper",
+    "name": "Paper Trail",
+    "source": "vault",
+    "hull": "destroyer",
+    "roles": [
+      "lance",
+      "shade"
+    ],
+    "file": "Transit closed, no destination. Paper Trail moved sealed folders between stations that refused electronic copies. A clerk classified the hull as cargo, then in transit, then completed. A folder rack fills the hold, every slot labelled and empty except one. That folder is labelled with the ship’s own name. It is warm. It has just been filed."
+  },
+  {
+    "id": "contingency",
+    "name": "Contingency",
+    "source": "vault",
+    "hull": "cruiser",
+    "roles": [
+      "picket"
+    ],
+    "file": "Archive swallow. Contingency was a spare for a disaster plan archived before the keel was laid. A spare for an event official paper no longer expected could not stay a current asset. The stencil still says READY, painted over with ARCHIVE. Under certain vault lights ARCHIVE fails to cover it. READY shows through. The disaster may still be scheduled."
+  },
+  {
+    "id": "float",
+    "name": "Cash Float",
+    "source": "vault",
+    "hull": "cruiser",
+    "roles": [
+      "lance"
+    ],
+    "file": "Cash in transit. Cash Float parked a surplus off-world until a budget cycle turned. The cycle turned. The parking orbit was mislaid, and the barge arrived somewhere unspecified. A vault door on the flank has wheels frozen mid-turn. They still resist a wrong number. The hold is empty, and it rings like a strongroom when the hull is struck."
+  },
+  {
+    "id": "bearer",
+    "name": "Bearer Bond",
+    "source": "vault",
+    "hull": "cruiser",
+    "roles": [
+      "shade"
+    ],
+    "file": "No bearer, no owner. Bearer Bond belonged to whoever held the paper. The paper is missing. Registries struck the hull as abandoned paper, not a ship. A document clip on the bulkhead is empty, its spring still holding a folded sheet. Dust does not settle in the clip. Something the size of a bond has kept the space clear."
+  },
+  {
+    "id": "sale",
+    "name": "Forced Sale",
+    "source": "vault",
+    "hull": "cruiser",
+    "roles": [
+      "harrier"
+    ],
+    "file": "Lot unsold, and gone. Forced Sale went to a bidder whose name the clerk left blank. A blank buyer cannot take title, so the house called the lot unsold and the owner called it gone. An auction number is burned into the bow. After each fight the number is one higher. No auction has been held. The old number remains."
+  },
+  {
+    "id": "receiver",
+    "name": "Receivership",
+    "source": "vault",
+    "hull": "battleship",
+    "roles": [
+      "picket"
+    ],
+    "file": "Holding state, office closed. Receivership was taken when a shipping line failed, and never released when the line was wound up. The category needed no public entry. When the office closed, the category closed with it. Wax on the main hatch is cracked, the colour of old bone. It softens in the vault’s cold, which wax should not do."
+  },
+  {
+    "id": "minute",
+    "name": "Board Minute",
+    "source": "vault",
+    "hull": "cruiser",
+    "roles": [
+      "picket",
+      "shade"
+    ],
+    "file": "Footnote, skipped. Board Minute was approved in type so small that later readers assumed a typesetting error. A footnote is not a resolution, so no ship was carried forward. The footnote is etched into a hull plate, readable only under a close lamp. It includes a line the original minute lacked: a time of waking, always the current hour."
+  },
+  {
+    "id": "bond",
+    "name": "Long Bond",
+    "source": "vault",
+    "hull": "battleship",
+    "roles": [
+      "lance"
+    ],
+    "file": "Instrument matured, unclaimed. Long Bond was collateral for a thirty-year note. Nobody was left to collect. The hull was struck as abandoned security. A maturity date is stencilled on the flank, already past. The morning after, the stencil gained a second date, thirty years on, in the same paint. No painter was in the vault."
+  },
+  {
+    "id": "sealed",
+    "name": "Sealed Bid",
+    "source": "vault",
+    "hull": "battleship",
+    "roles": [
+      "harrier",
+      "shade"
+    ],
+    "file": "Envelope unopened. Sealed Bid was awarded on an offer the vault has not opened. An unposted award left the battleship pending, and public books hide pending hulls. The envelope is fixed to the hull in a glass case, thicker than paper. Light the case from behind. The shadow inside is not a sheet. It is a smaller hull, folded once."
+  },
+  {
+    "id": "consol",
+    "name": "Consolidated Statement",
+    "source": "vault",
+    "hull": "titan",
+    "roles": [
+      "lance"
+    ],
+    "file": "Forty cost centres. Consolidated Statement exists only as a sum. Each centre recorded a component. None lists a ship. Sums of that kind were rounded away in the statement that named the hull. Forty inspection stamps overlap until the plating looks bruised. One stamp is newer and names a cost centre never opened. That ink is still tacky."
+  },
+  {
+    "id": "notice",
+    "name": "Final Notice",
+    "source": "vault",
+    "hull": "titan",
+    "roles": [
+      "harrier"
+    ],
+    "file": "Returned mail. Final Notice was the last reminder to a debtor struck off the roll. The reminder could not be delivered, so the titan was scrap mail. A pouch on the bow holds the reminder, flap open. The date advances one day whenever the vault checks it. The debtor’s name is worn blank. No hand here opened the pouch."
+  }
+]
