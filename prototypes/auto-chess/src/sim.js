@@ -565,10 +565,10 @@ export function step(b) {
   b.tick++;
   for (const u of b.units) {
     if (!u.alive) continue;
+    if (u.power === 'audit' && b.tick === S(10) && !u.cloaked) { u.cloakLeft = Math.max(u.cloakLeft, S(4)); u.cloaked = true; }
     if (u.cloakLeft > 0) {
       if (!u.cloaked && b.tick >= u.revealUntil) { u.cloaked = true; b.events.push({ type: 'cloak', uid: u.uid }); }
       // The cloak only burns while an enemy has a sightline: behind the moon it keeps.
-      if (u.power === 'audit' && b.tick === S(10) && !u.cloaked) { u.cloakLeft = Math.max(u.cloakLeft, S(4)); u.cloaked = true; }
       const holdCloak = u.power === 'ledger' && u.underline && !u.powerFired;
       if (!holdCloak && u.cloaked && visibleTo(b, 1 - u.side, u, true)) {
         u.cloakLeft--;
