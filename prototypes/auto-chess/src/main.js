@@ -593,7 +593,8 @@ function updatePowerTags(dt) {
     const k = tag.t / tag.life;
     const op = k < 0.12 ? (k / 0.12) : k > 0.72 ? Math.max(0, (1 - k) / 0.28) : 1;
     const baseLift = tag.giant ? 36 : 26;
-    let x = Math.max(54, Math.min((window.innerWidth || 390) - 54, p.x));
+    const hw = Math.max(54, (tag.el.offsetWidth || 100) * 0.5 + 8);
+    let x = Math.max(hw, Math.min((window.innerWidth || 390) - hw, p.x));
     let y = Math.max(66, Math.min((window.innerHeight || 844) - 86, p.y - baseLift - k * 16));
     // Gently separate overlapping power tags so they stay crisp and legible.
     for (const prev of placed) {

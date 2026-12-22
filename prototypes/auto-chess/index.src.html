@@ -371,17 +371,19 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 /* ---------- DETAIL SHEET (#sheet): compact so Enceladus board stays visible above it ---------- */
 #sheet{
   position:fixed;z-index:25;left:0;right:0;bottom:0;max-height:48vh;overflow-y:auto;
-  background:rgba(19,23,22,.97);border-top:2px solid var(--amber);
+  background:#131716;border-top:2px solid var(--amber);
   padding:10px 12px calc(12px + var(--safeB));
   transform:translateY(calc(100% + 30px));visibility:hidden;pointer-events:none;
   transition:transform .2s ease,visibility 0s linear .2s;
   box-shadow:0 -12px 32px rgba(0,0,0,.78);
 }
 #sheet.fight-sheet{
-  bottom:calc(58px + var(--safeB));max-height:36vh;
+  bottom:calc(62px + var(--safeB));max-height:36vh;
   border-bottom:1px solid var(--hair2);
+  transform:translateY(14px);opacity:0;
+  transition:transform .16s ease,opacity .16s ease,visibility 0s linear .16s;
 }
-#sheet.open{transform:none;visibility:visible;pointer-events:auto;transition:transform .2s ease,visibility 0s}
+#sheet.open{transform:none;opacity:1;visibility:visible;pointer-events:auto;transition:transform .2s ease,opacity .16s ease,visibility 0s}
 #sheet .sh-top{display:flex;gap:9px;align-items:center;padding-right:48px;margin-bottom:6px}
 #sheet .sh-thumb{
   width:78px;height:44px;object-fit:cover;flex:none;
@@ -587,7 +589,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 }
 
 #toast{
-  position:fixed;z-index:55;left:50%;top:calc(54px + var(--safeT));transform:translateX(-50%);
+  position:fixed;z-index:55;left:50%;top:calc(136px + var(--safeT));transform:translateX(-50%);
   background:#1d1914;border:1px solid var(--amber);border-left:3px solid var(--amber);
   padding:6px 12px;font:400 12px/1.25 var(--mono);letter-spacing:.04em;color:var(--pale);
   display:none;max-width:92vw;box-shadow:0 6px 20px rgba(0,0,0,.75);
