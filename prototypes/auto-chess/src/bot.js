@@ -6,7 +6,11 @@ import { norm, add, scale } from './geo.js';
 import * as G from './game.js';
 import { rng, hashStr } from './sim.js';
 
-const PREF = ['margin', 'escrow', 'ledger', 'bylaw', 'audit', 'amort', 'under', 'hush', 'clause', 'tally', 'hands', 'sovereign'];
+const PREF = ['margin', 'escrow', 'ledger', 'bylaw', 'audit', 'amort', 'under', 'hush', 'clause', 'tally', 'hands', 'sovereign',
+  'lien', 'stamp', 'diligence', 'opening', 'silent', 'copy', 'bid', 'petty',
+  'receiver', 'contingency', 'hold', 'float', 'paper', 'bearer', 'session', 'sale', 'lost', 'standing', 'blind',
+  'bond', 'minute', 'sealed', 'consol', 'notice'];
+const prefRank = id => { const i = PREF.indexOf(id); return i < 0 ? PREF.length : i; };
 const FIT_PREF = { picket: ['plate', 'coil', 'flak'], lance: ['spine', 'coil', 'mast'], shade: ['veil', 'coil', 'drive'], harrier: ['drive', 'coil', 'flak'] };
 
 function shipValue(v) { return HULLS[v.hull].points * 10 - HULLS[v.hull].cost + v.roles.length * 2; }
@@ -72,7 +76,7 @@ export function smartPrep(s) {
   while (room() && guard-- > 0) {
     const open = s.vault.filter(v => G.vaultOpen(s, v) && HULLS[v.hull].cost <= s.flux);
     if (!open.length) break;
-    open.sort((a, b) => PREF.indexOf(a.id) - PREF.indexOf(b.id));
+    open.sort((a, b) => prefRank(a.id) - prefRank(b.id));
     const v = open[0];
     act(G.pull(s, v.id), 'Pull ' + v.name + ' through the gate: a ' + HULLS[v.hull].name + ', ' + v.roles.map(r => ROLES[r].name).join(' and ') + ', for ' + HULLS[v.hull].cost + ' Flux.');
   }
@@ -150,7 +154,7 @@ export function repeatPrep(s, variant = 0) {
   for (const f of s.fleet) if (f.damaged && s.flux >= G.repairCostOf(f)) G.repair(s, f.uid);
   let guard = 10;
   while (s.fleet.length < G.cap(s) && guard-- > 0) {
-    const v = s.vault.filter(x => G.vaultOpen(s, x) && HULLS[x.hull].cost <= s.flux).sort((a, b) => PREF.indexOf(a.id) - PREF.indexOf(b.id))[0];
+    const v = s.vault.filter(x => G.vaultOpen(s, x) && HULLS[x.hull].cost <= s.flux).sort((a, b) => prefRank(a.id) - prefRank(b.id))[0];
     if (!v) break; G.pull(s, v.id);
   }
   autoPlace(s, BEARINGS[variant].dir);
