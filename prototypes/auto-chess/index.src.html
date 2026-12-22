@@ -284,13 +284,13 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 #cardsRow{display:flex;align-items:stretch;gap:6px;margin-bottom:6px}
 #cards{
   flex:1;min-width:0;
-  display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;
+  display:flex;align-items:stretch;gap:6px;overflow-x:auto;padding-bottom:2px;
   scroll-snap-type:x proximity;scrollbar-width:thin;
   scrollbar-color:var(--hair) var(--bezel);
 }
 #rerollWrap{display:none;flex:0 0 auto;align-items:center;padding-left:6px;border-left:1px solid var(--hair)}
 #rerollBtn{
-  width:66px;min-height:56px;height:100%;max-height:132px;padding:6px 4px;
+  width:62px;min-height:56px;height:100%;max-height:142px;padding:6px 4px;
   flex-direction:column;gap:4px;
   background:var(--bezel);border:1px solid var(--hair2);color:var(--pale);
   font:400 10px/1.15 var(--mono);letter-spacing:.06em;text-align:center;
@@ -299,13 +299,13 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 #rerollBtn .rr-ico{font-size:17px;line-height:1;color:var(--amber)}
 #rerollBtn .rr-cost{font:700 11px/1 var(--mono);color:var(--fog);margin-top:1px}
 
-/* Ship cards: large 3D portrait + name + cost + 1-line power */
+/* Ship cards: large 3D portrait + name + cost + full untruncated exact power sentence */
 .card{
-  flex:0 0 156px;scroll-snap-align:start;
+  flex:0 0 198px;scroll-snap-align:start;
   background:var(--panel);border:1px solid var(--hair);
   padding:0;text-align:left;
   display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;
-  min-height:128px;cursor:pointer;position:relative;overflow:hidden;
+  min-height:122px;cursor:pointer;position:relative;overflow:hidden;
   text-transform:none;letter-spacing:0;font-family:var(--sans);
 }
 .card:hover:not(:disabled){border-color:var(--pale);background:#1b201f}
@@ -314,7 +314,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 .card.hunter-card{border-color:#5a3734}
 
 .card-pic{
-  position:relative;width:100%;height:68px;background:var(--bezel);
+  position:relative;width:100%;height:58px;background:var(--bezel);
   border-bottom:1px solid #35322b;overflow:hidden;flex:none;
 }
 .card-pic img{width:100%;height:100%;object-fit:cover;display:block}
@@ -337,16 +337,16 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 .card-badge.low{border-color:var(--amber);color:var(--pale)}
 .card-badge.high{border-color:#689e97;color:var(--cool)}
 
-.card-body{padding:5px 7px 6px;display:flex;flex-direction:column;gap:2px;flex:1}
+.card-body{padding:5px 7px 6px;display:flex;flex-direction:column;gap:3px;flex:1}
 .card-head{display:flex;align-items:baseline;justify-content:space-between;gap:4px}
 .card-nm{
-  font:700 15px/1.08 var(--display);letter-spacing:.03em;text-transform:uppercase;
+  font:700 15px/1.05 var(--display);letter-spacing:.03em;text-transform:uppercase;
   color:var(--paper);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .card-cls{font:400 9.5px/1 var(--mono);letter-spacing:.06em;color:var(--dim);text-transform:uppercase;flex:none}
 .card-pwr{
-  font:400 11px/1.24 var(--sans);color:var(--text);
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  font:400 11px/1.24 var(--sans);color:#e2dccb;
+  white-space:normal;overflow:visible;
 }
 
 /* Colony / Defence / Info cards (same sharp hardware grammar) */
@@ -368,23 +368,27 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 #scanBtn{flex:0 0 auto;min-width:116px;min-height:46px;font:700 14px/1 var(--display);letter-spacing:.08em}
 #fightBtn{flex:1;min-height:46px}
 
-/* ---------- DETAIL SHEET (#sheet) ---------- */
+/* ---------- DETAIL SHEET (#sheet): compact so Enceladus board stays visible above it ---------- */
 #sheet{
-  position:fixed;z-index:25;left:0;right:0;bottom:0;max-height:76vh;overflow-y:auto;
-  background:#131716;border-top:2px solid var(--amber);
-  padding:12px 14px calc(14px + var(--safeB));
+  position:fixed;z-index:25;left:0;right:0;bottom:0;max-height:48vh;overflow-y:auto;
+  background:rgba(19,23,22,.97);border-top:2px solid var(--amber);
+  padding:10px 12px calc(12px + var(--safeB));
   transform:translateY(calc(100% + 30px));visibility:hidden;pointer-events:none;
   transition:transform .2s ease,visibility 0s linear .2s;
   box-shadow:0 -12px 32px rgba(0,0,0,.78);
 }
+#sheet.fight-sheet{
+  bottom:calc(58px + var(--safeB));max-height:36vh;
+  border-bottom:1px solid var(--hair2);
+}
 #sheet.open{transform:none;visibility:visible;pointer-events:auto;transition:transform .2s ease,visibility 0s}
-#sheet .sh-top{display:flex;gap:10px;align-items:center;padding-right:48px;margin-bottom:8px}
+#sheet .sh-top{display:flex;gap:9px;align-items:center;padding-right:48px;margin-bottom:6px}
 #sheet .sh-thumb{
-  width:96px;height:54px;object-fit:cover;flex:none;
+  width:78px;height:44px;object-fit:cover;flex:none;
   border:1px solid var(--hair2);background:var(--bezel);
 }
-#sheet h2{margin:0;font:700 24px/1.05 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--paper)}
-#sheet .sub{font:400 11px/1.3 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--dim);margin-top:3px}
+#sheet h2{margin:0;font:700 22px/1.02 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--paper)}
+#sheet .sub{font:400 10.5px/1.25 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--dim);margin-top:2px}
 #sheet .close{
   position:absolute;right:8px;top:8px;width:44px;height:44px;min-height:44px;padding:0;
   background:var(--panel2);border:1px solid var(--hair);color:var(--paper);font-size:16px;
@@ -393,22 +397,22 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 /* Signature power callout plate (matching 11-report.png .reading box) */
 .power-box{
   background:#182421;border:1px solid #415851;border-left:3px solid var(--amber);
-  padding:8px 10px;margin:6px 0 8px;
+  padding:6px 9px;margin:4px 0 6px;
 }
 .power-box .ey{
-  font:400 10px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;
-  color:var(--amber);margin-bottom:4px;display:flex;align-items:center;gap:6px;
+  font:400 9.5px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;
+  color:var(--amber);margin-bottom:3px;display:flex;align-items:center;gap:6px;
 }
 .power-box .ey::before{content:'';width:12px;height:2px;background:var(--amber);display:inline-block}
-.power-box p{margin:0;font:13.5px/1.35 var(--sans);color:var(--paper)}
+.power-box p{margin:0;font:13px/1.3 var(--sans);color:var(--paper)}
 
 .stats-grid{
   display:grid;grid-template-columns:repeat(3,1fr);gap:0;
-  margin:8px 0;border:1px solid var(--hair);background:var(--bezel);
+  margin:6px 0;border:1px solid var(--hair);background:var(--bezel);
 }
-.stats-grid div{padding:6px 8px;border-right:1px solid #2e2c26;border-bottom:1px solid #2e2c26}
-.stats-grid div span{display:block;font:400 9.5px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
-.stats-grid div b{display:block;margin-top:3px;font:700 14px/1 var(--mono);color:var(--paper)}
+.stats-grid div{padding:4px 7px;border-right:1px solid #2e2c26;border-bottom:1px solid #2e2c26}
+.stats-grid div span{display:block;font:400 9px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.stats-grid div b{display:block;margin-top:2px;font:700 13px/1 var(--mono);color:var(--paper)}
 
 .sect{
   margin:10px 0 6px;display:flex;align-items:center;gap:8px;
@@ -562,6 +566,26 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 #modal .opts button small{font:400 12px/1.25 var(--sans);color:var(--dim)}
 #modal .opts button .opt-pwr{font:400 11.5px/1.25 var(--sans);color:var(--cool);margin-top:2px}
 
+/* Floating minimal combat power callouts projected cleanly over ships */
+#powerTags{position:fixed;inset:0;pointer-events:none;z-index:12;overflow:hidden}
+.ptag{
+  position:absolute;left:0;top:0;
+  transform:translate(-50%,-100%);
+  background:rgba(13,17,17,.90);
+  border:1px solid var(--amber);border-left:3px solid var(--amber);
+  padding:2px 6px;
+  font:700 10px/1.15 var(--mono);letter-spacing:.08em;text-transform:uppercase;
+  color:var(--paper);white-space:nowrap;
+  box-shadow:0 2px 10px rgba(0,0,0,.75);
+  will-change:transform,opacity;
+}
+.ptag.giant{
+  padding:3px 8px;font-size:11.5px;letter-spacing:.1em;
+  border-width:1px;border-left-width:4px;
+  background:rgba(20,17,14,.94);
+  box-shadow:0 3px 16px rgba(0,0,0,.88);
+}
+
 #toast{
   position:fixed;z-index:55;left:50%;top:calc(54px + var(--safeT));transform:translateX(-50%);
   background:#1d1914;border:1px solid var(--amber);border-left:3px solid var(--amber);
@@ -578,23 +602,25 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
   #fightTop .finst{font-size:12px;gap:4px;padding:0 4px}
   #fightTop .finst small{font-size:8.5px}
   #lines button{padding:0 8px;font-size:11px}
-  .card{flex:0 0 148px;min-height:124px}
-  .card-pic{height:64px}
-  #rerollBtn{width:60px}
+  .card{flex:0 0 186px;min-height:118px}
+  .card-pic{height:56px}
+  .card-pwr{font-size:10.5px;line-height:1.22}
+  #rerollBtn{width:58px}
   #scanBtn{min-width:104px}
 }
 @media (min-width:900px) and (min-aspect-ratio:4/3){
   #strip{max-width:440px}
   #caption{max-width:540px}
   #tray{
-    left:auto;right:10px;bottom:10px;width:416px;
+    left:auto;right:10px;bottom:10px;width:442px;
     border:1px solid var(--hair2);background:rgba(15,19,18,.95);
     padding:4px 10px 10px;box-shadow:0 10px 30px rgba(0,0,0,.7);
   }
   #sheet{
-    left:auto;right:436px;width:386px;bottom:10px;
+    left:auto;right:462px;width:392px;bottom:10px;max-height:62vh;
     border:1px solid var(--amber);border-top:2px solid var(--amber);
   }
+  #sheet.fight-sheet{right:14px;bottom:68px;max-height:46vh}
   #feed{bottom:20px}
   #toast{top:56px;left:35%}
 }
@@ -642,6 +668,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
   </div>
 </div>
 
+<div id="powerTags" aria-hidden="true"></div>
 <div id="feed"></div>
 
 <div id="fightBar" class="hud">

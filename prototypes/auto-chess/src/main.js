@@ -276,27 +276,33 @@ function rolesBlock(roles) {
 function openSheet(what, quiet) {
   const s = app.s, el = $('sheet');
   app.sheetFor = what;
+  const inFight = s.phase === 'fight';
+  el.classList.toggle('fight-sheet', inFight);
   let html = '<button class="close" id="shClose" aria-label="Close">✕</button>';
   if (what.uid) {
     const f = fleetShip(what.uid);
     if (!f) return closeSheet();
-    const st = shipStats(f, G.playerRoleCounts(s));
+    const bu = app.battle ? app.battle.units.find(u => u.uid === f.uid && !u.kind) : null;
+    const st = bu ? bu.st : shipStats(f, G.playerRoleCounts(s));
     const slots = HULLS[f.hull].slots;
+    const hpSub = bu ? ` · ${Math.max(0, Math.round(bu.hp))}/${bu.maxHp} hull` : (f.damaged ? ' · <span style="color:var(--warn)">Damaged (60% hull)</span>' : '');
     html += `<div class="sh-top">
         <img class="sh-thumb" src="${shipThumb(f.hull, 0)}" alt="${esc(HULLS[f.hull].name)}">
         <div>
           <h2>${esc(f.name)}</h2>
-          <div class="sub">${HULLS[f.hull].name}${f.derelict ? ' · Derelict' : ''} · ${f.refits.length}/${slots} refits${f.damaged ? ' · <span style="color:var(--warn)">Damaged (60% hull)</span>' : ''}</div>
+          <div class="sub">${HULLS[f.hull].name}${f.derelict ? ' · Derelict' : ''} · ${f.refits.length}/${slots} refits${hpSub}</div>
         </div>
       </div>
-      ${powerPlate(f)}
-      ${attackLine(f.hull)}${rolesBlock(f.roles)}${statsGrid(st)}<div class="note">${esc(f.note || '')}</div>`;
+      ${powerPlate(f)}`;
     if (s.phase === 'prep') {
-      html += '<div class="sect">Position</div><div class="row">';
+      html += '<div class="row" style="margin:6px 0">';
       const mc = f.fresh ? 0 : MOVE_ENERGY[f.hull];
       html += `<button class="primary" id="shPlace"><b>${f.placed ? 'Move ship' : 'Place on sphere'} · ${mc ? mc + ' Enr' : 'Free'}</b><small>${lineOf(f.roles[0]) === 'low' ? 'Best in low orbit' : 'Best in high orbit'}${f.fresh ? ' · First placement is free' : ''}</small></button>`;
       if (f.placed) html += `<button id="shBench"><b>Pull to reserve</b><small>Sits this fight out</small></button>`;
       html += '</div>';
+    }
+    html += `${attackLine(f.hull)}${rolesBlock(f.roles)}${statsGrid(st)}<div class="note">${esc(f.note || '')}</div>`;
+    if (s.phase === 'prep') {
       if (f.refits.length) html += '<div class="sect">Fitted</div>' + fitChips(f.refits);
       if (f.refits.length < slots) {
         html += '<div class="sect">Refit</div><div class="row">';
@@ -325,11 +331,11 @@ function openSheet(what, quiet) {
         </div>
       </div>
       ${powerPlate(v)}
-      ${attackLine(v.hull)}${rolesBlock(v.roles)}${statsGrid(st)}${v.refits.length ? fitChips(v.refits) : ''}<div class="note">${esc(v.note)}</div>
-      <div class="row" style="margin-top:10px">
+      <div class="row" style="margin:6px 0">
         <button class="primary" id="shPull" ${!open || s.flux < HULLS[v.hull].cost || s.phase !== 'prep' ? 'disabled' : ''}><b>${open ? 'Pull · ' + HULLS[v.hull].cost + ' Flux →' : 'Opens round ' + VAULT_LEVEL_ROUND[v.level]}</b><small>${G.fleetRoom(s) ? 'Arrives before the fight' : 'Fleet is full: return a ship first'}</small></button>
-        <button id="shHold" class="${s.held === v.id ? 'on' : ''}" ${s.phase !== 'prep' ? 'disabled' : ''}><b>${s.held === v.id ? 'Held for next round' : 'Hold for next round'}</b><small>Keeps this ship on offer after the fight</small></button>
-      </div>`;
+        <button id="shHold" class="${s.held === v.id ? 'on' : ''}" ${s.phase !== 'prep' ? 'disabled' : ''}><b>${s.held === v.id ? 'Held for next round' : 'Hold for next round'}</b><small>Keeps this ship on offer</small></button>
+      </div>
+      ${attackLine(v.hull)}${rolesBlock(v.roles)}${statsGrid(st)}${v.refits.length ? fitChips(v.refits) : ''}<div class="note">${esc(v.note)}</div>`;
   } else if (what.hunter != null) {
     const w = app.battle ? app.battle.units.find(u => u.uid === what.hunter) : s.wave.ships[what.hunter];
     if (!w) return closeSheet();
@@ -685,8 +691,7 @@ function onTap(x, y) {
   if (hit.ship) {
     const [side, id] = hit.ship.split(':');
     if (side === 'a') {
-      if (fight) return;
-      app.sel = 'f' + id; openSheet({ uid: +id }); refresh();
+      app.sel = 'f' + id; openSheet({ uid: +id }); if (!fight) refresh();
     } else openSheet({ hunter: +id });
     return;
   }
