@@ -286,19 +286,20 @@ def make_atlas(side: str, size: int, seed: int) -> bytes:
     u, v = x / ts, y / ts
 
     if side == "armada":
-        # Darker, heavier, grittier oxidised teal & weathered industrial steel (not toys!)
-        teal_d  = _hex("#173c3f")
-        teal    = _hex("#235558")
-        teal_l  = _hex("#468280")
-        cream   = _hex("#cbbca0")
-        cream_d = _hex("#8f7f67")
-        ochre   = _hex("#b8602c")
-        ochre_d = _hex("#7c3818")
+        # Weathered oxidised teal & dusty cream lifted just enough to read over black space
+        # while keeping heavy rust, scorch marks, welded patches & dark industrial mood
+        teal_d  = _hex("#205256")
+        teal    = _hex("#317073")
+        teal_l  = _hex("#5ea39f")
+        cream   = _hex("#dfd1b6")
+        cream_d = _hex("#a6967c")
+        ochre   = _hex("#c66c35")
+        ochre_d = _hex("#853e1b")
         rust    = _hex("#753418")
         rust_d  = _hex("#52220e")
-        steel   = _hex("#2a2430")
-        steel_d = _hex("#17131c")
-        brass   = _hex("#8c5e32")
+        steel   = _hex("#342d3b")
+        steel_d = _hex("#1c1722")
+        brass   = _hex("#986838")
 
         # (0,0) Darker oxidised teal hull with heavy rust, welded patches, scorches & dense panels
         t = base_tile(teal_d, teal_l, grain=5.5)

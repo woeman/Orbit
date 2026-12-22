@@ -177,61 +177,94 @@ function mesh(g, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(g, m); o.pos
 // Hull model lengths & radii (in model units before scaling, matching art/hulls GLBs).
 export const LEN = { corvette: 0.9, destroyer: 1.3, cruiser: 1.4, battleship: 1.75, titan: 2.4 };
 export const RAD = { corvette: 0.12, destroyer: 0.15, cruiser: 0.15, battleship: 0.3, titan: 0.34 };
+// Actual midship waist radii of the sculpted GLBs so armour collars & struts hug the hull tightly.
+const WAIST_R = { corvette: 0.088, destroyer: 0.175, cruiser: 0.178, battleship: 0.295, titan: 0.245 };
+
+let engineGlowTex = null;
+function enginePlume(side, size) {
+  if (!engineGlowTex) engineGlowTex = dotTexture('#ffffff', true);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: engineGlowTex,
+    color: side ? 0xff4c4c : 0xffb45c,
+    transparent: true,
+    opacity: 0.72,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  }));
+  sp.scale.setScalar(size);
+  sp.userData.isPlume = true;
+  return sp;
+}
 
 // Parent each refit directly to its named hp_* empty inside the loaded GLB hull.
-function attachRefit(kind, hull, m, hullRoot) {
-  const L = LEN[hull], R = RAD[hull];
+function attachRefit(kind, hull, m, side, hullRoot) {
+  const L = LEN[hull], R = WAIST_R[hull];
   const mount = (name, obj) => {
     const hp = hullRoot.getObjectByName(name);
     (hp || hullRoot).add(obj);
+    return hp;
   };
   if (kind === 'coil') {
     const g = new THREE.Group();
-    g.add(mesh(cyl(0.07, 0.08, 0.06), m.dark, 0, 0, 0)).rotation.x = Math.PI / 2;
-    for (const s of [-1, 1]) g.add(mesh(cyl(0.015, 0.015, 0.3, 6), m.trim, s * 0.035, 0.03, 0.15));
+    g.add(mesh(cyl(0.065, 0.078, 0.06), m.dark, 0, 0, 0)).rotation.x = Math.PI / 2;
+    g.add(mesh(cyl(0.028, 0.036, 0.08, 6), m.dark, 0, -0.04, 0)).rotation.x = Math.PI / 2;
+    for (const s of [-1, 1]) g.add(mesh(cyl(0.014, 0.014, 0.28, 6), m.trim, s * 0.034, 0.025, 0.14));
     mount('hp_coil', g);
   } else if (kind === 'spine') {
     const g = new THREE.Group();
-    g.add(mesh(cyl(0.03, 0.04, L * 0.9, 8), m.dark, 0, 0, -L * 0.43));
-    g.add(mesh(cyl(0.05, 0.05, 0.06), m.trim, 0, 0, 0));
+    g.add(mesh(cyl(0.026, 0.036, L * 0.86, 8), m.dark, 0, 0, -L * 0.43));
+    g.add(mesh(cyl(0.044, 0.044, 0.055), m.trim, 0, 0, 0));
     mount('hp_spine', g);
   } else if (kind === 'flak') {
     const g = new THREE.Group();
-    g.add(mesh(torus(R + 0.05, 0.015), m.trim, 0, 0, 0));
+    const fr = R + 0.045;
+    g.add(mesh(torus(fr, 0.015), m.trim, 0, 0, 0));
     for (let k = 0; k < 8; k++) {
       const a = k * Math.PI / 4;
-      g.add(mesh(cyl(0.012, 0.012, 0.12, 5), m.dark, Math.cos(a) * (R + 0.05), Math.sin(a) * (R + 0.05), 0.06));
+      g.add(mesh(cyl(0.011, 0.011, 0.11, 5), m.dark, Math.cos(a) * fr, Math.sin(a) * fr, 0.055));
     }
     mount('hp_flak', g);
   } else if (kind === 'veil') {
     for (const [s, hpName] of [[1, 'hp_veil_R'], [-1, 'hp_veil_L']]) {
+      const g = new THREE.Group();
+      // Mounting strut tying the stealth vane cleanly into the hull flank.
+      const strut = mesh(cyl(0.016, 0.018, 0.14, 6), m.dark, -s * 0.06, 0, 0);
+      strut.rotation.z = Math.PI / 2;
+      g.add(strut);
       const vane = new THREE.Mesh(cached('vaneplane' + hull, () => {
-        const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(L * 0.55, 0.02); sh.lineTo(L * 0.35, R * 1.1); sh.lineTo(0, R * 0.7); sh.closePath();
+        const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(L * 0.48, 0.02); sh.lineTo(L * 0.30, R * 0.95); sh.lineTo(0, R * 0.62); sh.closePath();
         return new THREE.ShapeGeometry(sh);
       }), m.veil);
       vane.material.side = THREE.DoubleSide;
-      vane.rotation.set(0, -Math.PI / 2, s * 0.9);
-      mount(hpName, vane);
+      vane.rotation.set(0, -Math.PI / 2, s * 0.85);
+      g.add(vane);
+      mount(hpName, g);
     }
   } else if (kind === 'mast') {
     const g = new THREE.Group();
-    const pole = mesh(cyl(0.012, 0.012, 0.22, 5), m.dark, 0, 0, 0);
+    const pole = mesh(cyl(0.012, 0.016, 0.28, 6), m.dark, 0, -0.02, 0);
     pole.rotation.x = Math.PI / 2;
     g.add(pole);
-    const dish = mesh(cached('dish', () => new THREE.SphereGeometry(0.1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.6)), m.trim, 0, 0.13, 0);
+    const dish = mesh(cached('dish', () => new THREE.SphereGeometry(0.095, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.6)), m.trim, 0, 0.11, 0);
     dish.rotation.x = -0.6;
     g.add(dish);
     mount('hp_mast', g);
   } else if (kind === 'plate') {
     const g = new THREE.Group();
-    g.add(mesh(cyl(R * 1.18, R * 1.18, L * 0.22, 12), m.trim, 0, 0, 0));
-    g.add(mesh(cyl(R * 1.12, R * 1.12, L * 0.14, 12), m.trim, 0, 0, -L * 0.30));
+    g.add(mesh(cyl(R * 1.12, R * 1.12, L * 0.20, 12), m.trim, 0, 0, 0));
+    g.add(mesh(cyl(R * 1.08, R * 1.08, L * 0.14, 12), m.trim, 0, 0, -L * 0.28));
     mount('hp_plate', g);
   } else if (kind === 'drive') {
-    for (const hpName of ['hp_drive_R', 'hp_drive_L']) {
+    for (const [s, hpName] of [[1, 'hp_drive_R'], [-1, 'hp_drive_L']]) {
       const g = new THREE.Group();
-      g.add(mesh(cyl(0.05, 0.09, 0.16, 8), m.dark, 0, 0, 0));
-      g.add(mesh(ball(0.05), m.glow, 0, 0, -0.10));
+      // Heavy thrust pylon bridging auxiliary engine pod cleanly into the hull stern.
+      const pylon = mesh(cyl(0.022, 0.028, 0.18, 6), m.dark, -s * 0.08, 0.01, 0.02);
+      pylon.rotation.z = Math.PI / 2;
+      g.add(pylon);
+      g.add(mesh(cyl(0.048, 0.084, 0.16, 8), m.dark, 0, 0, 0));
+      const plume = enginePlume(side, 0.22);
+      plume.position.set(0, 0, -0.09);
+      g.add(plume);
       mount(hpName, g);
     }
   }
@@ -253,8 +286,12 @@ export function buildShip(spec, side) {
       }
     });
     const engHp = hullRoot.getObjectByName('hp_engine');
-    if (engHp) engHp.add(mesh(ball(RAD[spec.hull] * 0.32), m.glow, 0, 0, 0));
-    for (const r of spec.refits || []) attachRefit(r, spec.hull, m, hullRoot);
+    if (engHp) {
+      const plume = enginePlume(side, WAIST_R[spec.hull] * 1.65);
+      plume.position.set(0, 0, 0.05);
+      engHp.add(plume);
+    }
+    for (const r of spec.refits || []) attachRefit(r, spec.hull, m, side, hullRoot);
     muzzle = hullRoot.getObjectByName('hp_muzzle') || null;
     model.add(hullRoot);
   }
@@ -290,11 +327,13 @@ export class View {
 
   buildWorld() {
     const sc = this.scene;
-    sc.add(new THREE.HemisphereLight(0xc8d8e0, 0x342630, 0.95));
-    const sun = new THREE.DirectionalLight(0xfff1df, 2.75);
+    sc.add(new THREE.HemisphereLight(0xd0e2e8, 0x3e323c, 1.15));
+    const sun = new THREE.DirectionalLight(0xfff1df, 2.85);
     sun.position.set(-6, 3, 5);
     sc.add(sun);
-    const rim = new THREE.DirectionalLight(0xcf9a6a, 0.65); rim.position.set(8, -1, 0); sc.add(rim); // Saturn shine
+    // Soft Saturn warm rim + cool Enceladus back-rim so Armada & Hunter edges separate from black space on every flank.
+    const rim = new THREE.DirectionalLight(0xd8a06e, 0.95); rim.position.set(8, -1, 1); sc.add(rim);
+    const backRim = new THREE.DirectionalLight(0x8ec2cc, 0.85); backRim.position.set(4, 4, -7); sc.add(backRim);
     // Stars.
     const r = rand(5), n = 1400, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
@@ -525,6 +564,8 @@ export class View {
             mt.transparent = ghost || s.damaged;
             mt.opacity = ghost ? 0.32 : s.damaged ? 0.72 : 1;
           }
+        } else if (o.isSprite && o.userData && o.userData.isPlume) {
+          o.material.opacity = ghost ? 0.22 : 0.72;
         }
       });
       // HP bar and badge just above the ship, in screen-facing sprites.
