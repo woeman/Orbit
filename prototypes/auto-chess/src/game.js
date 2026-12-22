@@ -2,7 +2,7 @@
 // hunter and its memory, Exposure, salvage and the eight rounds. Pure logic;
 // the page and the bots drive it through the same commands.
 import { BOARD, CELL_COUNT, LOW, HIGH, APPROACH, BEARINGS, dot, scale, norm, add, zoneOf } from './geo.js';
-import { HULLS, ROLES, REFITS, REFIT_ORDER, VAULT, DERELICTS, HUNTER_PATTERNS, RULES, VAULT_LEVEL_ROUND,
+import { HULLS, ROLES, ROLE_ORDER, REFITS, REFIT_ORDER, VAULT, DERELICTS, HUNTER_PATTERNS, RULES, VAULT_LEVEL_ROUND,
   MOVE_ENERGY, COLONY, DEFENCES, fleetCapAt, repairCost, sendBackRefund } from './data.js';
 import { rng, hashStr, createBattle, roleCounts, tierOf, SURFACE_R } from './sim.js';
 import HUNTER_LINES from '../../../docs/lore/grok/auto-chess/hunter-lines.json' with { type: 'json' };
@@ -25,9 +25,60 @@ export function newRun(seed) {
     history: [], salvage: null, over: null, derelictsLeft: DERELICTS.map(d => d.id),
     colony: { hp: COLONY.hp, known: false }, defences: [], roundStart: {},
     log: [], hunterSaid: [], lastScanned: false, colonyPatched: false, formations: [],
+    offers: [], held: null, offerRoll: 0,
   };
+  refreshOffers(s);
   buildWave(s);
   return s;
+}
+
+export function offeredShips(s) {
+  const ids = new Set(s.offers || []);
+  if (s.held) ids.add(s.held);
+  return s.vault.filter(v => ids.has(v.id));
+}
+
+export function refreshOffers(s) {
+  const pool = s.vault.filter(v => vaultOpen(s, v) && v.id !== s.held);
+  const r = rng(sub(s.seed, s.round, 'offer', s.offerRoll || 0));
+  const bag = pool.slice();
+  for (let i = bag.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [bag[i], bag[j]] = [bag[j], bag[i]];
+  }
+  const picked = [];
+  const take = v => { if (v && !picked.includes(v) && picked.length < 6) picked.push(v); };
+  for (const role of ROLE_ORDER) {
+    if (picked.some(v => v.roles.includes(role))) continue;
+    take(bag.find(v => v.roles.includes(role)));
+  }
+  const affordable = () => picked.filter(v => HULLS[v.hull].cost <= s.flux).length;
+  for (const v of bag) {
+    if (picked.length >= 6 && affordable() >= 2) break;
+    if (picked.includes(v)) continue;
+    if (affordable() < 2 && HULLS[v.hull].cost <= s.flux) take(v);
+    else if (picked.length < 6) take(v);
+  }
+  while (picked.length > 6) picked.pop();
+  s.offers = picked.map(v => v.id);
+}
+
+export function holdOffer(s, vaultId) {
+  if (s.phase !== 'prep') return fail('Not now.');
+  if (!(s.offers || []).includes(vaultId) && s.held !== vaultId) return fail('That ship is not on offer.');
+  s.held = vaultId;
+  say(s, 'Held for next round.');
+  return ok('Held for next round.');
+}
+
+export function rerollOffers(s) {
+  if (s.phase !== 'prep') return fail('Not now.');
+  if (s.flux < 1) return fail('A new offer needs 1 Flux.');
+  s.flux -= 1;
+  s.offerRoll = (s.offerRoll || 0) + 1;
+  refreshOffers(s);
+  say(s, 'The vault shows a new six.');
+  return ok('New offer.');
 }
 
 // ---------- queries ----------
@@ -78,11 +129,14 @@ export function pull(s, vaultId) {
   const v = s.vault.find(x => x.id === vaultId);
   if (!v) return fail('That ship is not in the vault.');
   if (!vaultOpen(s, v)) return fail('That vault level opens at round ' + VAULT_LEVEL_ROUND[v.level] + '.');
+  if (!(s.offers || []).includes(vaultId) && s.held !== vaultId) return fail('That ship is not on offer this round.');
   const cost = HULLS[v.hull].cost;
   if (s.flux < cost) return fail('Not enough Flux.');
   if (!fleetRoom(s)) return fail('The fleet is full. Send a ship back first.');
   s.flux -= cost;
   s.vault = s.vault.filter(x => x !== v);
+  s.offers = (s.offers || []).filter(id => id !== vaultId);
+  if (s.held === vaultId) s.held = null;
   const ship = { uid: s.nextUid++, id: v.id, power: v.power || v.id, name: v.name, hull: v.hull, roles: v.roles.slice(), refits: v.refits.slice(),
     damaged: false, placed: null, note: v.note, arrived: s.round, fresh: true, survived: 0, deployRounds: 0, lastCell: null };
   s.fleet.push(ship);
@@ -528,9 +582,11 @@ function nextRound(s) {
   s.phase = 'prep';
   s.lastScanned = !!s.scanned;
   s.scanned = false;
+  s.offerRoll = 0;
   s.roundStart = {};
   for (const f of s.fleet) if (f.placed) s.roundStart[f.uid] = { ...f.placed };
   // Destroyed ships stay placed but start damaged; nothing moves on its own.
+  refreshOffers(s);
   buildWave(s);
 }
 

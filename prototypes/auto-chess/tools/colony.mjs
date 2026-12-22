@@ -7,7 +7,7 @@ const forms = { overColony: s => B.autoPlace(s, G.colonyDir()), awayFromColony: 
 for (const [name, fn] of Object.entries(forms)) {
   let w = 0, cd = 0; const N = 100;
   for (let i = 1; i <= N; i++) {
-    const s = G.newRun(i); s.colony.known = known; s.round = 5; s.flux = 99; for (const id of ids) G.pull(s, id); s.round = round; G.buildWave(s);
+    const s = G.newRun(i); s.colony.known = known; s.round = 5; s.flux = 99; s.offers = ids.slice(); for (const id of ids) G.pull(s, id); s.round = round; G.buildWave(s);
     fn(s); const b = G.startFight(s).battle; runToEnd(b); if (b.result === 'win') w++; cd += b.colonyDamage;
   }
   console.log(name.padEnd(15), w + '%', 'colony dmg', Math.round(cd / N));

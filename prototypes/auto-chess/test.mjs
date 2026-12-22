@@ -69,6 +69,7 @@ check('every neighbour link is mutual', BOARD.every(c => c.neighbours.every(n =>
 function fixedFleet(s, ids) {
   const round = s.round;
   s.flux = 99; s.round = 5; // open every vault level for the pulls
+  s.offers = ids.slice();
   for (const id of ids) G.pull(s, id);
   s.round = round;
 }
@@ -106,7 +107,7 @@ const N = 100;
 
 // 6b. Energy: new ships place free, veterans pay to move, scans cost Energy, nothing banks.
 {
-  const s = G.newRun(3); s.flux = 99;
+  const s = G.newRun(3); s.flux = 99; s.offers = ['margin', 'escrow', 'bylaw'];
   G.pull(s, 'margin'); G.pull(s, 'escrow'); G.pull(s, 'bylaw');
   const [a, b, c] = s.fleet;
   G.place(s, a.uid, LOW, 5); G.place(s, a.uid, LOW, 9); G.place(s, b.uid, HIGH, 9); G.place(s, c.uid, LOW, 10);
@@ -172,6 +173,7 @@ const N = 100;
     for (const [style, inc] of [['repeat', v => { hits += v; total++; }], ['varied', v => { hitsVar += v; totalVar++; }]]) {
       const s = G.newRun(i);
       for (let r = 1; r <= 5 && s.phase !== 'over'; r++) {
+        s.offers = ['margin', 'escrow', 'ledger', 'bylaw', 'audit', 'tally'];
         if (style === 'repeat') B.repeatPrep(s, 0); else B.variedPrep(s);
         if (r >= 3) {
           // Thinnest side of the formation the player actually fielded.
@@ -255,7 +257,7 @@ const N = 100;
     const L = unit(b, 'ledger');
     check('Quiet Ledger keeps its far-side cloak until it fires', L.powerFired || L.cloaked || L.cloakLeft > 0); }
 
-  { const s = G.newRun(9); s.flux = 99; G.pull(s, 'copy'); const f = s.fleet[0]; G.place(s, f.uid, LOW, near);
+  { const s = G.newRun(9); s.flux = 99; s.offers = ['copy']; G.pull(s, 'copy'); const f = s.fleet[0]; G.place(s, f.uid, LOW, near);
     const battle = G.startFight(s).battle; runToEnd(battle); G.resolveFight(s, battle);
     const pts = s.memory[0].sideStrength.reduce((t, n) => t + n, 0);
     check('Carbon Copy counts as two ships in the hunter\'s side measure', pts >= 2, 'points ' + pts); }
@@ -458,6 +460,24 @@ const N = 100;
     const plain = shipStats({ hull: 'destroyer', roles: ['shade'], refits: [] }, null);
     const a = unit(b, 'ash');
     check('Ash Tender is harder to hit and deals half damage', a.st.evasion > plain.evasion && a.st.dmg < plain.dmg); }
+}
+
+// 12. Vault offers: six a round, seeded, with a hold and a paid reroll.
+{
+  const a = G.newRun(12), b = G.newRun(12);
+  check('the same seed shows the same six offers', JSON.stringify(a.offers) === JSON.stringify(b.offers) && a.offers.length === 6, a.offers.join(','));
+  const ships = a.offers.map(id => VAULT.find(v => v.id === id));
+  const roles = new Set(ships.flatMap(v => v.roles));
+  check('an offer includes every role', ['picket', 'lance', 'shade', 'harrier'].every(r => roles.has(r)), [...roles].join(','));
+  check('an offer includes two ships the player can afford', ships.filter(v => HULLS[v.hull].cost <= a.flux).length >= 2);
+  const held = a.offers[0];
+  G.holdOffer(a, held);
+  const before = a.offers.slice();
+  const flux = a.flux;
+  G.rerollOffers(a);
+  check('a new offer costs 1 Flux and keeps the held ship', a.flux === flux - 1 && a.held === held && JSON.stringify(a.offers) !== JSON.stringify(before));
+  a.offers = [held];
+  check('a held ship can still be pulled', G.pull(a, held).ok);
 }
 
 console.log('\n' + pass + ' passed, ' + failN + ' failed');

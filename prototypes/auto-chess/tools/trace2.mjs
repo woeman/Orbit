@@ -3,7 +3,7 @@ import * as B from '../src/bot.js';
 import { step } from '../src/sim.js';
 import { BOARD, BEARINGS, dot, LOW } from '../src/geo.js';
 const seed = +process.argv[2] || 2, target = +process.argv[3], round = +(process.argv[4] || 2);
-const s = G.newRun(seed); s.round = 5; s.flux = 99; for (const id of ['margin','escrow','ledger','hush']) G.pull(s, id); s.round = round; G.buildWave(s);
+const s = G.newRun(seed); s.round = 5; s.flux = 99; s.offers = ['margin','escrow','ledger','hush']; for (const id of ['margin','escrow','ledger','hush']) G.pull(s, id); s.round = round; G.buildWave(s);
 const a = BEARINGS[s.wave.approach].dir;
 for (const f of s.fleet) { const role = f.roles[0];
   if (role === 'shade') { const cells = BOARD.map(c => c.id).sort((x, y) => Math.abs(dot(BOARD[x].dir, a) - target) - Math.abs(dot(BOARD[y].dir, a) - target)); for (const c of cells) if (!G.occupant(s, LOW, c)) { G.place(s, f.uid, LOW, c); break; } }

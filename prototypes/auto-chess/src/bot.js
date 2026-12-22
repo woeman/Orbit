@@ -74,16 +74,18 @@ export function smartPrep(s) {
   const room = () => s.fleet.length < G.cap(s);
   let guard = 10;
   while (room() && guard-- > 0) {
-    const open = s.vault.filter(v => G.vaultOpen(s, v) && HULLS[v.hull].cost <= s.flux);
+    let open = G.offeredShips(s).filter(v => HULLS[v.hull].cost <= s.flux);
+    if (!open.length && s.flux >= 3) { G.rerollOffers(s); open = G.offeredShips(s).filter(v => HULLS[v.hull].cost <= s.flux); }
     if (!open.length) break;
-    open.sort((a, b) => prefRank(a.id) - prefRank(b.id));
+    const have = new Set(s.fleet.flatMap(f => f.roles));
+    open.sort((a, b) => (b.roles.filter(r => !have.has(r)).length - a.roles.filter(r => !have.has(r)).length) || prefRank(a.id) - prefRank(b.id));
     const v = open[0];
     act(G.pull(s, v.id), 'Pull ' + v.name + ' through the gate: a ' + HULLS[v.hull].name + ', ' + v.roles.map(r => ROLES[r].name).join(' and ') + ', for ' + HULLS[v.hull].cost + ' Flux.');
   }
   // Upgrade: once the fleet is full and Flux is high, trade a Corvette for something bigger.
   if (!room() && s.flux >= 5) {
     const small = s.fleet.filter(f => f.hull === 'corvette' && !f.refits.length).sort((a, b) => a.uid - b.uid)[0];
-    const big = s.vault.filter(v => G.vaultOpen(s, v) && HULLS[v.hull].points >= 3).sort((a, b) => shipValue(b) - shipValue(a))
+    const big = G.offeredShips(s).filter(v => HULLS[v.hull].points >= 3).sort((a, b) => shipValue(b) - shipValue(a))
       .find(v => HULLS[v.hull].cost <= s.flux + 1);
     if (small && big) {
       act(G.sendBack(s, small.uid), 'Send ' + small.name + ' back to the vault for 1 Flux to make room.');
@@ -154,7 +156,9 @@ export function repeatPrep(s, variant = 0) {
   for (const f of s.fleet) if (f.damaged && s.flux >= G.repairCostOf(f)) G.repair(s, f.uid);
   let guard = 10;
   while (s.fleet.length < G.cap(s) && guard-- > 0) {
-    const v = s.vault.filter(x => G.vaultOpen(s, x) && HULLS[x.hull].cost <= s.flux).sort((a, b) => prefRank(a.id) - prefRank(b.id))[0];
+    let offered = G.offeredShips(s).filter(x => HULLS[x.hull].cost <= s.flux);
+    if (!offered.length && s.flux >= 3) { G.rerollOffers(s); offered = G.offeredShips(s).filter(x => HULLS[x.hull].cost <= s.flux); }
+    const v = offered.sort((a, b) => prefRank(a.id) - prefRank(b.id))[0];
     if (!v) break; G.pull(s, v.id);
   }
   autoPlace(s, BEARINGS[variant].dir);
@@ -169,7 +173,7 @@ export function randomPrep(s) {
   const r = rng(hashStr('random:' + s.seed + ':' + s.round));
   let guard = 10;
   while (guard-- > 0 && s.fleet.length < G.cap(s)) {
-    const open = s.vault.filter(x => G.vaultOpen(s, x) && HULLS[x.hull].cost <= s.flux);
+    const open = G.offeredShips(s).filter(x => HULLS[x.hull].cost <= s.flux);
     if (!open.length) break;
     G.pull(s, open[Math.floor(r() * open.length)].id);
   }
