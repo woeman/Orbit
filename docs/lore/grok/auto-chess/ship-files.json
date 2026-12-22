@@ -7,7 +7,7 @@
     "roles": [
       "shade"
     ],
-    "file": "Built as a customs cutter for a harbour whose breakwater was never finished. It left the public books when a yard clerk stamped two scrap filings, one for a storm and one for the withdrawal of that storm, and both stamps remain as if neither could cancel the other. The scar is a pale weld from the bow lamp to the hold hatch, too straight for weather. When the vault wakes it, the cutter still asks clearance from a berth number that was never allocated to any quay."
+    "file": "Memo, harbour clerk. Quiet Ledger was a customs cutter for a breakwater never finished. Two scrap filings remain, one for a storm and one for that storm’s withdrawal. A pale weld runs from bow lamp to hold hatch, too straight for weather. On waking, the cutter still asks clearance from a berth number never allocated."
   },
   {
     "id": "tally",
@@ -17,7 +17,7 @@
     "roles": [
       "harrier"
     ],
-    "file": "Built as the last of nine courier skiffs for a parcel combine that priced speed above paperwork. The nine left the builder in one convoy. Eight arrived. The missing hull was written off as a navigation error and the other eight kept flying the same route, which is why the books still show a complete set. Its scar is a stripped transponder recess, empty and neatly taped. In the vault it sometimes answers a routing ping meant for Tally Four, then goes quiet as if it had not heard itself."
+    "file": "Inventory, courier combine. Nine skiffs left. Eight arrived. Tally Nine is listed as a navigation error, yet the route book still shows a complete set. Line nine is blank, then filled in a different hand. The transponder recess is empty and taped. In the vault the hull answers a ping meant for Tally Four, then goes quiet."
   },
   {
     "id": "margin",
@@ -27,7 +27,7 @@
     "roles": [
       "picket"
     ],
-    "file": "Built as an ice tug for a water concession that sold glacier rights it could not reach. The tug vanished from the books when the concession defaulted and recovery agents listed the plough, heaters and autopilot as three assets, none of which added up to a ship. The plough is welded shut. A tape drum sits where the autopilot used to be, and the weld is colder than the hull around it. The drum still clicks once each watch, as if checking a course no one entered."
+    "file": "Maintenance log, ice concession. Plough welded shut. Tape drum fitted where the autopilot used to sit. Recovery agents listed plough, heaters and drum as three assets; none added up to a ship. The weld stays colder than the hull. Each watch the drum clicks once, checking a course nobody entered."
   },
   {
     "id": "escrow",
@@ -37,7 +37,7 @@
     "roles": [
       "lance"
     ],
-    "file": "Built as a survey sloop to map claim boundaries for mineral courts that never sat. It left the books during a transfer of title: the seller listed a survey kit, the buyer listed a ranging mast, and the hull between those items was treated as packaging. The long lens still occupies the bow, but the optics have been swapped for a gun that uses the same cradle. After each firing the lens housing ticks as it cools, keeping a survey interval the courts no longer recognise."
+    "file": "Insurance letter. Escrow was a survey sloop for courts that never sat. Title passed as a kit and a mast; the hull was packaging. The long lens still occupies the bow. The optics are gone. A gun uses the same cradle, and after each shot the housing ticks a survey interval the courts no longer recognise."
   },
   {
     "id": "audit",
@@ -48,7 +48,7 @@
       "shade",
       "harrier"
     ],
-    "file": "Built as a night patrol for a security firm that sold unmarked coverage to orbital warehouses. The firm repossessed nothing, because it never noticed the hull was gone; a subcontractor had signed the boat out as a camera platform and never signed it back. The scar is a ring of blank camera sockets around the midline, each one filled with a darker plug. The plugs warm on a schedule that matches the firm’s old shift change, though the firm’s night desk has been empty for years."
+    "file": "Complaint, warehouse tenant. Night Audit was signed out as a camera platform and never signed back. The firm repossessed nothing, because it never noticed the hull was gone. Blank sockets ring the midline, each filled with a darker plug. The plugs warm on the old shift change, though the night desk has been empty for years."
   },
   {
     "id": "bylaw",
@@ -59,7 +59,7 @@
       "picket",
       "lance"
     ],
-    "file": "Built as a belt ore hauler under a municipal bylaw that required every load to declare its origin. The hauler left the books when a clerk decided an undeclared hold was a paperwork failure rather than a missing ship, and closed the file with a fine nobody paid. Along the keel a rail gun now sits in the ore channel, bolted through the old sample hatches. Fine dust still sifts from those hatches in vacuum, though the hold has been empty since the last declared load."
+    "file": "Clerk’s note. Bylaw hauled belt ore under a rule that every load declare its origin. An undeclared hold was closed as paperwork, with a fine nobody paid. A rail gun sits in the ore channel, bolted through the old sample hatches. Fine dust still sifts from those hatches, though the hold has been empty since the last declared load."
   },
   {
     "id": "amort",
@@ -69,7 +69,7 @@
     "roles": [
       "lance"
     ],
-    "file": "Built against a forty-year pension instrument that the fund believed would buy a toll road between two moons. The road was never laid. The payments continued, and the hull that absorbed them was carried as prepaid infrastructure until an auditor folded the line into a rounding adjustment. The scar is a row of toll-booth brackets along the dorsal spine, empty of booths. Each bracket still expects a vehicle that will never pass, and the brackets open and close on the old collection hour."
+    "file": "Pension circular. Amortiser was prepaid infrastructure for a toll road between two moons. The road was never laid. Payments continued until an auditor folded the line into a rounding adjustment. Empty booth brackets line the dorsal spine. They open and close on the old collection hour, expecting a vehicle that will never pass."
   },
   {
     "id": "hush",
@@ -79,7 +79,7 @@
     "roles": [
       "shade"
     ],
-    "file": "Built as a discreet courier for settlements that could not appear on a public ledger. It vanished from the books when the paying office dissolved and left no successor to acknowledge the courier’s existence. The radiators fold flat against the hull. The paint drinks light so thoroughly that the ship reads as a gap in a star field. In the dark of the vault the folded radiators still tick open a finger’s width, then shut, as if listening for a payment that has not arrived."
+    "file": "I should have stopped looking. Hush Fund carried settlements that could not appear on a public ledger. The paying office dissolved with no successor. Radiators fold flat. The paint drinks light until the hull is a gap in a star field. In the vault dark they tick open, then shut, listening for a payment that has not arrived."
   },
   {
     "id": "clause",
@@ -90,7 +90,7 @@
       "picket",
       "harrier"
     ],
-    "file": "Built as a debris-clearance drone under a clause that four governments funded and none agreed to operate. The drone left the books because each government recorded the others as the owner, and the joint file was archived as a dispute rather than a vessel. Its scar is a scorched intake grate, warped by a burn that no clearance log records. The grate still draws a thin breath of dust when the vault doors cycle, though nothing in the hold is running."
+    "file": "Joint complaint, four governments. Dust Clause cleared debris under a clause each of us funded and none agreed to operate. Each file names the others as owner. The folder was archived as a dispute, not a vessel. The intake grate is warped by a burn no log records. When the vault doors cycle, the grate still draws dust."
   },
   {
     "id": "under",
@@ -100,7 +100,7 @@
     "roles": [
       "picket"
     ],
-    "file": "Built as a cryogenics barge for a medical consortium that insured every tank against solar weather. The barge left the books after a claim for a solar storm that the consortium’s own sensors never recorded. Payout closed the file. The hull still carries frost scars in the shape of tank cradles, though the tanks are gone. Deep in the empty cradle bay a single temperature probe reports a patient reading, steady and human-range, with no tank attached to explain it."
+    "file": "Claim closed. Underwriter, a cryogenics barge, was paid out for a solar storm the consortium’s sensors never recorded. Frost marks remain in the shape of tank cradles. The tanks are gone. In the empty bay a temperature probe reports a patient reading, steady and human-range, with no tank to explain it."
   },
   {
     "id": "hands",
@@ -111,7 +111,7 @@
       "lance",
       "shade"
     ],
-    "file": "Built without a named sponsor, which was the point of the arrangement. No minute records the keel, no yard admits the launch, and the hull left the books by never entering them. The scar is an approval plate with the signature field polished blank, not scratched, as if the metal had been asked to forget. When the vault lamps pass over that plate, the blank field holds a reflection of the lamp for a moment after the lamp has moved on."
+    "file": "Approval plate. Clean Hands has no named sponsor, which was the point. No minute records the keel. No yard admits the launch. The hull left the books by never entering them. The signature field is polished blank, not scratched. When a vault lamp passes, that blank holds the reflection for a moment after the lamp has moved on."
   },
   {
     "id": "sovereign",
@@ -122,7 +122,7 @@
       "picket",
       "lance"
     ],
-    "file": "Assembled across a decade of emergency appropriations that each funded a component and none funded a ship. The titan left the books because no single appropriation was large enough to require a hull registration. Its scar is a lattice of mismatched plate, each sheet stamped with a different treasury mark. At rest the lattice gives a faint structural tick, as if the parts are still settling into a shape none of the treasuries authorised."
+    "file": "Consolidated inventory. Sovereign Debt came from appropriations that each funded a component and none funded a ship. No line was large enough to require a hull registration. The plating is mismatched sheets, each stamped with a different treasury mark. At rest the lattice ticks. The parts are still settling into a shape none of the treasuries authorised."
   },
   {
     "id": "freight",
@@ -132,7 +132,7 @@
     "roles": [
       "picket"
     ],
-    "file": "Built as a bonded freight runner for cargo that required a claimant before the hold could open. It drifted into salvage range with the hold still sealed and the claimant window expired. The books show the cargo as uncollected and the runner as returned to the yard; the yard has no record of the return. The scar is a customs seal, unbroken, over a hatch that has been forced from the inside of the seal rather than the hull. The seal’s ink is still wet enough to mark a glove."
+    "file": "Salvage intake. Unclaimed Freight drifted in with the hold sealed and the claimant window expired. The books show cargo uncollected and the runner returned. The yard has no record of the return. An unbroken customs seal covers a hatch forced from the inside of the seal, not the hull. The ink is still wet enough to mark a glove."
   },
   {
     "id": "lantern",
@@ -142,7 +142,7 @@
     "roles": [
       "lance"
     ],
-    "file": "Built as a navigation lamp-ship for a corridor that traffic abandoned. The lamp was meant to burn for traffic that never came. It left the books when the corridor was struck from the charts and the lamp-ship was listed as extinguished equipment. The lamp housing is cracked and dark. A long gun now sits in the lamp’s old cradle, using the same gimbal. Once a cycle the dark housing warms, not to light, but to the temperature a lamp would hold if someone were still watching the corridor."
+    "file": "Corridor strike-off. Cold Lantern was a lamp-ship for traffic that never came. When the corridor left the charts, the hull was listed as extinguished equipment. The lamp housing is cracked and dark. A long gun sits in the old cradle. Once a cycle the housing warms to the temperature a lamp would hold if someone were still watching."
   },
   {
     "id": "widow",
@@ -152,7 +152,7 @@
     "roles": [
       "harrier"
     ],
-    "file": "Built under a contract clause that transferred the hull to a named beneficiary if the commissioning office ceased to exist. The office ceased. The beneficiary was a legal formula, not a person, and the formula had nowhere to take delivery. The cruiser left the books in the gap between those two facts. Its scar is a beneficiary plate with the name line filled by a string of clause numbers. The plate is warm, as if a hand had recently checked that the numbers were still there."
+    "file": "Beneficiary notice. Widow Clause transferred if the commissioning office ceased. The office ceased. The beneficiary was a legal formula with nowhere to take delivery. The name line on the plate is filled with clause numbers. The plate is warm. Someone, or something, has recently checked that the numbers are still there."
   },
   {
     "id": "ash",
@@ -162,7 +162,7 @@
     "roles": [
       "shade"
     ],
-    "file": "Built to carry spent catalyst ash away from a refinery that later claimed it had never produced ash at all. The tender left the books with the refinery’s denial: if there was no ash, there had been no need for a tender. Its scar is a grey bloom along the stern vents, too even to be battle scoring. In salvage lighting the bloom does not reflect. A sample scraped from it weighs less the second time it is weighed, with no loss of volume."
+    "file": "Refinery denial. Ash Tender carried catalyst ash until the refinery claimed it had never produced ash. If there was no ash, there had been no tender. A grey bloom lies along the stern vents, too even for battle scoring. The bloom does not reflect. A sample weighs less the second time, with no loss of volume."
   },
   {
     "id": "petty",
@@ -172,7 +172,7 @@
     "roles": [
       "harrier"
     ],
-    "file": "Built as a harbour launch and paid from a mayor’s discretionary float, a sum too small to trigger a capital review. It left the books when the float was reconciled to zero and the launch was treated as a completed errand rather than an asset. The scar is a fare-box slot welded shut on the flank. Coins still rattle behind the weld when the hull turns hard, though the slot has been sealed longer than the mayor’s term, and the rattle keeps a count that does not match any fare."
+    "file": "Mayor’s float, reconciled to zero. Petty Cash was a harbour launch paid from a sum too small for review. It was treated as a completed errand, and never returned to the wharf. A fare-box slot is welded shut on the flank. Coins still rattle behind the weld when the hull turns. The rattle keeps a count that matches no fare."
   },
   {
     "id": "stamp",
@@ -182,7 +182,7 @@
     "roles": [
       "picket"
     ],
-    "file": "Built as a permit drone to carry stamped approvals between orbital offices that no longer shared a corridor. It left the books when the last office automated its stamp and declared the drone surplus stationery. The scar is a worn rubber pad on the nose, stained with ink that has outlasted the offices. The pad still descends once, softly, against empty space, as if an approval were waiting underneath. No document is ever there."
+    "file": "Stationery write-off. Rubber Stamp carried approvals between offices that no longer shared a corridor. The last office automated its stamp and declared the drone surplus. A worn pad on the nose is stained with ink that outlasted the offices. The pad still descends once, softly, against empty space. No document is ever there."
   },
   {
     "id": "copy",
@@ -192,7 +192,7 @@
     "roles": [
       "shade"
     ],
-    "file": "Built as a twin of a customs drone, using the same jig, the same plates and the same serial mask. The original remains listed as the only unit built. The twin left the books by being entered as a spare parts kit and then never broken down. Its scar is a serial plate with the last digit filed off, leaving a bright rectangle. When both the listed drone and this hull are queried, the listed drone answers twice, and the second answer comes from here."
+    "file": "Parts-kit entry. Carbon Copy used the same jig and serial mask as a drone still listed as the only unit built. The twin was entered as a spare kit and never broken down. The last serial digit is filed off, leaving a bright rectangle. Query the listed drone and it answers twice. The second answer comes from this hull."
   },
   {
     "id": "opening",
@@ -202,7 +202,7 @@
     "roles": [
       "lance"
     ],
-    "file": "Built by rebuilding a ranging buoy after a survey budget closed with a surplus nobody claimed. The buoy had been a line item. The rebuilt hull was not, because the surplus was spent to zero and the zero closed the account. The scar is the buoy’s old collar, still bolted around the midships, too wide for the new hull and packed with shims. The collar’s ranging lamp still sweeps a sector the survey never finished, and the sweep pauses on a bearing that has no charted object."
+    "file": "Budget close. Opening Balance began as a ranging buoy. An unclaimed survey surplus paid for the rebuild, then the account closed at zero. The buoy’s old collar is still bolted midships, too wide and packed with shims. The ranging lamp still sweeps a sector the survey never finished. The sweep pauses on a bearing with no charted object."
   },
   {
     "id": "lien",
@@ -212,7 +212,7 @@
     "roles": [
       "picket"
     ],
-    "file": "Built as a salvage tug to enforce maritime claims against hulls that missed their payments. Its last claim named a company that dissolved the day before the hearing, so the tug, the claim and the debtor vanished together into a closed docket. The scar is a boarding clamp locked around nothing, jaws scored by a hull that is no longer there. The clamp tightens a fraction whenever a ship of similar mass passes, then releases, as if the hearing might still be called."
+    "file": "Closed docket. Lien Holder’s last claim named a company that dissolved the day before the hearing. Tug, claim and debtor vanished together. A boarding clamp is locked around nothing, jaws scored by a hull no longer there. The clamp tightens when a ship of similar mass passes, then releases. Nobody has said who may still call the hearing."
   },
   {
     "id": "diligence",
@@ -222,7 +222,7 @@
     "roles": [
       "lance"
     ],
-    "file": "Built as a compliance inspector to photograph every hull in a contracted yard and file a clean report. It photographed the yard, including itself on the slip, and filed nothing of use, on purpose. The inspector left the books as a camera contract that expired. The scar is a gallery of lens ports along the flank, all but one shuttered. The open port faces inward, toward its own hull, and the image it last stored is a close study of a weld that should not have been visible from outside."
+    "file": "I kept the last image. Due Diligence photographed a whole yard, including itself, and filed nothing of use, on purpose. The camera contract expired. All but one lens port is shuttered. The open port faces inward, toward its own hull. The image it last stored is a close study of a weld that should not have been visible from outside."
   },
   {
     "id": "silent",
@@ -232,7 +232,7 @@
     "roles": [
       "shade"
     ],
-    "file": "Built with capital from three firms that each listed a sleeping investor and none listed a hull. It left the books because a sleeping investor is not a ship, and a ship that is only an investor has no berth to audit. The scar is three small ownership plaques, each naming a different firm, stacked over the same bolts. When the vault queries ownership, all three plaques answer, and the answers arrive in an order that changes each time."
+    "file": "Ownership query. Silent Partner was capital from three firms that each listed a sleeping investor and none listed a hull. A sleeping investor is not a ship. Three plaques, each naming a different firm, are stacked over the same bolts. When the vault asks who owns the hull, all three answer. The order of the answers changes each time."
   },
   {
     "id": "bid",
@@ -242,7 +242,7 @@
     "roles": [
       "harrier"
     ],
-    "file": "Built in a rival yard and taken overnight, leaving an empty berth and a polite invoice in the morning tray. The rival recorded a theft. The buyer recorded a completed acquisition. Insurers closed both files by paying out on a missing hull, which removed it from both books at once. The scar is a cut mooring line, still knotted to the bow cleat, the free end melted rather than sawn. The knot is tied in the rival yard’s pattern, and it tightens when the hull is touched."
+    "file": "Two closed files. Hostile Bid left a rival yard overnight, with an empty berth and a polite invoice. The rival recorded a theft. The buyer recorded an acquisition. Insurers paid out on a missing hull and cleared both books. A cut mooring line is still knotted to the bow, end melted. The knot tightens when the hull is touched."
   },
   {
     "id": "lost",
@@ -253,7 +253,7 @@
       "picket",
       "harrier"
     ],
-    "file": "Built as a yard runabout and later placed in a transfer-dock lost-and-found cage after no department claimed it. It left the books when a clerk signed it out to a department that does not exist, using a form that required only a signature and a stamp. The scar is a cage tag still wired to the dorsal rail, the ink faded to a cage number and no name. The tag’s wire is warm. The cage it names was dismantled, and the number now points at empty dock."
+    "file": "Sign-out form. Lost Property sat in a transfer-dock cage after no department claimed it. A clerk signed it out to a department that does not exist. The form required a signature. A cage tag is still wired to the rail, faded to a number. The cage was dismantled. The number points at empty dock. The wire is warm."
   },
   {
     "id": "blind",
@@ -264,7 +264,7 @@
       "shade",
       "harrier"
     ],
-    "file": "Built as a gossip courier for parcels with no sender and no addressee, the kind of traffic that pays in silence. It left the books because a manifest with blank parties cannot be audited, and unauditable traffic was struck as clerical noise. The scar is a row of unmarked lockers, each with a different keyhole and no keys in the vault. One locker is cold. When opened it is empty, and the cold remains in the air of the locker for longer than the hull around it."
+    "file": "Manifest, parties blank. Blind Item carried parcels with no sender and no addressee. Unauditable traffic was struck as clerical noise. Unmarked lockers line the hold, each with a different keyhole and no keys. One locker is cold. When opened it is empty. The cold remains in that locker longer than in the hull around it."
   },
   {
     "id": "standing",
@@ -275,7 +275,7 @@
       "lance",
       "picket"
     ],
-    "file": "Built as a quarterly purchase: a hull ordered, delivered, and ordered again by a standing instruction that treated each arrival as a replacement for the last. The purchaser died. The order did not. Successive hulls left the books as consumables, and this one is simply the latest delivery still sitting in the receiving bay of an office that no longer opens. The scar is a delivery stencil with the quarter left blank. The blank fills itself with the current quarter after each wake, in paint that was not applied."
+    "file": "Receiving bay, office shut. Standing Order treated each quarterly hull as a replacement for the last. The purchaser died. The order did not. This hull is the latest delivery, still sitting where an office no longer opens. The stencil leaves the quarter blank. After each wake the blank fills with the current quarter, in paint nobody applied."
   },
   {
     "id": "hold",
@@ -286,7 +286,7 @@
       "picket",
       "lance"
     ],
-    "file": "Built as a tug and kept in dry dock for eleven years while two ministries argued about the colour of the paint. The hull was listed as disputed property, then as stored equipment, then as a line neither ministry would carry. It left the books by attrition of category. The scar is two coats of paint, one ministry’s grey over the other’s, neither finished at the waterline that the dock no longer has. Under both coats a third colour shows in the scratches, a colour neither ministry’s catalogue contains."
+    "file": "Paint dispute, eleven years. Holding Action sat in dry dock while two ministries argued colour. It was disputed property, then stored equipment, then a line neither would carry. Two coats remain, one grey over the other, unfinished at a waterline the dock no longer has. A third colour shows in the scratches. Neither catalogue contains it."
   },
   {
     "id": "session",
@@ -297,7 +297,7 @@
       "shade",
       "harrier"
     ],
-    "file": "Built to carry minutes from a meeting that was never minuted, between offices that later denied the meeting. The hull left the books with the denial. If there were no minutes, there had been no courier. The scar is a sealed document tube along the spine, the seal intact, the tube heavier than paper should make it. When the tube is tapped it answers with a soft second tap from inside, delayed by the length of a sentence."
+    "file": "Transcript, incomplete. Closed Session carried minutes from a meeting never minuted. The offices later denied the meeting. If there were no minutes, there had been no courier. A sealed tube runs along the spine, heavier than paper should make it. Tap the tube. It answers with a second tap from inside, delayed by the length of a sentence."
   },
   {
     "id": "paper",
@@ -308,7 +308,7 @@
       "lance",
       "shade"
     ],
-    "file": "Built to move sealed folders between stations that refused electronic copies. It left the books when a clerk classified the hull itself as cargo, then classified the cargo as in transit, then closed transit as completed without a destination. The scar is a folder rack in the hold, every slot labelled and empty except one. The occupied slot holds a folder whose label is the ship’s own name, and the folder is warm, as if it had just been filed."
+    "file": "Transit closed, no destination. Paper Trail moved sealed folders between stations that refused electronic copies. A clerk classified the hull as cargo, then in transit, then completed. A folder rack fills the hold, every slot labelled and empty except one. That folder is labelled with the ship’s own name. It is warm. It has just been filed."
   },
   {
     "id": "contingency",
@@ -318,7 +318,7 @@
     "roles": [
       "picket"
     ],
-    "file": "Commissioned as a spare for a disaster plan that was archived before the keel was laid. The plan’s archive swallowed the commission: a spare for an event that official paper no longer expected could not be a current asset. The scar is a readiness stencil, READY, painted over with ARCHIVE in a thinner hand. Under certain vault lights the lower word fails to cover the upper, and READY shows through as if the disaster were still scheduled."
+    "file": "Archive swallow. Contingency was a spare for a disaster plan archived before the keel was laid. A spare for an event official paper no longer expected could not stay a current asset. The stencil still says READY, painted over with ARCHIVE. Under certain vault lights ARCHIVE fails to cover it. READY shows through. The disaster may still be scheduled."
   },
   {
     "id": "float",
@@ -328,7 +328,7 @@
     "roles": [
       "lance"
     ],
-    "file": "Built as a treasury barge to park a surplus off-world until a budget cycle turned. The cycle turned. The parking orbit was mislaid in a transfer of clerks, and the barge left the books as cash in transit that had arrived somewhere unspecified. The scar is a vault door on the flank, combination wheels frozen mid-turn. The wheels still resist a wrong number. Behind the door the hold is empty, and the empty hold rings like a strongroom when the hull is struck."
+    "file": "Cash in transit. Cash Float parked a surplus off-world until a budget cycle turned. The cycle turned. The parking orbit was mislaid, and the barge arrived somewhere unspecified. A vault door on the flank has wheels frozen mid-turn. They still resist a wrong number. The hold is empty, and it rings like a strongroom when the hull is struck."
   },
   {
     "id": "bearer",
@@ -338,7 +338,7 @@
     "roles": [
       "shade"
     ],
-    "file": "Built so that whoever held the paper owned the hull. The paper is missing. Without a bearer the registries had no owner to list, and an ownerless hull was struck as abandoned paper rather than as a ship. The scar is a document clip on the bridge bulkhead, empty, its spring still holding the shape of a folded sheet. Dust does not settle in the clip. Something the size of a folded bond has kept the space clear."
+    "file": "No bearer, no owner. Bearer Bond belonged to whoever held the paper. The paper is missing. Registries struck the hull as abandoned paper, not a ship. A document clip on the bulkhead is empty, its spring still holding a folded sheet. Dust does not settle in the clip. Something the size of a bond has kept the space clear."
   },
   {
     "id": "sale",
@@ -348,7 +348,7 @@
     "roles": [
       "harrier"
     ],
-    "file": "Sold at auction to a bidder whose name the clerk left blank. A blank buyer cannot take title, so the auction house recorded the lot as unsold and the previous owner recorded it as gone. Between those entries the cruiser left both books. The scar is an auction lot number burned into the bow, the digits crisp. After each fight the number is one higher, though no auction has been held, and the previous number remains faintly underneath."
+    "file": "Lot unsold, and gone. Forced Sale went to a bidder whose name the clerk left blank. A blank buyer cannot take title, so the house called the lot unsold and the owner called it gone. An auction number is burned into the bow. After each fight the number is one higher. No auction has been held. The old number remains."
   },
   {
     "id": "receiver",
@@ -358,7 +358,7 @@
     "roles": [
       "picket"
     ],
-    "file": "Taken in charge when a shipping line failed, and never released when the line was wound up. Receivership is a holding state, not a registration, so the battleship sat in a category that required no public entry. When the receiver’s office closed, the category closed with it. The scar is a receiver’s wax seal on the main hatch, cracked but not broken. The wax is the colour of old bone. It softens in the vault’s cold, which wax should not do."
+    "file": "Holding state, office closed. Receivership was taken when a shipping line failed, and never released when the line was wound up. The category needed no public entry. When the office closed, the category closed with it. Wax on the main hatch is cracked, the colour of old bone. It softens in the vault’s cold, which wax should not do."
   },
   {
     "id": "minute",
@@ -369,7 +369,7 @@
       "picket",
       "shade"
     ],
-    "file": "Approved in a footnote so small that later readers assumed a typesetting error and skipped it. The cruiser left the books because a footnote is not a resolution, and no resolution meant no ship to carry forward. The scar is that footnote, etched into a hull plate in type so fine it reads as a scratch until a lamp is held close. The etching includes a line that was not in the original minute: a time of waking, always the current hour."
+    "file": "Footnote, skipped. Board Minute was approved in type so small that later readers assumed a typesetting error. A footnote is not a resolution, so no ship was carried forward. The footnote is etched into a hull plate, readable only under a close lamp. It includes a line the original minute lacked: a time of waking, always the current hour."
   },
   {
     "id": "bond",
@@ -379,7 +379,7 @@
     "roles": [
       "lance"
     ],
-    "file": "Financed by a thirty-year instrument that matured with nobody left to collect. The hull had been collateral. When the instrument matured unclaimed, the collateral was treated as abandoned security and struck from the issuer’s books. The scar is a maturity date stencilled on the flank, the year already past. On the morning after that date the stencil gained a second date, thirty years further on, in the same paint, with no painter in the vault."
+    "file": "Instrument matured, unclaimed. Long Bond was collateral for a thirty-year note. Nobody was left to collect. The hull was struck as abandoned security. A maturity date is stencilled on the flank, already past. The morning after, the stencil gained a second date, thirty years on, in the same paint. No painter was in the vault."
   },
   {
     "id": "sealed",
@@ -390,7 +390,7 @@
       "harrier",
       "shade"
     ],
-    "file": "Awarded on a winning offer that remains in an envelope the vault has not opened. Until the envelope is opened the award cannot be posted, and an unposted award left the battleship in a pending state that public books do not display. The scar is the envelope itself, fixed to the hull in a glass case. The envelope is thicker than paper. When the case is lit from behind, the shadow inside is not a sheet. It is the outline of a smaller hull, folded once."
+    "file": "Envelope unopened. Sealed Bid was awarded on an offer the vault has not opened. An unposted award left the battleship pending, and public books hide pending hulls. The envelope is fixed to the hull in a glass case, thicker than paper. Light the case from behind. The shadow inside is not a sheet. It is a smaller hull, folded once."
   },
   {
     "id": "consol",
@@ -400,7 +400,7 @@
     "roles": [
       "lance"
     ],
-    "file": "Assembled from parts charged to forty cost centres, none of which lists a ship. Each centre recorded a component. The titan exists only as the sum, and sums of that kind were rounded away in the consolidated statement that gave the hull its name. The scar is forty inspection stamps, overlapping until the plating looks bruised. One stamp is newer than the others and names a cost centre that was never opened. The ink of that stamp is still tacky."
+    "file": "Forty cost centres. Consolidated Statement exists only as a sum. Each centre recorded a component. None lists a ship. Sums of that kind were rounded away in the statement that named the hull. Forty inspection stamps overlap until the plating looks bruised. One stamp is newer and names a cost centre never opened. That ink is still tacky."
   },
   {
     "id": "notice",
@@ -410,6 +410,6 @@
     "roles": [
       "harrier"
     ],
-    "file": "Sent as the last reminder to a debtor already struck off the public roll. A reminder to a name that no longer exists could not be delivered, so the titan was logged as returned mail and then as scrap mail. The scar is a notice pouch on the bow, flap open, the reminder still inside. The reminder’s date advances by one day whenever the vault checks it. The debtor’s name on the face has been worn blank by handling, though no hand in the vault has opened the pouch."
+    "file": "Returned mail. Final Notice was the last reminder to a debtor struck off the roll. The reminder could not be delivered, so the titan was scrap mail. A pouch on the bow holds the reminder, flap open. The date advances one day whenever the vault checks it. The debtor’s name is worn blank. No hand here opened the pouch."
   }
 ]
