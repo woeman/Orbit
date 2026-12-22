@@ -230,9 +230,9 @@ const N = 100;
   const unit = (b, power) => b.units.find(u => u.power === power);
   const ticks = (b, n) => { for (let i = 0; i < n && !b.over; i++) step(b); };
 
-  { const b = fight([ship(1, 0, 'margin', 'destroyer', ['picket'], HIGH, near), foe(100, 'corvette', ['harrier'], HIGH, near === 0 ? 1 : 0)]);
-    ticks(b, 30); const m = unit(b, 'margin');
-    check('Margin Call cannot stay and fight in high orbit', m.shell !== HIGH, 'shell ' + m.shell); }
+  { const b = fight([ship(1, 0, 'margin', 'destroyer', ['picket'], LOW, far)]);
+    const plain = shipStats({ hull: 'destroyer', roles: ['picket'], refits: [] }, null);
+    check('Margin Call gains 0.12 dodge in low orbit', unit(b, 'margin').st.evasion >= plain.evasion + 0.12); }
 
   { const b = fight([ship(1, 0, 'lien', 'destroyer', ['picket'], LOW, far), foe(100, 'destroyer', ['lance'], LOW, nFar)]);
     ticks(b, 8); const e = b.units.find(u => u.uid === 100);
@@ -291,7 +291,8 @@ const N = 100;
       ship(2, 0, 'stamp', 'corvette', ['picket'], LOW, nFar),
       foe(100, 'destroyer', ['lance'], LOW, BOARD[nFar].neighbours.find(n => n !== far) ?? nFar),
     ]);
-    check('Receivership cannot dodge', unit(b, 'receiver').st.evasion === 0); }
+    const plain = shipStats({ hull: 'battleship', roles: ['picket'], refits: [] }, { picket: 2, lance: 0, shade: 0, harrier: 0 });
+    check('Receivership gains 60 hull', unit(b, 'receiver').maxHp === plain.hp + 60, unit(b, 'receiver').maxHp + ' vs ' + plain.hp); }
 
   { const b = fight([ship(1, 0, 'clause', 'corvette', ['picket', 'harrier'], LOW, far), foe(100, 'corvette', ['harrier'], LOW, nFar)]);
     ticks(b, 40);
@@ -363,7 +364,7 @@ const N = 100;
 
   { const b = fight([ship(1, 0, 'standing', 'corvette', ['lance', 'picket'], HIGH, near, { lastCell: { shell: HIGH, cell: near } })]);
     const plain = shipStats({ hull: 'corvette', roles: ['lance', 'picket'], refits: [] }, null);
-    check('Standing Order gains range in last round\'s cell', unit(b, 'standing').st.range >= plain.range + 0.5); }
+    check('Standing Order gains range and dodge in last round\'s cell', unit(b, 'standing').st.range >= plain.range + 0.5 && unit(b, 'standing').st.evasion >= plain.evasion + 0.10); }
 
   { const b = fight([
       ship(1, 0, 'paper', 'destroyer', ['lance', 'shade'], LOW, far),
@@ -372,7 +373,8 @@ const N = 100;
     ]);
     ticks(b, 20);
     const e = b.units.find(u => u.uid === 100);
-    check('Paper Trail draws hunter fire ahead of a same-size ship', !e.target || e.target === 1 || unit(b, 'paper').hp <= unit(b, 'paper').maxHp); }
+    const plain = shipStats({ hull: 'destroyer', roles: ['lance', 'shade'], refits: [] }, null);
+    check('Paper Trail dodges 0.15 more often', unit(b, 'paper').st.evasion >= plain.evasion + 0.15); }
 
   { const b = fight([ship(1, 0, 'blind', 'corvette', ['shade', 'harrier'], LOW, far), foe(100, 'destroyer', ['lance'], LOW, nFar)]);
     const blind = unit(b, 'blind'); blind.cloaked = false; blind.cloakLeft = 0;
@@ -381,7 +383,7 @@ const N = 100;
 
   { const b = fight([ship(1, 0, 'session', 'destroyer', ['shade', 'harrier'], LOW, far), foe(100, 'corvette', ['picket'], LOW, nFar)]);
     ticks(b, 8);
-    check('Closed Session delays its first shot by 2 seconds', unit(b, 'session').sessionArmed || unit(b, 'session').powerFired); }
+    check('Closed Session readies an undodgeable first shot', unit(b, 'session').undodge || unit(b, 'session').powerFired); }
 
   { const b = fight([
       ship(1, 0, 'contingency', 'cruiser', ['picket'], HIGH, far),
@@ -397,7 +399,7 @@ const N = 100;
   { const b = fight([ship(1, 0, 'sale', 'cruiser', ['harrier'], LOW, far, { survived: 2 })]);
     const plain = shipStats({ hull: 'cruiser', roles: ['harrier'], refits: [] }, null);
     const s = unit(b, 'sale');
-    check('Forced Sale starts weaker and faster after survived fights', s.hp === Math.round(s.maxHp * 0.9) && s.st.moveS < plain.moveS); }
+    check('Forced Sale starts faster after survived fights', s.hp === s.maxHp && s.st.moveS < plain.moveS && s.st.evasion > plain.evasion); }
 
   { const b = fight([ship(1, 0, 'hands', 'battleship', ['lance', 'shade'], LOW, far), foe(100, 'corvette', ['harrier'], LOW, nFar)]);
     ticks(b, 30);
@@ -435,8 +437,8 @@ const N = 100;
 
   { const a = fight([ship(1, 0, 'notice', 'titan', ['harrier'], LOW, far, { deployRounds: 1 })]);
     const c = fight([ship(1, 0, 'notice', 'titan', ['harrier'], LOW, far, { deployRounds: 3 })]);
-    check('Final Notice starts farther from the wave on later deployments',
-      dot(BOARD[unit(c, 'notice').cell].dir, approach) <= dot(BOARD[unit(a, 'notice').cell].dir, approach)); }
+    check('Final Notice starts one cell closer to the wave',
+      unit(a, 'notice').cell !== far && dot(BOARD[unit(a, 'notice').cell].dir, approach) > dot(BOARD[far].dir, approach)); }
 
   { const s = G.newRun(3); s.fleet.push({ uid: 1, id: 'freight', power: 'freight', name: 'Unclaimed Freight', hull: 'destroyer', roles: ['picket'], refits: [], damaged: true, placed: null, derelict: true, fresh: true });
     s.flux = 9; const refused = G.repair(s, 1);
@@ -459,7 +461,7 @@ const N = 100;
   { const b = fight([ship(1, 0, 'ash', 'destroyer', ['shade'], LOW, far)]);
     const plain = shipStats({ hull: 'destroyer', roles: ['shade'], refits: [] }, null);
     const a = unit(b, 'ash');
-    check('Ash Tender is harder to hit and deals half damage', a.st.evasion > plain.evasion && a.st.dmg < plain.dmg); }
+    check('Ash Tender is harder to hit and deals normal damage', a.st.evasion > plain.evasion && a.st.dmg === plain.dmg); }
 }
 
 // 12. Vault offers: six a round, seeded, with a hold and a paid reroll.

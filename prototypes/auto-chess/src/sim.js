@@ -151,8 +151,8 @@ function applyOpeningPowers(b) {
   for (const u of b.units) {
     if (!u.alive || u.fixed || u.side !== 0) continue;
     if (u.power === 'float' || u.power === 'notice') {
-      const steps = u.power === 'notice' ? Math.max(1, u.deployRounds || 1) : 1;
-      const toward = u.power !== 'notice';
+      const steps = 1;
+      const toward = true;
       for (let i = 0; i < steps; i++) {
         let best = null, bs = dot(BOARD[u.cell].dir, approach);
         for (const n of neighbours(u.cell)) {
@@ -166,30 +166,45 @@ function applyOpeningPowers(b) {
       }
       u.startCell = u.cell;
     }
+    if (u.power === 'stamp') u.st = { ...u.st, range: +(u.st.range + 1.1).toFixed(2), evasion: +(u.st.evasion + 0.10).toFixed(2) };
+    if (u.power === 'copy') u.undodge = true;
+    if (u.power === 'opening' && u.shell === HIGH) u.st = { ...u.st, range: +(u.st.range + 0.6).toFixed(2) };
     if (u.power === 'sale') {
       const n = u.survived || 0;
-      u.st = { ...u.st, moveS: +(u.st.moveS / (1 + 0.15 * n)).toFixed(2) };
-      if (n) { u.hp = Math.max(1, Math.round(u.maxHp * 0.9)); }
+      u.st = { ...u.st, moveS: +(u.st.moveS / (1 + 0.15 * n)).toFixed(2), evasion: +(u.st.evasion + 0.05 * n).toFixed(2) };
     }
     if (u.power === 'ash') {
-      u.st = { ...u.st, evasion: Math.min(0.9, u.st.evasion * 2), dmg: +(u.st.dmg * 0.5).toFixed(1) };
+      u.st = { ...u.st, evasion: Math.min(0.9, u.st.evasion * 2) };
     }
-    if (u.power === 'receiver') u.st = { ...u.st, evasion: 0 };
-    if (u.power === 'minute') u.st = { ...u.st, evasion: 0 };
-    if (u.power === 'hold') u.st = { ...u.st, evasion: 0 };
+    if (u.power === 'hold') u.st = { ...u.st, evasion: +(u.st.evasion + 0.10).toFixed(2) };
+    if (u.power === 'paper') u.st = { ...u.st, evasion: +(u.st.evasion + 0.15).toFixed(2) };
+    if (u.power === 'margin' && u.shell === LOW) u.st = { ...u.st, evasion: +(u.st.evasion + 0.12).toFixed(2) };
+    if (u.power === 'receiver') { u.maxHp += 60; u.hp += 60; }
+    if (u.power === 'under') {
+      for (const o of b.units) {
+        if (!o.alive || o.fixed || o.side !== 0 || o === u) continue;
+        if (o.shell === u.shell && adjacentCells(o.cell, u.cell)) { o.maxHp += 20; o.hp += 20; }
+      }
+    }
+    if (u.power === 'consol') u.st = { ...u.st, everyS: +(u.st.everyS * 3).toFixed(2) };
+    if (u.power === 'sovereign') u.st = { ...u.st, moveS: +(u.st.moveS * 2.2).toFixed(2) };
+    if (u.power === 'session') u.undodge = true;
     if (u.power === 'ledger' && dot(BOARD[u.cell].dir, approach) < -0.35) {
       u.st = { ...u.st, cloakS: 99 }; u.cloakLeft = S(99); u.cloaked = true;
     }
     if (u.power === 'minute') {
       const nearShade = b.units.some(o => o !== u && o.alive && o.side === 0 && !o.fixed && o.roles.includes('shade') && o.shell === u.shell && adjacentCells(o.cell, u.cell));
-      if (nearShade) { u.st = { ...u.st, cloakS: u.st.cloakS + 2 }; u.cloakLeft = S(u.st.cloakS); u.cloaked = true; }
+      if (nearShade) {
+        u.st = { ...u.st, cloakS: u.st.cloakS + 2, evasion: +(u.st.evasion + 0.08).toFixed(2) };
+        u.cloakLeft = S(u.st.cloakS); u.cloaked = true;
+      }
     }
     if (u.power === 'standing' && u.lastCell && u.lastCell.shell === u.shell && u.lastCell.cell === u.cell) {
-      u.st = { ...u.st, range: +(u.st.range + 0.5).toFixed(2) };
+      u.st = { ...u.st, range: +(u.st.range + 0.5).toFixed(2), evasion: +(u.st.evasion + 0.10).toFixed(2) };
     }
     if (u.power === 'sovereign') {
       const sizes = new Set(b.units.filter(o => o !== u && o.alive && o.side === 0 && !o.fixed && o.shell === u.shell && adjacentCells(o.cell, u.cell) && o.hull !== u.hull).map(o => o.hull));
-      if (sizes.size) u.st = { ...u.st, range: +(u.st.range + 0.35 * sizes.size).toFixed(2), moveS: +(u.st.moveS * (1 + 0.2 * sizes.size)).toFixed(2) };
+      if (sizes.size) u.st = { ...u.st, range: +(u.st.range + 0.4).toFixed(2) };
     }
     if (u.power === 'sealed') u.hunterRoles = ['shade'];
   }
@@ -238,7 +253,7 @@ function updateVisibility(b) {
 }
 
 function allowedShells(u) {
-  if (u.side === 0) return u.power === 'sovereign' ? [HIGH] : [LOW, HIGH];
+  if (u.side === 0) return [LOW, HIGH];
   return [LOW, HIGH, APPROACH];
 }
 function moveOptions(b, u) {
@@ -253,7 +268,8 @@ function moveOptions(b, u) {
 function candidates(b, u) {
   const out = [];
   let range = u.power === 'amort' && u.shell === u.startShell && u.cell === u.startCell ? u.st.range + 1.6 : u.st.range;
-  if (u.power === 'diligence' && u.shell === HIGH) range += 0.8;
+  if (u.power === 'diligence' && u.shell === HIGH) range += 1.2;
+  if (u.power === 'escrow' && u.shell === HIGH) range += 0.8;
   const throughMoon = u.power === 'bond' && b.tick >= S(30);
   for (const e of b.units) {
     if (!e.alive || e.side === u.side || !b.seen[u.side].has(e.uid)) continue;
@@ -297,7 +313,6 @@ function pickTarget(u, cands) {
     else if (role === 'lance') s = -HULLS[e.hull].points + e.hp / e.maxHp + d * 0.2 + (u.side === 1 ? 2 : 0);
     else if (role === 'shade') s = e.hp / e.maxHp * 2 + d * 0.5;
     if (u.target === e.uid) s -= 0.4; // stick to a target
-    if (u.side === 1 && e.power === 'paper') s -= 1.2;
     if (s < bs) { bs = s; best = e; }
   }
   return best;
@@ -371,7 +386,7 @@ function planMove(b, u) {
     if (sc < bs) { bs = sc; best = [s, c]; }
   }
   if (!best) return;
-  if (u.power === 'margin' && best[0] === HIGH) return;
+  if (u.side === 1 && best[0] === HIGH && u.shell === LOW && b.units.some(m => m.alive && m.power === 'margin' && m.shell === LOW && adjacentCells(m.cell, u.cell))) return;
   if (u.rootedUntil && b.tick < u.rootedUntil) return;
   const [s, c] = best;
   const vertical = s !== u.shell;
@@ -396,19 +411,20 @@ function stepMove(b, u) {
 }
 
 function fire(b, u, e) {
-  if (u.power === 'session' && !u.powerFired) {
-    u.powerFired = true;
-    u.cooldown = S(2);
-    u.sessionArmed = true;
-    return;
-  }
+  if (u.power === 'session' && !u.powerFired) u.sessionArmed = true;
+  if (u.power === 'sealed' && !u.powerFired) u.undodge = true;
   if (u.power === 'tally') {
     const mate = b.units.find(o => o !== u && o.alive && o.side === u.side && o.roles.includes('harrier') && o.target);
     const mateTarget = mate && b.units.find(o => o.uid === mate.target && o.alive);
     if (mateTarget) e = mateTarget;
   }
   const stamp = b.units.find(o => o.alive && o.power === 'stamp' && !o.stampUsed && o.side === e.side && o !== e && o.shell === e.shell);
-  if (stamp) { stamp.stampUsed = true; u.rootedUntil = b.tick + S(3); u.cooldown = S(u.st.everyS); b.events.push({ type: 'fire', from: u.uid, to: e.uid, hit: false, dmg: 0, killed: false, tags: ['stamp'], role: u.roles[0] }); return; }
+  if (stamp && u.side !== e.side) {
+    stamp.stampUsed = true;
+    u.cooldown = S(u.st.everyS);
+    b.events.push({ type: 'fire', from: u.uid, to: e.uid, hit: false, dmg: 0, killed: false, tags: ['stamp'], role: u.roles[0] });
+    return;
+  }
   if (e.power === 'silent') {
     const free = neighbours(e.cell).find(n => !b.occ.has(key(e.shell, n)));
     if (free != null) {
@@ -419,7 +435,6 @@ function fire(b, u, e) {
   }
   const st = u.st;
   let dmg = st.dmg;
-  if (u.power === 'consol') dmg *= 0.2;
   const tags = [];
   const small = e.hull === 'corvette' || e.hull === 'destroyer';
   let evasion = e.st.evasion;
@@ -443,7 +458,7 @@ function fire(b, u, e) {
   const hit = b.rand() < Math.max(0.15, st.accuracy - evasion);
   const ev = { type: 'fire', from: u.uid, to: e.uid, hit, dmg: 0, killed: false, tags, role: u.roles[0] };
   if (!hit && e.power === 'hands' && e.cloaked) {
-    applyDamage(b, e, u, Math.round(st.dmg), { type: 'reflect', dmg: 0, killed: false });
+    applyDamage(b, e, u, Math.max(1, Math.round(st.dmg)), { type: 'reflect', dmg: 0, killed: false });
   }
   if (hit) {
     dmg = Math.round(dmg);
@@ -474,6 +489,9 @@ function fire(b, u, e) {
     }
   }
   b.events.push(ev);
+  if (u.power === 'clause' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell)) e.rootedUntil = b.tick + S(2);
+  if (u.power === 'petty' && tags.includes('undodge') && !e.fixed) e.rootedUntil = b.tick + S(2);
+  if (u.power === 'diligence' && u.shell === HIGH && !u.diligenceRoot && hit && !e.fixed) { e.rootedUntil = b.tick + S(3); u.diligenceRoot = true; }
   if (e.power === 'bid' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell)) u.rootedUntil = b.tick + S(2);
 }
 
@@ -505,6 +523,7 @@ function applyDamage(b, u, e, dmg, ev) {
       if (spare && !b.occ.has(key(LOW, e.cell))) {
         b.occ.delete(key(spare.shell, spare.cell));
         spare.shell = LOW; spare.cell = e.cell; spare.pos = scale(BOARD[e.cell].dir, SHELL_R[LOW]);
+        spare.hp = spare.maxHp;
         b.occ.set(key(LOW, e.cell), spare.uid);
       }
     }
@@ -554,10 +573,10 @@ export function step(b) {
     if (u.move) continue;
     // Ships still on the approach shell are dropping out of transfer orbit:
     // they cannot fire until they reach high orbit.
-    const c = u.shell === APPROACH || (u.power === 'margin' && u.shell !== LOW) ? [] : candidates(b, u);
+    const c = u.shell === APPROACH ? [] : candidates(b, u);
     if (c.length) {
       if (u.cooldown <= 0) fire(b, u, pickTarget(u, c));
-    } else if (u.cooldown <= S(0.3) && !u.fixed && u.power !== 'consol' && u.power !== 'under' && u.power !== 'receiver') {
+    } else if (u.cooldown <= S(0.3) && !u.fixed) {
       planMove(b, u);
     }
   }
