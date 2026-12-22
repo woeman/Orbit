@@ -495,11 +495,11 @@ function buildMoonRimShell(radius) {
           vec3 V = normalize(cameraPosition - vPosW);
           float ndv = clamp(dot(N, V), 0.0, 1.0);
           float sun = dot(N, uSunDir);
-          // Razor-thin sunlit ivory rim + crisp subtle dark-side edge rim (matching ice-shadow.png)
+          // Pale cream-white sunlit rim + cool slate-blue dark-side rim (matching ice-shadow.png)
           float litEdge = pow(1.0 - ndv, 3.8) * smoothstep(-0.20, 0.45, sun);
-          float darkEdge = pow(1.0 - ndv, 5.2) * (1.0 - smoothstep(-0.15, 0.30, sun));
-          vec3 col = vec3(0.92, 0.85, 0.72) * litEdge * 0.44 + vec3(0.56, 0.68, 0.72) * darkEdge * 0.34;
-          float a = clamp(litEdge * 0.44 + darkEdge * 0.34, 0.0, 0.65);
+          float darkEdge = pow(1.0 - ndv, 5.0) * (1.0 - smoothstep(-0.15, 0.30, sun));
+          vec3 col = vec3(0.95, 0.93, 0.86) * litEdge * 0.42 + vec3(0.46, 0.68, 0.78) * darkEdge * 0.38;
+          float a = clamp(litEdge * 0.42 + darkEdge * 0.38, 0.0, 0.65);
           gl_FragColor = vec4(col, a);
         }
       `,
@@ -825,16 +825,16 @@ export class View {
 
   buildWorld() {
     const sc = this.scene;
-    // Dramatic single-side lighting: strong side-key sun + very low ambient so
-    // Enceladus & Saturn carve deep dramatic shadow hemispheres, while ships & colony stay readable via IBL.
-    sc.add(new THREE.HemisphereLight(0x6e8b98, 0x100e16, 0.16));
-    const sun = new THREE.DirectionalLight(0xfff0d6, 3.6);
+    // Dramatic single-side lighting: crisp pale-ivory key sun + cool blue-slate shadow fill
+    // matching ice-shadow.png (pale cream-white lit ice, deep cool blue-slate shadow).
+    sc.add(new THREE.HemisphereLight(0x7ca4b8, 0x162530, 0.22));
+    const sun = new THREE.DirectionalLight(0xf8f3ea, 3.25);
     sun.position.copy(SUN_DIR).multiplyScalar(14);
     sc.add(sun);
-    // Whisper-faint Saturn-side graze so shadowed ice ridges keep a hint of dark sculptural form
-    const satGraze = new THREE.DirectionalLight(0xb88050, 0.10);
-    satGraze.position.set(10, 1, 2);
-    sc.add(satGraze);
+    // Subtle cool icy shadow-side rim fill (replaces warm brown graze so Enceladus shadows stay cool!)
+    const coolShadow = new THREE.DirectionalLight(0x4c7c92, 0.18);
+    coolShadow.position.set(10, -2, 1);
+    sc.add(coolShadow);
 
     // Dusty sepia & bruised violet nebula sky sphere (matches ice-shadow.png & saturn-gate.png)
     const sky = new THREE.Mesh(
@@ -874,15 +874,15 @@ export class View {
     sc.add(sat);
     this.saturn = sat;
 
-    // Enceladus: seamless 3D-spherical colour, normal, bump & roughness maps + thin rim + south-pole plumes
+    // Enceladus: pale cream-white ice, teal cracks, fine surface relief & cool shadows (ice-shadow.png)
     this.moon = new THREE.Mesh(
       new THREE.SphereGeometry(MOON_R, 96, 64),
       new THREE.MeshStandardMaterial({
         map: this.envTex.enceladusColor,
         normalMap: this.envTex.enceladusNormal,
-        normalScale: new THREE.Vector2(1.18, 1.18),
+        normalScale: new THREE.Vector2(0.70, 0.70),
         bumpMap: this.envTex.enceladusBump,
-        bumpScale: 0.010,
+        bumpScale: 0.004,
         roughnessMap: this.envTex.enceladusRough,
         roughness: 1.0,
         metalness: 0,
@@ -1012,18 +1012,21 @@ export class View {
   updateBoard(phase) {
     const fight = phase === 'fight';
     const h = this.highlight || {};
+    const placing = !fight && !!(h.place && h.place.size > 0);
     const pulse = 0.5 + 0.5 * Math.sin(this.time * 3.8);
     for (const shell of [LOW, HIGH]) {
       const shown = this.shellView === 'both' || (this.shellView === 'low' && shell === LOW) || (this.shellView === 'high' && shell === HIGH);
       const lines = this.gridLines[shell];
       lines.visible = shown || !fight;
-      // Whisper-faint amber orbital grid lines; only cells actively in use brighten cleanly.
+      // Whisper-faint amber grid when idle; noticeably brighter during ship placement only.
       const baseOp = shell === LOW ? 0.11 : 0.075;
       lines.material.opacity = fight
         ? (shell === LOW ? 0.045 : 0.03)
-        : shown
-          ? (this.shellView === 'both' ? baseOp : baseOp * 1.45)
-          : 0.025;
+        : placing
+          ? (shown ? (this.shellView === 'both' ? (shell === LOW ? 0.34 : 0.26) : 0.46) : 0.05)
+          : shown
+            ? (this.shellView === 'both' ? baseOp : baseOp * 1.45)
+            : 0.025;
 
       const meshes = this.cellMeshes[shell];
       const outlines = this.cellOutlines[shell];
@@ -1047,10 +1050,10 @@ export class View {
             lineOp = Math.max(lineOp, 0.56);
             col = shell === LOW ? C.amber : 0xdfb97a;
           }
-          // Active placement targets when placing a ship
+          // Active placement targets: clearly illuminated while placing a ship
           if (h.place && h.place.has(key)) {
-            fillOp = Math.max(fillOp, 0.07 + 0.045 * pulse);
-            lineOp = Math.max(lineOp, 0.42 + 0.16 * pulse);
+            fillOp = Math.max(fillOp, 0.10 + 0.05 * pulse);
+            lineOp = Math.max(lineOp, 0.62 + 0.18 * pulse);
             col = shell === LOW ? C.amber : C.tealLight;
           }
           // Selected cell

@@ -156,18 +156,16 @@ def build_enceladus(w=1536, h=768):
     py = ny + 0.14 * wy + 0.024 * fwy
     pz = nz + 0.14 * wz + 0.024 * fwz
 
-    # --- A. Crinkled glacial crust: sharp tectonic pressure ridges & fine buckled sheets ---
-    macro_mottle = fbm3(nx * 2.4, ny * 2.4, nz * 2.4, p1, octaves=5)
-    # Two overlapping ridged multifractal scales give crisp geological ridge networks (NO marble loops!)
-    crust_ridges = ridged_mf3(px * 4.4, py * 4.4, pz * 4.4, p2, octaves=5)
-    fine_ridges = ridged_mf3(px * 12.5 + 4.2, py * 12.5 - 1.8, pz * 12.5 + 2.3, p3, octaves=4)
-    # Sharp directional stress-striation ridges (parallel glacial compression folds like ice-shadow.png)
-    # Project onto tilted tectonic basis so folds sweep diagonally across the crust
+    # --- A. Fine glacial crust: crisp small-scale ridges & buckled ice plates (ice-shadow.png) ---
+    macro_mottle = fbm3(nx * 2.8, ny * 2.8, nz * 2.8, p1, octaves=5)
+    # Tighter, higher-frequency glacial ridges so surface bumps read fine & icy, not lumpy rock!
+    crust_ridges = ridged_mf3(px * 8.2, py * 8.2, pz * 8.2, p2, octaves=5)
+    fine_ridges = ridged_mf3(px * 19.5 + 4.2, py * 19.5 - 1.8, pz * 19.5 + 2.3, p3, octaves=4)
     tx = 0.72 * px + 0.56 * py - 0.41 * pz
     ty = -0.52 * px + 0.81 * py + 0.27 * pz
     tz = 0.46 * px + 0.15 * py + 0.87 * pz
-    sheared_folds = ridged_mf3(tx * 16.0, ty * 5.2, tz * 9.0, p1, octaves=4)
-    micro_frost = fbm3(nx * 30.0, ny * 30.0, nz * 30.0, p3, octaves=3)
+    sheared_folds = ridged_mf3(tx * 24.0, ty * 8.5, tz * 14.0, p1, octaves=4)
+    micro_frost = fbm3(nx * 36.0, ny * 36.0, nz * 36.0, p3, octaves=3)
 
     # --- B. Long sweeping sub-parallel blue-teal fractures (signature look of ice-shadow.png!) ---
     # Cohesive bold diagonal fissures with jagged widening/pinching chasms & overhanging pale ice scarps.
@@ -265,34 +263,33 @@ def build_enceladus(w=1536, h=768):
         crater_floor[mask] = np.maximum(crater_floor[mask], (1.0 - smoothstep(0.20, 0.84, r)) * depth * 0.55 * fresh_cut)
         crater_rim[mask] = np.maximum(crater_rim[mask], np.exp(-((r - 0.93) / 0.16) ** 2) * depth * 0.65 * fresh_cut)
 
-    # --- D. Compose High-Relief Height & Exact Tangent-Space Normal Map ---
+    # --- D. Compose Fine-Relief Height & Exact Tangent-Space Normal Map ---
+    # Gentler micro-relief matching ice-shadow.png: crisp fine frost ridges & recessed fractures,
+    # never lumpy coarse terrain!
     height = (
-        0.54
-        + 0.08 * macro_mottle
-        + plate_step * 1.45
-        + 0.24 * (crust_ridges - 0.42)
-        + 0.18 * (sheared_folds - 0.40)
-        + 0.13 * (fine_ridges - 0.40)
-        + 0.045 * micro_frost
-        + 0.36 * crater_h
-        + 0.36 * crack_scarp
-        - 0.50 * crack_trench
-        - 0.18 * crack_deep
-        - 0.22 * dry_cracks
+        0.56
+        + 0.025 * macro_mottle
+        + plate_step * 0.70
+        + 0.095 * (crust_ridges - 0.42)
+        + 0.080 * (sheared_folds - 0.40)
+        + 0.065 * (fine_ridges - 0.40)
+        + 0.024 * micro_frost
+        + 0.21 * crater_h
+        + 0.22 * crack_scarp
+        - 0.34 * crack_trench
+        - 0.14 * crack_deep
+        - 0.10 * dry_cracks
     )
     height_unclipped = height.copy()
     height = np.clip(height, 0.0, 1.0)
 
-    # Compute seamless spherical tangent-space normal map directly from float32 heightfield!
-    # Wrapping central difference in U (longitude), clamped in V (latitude), weighted by 1/sin(theta)
-    # near poles (clamped smoothly to avoid pole blowup) so relief stays crisp & isotropic everywhere!
     v_grid = (np.arange(h, dtype=np.float32) + 0.5) / h
     sin_theta = np.maximum(0.18, np.sin(v_grid * np.pi))[:, None]
     dh_du = (np.roll(height_unclipped, -1, axis=1) - np.roll(height_unclipped, 1, axis=1)) * 0.5
     dh_dv = np.zeros_like(height_unclipped)
     dh_dv[1:-1, :] = (height_unclipped[2:, :] - height_unclipped[:-2, :]) * 0.5
-    # Scale slopes for crisp glacier scarp & crater normal relief (OpenGL tangent space: +X right, +Y up/north)
-    strength = 13.5
+    # Finer, tighter surface relief (about half previous bump amplitude)
+    strength = 6.8
     gx = -(dh_du / sin_theta) * strength
     gy =  (dh_dv) * strength * 1.0
     gz = np.ones_like(gx)
@@ -303,52 +300,51 @@ def build_enceladus(w=1536, h=768):
         np.clip((gz * inv_l * 0.5 + 0.5) * 255.0, 0, 255),
     ], axis=-1).astype(np.uint8)
 
-    # --- E. Compose Albedo / Colour Map (warm aged cream ice + vivid blue-teal chasms) ---
-    cream_sun  = np.array([228, 217, 195], dtype=np.float32)  # sunlit aged parchment cream
-    cream_mid  = np.array([196, 186, 166], dtype=np.float32)  # weathered frosty plains
-    slate_old  = np.array([142, 145, 143], dtype=np.float32)  # dusty shadowed ice basins
-    frost_edge = np.array([235, 227, 209], dtype=np.float32)  # sharp frost scarp crest (no pure white!)
-    teal_wall  = np.array([98,  154, 162], dtype=np.float32)  # luminous frosty blue-teal fracture wall
-    teal_mid   = np.array([54,  112, 124], dtype=np.float32)  # signature Enceladus blue-teal ice
-    teal_deep  = np.array([22,  52,  64],  dtype=np.float32)  # deep crevasse interior shadow
+    # --- E. Compose Albedo / Colour Map (pale cream-white ice + crisp cool teal cracks, matching ice-shadow.png) ---
+    cream_sun  = np.array([236, 231, 220], dtype=np.float32)  # pale cream-white ice (no yellow-brown!)
+    cream_mid  = np.array([216, 214, 206], dtype=np.float32)  # crisp frosted pale ice plains
+    slate_old  = np.array([176, 184, 188], dtype=np.float32)  # cool pale blue-grey older ice basins
+    frost_edge = np.array([242, 239, 232], dtype=np.float32)  # clean frost scarp crest (never #ffffff)
+    teal_wall  = np.array([112, 168, 178], dtype=np.float32)  # crisp frosty cyan-teal fracture shelf
+    teal_mid   = np.array([58,  122, 136], dtype=np.float32)  # signature Enceladus glacial teal
+    teal_deep  = np.array([24,  58,  72],  dtype=np.float32)  # deep cool blue-teal crevasse core
 
-    m_var = np.clip(0.50 + 0.65 * macro_mottle + 0.32 * plate_step * 8.0, 0.0, 1.0)[..., None]
+    m_var = np.clip(0.52 + 0.55 * macro_mottle + 0.25 * plate_step * 6.0, 0.0, 1.0)[..., None]
     col = cream_mid * (1.0 - m_var) + cream_sun * m_var
 
-    # Subtle dusty cool basins & worn crater floors
-    basin = np.clip(smoothstep(-0.30, 0.45, -macro_mottle) * 0.38 + crater_floor * 0.34, 0.0, 0.62)[..., None]
+    # Cool pale blue-slate basins & worn crater floors
+    basin = np.clip(smoothstep(-0.30, 0.45, -macro_mottle) * 0.34 + crater_floor * 0.28, 0.0, 0.56)[..., None]
     col = col * (1.0 - basin) + slate_old * basin
 
-    # Tectonic ridge relief tinting (subtle shadow in valleys, warm frost along crests)
-    r_crest = np.clip((crust_ridges - 0.50) * 1.1 + (sheared_folds - 0.52) * 0.9, 0.0, 1.0)[..., None]
-    r_trough = np.clip((0.36 - crust_ridges) * 1.2 + dry_cracks * 0.72, 0.0, 0.65)[..., None]
-    col = col * (1.0 - r_crest * 0.30) + frost_edge * (r_crest * 0.30)
-    col = col * (1.0 - r_trough * 0.34) + np.array([86, 98, 104], dtype=np.float32) * (r_trough * 0.34)
+    # Fine glacial ridge shading (cool icy grooves, crisp cream-white frost crests)
+    r_crest = np.clip((crust_ridges - 0.52) * 0.9 + (sheared_folds - 0.54) * 0.75, 0.0, 1.0)[..., None]
+    r_trough = np.clip((0.34 - crust_ridges) * 0.85 + dry_cracks * 0.52, 0.0, 0.48)[..., None]
+    col = col * (1.0 - r_crest * 0.24) + frost_edge * (r_crest * 0.24)
+    col = col * (1.0 - r_trough * 0.28) + np.array([118, 138, 148], dtype=np.float32) * (r_trough * 0.28)
 
-    # Subtle crater rim highlight (light touch — bump map does the real 3D lighting!)
-    crim = np.clip(crater_rim * 0.25, 0.0, 0.22)[..., None]
+    # Subtle crater rim frost highlight
+    crim = np.clip(crater_rim * 0.22, 0.0, 0.20)[..., None]
     col = col * (1.0 - crim) + frost_edge * crim
 
-    # Raised bright frost scarps bordering every major blue-teal chasm
-    scarp_k = np.clip(crack_scarp * 0.80, 0.0, 0.82)[..., None]
+    # Crisp pale frost scarps framing the teal cracks
+    scarp_k = np.clip(crack_scarp * 0.72, 0.0, 0.76)[..., None]
     col = col * (1.0 - scarp_k) + frost_edge * scarp_k
 
-    # Layered blue-teal ice fractures (frosty cyan-teal shelf -> rich blue-teal -> dark inner fissure)
-    trench_k = np.clip(crack_trench * 0.96, 0.0, 0.96)[..., None]
+    # Cool glacial teal cracks
+    trench_k = np.clip(crack_trench * 0.95, 0.0, 0.95)[..., None]
     wall_k = np.clip((crack_trench - crack_deep) * 1.25, 0.0, 1.0)[..., None]
-    teal_fill = teal_mid * (1.0 - wall_k * 0.58) + teal_wall * (wall_k * 0.58)
+    teal_fill = teal_mid * (1.0 - wall_k * 0.56) + teal_wall * (wall_k * 0.56)
     col = col * (1.0 - trench_k) + teal_fill * trench_k
 
-    deep_k = np.clip(crack_deep * 0.82, 0.0, 0.86)[..., None]
+    deep_k = np.clip(crack_deep * 0.80, 0.0, 0.84)[..., None]
     col = col * (1.0 - deep_k) + teal_deep * deep_k
 
-    # Subtle icy blue-ivory cryo-frost halo right around the south-pole vent cluster
+    # Cool icy frost around the south-pole vent cluster
     sp_tint = smoothstep(-0.68, -0.96, ny)[..., None]
-    col = col * (1.0 - sp_tint * 0.22) + np.array([156, 182, 188], dtype=np.float32) * (sp_tint * 0.22)
+    col = col * (1.0 - sp_tint * 0.24) + np.array([164, 194, 202], dtype=np.float32) * (sp_tint * 0.24)
 
-    # Subtle crystalline grain
-    col += micro_frost[..., None] * 8.0
-    col = np.clip(col, 10, 236).astype(np.uint8)
+    col += micro_frost[..., None] * 6.0
+    col = np.clip(col, 12, 242).astype(np.uint8)
 
     # --- F. Roughness Map ---
     # Frosted icy plains matte (~0.88), raised scarps (~0.74), frozen blue-teal fractures smoother (~0.38)
