@@ -150,19 +150,36 @@ function applyOpeningPowers(b) {
   const approach = b.approachDir;
   for (const u of b.units) {
     if (!u.alive || u.fixed || u.side !== 0) continue;
-    if (u.power === 'float' || u.power === 'notice') {
-      const steps = 1;
-      const toward = true;
-      for (let i = 0; i < steps; i++) {
-        let best = null, bs = dot(BOARD[u.cell].dir, approach);
-        for (const n of neighbours(u.cell)) {
-          const taken = b.units.some(o => o !== u && o.alive && !o.fixed && o.shell === u.shell && o.cell === n);
-          const d = dot(BOARD[n].dir, approach);
-          if (!taken && (toward ? d > bs : d < bs)) { bs = d; best = n; }
-        }
-        if (best == null) break;
+    if (u.power === 'float') {
+      let best = null, bs = dot(BOARD[u.cell].dir, approach);
+      for (const n of neighbours(u.cell)) {
+        const taken = b.units.some(o => o !== u && o.alive && !o.fixed && o.shell === u.shell && o.cell === n);
+        const d = dot(BOARD[n].dir, approach);
+        if (!taken && d > bs) { bs = d; best = n; }
+      }
+      if (best != null) {
         u.cell = best;
         u.pos = scale(BOARD[u.cell].dir, SHELL_R[u.shell]);
+      }
+      u.startCell = u.cell;
+    }
+    if (u.power === 'notice') {
+      const foes = b.units.filter(o => o.alive && o.side === 1 && !o.fixed);
+      let prey = null, pd = Infinity;
+      for (const o of foes) {
+        const d = dist(u.pos, o.pos);
+        if (d < pd) { pd = d; prey = o; }
+      }
+      if (prey) {
+        const spots = [prey.cell, ...neighbours(prey.cell)];
+        const free = spots.find(c => c === u.cell || !b.units.some(o => o !== u && o.alive && !o.fixed && o.shell === prey.shell && o.cell === c));
+        if (free != null) {
+          u.shell = prey.shell; u.cell = free;
+          u.pos = scale(BOARD[u.cell].dir, SHELL_R[u.shell]);
+        }
+        for (const o of foes) {
+          if (o.shell === u.shell && adjacentCells(o.cell, u.cell)) o.rootedUntil = S(3);
+        }
       }
       u.startCell = u.cell;
     }
@@ -187,7 +204,14 @@ function applyOpeningPowers(b) {
       }
     }
     if (u.power === 'consol') u.st = { ...u.st, everyS: +(u.st.everyS * 3).toFixed(2) };
-    if (u.power === 'sovereign') u.st = { ...u.st, moveS: +(u.st.moveS * 2.2).toFixed(2) };
+    if (u.power === 'sovereign') {
+      u.st = { ...u.st, moveS: +(u.st.moveS * 2).toFixed(2), everyS: +(u.st.everyS * 1.8).toFixed(2) };
+      for (const o of b.units) {
+        if (!o.alive || o.fixed || o.side !== 0 || o === u) continue;
+        o.maxHp += 80; o.hp += 80;
+      }
+    }
+    if (u.power === 'notice') u.st = { ...u.st, everyS: +(u.st.everyS * 2).toFixed(2), moveS: +(u.st.moveS * 1.6).toFixed(2) };
     if (u.power === 'session') u.undodge = true;
     if (u.power === 'ledger' && dot(BOARD[u.cell].dir, approach) < -0.35) {
       u.st = { ...u.st, cloakS: 99 }; u.cloakLeft = S(99); u.cloaked = true;
@@ -201,10 +225,6 @@ function applyOpeningPowers(b) {
     }
     if (u.power === 'standing' && u.lastCell && u.lastCell.shell === u.shell && u.lastCell.cell === u.cell) {
       u.st = { ...u.st, range: +(u.st.range + 0.5).toFixed(2), evasion: +(u.st.evasion + 0.10).toFixed(2) };
-    }
-    if (u.power === 'sovereign') {
-      const sizes = new Set(b.units.filter(o => o !== u && o.alive && o.side === 0 && !o.fixed && o.shell === u.shell && adjacentCells(o.cell, u.cell) && o.hull !== u.hull).map(o => o.hull));
-      if (sizes.size) u.st = { ...u.st, range: +(u.st.range + 0.4).toFixed(2) };
     }
     if (u.power === 'sealed') u.hunterRoles = ['shade'];
   }
@@ -471,7 +491,7 @@ function fire(b, u, e) {
     if (u.power === 'consol') {
       for (const o of b.units) {
         if (!o.alive || o.side === u.side || o === e) continue;
-        if (dist(u.pos, o.pos) <= u.st.range && lineOfSight(u.pos, o.pos)) applyDamage(b, u, o, Math.round(dmg), { type: 'volley', dmg: 0, killed: false });
+        if (b.seen[u.side].has(o.uid) && lineOfSight(u.pos, o.pos)) applyDamage(b, u, o, Math.round(dmg), { type: 'volley', dmg: 0, killed: false });
       }
     }
     if (st.pierce) {

@@ -421,7 +421,7 @@ const N = 100;
       ship(2, 0, 'stamp', 'corvette', ['picket'], LOW, nFar),
     ]);
     const plain = shipStats({ hull: 'titan', roles: ['picket', 'lance'], refits: [] }, { picket: 2, lance: 1, shade: 0, harrier: 0 });
-    check('Sovereign Debt gains range beside a different hull size', unit(b, 'sovereign').st.range > plain.range); }
+    check('Sovereign Debt gives allies 80 hull on arrival', b.units.find(u => u.uid === 2).maxHp > shipStats({ hull: 'corvette', roles: ['picket'], refits: [] }, { picket: 2, lance: 1, shade: 0, harrier: 0 }).hp); }
 
   { const b = fight([
       ship(1, 0, 'consol', 'titan', ['lance'], HIGH, near),
@@ -435,10 +435,9 @@ const N = 100;
   { const b = fight([ship(1, 0, 'sealed', 'battleship', ['harrier', 'shade'], LOW, far)]);
     check('Sealed Bid is treated as a Shade until it fires', unit(b, 'sealed').hunterRoles && unit(b, 'sealed').hunterRoles[0] === 'shade'); }
 
-  { const a = fight([ship(1, 0, 'notice', 'titan', ['harrier'], LOW, far, { deployRounds: 1 })]);
-    const c = fight([ship(1, 0, 'notice', 'titan', ['harrier'], LOW, far, { deployRounds: 3 })]);
-    check('Final Notice starts one cell closer to the wave',
-      unit(a, 'notice').cell !== far && dot(BOARD[unit(a, 'notice').cell].dir, approach) > dot(BOARD[far].dir, approach)); }
+  { const b = fight([ship(1, 0, 'notice', 'titan', ['harrier'], LOW, far), foe(100, 'destroyer', ['lance'], LOW, near)]);
+    const n = unit(b, 'notice');
+    check('Final Notice leaps beside the nearest hunter ship', n.cell !== far && (n.cell === near || BOARD[near].neighbours.includes(n.cell))); }
 
   { const s = G.newRun(3); s.fleet.push({ uid: 1, id: 'freight', power: 'freight', name: 'Unclaimed Freight', hull: 'destroyer', roles: ['picket'], refits: [], damaged: true, placed: null, derelict: true, fresh: true });
     s.flux = 9; const refused = G.repair(s, 1);
