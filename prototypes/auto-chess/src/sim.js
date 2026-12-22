@@ -141,6 +141,7 @@ function cellGap(a, c) {
   if (a === c) return 0;
   if (neighbours(a).includes(c)) return 1;
   if (neighbours(a).some(n => neighbours(n).includes(c))) return 2;
+  if (neighbours(a).some(n => neighbours(n).some(m => neighbours(m).includes(c)))) return 3;
   return 9;
 }
 function colonyDirOf(b) { return b.colony ? b.colony.pos : [0, 1, 0]; }
@@ -151,12 +152,13 @@ function applyOpeningPowers(b) {
     if (!u.alive || u.fixed || u.side !== 0) continue;
     if (u.power === 'float' || u.power === 'notice') {
       const steps = u.power === 'notice' ? Math.max(1, u.deployRounds || 1) : 1;
+      const toward = u.power !== 'notice';
       for (let i = 0; i < steps; i++) {
         let best = null, bs = dot(BOARD[u.cell].dir, approach);
         for (const n of neighbours(u.cell)) {
           const taken = b.units.some(o => o !== u && o.alive && !o.fixed && o.shell === u.shell && o.cell === n);
           const d = dot(BOARD[n].dir, approach);
-          if (!taken && d > bs) { bs = d; best = n; }
+          if (!taken && (toward ? d > bs : d < bs)) { bs = d; best = n; }
         }
         if (best == null) break;
         u.cell = best;
@@ -173,12 +175,14 @@ function applyOpeningPowers(b) {
       u.st = { ...u.st, evasion: Math.min(0.9, u.st.evasion * 2), dmg: +(u.st.dmg * 0.5).toFixed(1) };
     }
     if (u.power === 'receiver') u.st = { ...u.st, evasion: 0 };
+    if (u.power === 'minute') u.st = { ...u.st, evasion: 0 };
+    if (u.power === 'hold') u.st = { ...u.st, evasion: 0 };
     if (u.power === 'ledger' && dot(BOARD[u.cell].dir, approach) < -0.35) {
       u.st = { ...u.st, cloakS: 99 }; u.cloakLeft = S(99); u.cloaked = true;
     }
     if (u.power === 'minute') {
       const nearShade = b.units.some(o => o !== u && o.alive && o.side === 0 && !o.fixed && o.roles.includes('shade') && o.shell === u.shell && adjacentCells(o.cell, u.cell));
-      if (nearShade) { u.st = { ...u.st, cloakS: u.st.cloakS + 4 }; u.cloakLeft = S(u.st.cloakS); u.cloaked = true; }
+      if (nearShade) { u.st = { ...u.st, cloakS: u.st.cloakS + 2 }; u.cloakLeft = S(u.st.cloakS); u.cloaked = true; }
     }
     if (u.power === 'standing' && u.lastCell && u.lastCell.shell === u.shell && u.lastCell.cell === u.cell) {
       u.st = { ...u.st, range: +(u.st.range + 0.5).toFixed(2) };
@@ -197,7 +201,7 @@ function visibleTo(b, side, e, ignoreCloak = false) {
     if (!close) return false;
   }
   if (side === 0 && e.side === 1 && !e.fixed) {
-    const lantern = b.units.find(u => u.alive && u.power === 'lantern' && u.shell === e.shell && cellGap(u.cell, e.cell) <= 2);
+    const lantern = b.units.find(u => u.alive && u.power === 'lantern' && cellGap(u.cell, e.cell) <= 3);
     if (lantern) return true;
   }
   for (const u of b.units) {
@@ -234,7 +238,7 @@ function updateVisibility(b) {
 }
 
 function allowedShells(u) {
-  if (u.side === 0) return [LOW, HIGH];
+  if (u.side === 0) return u.power === 'sovereign' ? [HIGH] : [LOW, HIGH];
   return [LOW, HIGH, APPROACH];
 }
 function moveOptions(b, u) {
@@ -248,13 +252,14 @@ function moveOptions(b, u) {
 
 function candidates(b, u) {
   const out = [];
-  const range = u.power === 'amort' && u.shell === u.startShell && u.cell === u.startCell ? u.st.range + 0.55 : u.st.range;
+  let range = u.power === 'amort' && u.shell === u.startShell && u.cell === u.startCell ? u.st.range + 1.6 : u.st.range;
+  if (u.power === 'diligence' && u.shell === HIGH) range += 0.8;
   const throughMoon = u.power === 'bond' && b.tick >= S(30);
   for (const e of b.units) {
     if (!e.alive || e.side === u.side || !b.seen[u.side].has(e.uid)) continue;
     if (e.power === 'bearer' && !e.powerFired) {
-      const alone = !b.units.some(o => o !== e && o.alive && o.side === e.side && !o.fixed && o.shell === e.shell);
-      if (alone) continue;
+      const crowded = b.units.some(o => o !== e && o.alive && o.side === e.side && !o.fixed && o.shell === e.shell && adjacentCells(o.cell, e.cell));
+      if (!crowded) continue;
     }
     const d = dist(u.pos, e.pos);
     const los = lineOfSight(u.pos, e.pos) || (throughMoon && e.shell === LOW);
@@ -402,8 +407,8 @@ function fire(b, u, e) {
     const mateTarget = mate && b.units.find(o => o.uid === mate.target && o.alive);
     if (mateTarget) e = mateTarget;
   }
-  const stamp = b.units.find(o => o.alive && o.power === 'stamp' && !o.stampUsed && o.side === e.side && o !== e && o.shell === e.shell && adjacentCells(o.cell, e.cell));
-  if (stamp) { stamp.stampUsed = true; e = stamp; }
+  const stamp = b.units.find(o => o.alive && o.power === 'stamp' && !o.stampUsed && o.side === e.side && o !== e && o.shell === e.shell);
+  if (stamp) { stamp.stampUsed = true; u.rootedUntil = b.tick + S(3); u.cooldown = S(u.st.everyS); b.events.push({ type: 'fire', from: u.uid, to: e.uid, hit: false, dmg: 0, killed: false, tags: ['stamp'], role: u.roles[0] }); return; }
   if (e.power === 'silent') {
     const free = neighbours(e.cell).find(n => !b.occ.has(key(e.shell, n)));
     if (free != null) {
@@ -414,7 +419,7 @@ function fire(b, u, e) {
   }
   const st = u.st;
   let dmg = st.dmg;
-  if (u.power === 'consol') dmg *= 0.5;
+  if (u.power === 'consol') dmg *= 0.2;
   const tags = [];
   const small = e.hull === 'corvette' || e.hull === 'destroyer';
   let evasion = e.st.evasion;
@@ -475,11 +480,11 @@ function fire(b, u, e) {
 function applyDamage(b, u, e, dmg, ev) {
   if (e.kind === 'colony') {
     const guard = b.units.find(o => o.alive && o.power === 'under' && o.shell === LOW && dot(BOARD[o.cell].dir, colonyDirOf(b)) > 0.7);
-    if (guard) dmg = Math.round(dmg * 0.5);
+    if (guard) dmg = Math.round(dmg * 0.85);
   }
   if (!e.fixed && e.side === 0) {
     const ward = b.units.find(o => o.alive && o.power === 'receiver' && o !== e && o.shell === e.shell && adjacentCells(o.cell, e.cell));
-    if (ward) dmg = Math.round(dmg * 0.7);
+    if (ward) dmg = Math.round(dmg * 0.85);
   }
   if (e.kind === 'colony' && b.shieldLeft > 0) {
     const soak = Math.min(b.shieldLeft, dmg);
@@ -541,7 +546,7 @@ export function step(b) {
   for (const u of b.units) {
     if (!u.alive || u.power !== 'lien' || u.lienUsed) continue;
     const foe = b.units.find(o => o.alive && o.side !== u.side && !o.fixed && o.hull === u.hull && o.shell === u.shell && adjacentCells(o.cell, u.cell));
-    if (foe) { foe.cooldown = Math.max(foe.cooldown, S(2)); u.lienUsed = true; }
+    if (foe) { foe.cooldown = Math.max(foe.cooldown, S(6)); foe.rootedUntil = b.tick + S(6); u.lienUsed = true; }
   }
   for (const u of b.units) {
     if (!u.alive) continue;
@@ -552,7 +557,7 @@ export function step(b) {
     const c = u.shell === APPROACH || (u.power === 'margin' && u.shell !== LOW) ? [] : candidates(b, u);
     if (c.length) {
       if (u.cooldown <= 0) fire(b, u, pickTarget(u, c));
-    } else if (u.cooldown <= S(0.3) && !u.fixed) {
+    } else if (u.cooldown <= S(0.3) && !u.fixed && u.power !== 'consol' && u.power !== 'under' && u.power !== 'receiver') {
       planMove(b, u);
     }
   }

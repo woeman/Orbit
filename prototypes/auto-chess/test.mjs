@@ -197,7 +197,7 @@ const N = 100;
     for (let i = 1; i <= 60; i++) { const { s } = playRun(i, style); if (s.over.won) won++; secs += s.history.reduce((t, h) => t + h.seconds, 0); }
     res[style] = { rate: won / 60, secs: secs / 60 };
   }
-  check('careful bot survives 50-90% of runs', res.smart.rate >= 0.5 && res.smart.rate <= 0.9, pct(res.smart.rate));
+  check('careful bot survives 50-70% of runs', res.smart.rate >= 0.5 && res.smart.rate <= 0.7, pct(res.smart.rate));
   check('random bot survives under 15%', res.random.rate < 0.15, pct(res.random.rate));
   check('idling never survives', res.idle.rate === 0, pct(res.idle.rate));
   check('fights fit a phone session (under 4 minutes of fighting a run)', res.smart.secs < 240, Math.round(res.smart.secs) + ' s');
@@ -284,7 +284,7 @@ const N = 100;
       ticks(b, 120);
       return b.colonyDamage;
     };
-    check('Underwriter halves colony damage while it holds low orbit over the colony', hit(true) <= hit(false), hit(true) + ' vs ' + hit(false)); }
+    check('Underwriter cuts colony damage while it holds low orbit over the colony', hit(true) <= hit(false), hit(true) + ' vs ' + hit(false)); }
 
   { const b = fight([
       ship(1, 0, 'receiver', 'battleship', ['picket'], LOW, far),
@@ -327,12 +327,12 @@ const N = 100;
     check('Opening Balance lets allies see a cloak it can see', b.seen[0].has(100) || b.lastSeen[0].has(100)); }
 
   { const b = fight([
-      ship(1, 0, 'stamp', 'corvette', ['picket'], LOW, far),
-      ship(2, 0, 'ledger', 'corvette', ['shade'], LOW, nFar),
-      foe(100, 'destroyer', ['lance'], LOW, BOARD[nFar].neighbours.find(n => n !== far) ?? far),
+      ship(1, 0, 'stamp', 'corvette', ['picket'], LOW, nFar),
+      ship(2, 0, 'ledger', 'corvette', ['shade'], LOW, far, { hpFrac: 0.4 }),
+      foe(100, 'destroyer', ['harrier'], LOW, BOARD[far].neighbours.find(n => n !== nFar) ?? far),
     ]);
-    ticks(b, 30);
-    check('Rubber Stamp takes the first shot meant for an adjacent ally', unit(b, 'stamp').stampUsed || unit(b, 'stamp').hp < unit(b, 'stamp').maxHp); }
+    ticks(b, 40);
+    check('Rubber Stamp turns aside the first shot meant for an ally on its shell', unit(b, 'stamp').stampUsed); }
 
   { const b = fight([ship(1, 0, 'silent', 'destroyer', ['shade'], LOW, far), foe(100, 'destroyer', ['lance'], LOW, nFar)]);
     const start = unit(b, 'silent').cell;
@@ -408,7 +408,7 @@ const N = 100;
       ship(2, 0, 'ledger', 'corvette', ['shade'], LOW, nFar),
     ]);
     const plain = shipStats({ hull: 'cruiser', roles: ['picket', 'shade'], refits: [] }, null);
-    check('Board Minute cloaks longer beside another Shade', unit(b, 'minute').st.cloakS >= plain.cloakS + 4); }
+    check('Board Minute cloaks longer beside another Shade', unit(b, 'minute').st.cloakS >= plain.cloakS + 2); }
 
   { const b = fight([ship(1, 0, 'bond', 'battleship', ['lance'], HIGH, far), foe(100, 'destroyer', ['picket'], LOW, near)]);
     b.tick = 300;
@@ -435,8 +435,8 @@ const N = 100;
 
   { const a = fight([ship(1, 0, 'notice', 'titan', ['harrier'], LOW, far, { deployRounds: 1 })]);
     const c = fight([ship(1, 0, 'notice', 'titan', ['harrier'], LOW, far, { deployRounds: 3 })]);
-    check('Final Notice starts closer to the wave on later deployments',
-      dot(BOARD[unit(c, 'notice').cell].dir, approach) >= dot(BOARD[unit(a, 'notice').cell].dir, approach)); }
+    check('Final Notice starts farther from the wave on later deployments',
+      dot(BOARD[unit(c, 'notice').cell].dir, approach) <= dot(BOARD[unit(a, 'notice').cell].dir, approach)); }
 
   { const s = G.newRun(3); s.fleet.push({ uid: 1, id: 'freight', power: 'freight', name: 'Unclaimed Freight', hull: 'destroyer', roles: ['picket'], refits: [], damaged: true, placed: null, derelict: true, fresh: true });
     s.flux = 9; const refused = G.repair(s, 1);
@@ -445,7 +445,7 @@ const N = 100;
 
   { const b = fight([ship(1, 0, 'lantern', 'corvette', ['lance'], LOW, far), foe(100, 'destroyer', ['lance'], LOW, nFar)]);
     ticks(b, 2);
-    check('Cold Lantern reveals a hunter ship within two cells', b.seen[0].has(100)); }
+    check('Cold Lantern reveals a hunter ship within three cells', b.seen[0].has(100)); }
 
   { const b = fight([
       ship(1, 0, 'widow', 'cruiser', ['harrier'], LOW, far),
