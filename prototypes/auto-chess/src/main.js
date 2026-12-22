@@ -1,6 +1,6 @@
 // Page controller: wires the run state, the battle sim, the 3D view and the HUD.
 import { View } from './render.js';
-import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, cellPos, dot } from './geo.js';
+import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, cellPos, dot, dist, lineOfSight } from './geo.js';
 import { HULLS, HULL_ORDER, ROLES, ROLE_ORDER, DOCTRINE, REFITS, REFIT_ORDER, POWERS, DERELICTS, RULES, VAULT_LEVEL_ROUND, repairCost, sendBackRefund, ATTACKS, DEFENCES, DEFENCE_ORDER, COLONY, MOVE_ENERGY } from './data.js';
 import { UI_ASSETS } from 'virtual:ui-assets';
 import * as G from './game.js';
@@ -16,10 +16,61 @@ const HULL_CODE = { corvette: 'COR', destroyer: 'DES', cruiser: 'CRU', battleshi
 const shipPower = s => (s ? POWERS[s.power || s.id] || '' : '');
 const shipThumb = (hull, side = 0) => UI_ASSETS.thumbs[hull + '-' + (side ? 'hunter' : 'armada')] || '';
 
+// Short combat callouts & visual styles for all 40 unique ship powers (1970s muted instrument palette).
+const P_COL = {
+  amber:  { hex: 0xe6a64c, css: '#e6a64c' },
+  teal:   { hex: 0x74bdb4, css: '#74bdb4' },
+  violet: { hex: 0xb390ce, css: '#b390ce' },
+  ochre:  { hex: 0xd67a42, css: '#d67a42' },
+};
+const POWER_META = {
+  margin:      { short: 'GRAV HOLD',   style: 'tether', ...P_COL.amber },
+  lien:        { short: 'CLAMP 6S',    style: 'tether', ...P_COL.amber },
+  escrow:      { short: 'OVER-SCREEN', style: 'scan',   ...P_COL.teal },
+  diligence:   { short: 'LOCK · PIN',  style: 'tether', ...P_COL.teal },
+  ledger:      { short: 'DEEP VEIL',   style: 'veil',   ...P_COL.violet },
+  copy:        { short: 'TRUE SHOT',   style: 'salvo',  ...P_COL.violet },
+  tally:       { short: 'FOCUS FIRE',  style: 'tether', ...P_COL.ochre },
+  petty:       { short: 'DASH · PIN',  style: 'tether', ...P_COL.ochre },
+  under:       { short: 'COLONY WARD', style: 'shock',  ...P_COL.amber },
+  receiver:    { short: 'BULWARK',     style: 'shock',  ...P_COL.amber },
+  clause:      { short: 'PIN 2S',      style: 'tether', ...P_COL.amber },
+  lost:        { short: 'GHOST HULL',  style: 'veil',   ...P_COL.violet },
+  amort:       { short: 'ANCHOR LOCK', style: 'scan',   ...P_COL.teal },
+  float:       { short: 'SURGE LOCK',  style: 'salvo',  ...P_COL.teal },
+  hush:        { short: 'SILENT FIRE', style: 'veil',   ...P_COL.violet },
+  bearer:      { short: 'UNTOUCHED',   style: 'veil',   ...P_COL.violet },
+  opening:     { short: 'HIGH SCAN',   style: 'scan',   ...P_COL.teal },
+  stamp:       { short: 'DEFLECT',     style: 'tether', ...P_COL.amber },
+  silent:      { short: 'SLIP',        style: 'veil',   ...P_COL.violet },
+  bid:         { short: 'COUNTER-PIN', style: 'tether', ...P_COL.ochre },
+  audit:       { short: 'RECLOAK',     style: 'veil',   ...P_COL.violet },
+  bylaw:       { short: 'TAUNT +40',   style: 'shock',  ...P_COL.amber },
+  hold:        { short: 'DUAL LINE',   style: 'shock',  ...P_COL.teal },
+  standing:    { short: 'HELD POST',   style: 'scan',   ...P_COL.teal },
+  paper:       { short: 'CARGO MASK',  style: 'veil',   ...P_COL.teal },
+  blind:       { short: 'JAM 3S',      style: 'tether', ...P_COL.violet },
+  session:     { short: 'DOUBLE HIT',  style: 'salvo',  ...P_COL.violet },
+  contingency: { short: 'TAKE POST',   style: 'shock',  ...P_COL.amber },
+  sale:        { short: 'VETERAN',     style: 'salvo',  ...P_COL.ochre },
+  hands:       { short: 'REFLECT',     style: 'tether', ...P_COL.violet },
+  minute:      { short: 'SHADE LINK',  style: 'veil',   ...P_COL.violet },
+  bond:        { short: 'MOON PIERCE', style: 'tether', ...P_COL.teal },
+  sovereign:   { short: 'BASTION +80', style: 'shock',  ...P_COL.amber },
+  consol:      { short: 'ALL-TARGET',  style: 'salvo',  ...P_COL.amber },
+  sealed:      { short: 'FALSE SHADE', style: 'veil',   ...P_COL.violet },
+  notice:      { short: 'LEAP · ROOT', style: 'shock',  ...P_COL.ochre },
+  freight:     { short: 'FULL HULL',   style: 'shock',  ...P_COL.amber },
+  lantern:     { short: 'DEEP SCAN',   style: 'scan',   ...P_COL.teal },
+  widow:       { short: 'AVENGE ×2',   style: 'salvo',  ...P_COL.ochre },
+  ash:         { short: 'PHASE VEIL',  style: 'veil',   ...P_COL.violet },
+};
+
 const app = {
   mode: 'title', s: null, battle: null, tab: 'vault', sel: null, placing: null, line: 'both',
   speed: 1, paused: false, acc: 0, watch: null, feed: [], lastFrame: performance.now(), resultShown: false,
   pend: new Map(), // damage in flight: hull bars drop when the shot lands, not when it is fired
+  powerTags: [], powerLast: new Map(), powerTimers: [], powerTriggers: 0,
 };
 
 // ---------- helpers ----------
@@ -411,6 +462,7 @@ function closeModal() {
 
 function titleScreen() {
   app.mode = 'title';
+  clearPowerTags();
   setGameChrome(false);
   closeSheet();
   showModal(`<div class="title-stage" style="background-image:url('${UI_ASSETS.titleBg}')">
@@ -461,16 +513,321 @@ function menuScreen() {
   $('mNew').onclick = () => { stopWatch(); app.s = null; titleScreen(); };
 }
 
+// ---------- combat power visuals & floating short-name tags ----------
+function adjCells(a, c) { return a === c || (BOARD[a] && BOARD[a].neighbours.includes(c)); }
+
+function clearPowerTags() {
+  for (const tid of app.powerTimers) clearTimeout(tid);
+  app.powerTimers.length = 0;
+  for (const t of app.powerTags) t.el.remove();
+  app.powerTags.length = 0;
+  app.powerLast.clear();
+}
+
+function triggerPowerFx(u, opts = {}) {
+  if (!u || !u.power) return;
+  const meta = POWER_META[u.power];
+  if (!meta) return;
+  const now = performance.now();
+  const giant = u.hull === 'battleship' || u.hull === 'titan';
+  const minGap = opts.force ? 350 : (opts.cooldownMs ?? (giant ? 1400 : 2500));
+  const last = app.powerLast.get(u.uid) || 0;
+  if (now - last < minGap) return;
+  app.powerLast.set(u.uid, now);
+  app.powerTriggers++;
+
+  const label = opts.label || meta.short;
+  const style = opts.style || meta.style;
+  const hex = opts.hex ?? meta.hex;
+  const css = opts.css || meta.css;
+
+  view.powerEffect(style, u.pos, {
+    targetPos: opts.targetPos || null,
+    fromPos: opts.fromPos || null,
+    targets: opts.targets || null,
+    color: hex,
+    hull: u.hull,
+  });
+
+  // Floating minimal short-name tag anchored above the ship (never covers the ship, max 4 at once).
+  const host = $('powerTags');
+  if (!host) return;
+  const existing = app.powerTags.find(t => t.uid === u.uid);
+  if (existing) {
+    existing.el.remove();
+    app.powerTags.splice(app.powerTags.indexOf(existing), 1);
+  }
+  while (app.powerTags.length >= 4) {
+    const oldest = app.powerTags.shift();
+    oldest.el.remove();
+  }
+  const el = document.createElement('div');
+  el.className = 'ptag' + (giant ? ' giant' : '');
+  el.style.borderColor = css;
+  el.style.color = giant ? '#f3ece0' : css;
+  el.textContent = label;
+  host.appendChild(el);
+  app.powerTags.push({
+    uid: u.uid, el, pos: u.pos.slice(), giant,
+    t: 0, life: giant ? 2.25 : 1.75,
+  });
+}
+
+function updatePowerTags(dt) {
+  if (!app.powerTags.length) return;
+  const b = app.battle;
+  const by = b ? new Map(b.units.map(u => [u.uid, u])) : null;
+  const placed = [];
+  for (let i = app.powerTags.length - 1; i >= 0; i--) {
+    const tag = app.powerTags[i];
+    if (!app.paused) tag.t += dt;
+    if (tag.t >= tag.life) {
+      tag.el.remove();
+      app.powerTags.splice(i, 1);
+      continue;
+    }
+    const u = by && by.get(tag.uid);
+    if (u && u.alive) tag.pos = u.pos.slice();
+    const p = view.projectPos(tag.pos);
+    if (!p.visible) { tag.el.style.opacity = '0'; continue; }
+    const k = tag.t / tag.life;
+    const op = k < 0.12 ? (k / 0.12) : k > 0.72 ? Math.max(0, (1 - k) / 0.28) : 1;
+    const baseLift = tag.giant ? 36 : 26;
+    let x = Math.max(54, Math.min((window.innerWidth || 390) - 54, p.x));
+    let y = Math.max(66, Math.min((window.innerHeight || 844) - 86, p.y - baseLift - k * 16));
+    // Gently separate overlapping power tags so they stay crisp and legible.
+    for (const prev of placed) {
+      if (Math.abs(x - prev.x) < 92 && Math.abs(y - prev.y) < 24) y = Math.max(64, prev.y - 25);
+    }
+    placed.push({ x, y });
+    tag.el.style.opacity = op.toFixed(3);
+    tag.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-100%)`;
+  }
+}
+
+function scheduleOpeningPowers(b, prePos) {
+  const queue = [];
+  const colDir = b.colony ? b.colony.pos : [0, 1, 0];
+  for (const u of b.units) {
+    if (!u.alive || u.fixed || u.side !== 0 || !u.power) continue;
+    const p = u.power;
+    const giantRank = u.hull === 'titan' ? 0 : u.hull === 'battleship' ? 1 : 2;
+    if (p === 'notice') {
+      const rooted = b.units.filter(o => o.alive && o.side === 1 && !o.fixed && o.rootedUntil > 0).map(o => o.pos.slice());
+      queue.push({ prio: 0, u, opts: { fromPos: prePos.get(u.uid) || null, targets: rooted, force: true } });
+    } else if (p === 'sovereign') {
+      const allies = b.units.filter(o => o.alive && o.side === 0 && !o.fixed && o !== u).map(o => o.pos.slice());
+      queue.push({ prio: 0, u, opts: { targets: allies, force: true } });
+    } else if (p === 'under') {
+      const near = b.units.filter(o => o.alive && o.side === 0 && !o.fixed && o !== u && o.shell === u.shell && adjCells(o.cell, u.cell)).map(o => o.pos.slice());
+      if (near.length || (u.shell === LOW && dot(BOARD[u.cell].dir, colDir) > 0.7)) {
+        queue.push({ prio: 1, u, opts: { targets: near.length ? near : null, force: true } });
+      }
+    } else if (p === 'receiver') {
+      const near = b.units.filter(o => o.alive && o.side === 0 && !o.fixed && o !== u && o.shell === u.shell && adjCells(o.cell, u.cell)).map(o => o.pos.slice());
+      queue.push({ prio: 1, u, opts: { label: 'BULWARK +60', targets: near.length ? near : null, force: true } });
+    } else if (p === 'sealed') {
+      queue.push({ prio: 1, u, opts: { label: 'FALSE SHADE', force: true } });
+    } else if (p === 'float') {
+      const fp = prePos.get(u.uid);
+      const moved = fp && dist(fp, u.pos) > 0.05;
+      if (moved) queue.push({ prio: 2, u, opts: { label: 'FREE SURGE', fromPos: fp, force: true } });
+    } else if (p === 'bylaw') {
+      queue.push({ prio: 2, u, opts: { label: 'TAUNT +40' } });
+    } else if (p === 'freight') {
+      queue.push({ prio: 2, u, opts: {} });
+    } else if (p === 'sale' && (u.survived || 0) > 0) {
+      queue.push({ prio: 2, u, opts: { label: 'VETERAN ×' + u.survived } });
+    } else if (p === 'minute') {
+      const mate = b.units.find(o => o !== u && o.alive && o.side === 0 && !o.fixed && o.roles.includes('shade') && o.shell === u.shell && adjCells(o.cell, u.cell));
+      if (mate) queue.push({ prio: 2, u, opts: { targetPos: mate.pos.slice() } });
+    } else if (p === 'hold') {
+      queue.push({ prio: 3, u, opts: {} });
+    } else if (p === 'standing' && u.lastCell && u.lastCell.shell === u.shell && u.lastCell.cell === u.cell) {
+      queue.push({ prio: 3, u, opts: {} });
+    } else if (p === 'ash') {
+      queue.push({ prio: 3, u, opts: {} });
+    } else if (p === 'ledger' && u.underline && u.cloaked) {
+      queue.push({ prio: 3, u, opts: {} });
+    } else if (p === 'bearer') {
+      const crowded = b.units.some(o => o !== u && o.alive && o.side === 0 && !o.fixed && o.shell === u.shell && adjCells(o.cell, u.cell));
+      if (!crowded) queue.push({ prio: 3, u, opts: {} });
+    } else if (p === 'paper' || p === 'lost' || p === 'lantern') {
+      queue.push({ prio: 3, u, opts: {} });
+    } else if (p === 'margin' && u.shell === LOW) {
+      queue.push({ prio: 4, u, opts: {} });
+    } else if ((p === 'escrow' || p === 'opening') && u.shell === HIGH) {
+      queue.push({ prio: 4, u, opts: {} });
+    } else if (giantRank === 0) {
+      queue.push({ prio: 1, u, opts: {} });
+    }
+  }
+  queue.sort((a, b2) => a.prio - b2.prio);
+  // Show at most 3 staggered opening callouts so the screen stays uncluttered.
+  const shown = queue.slice(0, 3);
+  shown.forEach((item, idx) => {
+    const tid = setTimeout(() => {
+      if (app.battle !== b || b.over || !item.u.alive) return;
+      triggerPowerFx(item.u, item.opts);
+    }, 220 + idx * 420);
+    app.powerTimers.push(tid);
+  });
+}
+
+function snapshotBattle(b) {
+  const units = new Map();
+  for (const u of b.units) {
+    units.set(u.uid, {
+      hp: u.hp, alive: u.alive, cell: u.cell, shell: u.shell, pos: u.pos.slice(),
+      cloaked: u.cloaked, powerFired: u.powerFired, stampUsed: u.stampUsed,
+      lienUsed: u.lienUsed, blindUsed: u.blindUsed, diligenceRoot: !!u.diligenceRoot,
+      rootedUntil: u.rootedUntil || 0, cooldown: u.cooldown, move: !!u.move,
+    });
+  }
+  return { tick: b.tick, colonyDamage: b.colonyDamage, shieldLeft: b.shieldLeft, units };
+}
+
+function detectStepPowers(b, snap) {
+  const by = new Map(b.units.map(u => [u.uid, u]));
+  const colDir = b.colony ? b.colony.pos : [0, 1, 0];
+
+  // 1. State-transition powers (recloak, blind jam, lien clamp, slip, contingency, bond 30s unlock).
+  for (const u of b.units) {
+    if (u.fixed || u.side !== 0 || !u.power) continue;
+    const pr = snap.units.get(u.uid);
+    if (!pr) continue;
+    const p = u.power;
+    if (p === 'audit' && u.alive && u.cloaked && !pr.cloaked && b.tick >= 95) {
+      triggerPowerFx(u, { force: true });
+    } else if (p === 'blind' && u.blindUsed && !pr.blindUsed) {
+      const jammed = b.units.find(o => o.alive && o.side === 1 && !o.fixed && o.cooldown >= 28 && o.cooldown > (snap.units.get(o.uid)?.cooldown || 0) + 5);
+      triggerPowerFx(u, { targetPos: jammed ? jammed.pos.slice() : null, force: true });
+    } else if (p === 'lien' && u.lienUsed && !pr.lienUsed) {
+      const clamped = b.units.find(o => o.alive && o.side === 1 && !o.fixed && o.hull === u.hull && o.rootedUntil > (snap.units.get(o.uid)?.rootedUntil || 0));
+      triggerPowerFx(u, { targetPos: clamped ? clamped.pos.slice() : null, force: true });
+    } else if (p === 'silent' && u.alive && u.cell !== pr.cell && !u.move && !pr.move) {
+      triggerPowerFx(u, { fromPos: pr.pos, force: true });
+    } else if (p === 'contingency' && u.alive && u.cell !== pr.cell && !u.move && !pr.move) {
+      triggerPowerFx(u, { fromPos: pr.pos, force: true });
+    } else if (p === 'bond' && u.alive && b.tick === 300) {
+      triggerPowerFx(u, { label: 'MOON PIERCE', style: 'shock', force: true });
+    } else if (p === 'diligence' && u.diligenceRoot && !pr.diligenceRoot) {
+      const pinned = b.units.find(o => o.side === 1 && !o.fixed && o.rootedUntil > (snap.units.get(o.uid)?.rootedUntil || 0));
+      triggerPowerFx(u, { targetPos: pinned ? pinned.pos.slice() : null, force: true });
+    }
+  }
+
+  // 2. Colony ward (Underwriter Battleship) & ally ward (Receivership Battleship).
+  if (b.colonyDamage > snap.colonyDamage || b.shieldLeft < snap.shieldLeft) {
+    const guard = b.units.find(o => o.alive && o.power === 'under' && o.shell === LOW && dot(BOARD[o.cell].dir, colDir) > 0.7);
+    if (guard) triggerPowerFx(guard, { label: 'WARD -15%', targetPos: b.colony ? b.colony.pos.slice() : null, cooldownMs: 4200 });
+  }
+  const receiver = b.units.find(o => o.alive && o.power === 'receiver');
+  if (receiver) {
+    const hurtAlly = b.units.find(o => o.side === 0 && !o.fixed && o !== receiver && o.shell === receiver.shell && adjCells(o.cell, receiver.cell) && o.hp < (snap.units.get(o.uid)?.hp ?? o.hp));
+    if (hurtAlly) triggerPowerFx(receiver, { label: 'WARD -15%', targetPos: hurtAlly.pos.slice(), cooldownMs: 4200 });
+  }
+
+  // 3. Per-event firing / deflection / reflection / volley / spot powers.
+  const widowShots = b.events.filter(e => e.type === 'fire' && by.get(e.from)?.power === 'widow');
+  if (widowShots.length >= 2) {
+    const w = by.get(widowShots[0].from), wt = by.get(widowShots[0].to);
+    if (w) triggerPowerFx(w, { targetPos: wt ? wt.pos.slice() : null, force: true });
+  }
+
+  for (const e of b.events) {
+    if (e.type === 'fire') {
+      const a = by.get(e.from), t = by.get(e.to);
+      if (!a || !t) continue;
+      const prA = snap.units.get(a.uid), prT = snap.units.get(t.uid);
+
+      // Defender powers triggered by incoming fire:
+      if (e.tags.includes('stamp')) {
+        const st = b.units.find(o => o.power === 'stamp' && o.stampUsed && !snap.units.get(o.uid)?.stampUsed);
+        if (st) triggerPowerFx(st, { targetPos: t.pos.slice(), force: true });
+        continue;
+      }
+      if (!e.hit && t.power === 'bid' && prA && a.rootedUntil > prA.rootedUntil) {
+        triggerPowerFx(t, { targetPos: a.pos.slice(), force: true });
+      }
+      if (!e.hit && t.power === 'hands' && t.cloaked && prA && a.hp < prA.hp) {
+        triggerPowerFx(t, { targetPos: a.pos.slice(), force: true });
+      }
+      if (!e.hit && t.power === 'ash' && t.side === 0) {
+        triggerPowerFx(t, { label: 'EVADE', cooldownMs: 4200 });
+      }
+      if (t.power === 'bylaw' && a.side === 1 && a.shell === LOW) {
+        triggerPowerFx(t, { label: 'TAUNT', cooldownMs: 5200 });
+      }
+
+      // Attacker powers (armada ships):
+      if (a.side !== 0 || !a.power) continue;
+      const ap = a.power;
+      if (ap === 'consol' && e.hit) {
+        const extra = b.units
+          .filter(o => o.side === 1 && o !== t && !o.fixed && o.hp < (snap.units.get(o.uid)?.hp ?? o.hp))
+          .map(o => o.pos.slice());
+        triggerPowerFx(a, { targetPos: t.pos.slice(), targets: extra, force: true });
+      } else if (ap === 'session' && e.hit && prA && !prA.powerFired) {
+        const near = b.units.find(o => o.side === 1 && o !== t && !o.fixed && o.shell === t.shell && adjCells(o.cell, t.cell) && o.hp < (snap.units.get(o.uid)?.hp ?? o.hp));
+        triggerPowerFx(a, { targetPos: t.pos.slice(), targets: near ? [near.pos.slice()] : null, force: true });
+      } else if (ap === 'bond' && b.tick >= 300) {
+        const pierced = !lineOfSight(a.pos, t.pos);
+        triggerPowerFx(a, { label: pierced ? 'MOON PIERCE' : 'LONG BOND', targetPos: t.pos.slice(), cooldownMs: 2600 });
+      } else if (ap === 'sealed' && e.tags.includes('undodge')) {
+        triggerPowerFx(a, { label: 'TRUE SHOT', style: 'salvo', ...P_COL.amber, targetPos: t.pos.slice(), force: true });
+      } else if ((ap === 'copy' || ap === 'float') && e.tags.includes('undodge')) {
+        triggerPowerFx(a, { label: 'TRUE SHOT', targetPos: t.pos.slice(), force: true });
+      } else if (ap === 'petty' && e.tags.includes('undodge')) {
+        triggerPowerFx(a, { targetPos: t.pos.slice(), force: true });
+      } else if (ap === 'clause' && prT && t.rootedUntil > prT.rootedUntil) {
+        triggerPowerFx(a, { targetPos: t.pos.slice(), cooldownMs: 2400 });
+      } else if (ap === 'amort' && e.tags.includes('undodge')) {
+        triggerPowerFx(a, { targetPos: t.pos.slice(), cooldownMs: 4200 });
+      } else if (ap === 'hush' && a.underline && a.cloaked) {
+        triggerPowerFx(a, { cooldownMs: 3600 });
+      } else if (ap === 'escrow' && a.shell === HIGH) {
+        const picketLow = b.units.some(o => o.alive && o.side === 0 && o.roles.includes('picket') && o.shell === LOW);
+        if ((picketLow && t.shell === HIGH) || dist(a.pos, t.pos) > a.st.range - 0.05) {
+          triggerPowerFx(a, { targetPos: t.pos.slice(), cooldownMs: 4000 });
+        }
+      } else if (ap === 'tally') {
+        const mate = b.units.find(o => o !== a && o.alive && o.side === 0 && o.roles.includes('harrier') && o.target === t.uid);
+        if (mate) triggerPowerFx(a, { targetPos: t.pos.slice(), cooldownMs: 4000 });
+      } else if (ap === 'standing' && a.lastCell && a.lastCell.shell === a.shell && a.lastCell.cell === a.cell) {
+        triggerPowerFx(a, { targetPos: t.pos.slice(), cooldownMs: 5000 });
+      } else if (ap === 'opening' && a.shell === HIGH && dist(a.pos, t.pos) > a.st.range - 0.05) {
+        triggerPowerFx(a, { targetPos: t.pos.slice(), cooldownMs: 4500 });
+      } else if ((ap === 'paper' || ap === 'bearer' || ap === 'ledger') && prA && !prA.powerFired) {
+        triggerPowerFx(a, { force: true });
+      } else if (ap === 'lost' && e.tags.includes('unseen')) {
+        triggerPowerFx(a, { cooldownMs: 4800 });
+      } else if (ap === 'margin' && a.shell === LOW && t.shell === LOW && adjCells(a.cell, t.cell)) {
+        triggerPowerFx(a, { targetPos: t.pos.slice(), cooldownMs: 4800 });
+      }
+    } else if (e.type === 'spot') {
+      const spotted = by.get(e.uid);
+      if (!spotted || spotted.side !== 1) continue;
+      const scout = b.units.find(o => o.alive && o.side === 0 && ((o.power === 'lantern') || ((o.power === 'opening' || o.power === 'diligence') && o.shell === HIGH && spotted.cloaked)));
+      if (scout) triggerPowerFx(scout, { label: scout.power === 'lantern' ? 'DEEP SCAN' : 'REVEAL', style: 'scan', targetPos: spotted.pos.slice(), cooldownMs: 3600 });
+    }
+  }
+}
+
 // ---------- fight ----------
 function launch() {
   const s = app.s;
+  const prePos = new Map();
+  for (const f of s.fleet) if (f.placed) prePos.set(f.uid, cellPos(f.placed.shell, f.placed.cell));
   const r = G.startFight(s);
   if (!r.ok) return toast(r.msg);
   app.pend.clear();
+  clearPowerTags();
   app.battle = r.battle; app.acc = 0; app.paused = false; app.resultShown = false; app.feed = []; $('feed').innerHTML = '';
   app.placing = null; app.sel = null; closeSheet();
   view.lookAtDir(BEARINGS[s.wave.approach].dir, 0.3);
   view.zoom(1);
+  scheduleOpeningPowers(r.battle, prePos);
   refresh();
 }
 
@@ -530,7 +887,13 @@ function fightTick(dt) {
     app.acc += dt * app.speed;
     const T = 1 / RULES.tickHz;
     let n = 0;
-    while (app.acc >= T && !b.over && n < 40) { step(b); handleEvents(b); app.acc -= T; n++; }
+    while (app.acc >= T && !b.over && n < 40) {
+      const snap = snapshotBattle(b);
+      step(b);
+      detectStepPowers(b, snap);
+      handleEvents(b);
+      app.acc -= T; n++;
+    }
   }
   const t = Math.floor(b.tick / RULES.tickHz);
   $('clock').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') + '/' + RULES.fightCapS + 's';
@@ -551,6 +914,7 @@ function skipFight() {
 }
 
 function showResult() {
+  clearPowerTags();
   const s = app.s, b = app.battle;
   const res = G.resolveFight(s, b);
   const e = res.entry;
@@ -800,7 +1164,7 @@ function syncView() {
       const vis = u.side === 0 || b.seen[0].has(u.uid);
       const ls = u.side === 1 ? b.lastSeen[0].get(u.uid) : null;
       list.push({ key: (u.side ? 'h:' : 'a:') + u.uid, spec: u, side: u.side, pos: u.pos, face: u.facing && u.cooldown > 0 ? u.facing : null,
-        hp: u.hp + pend, maxHp: u.maxHp, cloaked: u.cloaked, visible: vis, echo: ls ? ls.pos : null, alive: u.alive || pend > 0, selected: false });
+        hp: u.hp + pend, maxHp: u.maxHp, cloaked: u.cloaked, visible: vis, echo: ls ? ls.pos : null, alive: u.alive || pend > 0, selected: u.side === 0 && app.sel === 'f' + u.uid });
     }
     view.setShellView('both');
     view.setHighlight({});
@@ -842,12 +1206,14 @@ function loop(now) {
   if (app.s && app.s.phase === 'fight') fightTick(dt);
   syncView();
   view.frame(dt, app.s ? app.s.phase : 'title');
+  updatePowerTags(dt);
   requestAnimationFrame(loop);
 }
 
 // Debug and test hooks.
 window.orbit = {
   app, G, Bot, view, startRun, launch, skipFight, refresh, step, openSheet,
+  triggerPowerFx,
   showCaption: caption,
   showEndScreen: () => app.s && app.s.over && endScreen(app.s.history[app.s.history.length - 1]),
 };

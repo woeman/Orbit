@@ -1652,6 +1652,127 @@ export class View {
     this.flash(p, C.glow, 0.2, 0.85, { opacity: 0.62, additive: true });
     this.fx[this.fx.length - 1].kind = 'gate';
   }
+  // Project a 3D world point to canvas CSS pixel coordinates for crisp HUD power tags.
+  projectPos(pos) {
+    const v = new THREE.Vector3(...pos);
+    v.project(this.camera);
+    if (v.z > 1) return { x: -999, y: -999, visible: false };
+    const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1;
+    return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h, visible: v.x >= -1.05 && v.x <= 1.05 && v.y >= -1.05 && v.y <= 1.05 };
+  }
+  // Distinct, non-cartoony 1970s-sci-fi 3D visual effects when a ship power fires.
+  // Scales dramatically on Battleships & Titans so giant ships feel genuinely intimidating.
+  powerEffect(style, pos, { targetPos = null, fromPos = null, targets = null, color = C.amber, hull = 'destroyer' } = {}) {
+    const A = new THREE.Vector3(...pos);
+    const up = A.clone().normalize();
+    const qUp = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), up);
+    const scaleMap = { corvette: 0.72, destroyer: 0.90, cruiser: 1.16, battleship: 1.65, titan: 2.38 };
+    const sc = scaleMap[hull] || 1.0;
+    const giant = hull === 'battleship' || hull === 'titan';
+    const titan = hull === 'titan';
+
+    const spawnRing = (center, maxR, life, { col = color, op = 0.68, shrink = false, tangent = true, thin = false, hex = false } = {}) => {
+      const geo = hex
+        ? cached('pring_hex', () => new THREE.RingGeometry(0.82, 1.0, 6))
+        : thin
+          ? cached('pring_thin', () => new THREE.RingGeometry(0.93, 1.0, 40))
+          : cached('pring_med', () => new THREE.RingGeometry(0.84, 1.0, 40));
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+        color: col, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false,
+      }));
+      m.position.copy(center);
+      if (tangent) m.quaternion.copy(qUp); else m.lookAt(this.camera.position);
+      m.scale.setScalar(shrink ? maxR : 0.08 * sc);
+      m.renderOrder = 7;
+      this.scene.add(m);
+      this.fx.push({ obj: m, t: 0, life, kind: shrink ? 'pShrink' : 'pRing', maxScale: maxR, base: op });
+    };
+
+    const spawnBeam = (p0, p1, life, { col = color, thick = false } = {}) => {
+      const V0 = new THREE.Vector3(...p0), V1 = new THREE.Vector3(...p1);
+      const L = V0.distanceTo(V1);
+      if (L < 0.02) return;
+      if (thick) {
+        const g = new THREE.CylinderGeometry(0.020 * sc, 0.013 * sc, L, 8, 1, true);
+        g.translate(0, L / 2, 0); g.rotateX(Math.PI / 2);
+        const bm = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.80, depthWrite: false }));
+        bm.position.copy(V0); bm.lookAt(V1); bm.renderOrder = 7;
+        this.scene.add(bm);
+        this.fx.push({ obj: bm, t: 0, life, kind: 'beamMesh', base: 0.80 });
+      } else {
+        const g = new THREE.BufferGeometry().setFromPoints([V0, V1]);
+        const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.88, depthWrite: false }));
+        l.renderOrder = 7;
+        this.scene.add(l);
+        this.fx.push({ obj: l, t: 0, life, kind: 'beam' });
+      }
+    };
+
+    // Slip / Leap / Take Post afterimage streak
+    if (fromPos) {
+      spawnBeam(fromPos, pos, 0.62, { col: color, thick: giant });
+      spawnRing(new THREE.Vector3(...fromPos), 0.26 * sc, 0.50, { col: color, op: 0.48, shrink: true, tangent: false, thin: true });
+    }
+
+    if (style === 'shock') {
+      spawnRing(A, 0.46 * sc, 0.88, { col: color, op: 0.72, tangent: true });
+      spawnRing(A, 0.34 * sc, 0.72, { col: C.cream, op: 0.50, tangent: false, thin: true });
+      this.flash(pos, color, Math.min(0.48, 0.20 * sc), 0.48, { opacity: 0.54 });
+    } else if (style === 'tether') {
+      spawnRing(A, 0.28 * sc, 0.58, { col: color, op: 0.64, tangent: false, thin: true });
+      if (targetPos) {
+        spawnBeam(pos, targetPos, 0.68, { col: color, thick: giant });
+        const T = new THREE.Vector3(...targetPos);
+        spawnRing(T, 0.30 * Math.min(1.35, sc), 0.72, { col: color, op: 0.84, shrink: true, tangent: false, hex: true });
+        this.flash(targetPos, color, 0.18, 0.34, { opacity: 0.52 });
+      }
+    } else if (style === 'veil') {
+      spawnRing(A, 0.38 * sc, 0.68, { col: color, op: 0.72, shrink: true, tangent: false, thin: true });
+      spawnRing(A, 0.28 * sc, 0.56, { col: C.tealLight, op: 0.48, shrink: true, tangent: true, hex: true });
+      this.flash(pos, color, Math.min(0.38, 0.18 * sc), 0.45, { opacity: 0.40 });
+    } else if (style === 'scan') {
+      spawnRing(A, 0.54 * sc, 0.90, { col: color, op: 0.68, tangent: true, thin: true });
+      spawnRing(A, 0.34 * sc, 0.65, { col: C.cream, op: 0.46, tangent: true, hex: true });
+      if (targetPos) {
+        spawnBeam(pos, targetPos, 0.48, { col: color, thick: false });
+        spawnRing(new THREE.Vector3(...targetPos), 0.22, 0.52, { col: color, op: 0.72, shrink: true, tangent: false, hex: true });
+      }
+    } else {
+      // salvo / surge / overdrive
+      spawnRing(A, 0.42 * sc, 0.72, { col: color, op: 0.74, tangent: false });
+      this.flash(pos, color, Math.min(0.46, 0.22 * sc), 0.44, { opacity: 0.58 });
+      if (targetPos) spawnBeam(pos, targetPos, 0.52, { col: color, thick: giant });
+    }
+
+    // Multi-target broadsweep / clamp beams (e.g. Consolidated Statement Titan ALL-TARGET, Final Notice LEAP · ROOT)
+    if (targets && targets.length) {
+      for (const tp of targets) {
+        spawnBeam(pos, tp, titan ? 0.75 : 0.58, { col: color, thick: titan });
+        spawnRing(new THREE.Vector3(...tp), titan ? 0.32 : 0.22, 0.65, { col: color, op: 0.76, shrink: true, tangent: false, hex: true });
+        this.flash(tp, color, titan ? 0.24 : 0.15, 0.36, { opacity: 0.56 });
+      }
+    }
+
+    // Giant ship intimidating overcharge spire & deep orbital shockwave (Battleship & Titan)
+    if (giant) {
+      spawnRing(A, (titan ? 0.90 : 0.58), titan ? 1.18 : 0.90, { col: color, op: 0.78, tangent: true });
+      spawnRing(A, (titan ? 0.68 : 0.42), titan ? 0.96 : 0.75, { col: C.ochre, op: 0.58, tangent: false, thin: true });
+      if (titan) {
+        this.later(0.16, () => spawnRing(A, 1.06, 1.15, { col: C.ochre, op: 0.56, tangent: true, thin: true }));
+      }
+      const colH = titan ? 0.98 : 0.54;
+      const spireG = new THREE.CylinderGeometry(0.006, titan ? 0.046 : 0.026, colH, 10, 1, true);
+      const spireM = new THREE.Mesh(spireG, new THREE.MeshBasicMaterial({
+        color: color, transparent: true, opacity: 0.64, side: THREE.DoubleSide, depthWrite: false,
+      }));
+      spireM.position.copy(A);
+      spireM.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
+      spireM.renderOrder = 7;
+      this.scene.add(spireM);
+      this.fx.push({ obj: spireM, t: 0, life: titan ? 1.05 : 0.72, kind: 'pSpire', base: 0.64 });
+      this.shake = Math.max(this.shake, titan ? 0.045 : 0.020);
+    }
+  }
   updateFx(dt) {
     const cur = this.fx;
     this.fx = [];
@@ -1661,7 +1782,7 @@ export class View {
       if (f.kind === 'timer') { if (k >= 1) { f.fn(); return false; } return true; }
       if (k >= 1) {
         this.scene.remove(f.obj);
-        if (!f.obj.isSprite && f.kind !== 'shock') f.obj.geometry?.dispose?.();
+        if (!f.obj.isSprite && f.kind !== 'shock' && f.kind !== 'pRing' && f.kind !== 'pShrink') f.obj.geometry?.dispose?.();
         f.obj.material?.dispose?.();
         if (f.streak) { this.scene.remove(f.streak); f.streak.geometry.dispose(); f.streak.material.dispose(); }
         return false;
@@ -1681,6 +1802,9 @@ export class View {
       else if (f.kind === 'beamMesh') { f.obj.material.opacity = (f.base ?? 0.9) * (1 - k); f.obj.scale.x = f.obj.scale.y = (f.base < 0.5 ? 2.6 : 1) * (1 - k * 0.55); }
       else if (f.kind === 'charge') { f.obj.material.opacity = (f.base ?? 0.65) * (0.6 + 0.4 * k); f.obj.scale.setScalar(0.08 + k * 0.34); }
       else if (f.kind === 'shock') { f.obj.material.opacity = (f.base ?? 0.58) * (1 - k); f.obj.scale.setScalar(0.05 + k * (f.maxScale ?? 0.45)); }
+      else if (f.kind === 'pRing') { const e = 1 - (1 - k) * (1 - k); f.obj.material.opacity = (f.base ?? 0.68) * (1 - k); f.obj.scale.setScalar(0.08 + e * (f.maxScale ?? 0.45)); }
+      else if (f.kind === 'pShrink') { const e = 1 - (1 - k) * (1 - k); f.obj.material.opacity = (f.base ?? 0.72) * (1 - k * 0.85); f.obj.scale.setScalar((f.maxScale ?? 0.35) * (1 - 0.76 * e)); }
+      else if (f.kind === 'pSpire') { f.obj.material.opacity = (f.base ?? 0.62) * (1 - k); f.obj.scale.set(1 + k * 0.9, 1 + k * 0.5, 1 + k * 0.9); }
       else if (f.kind === 'smoke') { f.obj.material.opacity = 0.26 * (1 - k); f.obj.scale.setScalar(0.04 + k * 0.07); }
       else if (f.kind === 'flash') { f.obj.material.opacity = (f.base ?? 0.58) * (1 - k); f.obj.scale.setScalar(f.size * (0.85 + 0.45 * k)); }
       else if (f.kind === 'gate') { f.obj.material.opacity = (f.base ?? 0.62) * (1 - k); f.obj.scale.setScalar(0.2 + k * 0.8); }
