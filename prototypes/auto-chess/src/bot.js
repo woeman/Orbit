@@ -27,6 +27,8 @@ function fleetFit(s, v) {
   if (v.power === 'widow' && have.harrier) score += 8;
   if (v.power === 'under' || v.power === 'receiver') score += 4;
   if (v.power === 'standing' && (have.lance < 2 || have.picket < 2)) score += 16;
+  const level = v.level ?? VAULT.find(x => x.id === v.id)?.level;
+  if (level === 2 && v.roles.length > 1 && HULLS[v.hull].points <= 1) score += 18;
   return score;
 }
 
@@ -45,7 +47,7 @@ export function formationCells(roleName, approachDir) {
 export function autoPlace(s, approachDir, captions) {
   const want = f => formationCells(f.roles[0], approachDir);
   const target = f => ({ picket: 0.95, lance: 0.7, shade: -0.35, harrier: 0.2 }[f.roles[0]]);
-  const misfit = f => !f.placed ? 9 : (f.power === 'amort' && f.placed.shell === HIGH ? 0 : Math.abs(dot(BOARD[f.placed.cell].dir, approachDir) - target(f)) + (f.placed.shell !== want(f).shell ? 0.5 : 0));
+  const misfit = f => !f.placed ? 9 : Math.abs(dot(BOARD[f.placed.cell].dir, approachDir) - target(f)) + (f.placed.shell !== want(f).shell ? 0.5 : 0);
   const order = s.fleet.slice().sort((a, b) => (a.damaged - b.damaged) || HULLS[b.hull].points - HULLS[a.hull].points);
   const chosen = order.slice(0, G.cap(s));
   // Bench anyone not chosen (free).
@@ -92,17 +94,20 @@ export function smartPrep(s) {
     let open = G.offeredShips(s).filter(v => HULLS[v.hull].cost <= s.flux);
     if (!open.length && s.flux >= 3) { G.rerollOffers(s); open = G.offeredShips(s).filter(v => HULLS[v.hull].cost <= s.flux); }
     if (!open.length) break;
-    open.sort((a, b) => fleetFit(s, b) - fleetFit(s, a) || shipValue(b) - shipValue(a) || prefRank(a.id) - prefRank(b.id));
+    open.sort((a, b) => fleetFit(s, b) - fleetFit(s, a) || shipValue(b) - shipValue(a) || (hashStr(s.seed + ':' + s.round + ':' + a.id) % 97) - (hashStr(s.seed + ':' + s.round + ':' + b.id) % 97) || prefRank(a.id) - prefRank(b.id));
     const v = open[0];
     act(G.pull(s, v.id), 'Pull ' + v.name + ' through the gate: a ' + HULLS[v.hull].name + ', ' + v.roles.map(r => ROLES[r].name).join(' and ') + ', for ' + HULLS[v.hull].cost + ' Flux.');
   }
-  // Upgrade: once the fleet is full and Flux is high, trade a Corvette for a ship that fits better.
+  // Upgrade: once the fleet is full and Flux is high, trade a smaller ship for one that fits better.
   if (!room() && s.flux >= 5) {
-    const small = s.fleet.filter(f => f.hull === 'corvette' && !f.refits.length).sort((a, b) => a.uid - b.uid)[0];
-    const big = G.offeredShips(s).filter(v => HULLS[v.hull].points >= 3).sort((a, b) => fleetFit(s, b) - fleetFit(s, a))
-      .find(v => HULLS[v.hull].cost <= s.flux + 1);
+    const small = s.fleet.filter(f => f.hull !== 'titan' && !f.refits.length && (!f.fresh || fleetFit(s, f) < 24))
+      .sort((a, b) => HULLS[a.hull].points - HULLS[b.hull].points || a.uid - b.uid)[0];
+    const refund = small ? Math.floor(HULLS[small.hull].cost / 2) : 0;
+    const big = G.offeredShips(s).filter(v => small && HULLS[v.hull].points > HULLS[small.hull].points)
+      .sort((a, b) => fleetFit(s, b) - fleetFit(s, a))
+      .find(v => HULLS[v.hull].cost <= s.flux + refund);
     if (small && big) {
-      act(G.sendBack(s, small.uid), 'Send ' + small.name + ' back to the vault for 1 Flux to make room.');
+      act(G.sendBack(s, small.uid), 'Send ' + small.name + ' back to the vault for ' + refund + ' Flux to make room.');
       act(G.pull(s, big.id), 'Pull ' + big.name + ', a ' + HULLS[big.hull].name + '.');
     }
   }
