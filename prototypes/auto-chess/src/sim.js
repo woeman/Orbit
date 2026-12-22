@@ -213,6 +213,7 @@ function applyOpeningPowers(b) {
     }
     if (u.power === 'notice') u.st = { ...u.st, everyS: +(u.st.everyS * 2).toFixed(2), moveS: +(u.st.moveS * 1.6).toFixed(2) };
     if (u.power === 'session') u.undodge = true;
+    if (u.power === 'bylaw') { u.maxHp += 40; u.hp += 40; }
     if (u.power === 'ledger' && dot(BOARD[u.cell].dir, approach) < -0.35) {
       u.st = { ...u.st, cloakS: 99 }; u.cloakLeft = S(99); u.cloaked = true;
     }
