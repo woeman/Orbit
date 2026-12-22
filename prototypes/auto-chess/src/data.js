@@ -70,7 +70,7 @@ export const REFIT_ORDER = ['coil', 'spine', 'flak', 'veil', 'mast', 'plate', 'd
 
 // One signature power per vault ship and derelict. The sentence is the whole rule.
 export const POWERS = {
-  margin: 'In low orbit, nearby enemies cannot climb, and dodge chance rises 0.12.',
+  margin: 'In low orbit, enemies beside it cannot climb, and dodge chance rises 0.12.',
   lien: 'Roots the first same-hull enemy beside it for 6 seconds.',
   escrow: 'High shots reach 0.8 farther, dodge chance 0.10; low Picket lets shots through.',
   diligence: 'High orbit sees cloaks, shots reach 1.2 farther, first hit roots 3 seconds.',
@@ -94,7 +94,7 @@ export const POWERS = {
   bylaw: 'Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.',
   hold: 'Counts as Picket and Lance for doctrine, and dodge chance rises 0.10.',
   standing: 'In last round\'s cell, shots reach 0.5 farther and dodge chance rises 0.10.',
-  paper: 'Until it fires, hunter ships treat it as cargo and skip it.',
+  paper: 'Until it fires, hunter ships treat it as cargo and do not shoot.',
   blind: 'The first enemy to see it cannot fire for 3 seconds.',
   session: 'First shot cannot be dodged, and a hit also strikes a neighbour.',
   contingency: 'If a low-orbit ally falls, it takes that cell at full hull.',
