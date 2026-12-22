@@ -1,0 +1,8 @@
+{
+  "name": "orbit-auto-chess",
+  "private": true,
+  "type": "module",
+  "description": "Orbit first playable auto-chess slice. Build: npm install && node build.mjs",
+  "scripts": { "build": "node build.mjs", "test": "node test.mjs" },
+  "devDependencies": { "esbuild": "0.25.0", "three": "0.187.0" }
+}

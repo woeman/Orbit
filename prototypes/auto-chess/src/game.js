@@ -1,0 +1,599 @@
+// Run state for the auto-chess slice: vault, Flux, refits, placement, the
+// hunter and its memory, Exposure, salvage and the eight rounds. Pure logic;
+// the page and the bots drive it through the same commands.
+import { BOARD, CELL_COUNT, LOW, HIGH, APPROACH, BEARINGS, dot, scale, norm, add, zoneOf } from './geo.js';
+import { HULLS, ROLES, ROLE_ORDER, REFITS, REFIT_ORDER, VAULT, DERELICTS, HUNTER_PATTERNS, RULES, VAULT_LEVEL_ROUND,
+  MOVE_ENERGY, COLONY, DEFENCES, fleetCapAt, repairCost, sendBackRefund } from './data.js';
+import { rng, hashStr, createBattle, roleCounts, tierOf, SURFACE_R } from './sim.js';
+import HUNTER_LINES from '../../../docs/lore/grok/auto-chess/hunter-lines.json' with { type: 'json' };
+
+// The colony sits on a hex cell in the northern mid-latitudes, facing Saturn.
+export const COLONY_CELL = BOARD.filter(c => !c.pentagon && c.lat > 15 && c.lat < 45)
+  .sort((a, b) => Math.abs(a.lon - 20) - Math.abs(b.lon - 20))[0].id;
+// Six defence sites ring the colony, part-way to each neighbouring cell.
+export const DEFENCE_SITES = BOARD[COLONY_CELL].neighbours.map(n => norm(add(scale(BOARD[COLONY_CELL].dir, 0.62), scale(BOARD[n].dir, 0.38))));
+export const colonyDir = () => BOARD[COLONY_CELL].dir;
+
+const clone = o => JSON.parse(JSON.stringify(o));
+const sub = (seed, ...tags) => hashStr(seed + ':' + tags.join(':'));
+
+export function newRun(seed) {
+  const s = {
+    seed: seed >>> 0, round: 1, phase: 'prep', flux: RULES.startFlux, exposure: 0, lastWon: false,
+    vault: VAULT.map(v => ({ ...clone(v), refits: [] })),
+    fleet: [], parts: [], nextUid: 1, scanned: false, wave: null, memory: [],
+    history: [], salvage: null, over: null, derelictsLeft: DERELICTS.map(d => d.id),
+    colony: { hp: COLONY.hp, known: false }, defences: [], roundStart: {},
+    log: [], hunterSaid: [], hunterSubject: null, hunterSubjects: [], lastScanned: false, colonyPatched: false, formations: [],
+    offers: [], held: null, offerRoll: 0,
+  };
+  refreshOffers(s);
+  buildWave(s);
+  return s;
+}
+
+export function offeredShips(s) {
+  const ids = new Set(s.offers || []);
+  if (s.held) ids.add(s.held);
+  return s.vault.filter(v => ids.has(v.id));
+}
+
+export function refreshOffers(s) {
+  const pool = s.vault.filter(v => vaultOpen(s, v) && v.id !== s.held);
+  const r = rng(sub(s.seed, s.round, 'offer', s.offerRoll || 0));
+  const bag = pool.slice();
+  for (let i = bag.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [bag[i], bag[j]] = [bag[j], bag[i]];
+  }
+  const picked = [];
+  const take = v => { if (v && !picked.includes(v) && picked.length < 6) picked.push(v); };
+  for (const role of ROLE_ORDER) {
+    if (picked.some(v => v.roles.includes(role))) continue;
+    take(bag.find(v => v.roles.includes(role)));
+  }
+  const affordable = () => picked.filter(v => HULLS[v.hull].cost <= s.flux).length;
+  for (const v of bag) {
+    if (picked.length >= 6 && affordable() >= 2) break;
+    if (picked.includes(v)) continue;
+    if (affordable() < 2 && HULLS[v.hull].cost <= s.flux) take(v);
+    else if (picked.length < 6) take(v);
+  }
+  while (picked.length > 6) picked.pop();
+  s.offers = picked.map(v => v.id);
+}
+
+export function holdOffer(s, vaultId) {
+  if (s.phase !== 'prep') return fail('Not now.');
+  if (!(s.offers || []).includes(vaultId) && s.held !== vaultId) return fail('That ship is not on offer.');
+  s.held = vaultId;
+  say(s, 'Held for next round.');
+  return ok('Held for next round.');
+}
+
+export function rerollOffers(s) {
+  if (s.phase !== 'prep') return fail('Not now.');
+  if (s.flux < 1) return fail('A new offer needs 1 Flux.');
+  s.flux -= 1;
+  s.offerRoll = (s.offerRoll || 0) + 1;
+  refreshOffers(s);
+  say(s, 'The vault shows a new six.');
+  return ok('New offer.');
+}
+
+// ---------- queries ----------
+export const cap = s => fleetCapAt(s.round);
+export const repairCostOf = f => repairCost(f.hull);
+export const deployed = s => s.fleet.filter(f => f.placed);
+export const fleetRoom = s => s.fleet.length < cap(s) + RULES.reserveMax;
+export const vaultOpen = (s, v) => s.round >= VAULT_LEVEL_ROUND[v.level];
+export const occupant = (s, shell, cell) => s.fleet.find(f => f.placed && f.placed.shell === shell && f.placed.cell === cell);
+export function playerRoleCounts(s) { return roleCounts(deployed(s)); }
+export function doctrineTiers(s) {
+  const c = playerRoleCounts(s), out = {};
+  for (const r in c) out[r] = { count: c[r], tier: tierOf(c[r]) };
+  return out;
+}
+export function incomePreview(s) {
+  const interest = Math.min(RULES.interestMax, Math.floor(s.flux / RULES.interestPer));
+  return { base: RULES.income, win: s.lastWon ? RULES.winBonus : 0, interest };
+}
+
+// Energy refills every round and cannot be banked. Scans and moving ships
+// that have already fought cost Energy; a new ship's first placement is free.
+export const moveCost = f => (f.fresh ? 0 : MOVE_ENERGY[f.hull]);
+export function energyUsed(s) {
+  let used = s.scanned ? RULES.scanEnergy : 0;
+  for (const f of s.fleet) {
+    if (f.fresh || !f.placed) continue;
+    const st = s.roundStart[f.uid];
+    if (!st || st.shell !== f.placed.shell || st.cell !== f.placed.cell) used += MOVE_ENERGY[f.hull];
+  }
+  return used;
+}
+export const energyLeft = s => RULES.energy - energyUsed(s);
+// What a move of this ship to here would cost now (0 if it is new, or going back where it started).
+export function moveQuote(s, f, shell, cell) {
+  if (f.fresh) return 0;
+  const st = s.roundStart[f.uid];
+  return st && st.shell === shell && st.cell === cell ? 0 : MOVE_ENERGY[f.hull];
+}
+
+function say(s, text) { s.log.push({ round: s.round, text }); }
+const fail = msg => ({ ok: false, msg });
+const ok = (msg = '') => ({ ok: true, msg });
+
+// ---------- commands ----------
+export function pull(s, vaultId) {
+  if (s.phase !== 'prep') return fail('Not now.');
+  const v = s.vault.find(x => x.id === vaultId);
+  if (!v) return fail('That ship is not in the vault.');
+  if (!vaultOpen(s, v)) return fail('That vault level opens at round ' + VAULT_LEVEL_ROUND[v.level] + '.');
+  if (!(s.offers || []).includes(vaultId) && s.held !== vaultId) return fail('That ship is not on offer this round.');
+  const cost = HULLS[v.hull].cost;
+  if (s.flux < cost) return fail('Not enough Flux.');
+  if (!fleetRoom(s)) return fail('The fleet is full. Send a ship back first.');
+  s.flux -= cost;
+  s.vault = s.vault.filter(x => x !== v);
+  s.offers = (s.offers || []).filter(id => id !== vaultId);
+  if (s.held === vaultId) s.held = null;
+  const ship = { uid: s.nextUid++, id: v.id, power: v.power || v.id, name: v.name, hull: v.hull, roles: v.roles.slice(), refits: v.refits.slice(),
+    damaged: false, placed: null, note: v.note, arrived: s.round, fresh: true, survived: 0, deployRounds: 0, lastCell: null };
+  s.fleet.push(ship);
+  say(s, ship.name + ' comes through the gate.');
+  return { ok: true, msg: ship.name + ' is through.', uid: ship.uid };
+}
+
+export function place(s, uid, shell, cell) {
+  if (s.phase !== 'prep') return fail('Not now.');
+  const f = s.fleet.find(x => x.uid === uid);
+  if (!f) return fail('No such ship.');
+  if (shell !== LOW && shell !== HIGH) return fail('The armada holds low or high orbit.');
+  if (cell < 0 || cell >= CELL_COUNT) return fail('Off the board.');
+  const other = occupant(s, shell, cell);
+  if (other === f) return ok();
+  if (!f.placed && !other && deployed(s).length >= cap(s)) return fail('Fleet cap is ' + cap(s) + ' this round.');
+  const before = { f: f.placed, o: other && other.placed };
+  if (other) other.placed = f.placed ? { ...f.placed } : null; // swap, or bench the other ship
+  f.placed = { shell, cell };
+  if (energyUsed(s) > RULES.energy) {
+    f.placed = before.f; if (other) other.placed = before.o;
+    return fail('Not enough Energy: moving a ' + HULLS[f.hull].name + ' that has fought costs ' + MOVE_ENERGY[f.hull] + '.');
+  }
+  return ok();
+}
+
+export function unplace(s, uid) {
+  const f = s.fleet.find(x => x.uid === uid);
+  if (!f || s.phase !== 'prep') return fail('Not now.');
+  f.placed = null;
+  return ok();
+}
+
+export function refit(s, uid, refitId, { free = false } = {}) {
+  if (s.phase !== 'prep') return fail('Not now.');
+  const f = s.fleet.find(x => x.uid === uid);
+  const r = REFITS[refitId];
+  if (!f || !r) return fail('No such refit.');
+  if (f.refits.includes(refitId)) return fail('Already fitted.');
+  if (f.refits.length >= HULLS[f.hull].slots) return fail('No free slot on a ' + HULLS[f.hull].name + '.');
+  if (free) {
+    const i = s.parts.indexOf(refitId);
+    if (i < 0) return fail('No spare part.');
+    s.parts.splice(i, 1);
+  } else {
+    if (s.flux < r.cost) return fail('Not enough Flux.');
+    s.flux -= r.cost;
+  }
+  f.refits.push(refitId);
+  say(s, f.name + ' fitted with ' + r.name.toLowerCase() + '.');
+  return ok(r.name + ' fitted.');
+}
+
+export function repair(s, uid) {
+  const f = s.fleet.find(x => x.uid === uid);
+  if (!f || !f.damaged || s.phase !== 'prep') return fail('Nothing to repair.');
+  if (f.power === 'freight') return fail('Unclaimed Freight cannot be repaired.');
+  const c = repairCost(f.hull);
+  if (s.flux < c) return fail('Not enough Flux.');
+  s.flux -= c; f.damaged = false;
+  return ok(f.name + ' repaired.');
+}
+
+export function sendBack(s, uid) {
+  const f = s.fleet.find(x => x.uid === uid);
+  if (!f || s.phase !== 'prep') return fail('Not now.');
+  s.fleet = s.fleet.filter(x => x !== f);
+  s.flux += sendBackRefund(f.hull);
+  if (!f.derelict) {
+    const base = VAULT.find(v => v.id === f.id);
+    s.vault.push({ ...clone(base), refits: f.refits.slice() });
+    s.vault.sort((a, b) => VAULT.findIndex(v => v.id === a.id) - VAULT.findIndex(v => v.id === b.id));
+  }
+  return ok(f.name + (f.derelict ? ' is scuttled.' : ' goes back to the vault with its refits.'));
+}
+
+export function scan(s) {
+  if (s.phase !== 'prep' || s.scanned) return fail('Already scanned.');
+  if (energyLeft(s) < RULES.scanEnergy) return fail('A scan needs ' + RULES.scanEnergy + ' Energy.');
+  s.scanned = true;
+  return ok('Scan: the wave comes from ' + BEARINGS[s.wave.approach].name + '.');
+}
+
+export function buildDefence(s, site, type) {
+  if (s.phase !== 'prep') return fail('Not now.');
+  const d = DEFENCES[type];
+  if (!d || site < 0 || site >= DEFENCE_SITES.length) return fail('No such site.');
+  if (s.defences.some(x => x.site === site)) return fail('That site is taken.');
+  if (s.flux < d.cost) return fail('Not enough Flux.');
+  s.flux -= d.cost;
+  s.defences.push({ site, type });
+  return ok(d.name + ' built.');
+}
+export function scrapDefence(s, site) {
+  if (s.phase !== 'prep') return fail('Not now.');
+  const d = s.defences.find(x => x.site === site);
+  if (!d) return fail('Nothing there.');
+  s.defences = s.defences.filter(x => x !== d);
+  s.flux += Math.floor(DEFENCES[d.type].cost / 2);
+  return ok(DEFENCES[d.type].name + ' scrapped.');
+}
+export function repairColony(s) {
+  if (s.phase !== 'prep' || s.colony.hp >= COLONY.hp) return fail('The colony is whole.');
+  if (s.flux < COLONY.repairCost) return fail('Not enough Flux.');
+  s.flux -= COLONY.repairCost;
+  s.colony.hp = Math.min(COLONY.hp, s.colony.hp + COLONY.repairPer);
+  s.colonyPatched = true;
+  return ok('Colony patched.');
+}
+
+// ---------- the hunter ----------
+// The hunter only learns from what it saw in past fights. It builds the wave
+// at the start of the round, before the player does anything, so it can never
+// read the current setup.
+export function habits(memory) {
+  const recent = memory.slice(-3);
+  const h = { fights: memory.length, shade: 0, lance: 0, picket: 0, harrier: 0, high: 0, hidden: 0, big: 0, small: 0, seen: 0 };
+  if (!recent.length) return h;
+  let w = 0;
+  recent.forEach((m, i) => {
+    const k = i + 1; w += k;
+    h.shade += k * m.roles.shade; h.lance += k * m.roles.lance; h.picket += k * m.roles.picket; h.harrier += k * m.roles.harrier;
+    h.high += k * m.highFrac; h.hidden += k * m.hiddenFrac; h.big += k * m.big; h.small += k * m.small; h.seen += k * m.seen;
+  });
+  for (const key of ['shade', 'lance', 'picket', 'harrier', 'high', 'hidden', 'big', 'small', 'seen']) h[key] /= w;
+  return h;
+}
+
+export function bearingWeakness(memory) {
+  // Lower is thinner. Recent fights count more.
+  const recent = memory.slice(-3);
+  return BEARINGS.map((b, bi) => recent.reduce((t, m, i) => t + (i + 1) * m.sideStrength[bi], 0));
+}
+
+export function learnedLines(memory) {
+  const h = habits(memory);
+  const lines = [];
+  if (!h.fights) return ['It has never seen your fleet. It will come in blind.'];
+  if (h.hidden >= 0.34) lines.push('It has been ambushed from the far side. It is sending a group round the moon.');
+  if (h.shade >= 1.5) lines.push('It has seen your Shades. It is fitting sensor masts.');
+  if (h.lance >= 1.6 || h.high >= 0.6) lines.push('Your fleet hangs back in high orbit. It is building fast Seekers.');
+  if (h.picket >= 1.6) lines.push('It knows your Pickets hold the front. It is bringing long guns.');
+  if (h.big >= 1) lines.push('It has seen your big hulls. It is massing Lances to crack them.');
+  if (h.small >= 2.5) lines.push('It has seen a swarm of small hulls. It is fitting flak.');
+  if (h.harrier >= 1.6) lines.push('Your Harriers dive its backline. It is bringing Wardens.');
+  lines.push('It remembers which side you left thin.');
+  return lines;
+}
+function colonyLine(s) {
+  return s.colony.known ? 'It knows where the colony is. It is coming for it.' : null;
+}
+
+function formationKey(s) {
+  return deployed(s).map(f => f.placed ? f.uid + ':' + f.placed.shell + ':' + f.placed.cell : f.uid + ':none').sort().join('|');
+}
+function repeatedFormation(s) {
+  const f = s.formations || [];
+  return f.length >= 2 && f[f.length - 1] === f[f.length - 2];
+}
+function colonyWasHit(s) {
+  return (s.history || []).some(e => e.colonyDamage > 0);
+}
+// One voice line a round, from every habit that is true. Prefer a subject the
+// hunter has not used yet, and never the same subject two rounds running.
+function pickHunterLine(s, h) {
+  const said = new Set(s.hunterSaid || []);
+  const repeated = repeatedFormation(s);
+  const subjects = [];
+  const add = (name, lines) => { if (lines.length) subjects.push({ name, lines }); };
+  if (s.colony.known) {
+    add('colony', HUNTER_LINES.colony.filter(line => {
+      if (line.includes('scar') || line.includes('Damage on the ice') || line.includes('page I keep')) return colonyWasHit(s);
+      if (line.includes('patched')) return !!s.colonyPatched;
+      return true;
+    }));
+  }
+  if (h.hidden >= 0.34 || h.shade >= 1.5) add('shade', HUNTER_LINES.shade);
+  if (h.lance >= 1.6 || h.high >= 0.6) add('lance', HUNTER_LINES.lance);
+  if (h.picket >= 1.6) add('picket', HUNTER_LINES.picket);
+  if (h.harrier >= 1.6) add('harrier', HUNTER_LINES.harrier);
+  if (s.lastScanned) add('scans', HUNTER_LINES.scans);
+  if (h.fights) {
+    add('positions', HUNTER_LINES.positions.filter(line => {
+      if (/Same fleet|returned every ship|Repetition|does not change|spent no Energy|arrangement twice|Unmoved hulls/.test(line)) return repeated;
+      return true;
+    }));
+  }
+  if (s.round >= 6 && h.fights) {
+    add('late', HUNTER_LINES.late.filter(line => {
+      if (line.includes('Grave Bell') || line.includes('main fleet')) return s.round === RULES.boss;
+      return true;
+    }));
+  }
+  if (!subjects.length) return null;
+  const fresh = subjects.filter(x => x.name !== s.hunterSubject);
+  const pool = fresh.length ? fresh : subjects;
+  const seen = new Set(s.hunterSubjects || []);
+  const unused = pool.filter(x => !seen.has(x.name));
+  const choice = (unused.length ? unused : pool)[0];
+  const line = choice.lines.find(x => !said.has(x)) || choice.lines[0];
+  s.hunterSaid = (s.hunterSaid || []).concat(line);
+  s.hunterSubject = choice.name;
+  s.hunterSubjects = (s.hunterSubjects || []).concat(choice.name);
+  return line;
+}
+
+export function buildWave(s) {
+  const r = rng(sub(s.seed, s.round, 'wave'));
+  const h = habits(s.memory);
+  const boss = s.round === RULES.boss;
+  // Approach: the side it found thinnest, with a little noise.
+  let approach;
+  if (!s.memory.length) approach = Math.floor(r() * BEARINGS.length);
+  else {
+    const weak = bearingWeakness(s.memory);
+    let best = 0, bs = Infinity;
+    // Once it knows where the colony is, it comes in on that side of the moon.
+    const cd = colonyDir();
+    weak.forEach((w, i) => { const sc = w + r() * 1.2 + (s.colony.known ? 10 * (1 - dot(BEARINGS[i].dir, cd)) : 0); if (sc < bs) { bs = sc; best = i; } });
+    approach = best;
+  }
+  const weights = { seeker: 2, needle: 2, lamp: 0.8, spear: 1.4, warden: 1.2, veiled: 0.7, bulwark: s.round >= 4 ? 0.9 : 0 };
+  const fits = [];
+  if (h.shade >= 1.5 || h.hidden >= 0.34) { weights.lamp += 2.5; fits.push('mast'); }
+  if (h.lance >= 1.6 || h.high >= 0.6) { weights.seeker *= 2.5; fits.push('drive'); }
+  if (h.picket >= 1.6) { weights.needle *= 2; weights.spear *= 2; fits.push('spine'); }
+  if (h.big >= 1) { weights.needle *= 1.6; weights.spear *= 1.6; fits.push('coil'); }
+  if (h.small >= 2.5) fits.push('flak');
+  if (h.harrier >= 1.6) { weights.warden *= 2.2; fits.push('plate'); }
+  let budget = RULES.waveBudget[s.round - 1];
+  const units = [];
+  if (boss) { units.push('bell'); budget -= HULLS.titan.points; }
+  if (weights.lamp >= 2.5 && budget >= 2) { units.push('lamp'); budget -= 2; }
+  let guard = 50;
+  while (budget > 0 && guard-- > 0) {
+    // Early waves are several small ships rather than one big one.
+    const maxPts = s.round <= 2 ? 2 : budget;
+    const opts = Object.entries(weights).filter(([k, w]) => w > 0 && HULLS[HUNTER_PATTERNS[k].hull].points <= Math.min(budget, maxPts));
+    if (!opts.length) break;
+    const tot = opts.reduce((t, [, w]) => t + w, 0);
+    let x = r() * tot, pick = opts[0][0];
+    for (const [k, w] of opts) { x -= w; if (x <= 0) { pick = k; break; } }
+    units.push(pick);
+    budget -= HULLS[HUNTER_PATTERNS[pick].hull].points;
+  }
+  // Refits: more as the run goes on, aimed at what it learned.
+  const refitCount = Math.floor((s.round - 1) / 2) + (boss ? 2 : 0);
+  const ships = units.map((k, i) => {
+    const p = HUNTER_PATTERNS[k];
+    return { pattern: k, name: p.name, hull: p.hull, roles: p.roles.slice(), refits: (p.refits || []).slice() };
+  });
+  for (let i = 0; i < refitCount; i++) {
+    const ship = ships[Math.floor(r() * ships.length)];
+    const pool = fits.length && r() < 0.75 ? fits : ['coil', 'plate', 'drive', 'mast'];
+    const fit = pool[Math.floor(r() * pool.length)];
+    if (!ship.refits.includes(fit) && ship.refits.length < HULLS[ship.hull].slots) ship.refits.push(fit);
+  }
+  // Pincer: if it has been ambushed from the far side, a third goes round.
+  let pincer = null;
+  if (h.hidden >= 0.34 && ships.length >= 3) pincer = antipode(approach);
+  // Place on the approach shell, nearest cells first.
+  const used = new Set();
+  const cellsNear = dir => BOARD.map(c => c.id).sort((a, b) => dot(BOARD[b].dir, dir) - dot(BOARD[a].dir, dir));
+  const order = ships.map((sh, i) => i).sort((a, b) => (ships[a].roles[0] === 'picket' ? 0 : 1) - (ships[b].roles[0] === 'picket' ? 0 : 1));
+  const pincerSet = new Set(pincer != null ? order.filter((_, j) => j % 3 === 2) : []);
+  for (const i of order) {
+    const dir = BEARINGS[pincerSet.has(i) ? pincer : approach].dir;
+    const list = cellsNear(dir);
+    const skip = Math.floor(r() * 2);
+    let n = 0;
+    for (const c of list) { if (!used.has(c)) { if (n++ >= skip) { used.add(c); ships[i].cell = c; break; } } }
+    ships[i].shell = APPROACH;
+    ships[i].group = pincerSet.has(i) ? 'pincer' : 'main';
+  }
+  const lines = learnedLines(s.memory);
+  const cl = colonyLine(s); if (cl) lines.unshift(cl);
+  const voice = pickHunterLine(s, h);
+  s.wave = { approach, pincer, ships, lines, voice, boss };
+  s.scanned = false;
+}
+
+function antipode(bi) {
+  const d = scale(BEARINGS[bi].dir, -1);
+  let best = 0, bs = -2;
+  BEARINGS.forEach((b, i) => { const c = dot(b.dir, d); if (c > bs) { bs = c; best = i; } });
+  return best;
+}
+
+// ---------- fights ----------
+export function battleSpecs(s) {
+  const specs = [];
+  for (const f of deployed(s)) {
+    specs.push({ uid: f.uid, side: 0, id: f.id, power: f.power || f.id, name: f.name, hull: f.hull, roles: f.roles, refits: f.refits,
+      shell: f.placed.shell, cell: f.placed.cell, hpFrac: f.power === 'freight' ? 1 : (f.damaged ? RULES.damagedHp : 1),
+      survived: f.survived || 0, deployRounds: f.deployRounds || 0, lastCell: f.lastCell || null });
+  }
+  s.wave.ships.forEach((w, i) => {
+    specs.push({ uid: 100 + i, side: 1, name: w.name, hull: w.hull, roles: w.roles, refits: w.refits,
+      shell: w.shell, cell: w.cell, hpFrac: 1, group: w.group });
+  });
+  specs.push({ uid: 200, side: 0, kind: 'colony', name: 'The colony', pos: scale(colonyDir(), SURFACE_R), hp: s.colony.hp, maxHp: COLONY.hp });
+  s.defences.forEach((d, i) => {
+    specs.push({ uid: 201 + d.site, side: 0, kind: 'defence', type: d.type, name: DEFENCES[d.type].name, site: d.site, pos: scale(DEFENCE_SITES[d.site], SURFACE_R) });
+  });
+  return specs;
+}
+
+export function startFight(s) {
+  if (s.phase !== 'prep') return fail('Not now.');
+  if (!deployed(s).length) return fail('Place at least one ship.');
+  s.phase = 'fight';
+  const battle = createBattle(battleSpecs(s), sub(s.seed, s.round, 'fight'), { approachDir: BEARINGS[s.wave.approach].dir, colonyKnown: s.colony.known });
+  return { ok: true, battle };
+}
+
+// What the hunter takes home from a fight: only ships it saw.
+function observe(s, b) {
+  const approachDir = BEARINGS[s.wave.approach].dir;
+  const seenUids = new Set(b.lastSeenEver ? b.lastSeenEver : [...b.lastSeen[1].keys()]);
+  const opening = new Map(b.openingSeen.map(o => [o.uid, o.seen]));
+  const starts = new Map(battleSpecs(s).filter(x => x.side === 0).map(x => [x.uid, x]));
+  const seen = deployed(s).filter(f => seenUids.has(f.uid));
+  if (b.colonyKnown) s.colony.known = true;
+  const roles = { picket: 0, lance: 0, shade: 0, harrier: 0 };
+  let high = 0, hidden = 0, big = 0, small = 0;
+  const sideStrength = BEARINGS.map(() => 0);
+  for (const f of seen) {
+    for (const r of f.roles) roles[r]++;
+    if (f.refits.includes('veil')) roles.shade += 0.5;
+    const st = starts.get(f.uid);
+    if (st.shell === HIGH) high++;
+    if (!opening.get(f.uid)) hidden++;
+    if (f.hull === 'battleship' || f.hull === 'titan') big++;
+    if (f.hull === 'corvette') small++;
+    const pts = HULLS[f.hull].points * (f.power === 'copy' ? 2 : 1);
+    BEARINGS.forEach((bb, bi) => { if (dot(BOARD[st.cell].dir, bb.dir) > 0.35) sideStrength[bi] += pts; });
+  }
+  const n = Math.max(1, seen.length);
+  return { round: s.round, seen: seen.length, roles, highFrac: high / n, hiddenFrac: hidden / n, big, small, sideStrength,
+    approach: s.wave.approach };
+}
+
+export function resolveFight(s, b) {
+  if (s.phase !== 'fight' || !b.over) return fail('Fight not over.');
+  const won = b.result === 'win';
+  const E = RULES.exposure;
+  const survivorPts = Math.round(b.survivors.reduce((t, u) => t + HULLS[u.hull].points * (u.hp / u.maxHp), 0));
+  let delta = 0;
+  if (!won) delta = (s.wave.boss ? E.bossLossBase : E.lossBase) + E.perSurvivorPoint * survivorPts;
+  else delta = E.escapePoint * survivorPts;
+  // Every hit on the colony tells the hunter something about where we came from.
+  const colonyExp = Math.floor(b.colonyDamage / COLONY.exposurePerDamage);
+  delta += colonyExp;
+  s.exposure = Math.min(E.max, s.exposure + delta);
+  s.colony.hp = Math.max(0, b.colonyHp);
+  const lost = [], razed = [];
+  for (const u of b.units) {
+    if (u.side !== 0) continue;
+    if (u.kind === 'defence') { if (!u.alive) { s.defences = s.defences.filter(d => d.site !== u.site); razed.push(u.name); } continue; }
+    if (u.kind) continue;
+    const f = s.fleet.find(x => x.uid === u.uid);
+    f.fresh = false;
+    if (!u.alive) { f.damaged = true; lost.push(f.name); }
+    else if (f.power === 'sale') f.survived = (f.survived || 0) + 1;
+    if (f.placed) {
+      f.lastCell = { shell: f.placed.shell, cell: f.placed.cell };
+      f.deployRounds = (f.deployRounds || 0) + 1;
+    }
+  }
+  s.memory.push(observe(s, b));
+  s.formations = (s.formations || []).concat(formationKey(s));
+  const entry = { round: s.round, result: b.result, why: b.why, exposureDelta: delta, exposure: s.exposure, lost,
+    kills: b.units.filter(u => u.side === 1 && !u.alive).length, waveSize: s.wave.ships.length, survivorPts,
+    approach: s.wave.approach, seconds: Math.round(b.tick / RULES.tickHz), colonyDamage: b.colonyDamage, colonyExp,
+    shielded: b.units.filter(u => u.kind === 'defence' && u.st.shield).reduce((t, u) => t + u.st.shield, 0) - b.shieldLeft, razed,
+    colonyFound: !!b.colonySeenNow };
+  s.history.push(entry);
+  s.lastWon = won;
+  if (s.colony.hp <= 0) { s.phase = 'over'; s.exposure = E.max; s.over = { won: false, why: 'The colony has fallen. Its records lead the hunter to Earth.' }; return { ok: true, entry }; }
+  if (s.exposure >= E.max) { s.phase = 'over'; s.over = { won: false, why: 'Exposure reached 100. The hunter has found Earth.' }; return { ok: true, entry }; }
+  if (s.round >= RULES.rounds) {
+    s.phase = 'over';
+    s.over = { won: true, why: won ? 'The last wave is broken. The hunter loses the trail.' : 'The last wave got through, but the hunter still has not found Earth.' };
+    return { ok: true, entry };
+  }
+  s.phase = 'salvage';
+  s.salvage = salvageOffers(s);
+  return { ok: true, entry };
+}
+
+// The only random part of the economy: three offers after each fight.
+function salvageOffers(s) {
+  const r = rng(sub(s.seed, s.round, 'salvage'));
+  const offers = [];
+  const kinds = ['part', 'flux', 'part'];
+  if (s.derelictsLeft.length && fleetRoom(s)) kinds.push('derelict', 'derelict');
+  if (s.fleet.some(f => f.damaged)) kinds.push('repair', 'repair');
+  const pickKinds = [];
+  while (pickKinds.length < 3) {
+    const k = kinds[Math.floor(r() * kinds.length)];
+    if (k === 'flux' && pickKinds.includes('flux')) continue;
+    if ((k === 'derelict' || k === 'repair') && pickKinds.includes(k)) continue;
+    if (k === 'part' && pickKinds.filter(x => x === 'part').length >= 2) continue;
+    pickKinds.push(k);
+  }
+  for (const k of pickKinds) {
+    if (k === 'part') {
+      let id; do { id = REFIT_ORDER[Math.floor(r() * REFIT_ORDER.length)]; } while (offers.some(o => o.refit === id));
+      offers.push({ kind: 'part', refit: id, title: REFITS[id].name, text: 'A spare part. Fit it free to any ship with a slot.' });
+    } else if (k === 'flux') {
+      const n = 3 + Math.floor(s.round / 3);
+      offers.push({ kind: 'flux', amount: n, title: '+' + n + ' Flux', text: 'Stripped from the wrecks.' });
+    } else if (k === 'derelict') {
+      const id = s.derelictsLeft[Math.floor(r() * s.derelictsLeft.length)];
+      const d = DERELICTS.find(x => x.id === id);
+      offers.push({ kind: 'derelict', id, title: d.name, text: 'A damaged ' + HULLS[d.hull].name + ' (' + d.roles.map(x => ROLES[x].name).join(', ') + ') drifting in the debris. Free, but it needs repair.' });
+    } else {
+      offers.push({ kind: 'repair', title: 'Repair drones', text: 'Repairs every damaged ship.' });
+    }
+  }
+  return offers;
+}
+
+export function pickSalvage(s, i) {
+  if (s.phase !== 'salvage') return fail('Not now.');
+  const o = s.salvage[i];
+  if (!o) return fail('No such offer.');
+  if (o.kind === 'part') s.parts.push(o.refit);
+  else if (o.kind === 'flux') s.flux += o.amount;
+  else if (o.kind === 'repair') s.fleet.forEach(f => { f.damaged = false; });
+  else if (o.kind === 'derelict' && fleetRoom(s)) {
+    const d = DERELICTS.find(x => x.id === o.id);
+    s.derelictsLeft = s.derelictsLeft.filter(x => x !== o.id);
+    s.fleet.push({ uid: s.nextUid++, id: d.id, power: d.power || d.id, name: d.name, hull: d.hull, roles: d.roles.slice(), refits: [], damaged: d.power !== 'freight',
+      placed: null, derelict: true, note: 'Salvaged. Its last owner is not in any record.', arrived: s.round, fresh: true, survived: 0, deployRounds: 0, lastCell: null });
+  }
+  nextRound(s);
+  return ok(o.title);
+}
+
+function nextRound(s) {
+  const inc = incomePreview(s);
+  s.round++;
+  s.flux += inc.base + inc.win + inc.interest;
+  s.salvage = null;
+  s.phase = 'prep';
+  s.lastScanned = !!s.scanned;
+  s.scanned = false;
+  s.offerRoll = 0;
+  s.roundStart = {};
+  for (const f of s.fleet) if (f.placed) s.roundStart[f.uid] = { ...f.placed };
+  // Destroyed ships stay placed but start damaged; nothing moves on its own.
+  refreshOffers(s);
+  buildWave(s);
+}
+
+export function snapshot(s) { return JSON.stringify(s); }
+export function restore(json) { return JSON.parse(json); }
+
+export { zoneOf };

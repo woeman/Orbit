@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111514">
+<title>ORBIT · Enceladus</title>
+<meta name="claude:search" content="A playable 3D auto-chess strategy prototype set round an icy moon with Saturn behind it. You pull one-off ships from a vault, refit them, place them on a hex sphere in low or high orbit, defend a surface colony with batteries and shields, and watch the fleet fight waves from a hunter that learns your habits. Energy pays for moves and scans; Flux pays for new ships. Includes a watch mode where the game plays itself and explains its choices.">
+<style>
+/*FONTS*/
+:root{
+  color-scheme:dark;
+  --bg:#111514;
+  --panel:#151918;
+  --panel2:#1b201f;
+  --panelA:rgba(17,21,20,.94);
+  --bezel:#0c1010;
+  --paper:#f1e5ca;
+  --text:#d4d0bf;
+  --dim:#a8a496;
+  --hair:#524c40;
+  --hair2:#6e624a;
+  --amber:#eeb366;
+  --pale:#f7d299;
+  --ochre:#cf743a;
+  --teal:#2f7274;
+  --tealBg:#1b2c2a;
+  --cool:#95d0c3;
+  --red:#e06a5c;
+  --warn:#fa9579;
+  --fog:#c9afd9;
+  --display:'OrbitDisplay',Impact,'Arial Narrow',sans-serif;
+  --mono:'OrbitMono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  --sans:'OrbitSans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --safeB:env(safe-area-inset-bottom,0px);
+  --safeT:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:rgba(238,179,102,.14)}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--paper);font:14px/1.35 var(--sans)}
+/* Subtle worn paper/CRT grain overlay matching ChatGPT mockups */
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:60;opacity:.026;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 165 165' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.84' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' d='M0 0H165V165H0z' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size:165px;
+}
+
+/* Base 1970s instrument buttons — zero rounded web pills, always >= 44 px */
+button{
+  font:400 12.5px/1.15 var(--mono);
+  letter-spacing:.05em;
+  text-transform:uppercase;
+  color:var(--text);
+  background:var(--panel2);
+  border:1px solid var(--hair);
+  border-radius:0;
+  min-height:44px;
+  padding:0 11px;
+  cursor:pointer;
+  touch-action:manipulation;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  transition:border-color .12s,background-color .12s,filter .12s;
+}
+button:hover:not(:disabled){border-color:var(--pale);background-color:#232826}
+button:active:not(:disabled){filter:brightness(1.18)}
+button:focus-visible{outline:2px solid var(--cool);outline-offset:-2px}
+button:disabled{opacity:.42;cursor:default;filter:none}
+
+/* Signature chamfered solid amber primary CTA (one per screen) */
+button.primary{
+  font:700 18px/1 var(--display);
+  letter-spacing:.09em;
+  text-transform:uppercase;
+  color:#191610;
+  background:linear-gradient(#f1c482,#dea456);
+  border:1px solid #efc384;
+  box-shadow:inset 0 0 0 2px rgba(23,19,16,.14);
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%);
+  min-height:46px;
+  padding:0 16px;
+}
+button.primary:hover:not(:disabled){filter:brightness(1.07);background:linear-gradient(#f5cb8d,#e3ab5e)}
+button.primary:disabled{background:#343632;color:#8e8c82;border-color:#4c4b44;clip-path:none;opacity:.75}
+button.on{background:var(--tealBg);border-color:#7aaca2;color:var(--cool)}
+button.outline{background:var(--panel);border:1px solid var(--hair2);color:var(--pale);font:700 16px/1 var(--display);letter-spacing:.08em}
+button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)}
+
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:fixed;left:0;right:0;pointer-events:none;z-index:10}
+.hud>*{pointer-events:auto}
+
+/* ---------- TOP HUD STACK (guarantees zero overlap between top bar, planner, strip & fight bar) ---------- */
+#topHud{top:0;display:flex;flex-direction:column}
+#top{
+  display:flex;align-items:stretch;
+  min-height:calc(46px + var(--safeT));
+  padding-top:var(--safeT);
+  background:rgba(14,18,17,.96);
+  border-bottom:1px solid var(--hair2);
+  box-shadow:0 2px 14px rgba(0,0,0,.55);
+}
+.gauges{display:flex;flex:1;min-width:0;align-items:stretch}
+.inst{
+  flex:1 1 0;min-width:0;
+  display:flex;flex-direction:column;justify-content:center;
+  padding:4px 6px;
+  border-right:1px solid #35322b;
+  background:linear-gradient(180deg,rgba(255,244,218,.025),rgba(0,0,0,.18));
+}
+.inst:last-child{border-right:0}
+.inst .lbl{
+  font:400 9px/1 var(--mono);
+  letter-spacing:.09em;text-transform:uppercase;
+  color:var(--dim);
+  display:flex;justify-content:space-between;align-items:center;gap:2px;
+  white-space:nowrap;
+}
+.inst .val{
+  font:700 15px/1.15 var(--mono);
+  color:var(--paper);
+  margin-top:2px;
+  white-space:nowrap;
+}
+#instFlux .val{color:var(--fog)}
+#instEnergy .val{color:var(--cool)}
+#instColony .val{color:var(--amber)}
+#instExp{flex:1.45 1 0;min-width:68px}
+#instExp .val{font-size:12px;color:var(--paper);margin-top:0}
+#instExp .bar{
+  height:7px;margin-top:4px;
+  background:var(--bezel);
+  border:1px solid var(--hair);
+  position:relative;overflow:hidden;
+}
+#instExp .bar::after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(90deg,transparent 0 18%,rgba(12,16,16,.55) 18% 20%);
+}
+#instExp .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--amber),var(--ochre) 62%,var(--red));transition:width .5s}
+
+#menuBtn,#fightMenuBtn{
+  flex:0 0 46px;width:46px;min-height:46px;padding:0;
+  border:0;border-left:1px solid var(--hair);
+  background:var(--panel);color:var(--paper);font-size:18px;
+}
+#menuBtn:hover,#fightMenuBtn:hover{background:#222726;color:var(--amber)}
+
+/* Watch mode Planner bar: cleanly docked in top HUD flow — NEVER overlaps tabs, cards or moon */
+#caption{
+  display:none;align-items:center;gap:8px;
+  margin:5px 8px 0;padding:4px 6px 4px 10px;
+  background:rgba(18,22,21,.96);
+  border:1px solid var(--hair2);
+  border-left:3px solid var(--amber);
+  box-shadow:0 4px 14px rgba(0,0,0,.55);
+}
+#caption .pl-tag{
+  font:700 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;
+  color:var(--amber);flex:none;display:inline-flex;align-items:center;gap:5px;
+}
+#caption .pl-tag::before{content:'';width:6px;height:6px;background:var(--amber);transform:rotate(45deg);display:inline-block}
+#caption .pl-msg{flex:1;min-width:0;font:12.5px/1.25 var(--sans);color:var(--paper)}
+#caption .take{
+  flex:none;min-height:44px;padding:0 11px;
+  font:700 13px/1 var(--display);letter-spacing:.08em;
+  background:var(--panel2);border:1px solid var(--amber);color:var(--pale);
+}
+
+/* Prep compact secondary strip (intel ticker + orbit deck switch + placing hint) */
+#strip{padding:5px 8px 0;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+#strip>*{pointer-events:auto}
+#hunterLine{
+  background:rgba(19,21,21,.90);
+  border:1px solid #4e3b38;border-left:3px solid var(--red);
+  padding:5px 9px;font:12px/1.3 var(--sans);color:#e4d5c6;
+  cursor:pointer;max-width:520px;
+}
+#hunterLine b{
+  font:700 10.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;
+  color:var(--warn);margin-right:7px;
+}
+#lines{display:inline-flex;max-width:340px;align-self:flex-start}
+#lines button{
+  flex:1 1 auto;min-height:44px;padding:0 11px;
+  font:400 11.5px/1 var(--mono);letter-spacing:.07em;
+  background:rgba(18,22,21,.92);border:1px solid var(--hair);color:var(--dim);
+}
+#lines button+button{margin-left:-1px}
+#lines button.on{background:var(--tealBg);border-color:#7aaca2;color:var(--cool);z-index:1}
+#hint{
+  align-self:flex-start;
+  background:rgba(24,20,14,.94);border:1px solid var(--amber);border-left:3px solid var(--amber);
+  padding:5px 9px;font:12px/1.25 var(--mono);color:var(--pale);max-width:460px;
+}
+#hint:empty{display:none}
+
+/* ---------- FIGHT TOP INSTRUMENT BAR (replaces #top during fights: ONLY round, time, colony, ships left) ---------- */
+#fightTop{
+  display:none;align-items:stretch;
+  min-height:calc(46px + var(--safeT));
+  padding-top:var(--safeT);
+  background:rgba(14,18,17,.96);
+  border-bottom:1px solid var(--hair2);
+}
+#fightTop .fgauges{display:flex;flex:1;min-width:0;align-items:stretch}
+#fightTop .finst{
+  flex:1 1 0;min-width:0;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  padding:0 6px;border-right:1px solid #35322b;
+  font:700 13.5px/1 var(--mono);color:var(--paper);white-space:nowrap;
+}
+#fightTop .finst:last-child{border-right:0}
+#fightTop .finst small{font:400 9.5px/1 var(--mono);letter-spacing:.08em;color:var(--dim);text-transform:uppercase}
+#fColony{color:var(--amber)}
+#fColony .sh{color:var(--cool);margin-left:3px;font-size:12px}
+
+/* Fast-fading fight telemetry feed (bottom-left, max 2 lines, never covers ships) */
+#feed{
+  position:fixed;left:8px;bottom:calc(62px + var(--safeB));z-index:9;
+  display:none;flex-direction:column;gap:3px;pointer-events:none;max-width:min(78vw,340px);
+}
+#feed div{
+  font:400 11px/1.25 var(--mono);letter-spacing:.03em;
+  background:rgba(15,19,18,.84);border-left:2px solid var(--amber);
+  padding:3px 7px;color:var(--paper);
+  animation:feedFade 2.1s forwards;
+}
+@keyframes feedFade{0%,62%{opacity:1}100%{opacity:0}}
+
+/* Fight transport bar (matching 10-replay in interface-atlas.jpg) */
+#fightBar{
+  bottom:0;display:none;align-items:center;justify-content:center;gap:6px;
+  padding:6px 8px calc(6px + var(--safeB));
+  background:linear-gradient(rgba(17,21,20,0),rgba(14,18,17,.96) 28%);
+}
+#fightBar .spd{display:inline-flex}
+#fightBar .spd button{min-width:46px;padding:0 10px}
+#fightBar .spd button+button{margin-left:-1px}
+#pauseBtn{min-width:74px;border-color:var(--hair2);color:var(--pale)}
+#pauseBtn.on{background:var(--amber);color:#191610;border-color:var(--pale);font-weight:700}
+#skipBtn{min-width:64px;border-color:var(--hair2)}
+
+/* ---------- BOTTOM COMMAND CONSOLE (#tray) ---------- */
+#tray{
+  bottom:0;
+  padding:0 8px calc(6px + var(--safeB));
+  background:linear-gradient(rgba(17,21,20,0),rgba(15,19,18,.95) 14%,rgba(14,18,17,.98));
+  border-top:1px solid rgba(82,76,64,.55);
+}
+
+/* Slim 1970s doctrine telemetry bar */
+#doctrine{
+  display:flex;gap:4px;padding:5px 0 4px;
+  overflow-x:auto;scrollbar-width:none;align-items:center;
+}
+#doctrine::-webkit-scrollbar{display:none}
+.doc{
+  flex:0 0 auto;
+  display:inline-flex;align-items:center;gap:5px;
+  padding:3px 7px;
+  background:var(--bezel);border:1px solid #35322b;
+  font:400 10.5px/1.1 var(--mono);letter-spacing:.05em;text-transform:uppercase;
+  color:var(--dim);cursor:pointer;white-space:nowrap;
+}
+.doc i{width:6px;height:6px;transform:rotate(45deg);display:inline-block;flex:none}
+.doc.t1{border-color:var(--hair2);color:var(--paper)}
+.doc.t2{border-color:var(--amber);color:var(--amber);background:#221c14}
+
+/* Architectural joined tabs */
+#tabs{display:flex;margin-bottom:5px}
+#tabs button{
+  flex:1 1 0;min-width:0;min-height:44px;padding:0 4px;
+  font:700 13px/1 var(--display);letter-spacing:.07em;text-transform:uppercase;
+  background:var(--panel);border:1px solid var(--hair);color:var(--dim);
+  position:relative;white-space:nowrap;
+}
+#tabs button+button{margin-left:-1px}
+#tabs button.on{background:#1c211f;color:var(--amber);border-color:var(--amber);z-index:1}
+#tabs button.on::before{content:'';position:absolute;top:0;left:12%;right:12%;height:2px;background:var(--amber)}
+
+/* Cards row: ship cards scroll track + distinct small New offer button beside them */
+#cardsRow{display:flex;align-items:stretch;gap:6px;margin-bottom:6px}
+#cards{
+  flex:1;min-width:0;
+  display:flex;align-items:stretch;gap:6px;overflow-x:auto;padding-bottom:2px;
+  scroll-snap-type:x proximity;scrollbar-width:thin;
+  scrollbar-color:var(--hair) var(--bezel);
+}
+#rerollWrap{display:none;flex:0 0 auto;align-items:center;padding-left:6px;border-left:1px solid var(--hair)}
+#rerollBtn{
+  width:62px;min-height:56px;height:100%;max-height:142px;padding:6px 4px;
+  flex-direction:column;gap:4px;
+  background:var(--bezel);border:1px solid var(--hair2);color:var(--pale);
+  font:400 10px/1.15 var(--mono);letter-spacing:.06em;text-align:center;
+}
+#rerollBtn:hover:not(:disabled){border-color:var(--amber);background:#201c15;color:var(--amber)}
+#rerollBtn .rr-ico{font-size:17px;line-height:1;color:var(--amber)}
+#rerollBtn .rr-cost{font:700 11px/1 var(--mono);color:var(--fog);margin-top:1px}
+
+/* Ship cards: large 3D portrait + name + cost + full untruncated exact power sentence */
+.card{
+  flex:0 0 198px;scroll-snap-align:start;
+  background:var(--panel);border:1px solid var(--hair);
+  padding:0;text-align:left;
+  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;
+  min-height:122px;cursor:pointer;position:relative;overflow:hidden;
+  text-transform:none;letter-spacing:0;font-family:var(--sans);
+}
+.card:hover:not(:disabled){border-color:var(--pale);background:#1b201f}
+.card.sel{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
+.card.locked{opacity:.48}
+.card.hunter-card{border-color:#5a3734}
+
+.card-pic{
+  position:relative;width:100%;height:58px;background:var(--bezel);
+  border-bottom:1px solid #35322b;overflow:hidden;flex:none;
+}
+.card-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.card-pic::after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(12,16,16,.24) 0%,transparent 32%,transparent 65%,rgba(17,21,20,.65) 100%);
+}
+.card-cost{
+  position:absolute;top:4px;right:4px;z-index:2;
+  background:rgba(13,17,17,.90);border:1px solid var(--hair2);
+  padding:2px 5px;font:700 11px/1 var(--mono);color:var(--fog);
+}
+.card-badge{
+  position:absolute;top:4px;left:4px;z-index:2;
+  background:rgba(13,17,17,.90);border:1px solid var(--hair);
+  padding:2px 5px;font:400 9.5px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
+}
+.card-badge.held{border-color:var(--amber);color:var(--amber);background:rgba(34,26,16,.92)}
+.card-badge.bad{border-color:var(--red);color:var(--warn);background:rgba(42,18,18,.92)}
+.card-badge.low{border-color:var(--amber);color:var(--pale)}
+.card-badge.high{border-color:#689e97;color:var(--cool)}
+
+.card-body{padding:5px 7px 6px;display:flex;flex-direction:column;gap:3px;flex:1}
+.card-head{display:flex;align-items:baseline;justify-content:space-between;gap:4px}
+.card-nm{
+  font:700 15px/1.05 var(--display);letter-spacing:.03em;text-transform:uppercase;
+  color:var(--paper);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.card-cls{font:400 9.5px/1 var(--mono);letter-spacing:.06em;color:var(--dim);text-transform:uppercase;flex:none}
+.card-pwr{
+  font:400 11px/1.24 var(--sans);color:#e2dccb;
+  white-space:normal;overflow:visible;
+}
+
+/* Colony / Defence / Info cards (same sharp hardware grammar) */
+.card.info-card{flex:0 0 132px;padding:7px 8px;gap:4px;justify-content:space-between}
+.card.colony-card{flex:0 0 158px;border-color:var(--hair2);padding:7px 8px;gap:4px}
+.card.intel-card{flex:0 0 216px;padding:7px 8px;gap:4px;cursor:default}
+.card .hl{font:400 11px/1.25 var(--sans);color:var(--dim)}
+.card .ebar{height:5px;background:var(--bezel);border:1px solid var(--hair);overflow:hidden;margin:2px 0}
+.card .ebar i{display:block;height:100%;background:var(--amber)}
+.card .tag{font:400 10px/1.1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--amber)}
+.card .tag.bad{color:var(--warn)}
+.empty{
+  color:var(--dim);font:400 12px/1.3 var(--mono);letter-spacing:.05em;text-transform:uppercase;
+  padding:14px 8px;display:flex;align-items:center;
+}
+
+/* Bottom primary action bar */
+#actions{display:flex;gap:6px}
+#scanBtn{flex:0 0 auto;min-width:116px;min-height:46px;font:700 14px/1 var(--display);letter-spacing:.08em}
+#fightBtn{flex:1;min-height:46px}
+
+/* ---------- DETAIL SHEET (#sheet): compact so Enceladus board stays visible above it ---------- */
+#sheet{
+  position:fixed;z-index:25;left:0;right:0;bottom:0;max-height:48vh;overflow-y:auto;
+  background:#131716;border-top:2px solid var(--amber);
+  padding:10px 12px calc(12px + var(--safeB));
+  transform:translateY(calc(100% + 30px));visibility:hidden;pointer-events:none;
+  transition:transform .2s ease,visibility 0s linear .2s;
+  box-shadow:0 -12px 32px rgba(0,0,0,.78);
+}
+#sheet.fight-sheet{
+  bottom:calc(62px + var(--safeB));max-height:36vh;
+  border-bottom:1px solid var(--hair2);
+  transform:translateY(14px);opacity:0;
+  transition:transform .16s ease,opacity .16s ease,visibility 0s linear .16s;
+}
+#sheet.open{transform:none;opacity:1;visibility:visible;pointer-events:auto;transition:transform .2s ease,opacity .16s ease,visibility 0s}
+#sheet .sh-top{display:flex;gap:9px;align-items:center;padding-right:48px;margin-bottom:6px}
+#sheet .sh-thumb{
+  width:78px;height:44px;object-fit:cover;flex:none;
+  border:1px solid var(--hair2);background:var(--bezel);
+}
+#sheet h2{margin:0;font:700 22px/1.02 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--paper)}
+#sheet .sub{font:400 10.5px/1.25 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--dim);margin-top:2px}
+#sheet .close{
+  position:absolute;right:8px;top:8px;width:44px;height:44px;min-height:44px;padding:0;
+  background:var(--panel2);border:1px solid var(--hair);color:var(--paper);font-size:16px;
+}
+
+/* Signature power callout plate (matching 11-report.png .reading box) */
+.power-box{
+  background:#182421;border:1px solid #415851;border-left:3px solid var(--amber);
+  padding:6px 9px;margin:4px 0 6px;
+}
+.power-box .ey{
+  font:400 9.5px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;
+  color:var(--amber);margin-bottom:3px;display:flex;align-items:center;gap:6px;
+}
+.power-box .ey::before{content:'';width:12px;height:2px;background:var(--amber);display:inline-block}
+.power-box p{margin:0;font:13px/1.3 var(--sans);color:var(--paper)}
+
+.stats-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:0;
+  margin:6px 0;border:1px solid var(--hair);background:var(--bezel);
+}
+.stats-grid div{padding:4px 7px;border-right:1px solid #2e2c26;border-bottom:1px solid #2e2c26}
+.stats-grid div span{display:block;font:400 9px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.stats-grid div b{display:block;margin-top:2px;font:700 13px/1 var(--mono);color:var(--paper)}
+
+.sect{
+  margin:10px 0 6px;display:flex;align-items:center;gap:8px;
+  font:400 10.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--amber);
+}
+.sect::after{content:'';flex:1;height:1px;background:var(--hair)}
+
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.row button{
+  flex:1 1 150px;min-height:48px;padding:7px 10px;
+  text-align:left;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;
+  text-transform:none;letter-spacing:0;
+}
+.row button b{font:700 14.5px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--paper)}
+.row button.primary b{color:#191610}
+.row button small{font:400 11.5px/1.2 var(--sans);color:var(--dim)}
+.row button.primary small{color:#352c1b}
+.row button .c{color:var(--fog);font-family:var(--mono);font-size:12px}
+.row button.primary .c{color:#191610}
+.ecost{color:var(--cool);font-family:var(--mono)}
+.note{font:italic 12.5px/1.35 Georgia,serif;color:#c9bfa8;border-left:2px solid var(--hair2);padding:3px 0 3px 9px;margin:7px 0}
+.roleline{font:12.5px/1.35 var(--sans);color:var(--text);margin:3px 0}
+.chips,.fits{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}
+.chip{
+  font:700 10px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;
+  padding:3px 6px;color:#111514;
+}
+.fit{
+  font:400 10.5px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;
+  border:1px solid var(--hair2);background:var(--bezel);padding:3px 6px;color:var(--pale);
+}
+
+/* ---------- MODALS (Title, Opening, Round Debrief, End Screen, How It Works, Pause) ---------- */
+#modal{
+  position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;
+  background:rgba(10,13,13,.86);padding:12px;
+}
+#modal.open{display:flex}
+#modal.title-mode{padding:0;background:#0c0f0f}
+#modal .box{
+  background:var(--bg);border:1px solid var(--hair2);
+  padding:18px 18px 16px;max-width:460px;width:100%;max-height:92vh;overflow-y:auto;
+  box-shadow:0 16px 48px rgba(0,0,0,.82),inset 0 1px 0 rgba(241,229,202,.08);
+  position:relative;
+}
+#modal.title-mode .box{
+  max-width:none;width:100%;height:100%;max-height:none;padding:0;border:0;
+  background:var(--bg);overflow:hidden;display:flex;align-items:center;justify-content:center;
+}
+
+/* Full-bleed Title Screen anchored on title-screen-entity.png */
+.title-stage{
+  position:relative;width:100%;height:100%;
+  display:flex;flex-direction:column;justify-content:space-between;align-items:center;
+  padding:calc(16px + var(--safeT)) 20px calc(18px + var(--safeB));
+  background-color:#0e1010;
+  background-size:cover;background-position:center 38%;
+  overflow:hidden;
+}
+.title-stage::before{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:
+    linear-gradient(180deg,rgba(14,16,16,.72) 0%,rgba(14,16,16,.18) 20%,rgba(14,16,16,.42) 48%,rgba(14,16,16,.88) 82%,rgba(12,15,15,.97) 100%);
+}
+.title-stage>*{position:relative;z-index:2;width:100%;max-width:410px}
+.title-top{
+  display:flex;justify-content:space-between;align-items:center;
+  padding-bottom:8px;border-bottom:1px solid rgba(238,179,102,.32);
+  font:400 10.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--pale);
+}
+.title-top .dot{width:6px;height:6px;background:var(--amber);transform:rotate(45deg);display:inline-block;margin-right:6px}
+.title-center{text-align:center;margin:auto 0;padding:12px 0}
+.title-word{
+  font:700 clamp(54px,13vw,78px)/.92 var(--display);
+  letter-spacing:.16em;padding-left:.16em;text-transform:uppercase;
+  color:var(--paper);
+  text-shadow:0 4px 24px rgba(0,0,0,.92),0 0 1px rgba(238,179,102,.6);
+}
+.title-sub{
+  margin-top:8px;
+  font:400 11px/1.35 var(--mono);letter-spacing:.14em;text-transform:uppercase;
+  color:var(--amber);text-shadow:0 2px 10px rgba(0,0,0,.95);
+}
+.title-foot{display:flex;flex-direction:column;gap:8px}
+.title-foot .opts{margin-top:0;gap:7px}
+.title-foot .keys{
+  margin:4px 0 0;text-align:center;
+  font:400 10.5px/1.35 var(--mono);letter-spacing:.05em;color:var(--dim);
+}
+@media (min-width:860px){
+  .title-stage{background-size:auto 108%;background-repeat:no-repeat;background-position:center 38%;background-color:#0b0d0d}
+  .title-stage::after{
+    content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(90deg,#0b0d0d 0%,#0b0d0d 24%,transparent 42%,transparent 58%,#0b0d0d 76%,#0b0d0d 100%);
+  }
+}
+
+/* Report / Debrief / End / Modal typography (matching 11-report.png) */
+.eyebrow{
+  display:flex;align-items:center;gap:8px;margin-bottom:5px;
+  font:400 10.5px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--amber);
+}
+.eyebrow::before{content:'';width:18px;height:2px;background:var(--amber);display:inline-block}
+#modal h1{
+  font:700 32px/1 var(--display);letter-spacing:.04em;text-transform:uppercase;
+  color:var(--paper);margin:0 0 8px;
+}
+#modal h1.win{color:var(--cool)}
+#modal h1.loss{color:var(--warn)}
+#modal p{margin:6px 0;font:13.5px/1.4 var(--sans);color:var(--text)}
+#modal ul{padding-left:16px;margin:8px 0;color:var(--text);font-size:13px;line-height:1.42}
+#modal li{margin:4px 0}
+#modal li b{color:var(--paper);font-family:var(--display);font-size:15px;letter-spacing:.03em;text-transform:uppercase}
+
+.tally{
+  border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);
+  padding:9px 0;margin:8px 0;
+  display:flex;align-items:center;justify-content:space-around;text-align:center;
+  background:rgba(12,16,16,.55);
+}
+.tally>div{flex:1;padding:0 4px}
+.tally>div+div{border-left:1px solid var(--hair)}
+.tally b{display:block;font:700 22px/1.05 var(--display);color:var(--paper)}
+.tally b.cool{color:var(--cool)}.tally b.gold{color:var(--amber)}.tally b.warn{color:var(--warn)}
+.tally small{display:block;margin-top:3px;font:400 9.5px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+
+.ledger{
+  font:400 12px/1.45 var(--mono);color:var(--text);
+  border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);
+  margin:8px 0;padding:6px 0;max-height:130px;overflow-y:auto;
+}
+.ledger div{display:flex;justify-content:space-between;gap:8px;padding:1px 0}
+.ledger .tot{border-top:1px solid #35322b;margin-top:4px;padding-top:4px;color:var(--amber);font-weight:700}
+
+#modal .opts{display:flex;flex-direction:column;gap:7px;margin-top:10px}
+#modal .opts button{
+  width:100%;min-height:48px;padding:9px 12px;
+  text-align:left;justify-content:flex-start;gap:10px;
+  text-transform:none;letter-spacing:0;
+}
+#modal .opts button.primary{justify-content:center;text-align:center;min-height:50px}
+#modal .opts button.choice{background:#181d1c;border:1px solid var(--hair)}
+#modal .opts button.choice:hover:not(:disabled){border-color:var(--amber);background:#221f18}
+.radio{
+  width:11px;height:11px;flex:none;transform:rotate(45deg);
+  border:1px solid var(--amber);background:rgba(238,179,102,.15);
+}
+#modal .opts button .opt-txt{flex:1;display:flex;flex-direction:column;gap:2px}
+#modal .opts button b{font:700 16px/1.1 var(--display);letter-spacing:.05em;text-transform:uppercase;color:var(--paper)}
+#modal .opts button.primary b{color:#191610;font-size:19px;letter-spacing:.09em}
+#modal .opts button small{font:400 12px/1.25 var(--sans);color:var(--dim)}
+#modal .opts button .opt-pwr{font:400 11.5px/1.25 var(--sans);color:var(--cool);margin-top:2px}
+
+/* Floating minimal combat power callouts projected cleanly over ships */
+#powerTags{position:fixed;inset:0;pointer-events:none;z-index:12;overflow:hidden}
+.ptag{
+  position:absolute;left:0;top:0;
+  transform:translate(-50%,-100%);
+  background:rgba(13,17,17,.90);
+  border:1px solid var(--amber);border-left:3px solid var(--amber);
+  padding:2px 6px;
+  font:700 10px/1.15 var(--mono);letter-spacing:.08em;text-transform:uppercase;
+  color:var(--paper);white-space:nowrap;
+  box-shadow:0 2px 10px rgba(0,0,0,.75);
+  will-change:transform,opacity;
+}
+.ptag.giant{
+  padding:3px 8px;font-size:11.5px;letter-spacing:.1em;
+  border-width:1px;border-left-width:4px;
+  background:rgba(20,17,14,.94);
+  box-shadow:0 3px 16px rgba(0,0,0,.88);
+}
+
+#toast{
+  position:fixed;z-index:55;left:50%;top:calc(136px + var(--safeT));transform:translateX(-50%);
+  background:#1d1914;border:1px solid var(--amber);border-left:3px solid var(--amber);
+  padding:6px 12px;font:400 12px/1.25 var(--mono);letter-spacing:.04em;color:var(--pale);
+  display:none;max-width:92vw;box-shadow:0 6px 20px rgba(0,0,0,.75);
+}
+
+/* ---------- RESPONSIVE PHONE (390 px) & DESKTOP (1280 px) ---------- */
+@media (max-width:430px){
+  .inst{padding:3px 4px}
+  .inst .lbl{font-size:8.5px;letter-spacing:.04em}
+  .inst .val{font-size:13.5px}
+  #instExp{min-width:60px}
+  #fightTop .finst{font-size:12px;gap:4px;padding:0 4px}
+  #fightTop .finst small{font-size:8.5px}
+  #lines button{padding:0 8px;font-size:11px}
+  .card{flex:0 0 186px;min-height:118px}
+  .card-pic{height:56px}
+  .card-pwr{font-size:10.5px;line-height:1.22}
+  #rerollBtn{width:58px}
+  #scanBtn{min-width:104px}
+}
+@media (min-width:900px) and (min-aspect-ratio:4/3){
+  #strip{max-width:440px}
+  #caption{max-width:540px}
+  #tray{
+    left:auto;right:10px;bottom:10px;width:442px;
+    border:1px solid var(--hair2);background:rgba(15,19,18,.95);
+    padding:4px 10px 10px;box-shadow:0 10px 30px rgba(0,0,0,.7);
+  }
+  #sheet{
+    left:auto;right:462px;width:392px;bottom:10px;max-height:62vh;
+    border:1px solid var(--amber);border-top:2px solid var(--amber);
+  }
+  #sheet.fight-sheet{right:14px;bottom:68px;max-height:46vh}
+  #feed{bottom:20px}
+  #toast{top:56px;left:35%}
+}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="The sphere board round Enceladus"></canvas>
+
+<div id="topHud" class="hud">
+  <header id="top">
+    <div class="gauges">
+      <div class="inst"><span class="lbl">Rnd</span><b class="val" id="roundV">1/8</b></div>
+      <div class="inst" id="instFlux"><span class="lbl">Flux</span><b class="val" id="fluxV">8</b></div>
+      <div class="inst" id="instEnergy"><span class="lbl">Enr</span><b class="val" id="energyV">6/6</b></div>
+      <div class="inst" id="instExp" title="How close the hunter is to finding Earth. At 100 it finds us.">
+        <span class="lbl"><span>Exp</span><b class="val" id="expV">0</b></span>
+        <div class="bar"><i id="expBar"></i></div>
+      </div>
+      <div class="inst" id="instColony" title="The colony on the ice. If it falls, the run is lost."><span class="lbl">Col</span><b class="val" id="colonyV">600</b></div>
+      <div class="inst"><span class="lbl">Flt</span><b class="val" id="capV">0/3</b></div>
+    </div>
+    <button id="menuBtn" aria-label="Menu">☰</button>
+  </header>
+
+  <header id="fightTop">
+    <div class="fgauges">
+      <div class="finst"><small>Rnd</small><span id="fRound">1/8</span></div>
+      <div class="finst"><small>Time</small><span id="clock">0:00/45s</span></div>
+      <div class="finst" id="fColony"><small>Col</small><span id="colonyPill">600</span></div>
+      <div class="finst"><small>Ships</small><span id="tally">0:0</span></div>
+    </div>
+    <button id="fightMenuBtn" aria-label="Menu">☰</button>
+  </header>
+
+  <div id="caption"></div>
+
+  <div id="strip">
+    <div id="hunterLine"></div>
+    <div id="lines" role="group" aria-label="Orbit lines">
+      <button data-line="low">Low · front</button>
+      <button data-line="high">High · back</button>
+      <button data-line="both" class="on">Both</button>
+    </div>
+    <div id="hint"></div>
+  </div>
+</div>
+
+<div id="powerTags" aria-hidden="true"></div>
+<div id="feed"></div>
+
+<div id="fightBar" class="hud">
+  <button id="pauseBtn">Pause</button>
+  <div class="spd">
+    <button data-speed="1" class="on">1×</button>
+    <button data-speed="2">2×</button>
+    <button data-speed="4">4×</button>
+  </div>
+  <button id="skipBtn">Skip</button>
+</div>
+
+<footer id="tray" class="hud">
+  <div id="doctrine"></div>
+  <div id="tabs">
+    <button data-tab="vault">Vault 6</button>
+    <button data-tab="fleet" class="on">Fleet 0</button>
+    <button data-tab="colony">Colony</button>
+    <button data-tab="hunter">Hunter</button>
+  </div>
+  <div id="cardsRow">
+    <div id="cards"></div>
+    <div id="rerollWrap">
+      <button id="rerollBtn" title="Spend 1 Flux for six new vault ships">
+        <span class="rr-ico">↻</span>
+        <span>New offer</span>
+        <span class="rr-cost">1 FLX</span>
+      </button>
+    </div>
+  </div>
+  <div id="actions">
+    <button id="scanBtn" class="outline">Scan · 3</button>
+    <button id="fightBtn" class="primary">Launch fight</button>
+  </div>
+</footer>
+
+<aside id="sheet" aria-label="Details"></aside>
+<div id="modal"><div class="box" id="modalBox"></div></div>
+<div id="toast"></div>
+
+<script>/*APP*/</script>
+</body>
+</html>
