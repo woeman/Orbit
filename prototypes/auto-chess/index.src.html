@@ -63,8 +63,8 @@ button.on{background:#3b3226;border-color:var(--amber);color:var(--amber)}
 #actions button{flex:1}
 #scanBtn{flex:0 0 auto}
 /* fight */
-#fightTop{top:calc(58px + var(--safeT));display:none;justify-content:center;gap:8px;padding:0 10px}
-#fightTop .pill{background:var(--panel);border:1px solid var(--soft);border-radius:16px;padding:4px 12px;font:600 13px var(--mono)}
+#fightTop{top:calc(56px + var(--safeT));display:none;justify-content:center;align-items:center;flex-wrap:nowrap;gap:6px;padding:0 8px}
+#fightTop .pill{background:var(--panel);border:1px solid var(--soft);border-radius:16px;padding:3px 10px;font:600 12.5px/1.2 var(--mono);white-space:nowrap;flex:0 0 auto}
 #colonyPill{color:#ffc070}
 .card.colony{border-color:#7a5a30}.card.site{flex-basis:118px}
 .card .ebar{height:5px;border-radius:3px;background:#2c262c;overflow:hidden;margin-top:2px}.card .ebar i{display:block;height:100%;background:#ffc070}
@@ -112,7 +112,7 @@ button.on{background:#3b3226;border-color:var(--amber);color:var(--amber)}
 #caption .take{margin-left:8px;min-height:32px;font-size:12px;padding:0 8px;vertical-align:middle}
 #toast{position:fixed;z-index:40;left:50%;bottom:calc(270px + var(--safeB));transform:translateX(-50%);background:#2b2229;border:1px solid var(--ochre);border-radius:8px;padding:6px 12px;font-size:13px;display:none}
 .keys{color:var(--muted);font-size:12px;margin-top:8px}
-@media (max-width:400px){#top{gap:7px;padding-left:8px;padding-right:8px}.stat span{font-size:9px;letter-spacing:.03em}.stat b{font-size:15.5px}#tabs button{font-size:12px;padding:0 6px}}
+@media (max-width:420px){#top{gap:7px;padding-left:8px;padding-right:8px}.stat span{font-size:9px;letter-spacing:.03em}.stat b{font-size:15.5px}#tabs button{font-size:12px;padding:0 6px}#fightTop{gap:5px;padding:0 6px}#fightTop .pill{padding:3px 8px;font-size:11.5px}}
 @media (min-width:900px) and (min-aspect-ratio:4/3){
   #tray{left:auto;width:430px;right:10px;bottom:10px;border-radius:12px;background:#16121be8;border:1px solid var(--soft);padding:4px 10px 10px}
   #sheet{left:auto;right:450px;width:380px;bottom:10px;border-radius:14px;border:1px solid var(--line)}
@@ -145,7 +145,7 @@ button.on{background:#3b3226;border-color:var(--amber);color:var(--amber)}
   <div id="hint"></div>
 </div>
 
-<div id="fightTop" class="hud"><div class="pill" id="clock">0:00</div><div class="pill" id="colonyPill">Colony 600</div><div class="pill" id="tally">0 : 0</div></div>
+<div id="fightTop" class="hud"><div class="pill" id="clock">0:00/45s</div><div class="pill" id="colonyPill">Col 600</div><div class="pill" id="tally">0:0</div></div>
 <div id="feed"></div>
 <div id="fightBar" class="hud">
   <button id="pauseBtn">Pause</button><button data-speed="1" class="on">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button><button id="skipBtn">Skip</button>
