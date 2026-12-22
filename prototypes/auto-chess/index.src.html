@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111514">
 <title>ORBIT · Enceladus</title>
+<link rel="manifest" href="./orbit-auto-chess.webmanifest">
+<link rel="icon" href="./orbit-auto-chess-icons/icon-192.png">
+<link rel="apple-touch-icon" href="./orbit-auto-chess-icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Orbit">
 <meta name="claude:search" content="A playable 3D auto-chess strategy prototype set round an icy moon with Saturn behind it. You pull one-off ships from a vault, refit them, place them on a hex sphere in low or high orbit, defend a surface colony with batteries and shields, and watch the fleet fight waves from a hunter that learns your habits. Energy pays for moves and scans; Flux pays for new ships. Includes a watch mode where the game plays itself and explains its choices.">
 <style>
 /*FONTS*/
@@ -712,5 +717,11 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 <div id="toast"></div>
 
 <script>/*APP*/</script>
+<script>
+// Installable app: only where the page is served beside its service worker.
+if ('serviceWorker' in navigator && location.pathname.endsWith('/orbit-auto-chess.html')) {
+  navigator.serviceWorker.register('./orbit-auto-chess-sw.js', { scope: './orbit-auto-chess.html', updateViaCache: 'none' }).catch(() => {});
+}
+</script>
 </body>
 </html>
