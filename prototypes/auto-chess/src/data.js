@@ -1,11 +1,11 @@
 // Orbit auto-chess, first slice: every number a first guess for the tests to tune.
 
 export const HULLS = {
-  corvette:   { name: 'Corvette',   cost: 2, hp: 70,  moveS: 0.7, evasion: 0.30, slots: 1, dmgMul: 0.7,  points: 1, size: 0.16 },
-  destroyer:  { name: 'Destroyer',  cost: 3, hp: 120, moveS: 1.0, evasion: 0.18, slots: 2, dmgMul: 1.0,  points: 2, size: 0.22 },
-  cruiser:    { name: 'Cruiser',    cost: 4, hp: 190, moveS: 1.3, evasion: 0.10, slots: 2, dmgMul: 1.35, points: 3, size: 0.29 },
-  battleship: { name: 'Battleship', cost: 6, hp: 320, moveS: 1.8, evasion: 0.04, slots: 3, dmgMul: 1.9,  points: 5, size: 0.38 },
-  titan:      { name: 'Titan',      cost: 9, hp: 520, moveS: 2.6, evasion: 0.0,  slots: 4, dmgMul: 2.6,  points: 8, size: 0.5 },
+  corvette:   { name: 'Corvette',   cost: 2, hp: 70,  moveS: 0.7, evasion: 0.30, slots: 1, dmgMul: 0.7,  points: 1, size: 0.13 },
+  destroyer:  { name: 'Destroyer',  cost: 3, hp: 120, moveS: 1.0, evasion: 0.18, slots: 2, dmgMul: 1.0,  points: 2, size: 0.2 },
+  cruiser:    { name: 'Cruiser',    cost: 4, hp: 190, moveS: 1.3, evasion: 0.10, slots: 2, dmgMul: 1.35, points: 3, size: 0.28 },
+  battleship: { name: 'Battleship', cost: 6, hp: 320, moveS: 1.8, evasion: 0.04, slots: 3, dmgMul: 1.9,  points: 5, size: 0.4 },
+  titan:      { name: 'Titan',      cost: 9, hp: 520, moveS: 2.6, evasion: 0.0,  slots: 4, dmgMul: 2.6,  points: 8, size: 0.58 },
 };
 // How each hull class fights on screen: the bigger the hull, the bigger the show.
 export const ATTACKS = {

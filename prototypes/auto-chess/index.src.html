@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#16121b">
-<title>Orbit: auto-chess slice</title>
-<meta name="claude:search" content="A playable 3D auto-chess strategy prototype set round an icy moon with Saturn behind it. You pull one-off ships from a vault, refit them, place them on a hex sphere in low or high orbit and watch them fight waves from a hunter that learns your habits. Includes a watch mode where the game plays itself and explains its choices.">
+<title>Orbit: auto-chess test 2</title>
+<meta name="claude:search" content="A playable 3D auto-chess strategy prototype set round an icy moon with Saturn behind it. You pull one-off ships from a vault, refit them, place them on a hex sphere in low or high orbit, defend a glowing surface colony with batteries and shields, and watch the fleet fight waves from a hunter that learns your habits. Energy pays for moves and scans; Flux pays for new ships. Includes a watch mode where the game plays itself and explains its choices.">
 <style>
 :root{color-scheme:dark;--void:#16121b;--void2:#120e17;--panel:rgba(29,26,33,.94);--panel2:#26232b;--line:#4a443f;--soft:#38343a;--paper:#eadec6;--muted:#a29b91;--amber:#e5aa56;--teal:#63b4ae;--tealD:#2f7274;--ochre:#cf743a;--red:#d45252;--violet:#b08acb;--glow:#be89ff;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--safeB:env(safe-area-inset-bottom,0px);--safeT:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -24,6 +24,9 @@ button.on{background:#3b3226;border-color:var(--amber);color:var(--amber)}
 .stat b{font:700 17px/1.1 var(--mono);color:var(--paper)}
 .stat span{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 #flux b{color:var(--glow)}
+#energy b{color:#8fdcff}
+#energy .pips{display:flex;gap:2px;margin-top:3px}#energy .pips i{width:7px;height:7px;border-radius:2px;background:#8fdcff}#energy .pips i.off{background:#2c3a40}
+#colonyS b{color:#ffc070}
 #exposure{flex:1;min-width:90px}
 #exposure .bar{height:8px;border-radius:4px;background:#2c262c;border:1px solid var(--soft);overflow:hidden;margin-top:3px}
 #exposure .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--amber),var(--red));width:0;transition:width .6s}
@@ -62,7 +65,10 @@ button.on{background:#3b3226;border-color:var(--amber);color:var(--amber)}
 /* fight */
 #fightTop{top:calc(58px + var(--safeT));display:none;justify-content:center;gap:8px;padding:0 10px}
 #fightTop .pill{background:var(--panel);border:1px solid var(--soft);border-radius:16px;padding:4px 12px;font:600 13px var(--mono)}
-#survey{color:var(--red)}
+#colonyPill{color:#ffc070}
+.card.colony{border-color:#7a5a30}.card.site{flex-basis:118px}
+.card .ebar{height:5px;border-radius:3px;background:#2c262c;overflow:hidden;margin-top:2px}.card .ebar i{display:block;height:100%;background:#ffc070}
+.ecost{color:#8fdcff;font-family:var(--mono)}
 #feed{position:fixed;left:8px;bottom:calc(84px + var(--safeB));z-index:5;display:none;flex-direction:column;gap:2px;pointer-events:none;max-width:70vw}
 #feed div{font-size:12px;background:#16121bc0;padding:2px 7px;border-radius:5px;animation:fade 4s forwards}
 @keyframes fade{0%,70%{opacity:1}100%{opacity:0}}
@@ -106,6 +112,7 @@ button.on{background:#3b3226;border-color:var(--amber);color:var(--amber)}
 #caption .take{margin-left:8px;min-height:32px;font-size:12px;padding:0 8px;vertical-align:middle}
 #toast{position:fixed;z-index:40;left:50%;bottom:calc(270px + var(--safeB));transform:translateX(-50%);background:#2b2229;border:1px solid var(--ochre);border-radius:8px;padding:6px 12px;font-size:13px;display:none}
 .keys{color:var(--muted);font-size:12px;margin-top:8px}
+@media (max-width:400px){#top{gap:7px;padding-left:8px;padding-right:8px}.stat span{font-size:9px;letter-spacing:.03em}.stat b{font-size:15.5px}#tabs button{font-size:12px;padding:0 6px}}
 @media (min-width:900px) and (min-aspect-ratio:4/3){
   #tray{left:auto;width:430px;right:10px;bottom:10px;border-radius:12px;background:#16121be8;border:1px solid var(--soft);padding:4px 10px 10px}
   #sheet{left:auto;right:450px;width:380px;bottom:10px;border-radius:14px;border:1px solid var(--line)}
@@ -122,6 +129,8 @@ button.on{background:#3b3226;border-color:var(--amber);color:var(--amber)}
   <div class="stat"><span>Round</span><b id="roundV">1/8</b></div>
   <div class="stat" id="flux"><span>Flux</span><b id="fluxV">8</b></div>
   <div class="stat" id="exposure" title="How close the hunter is to finding Earth. At 100 it finds us."><span>Exposure <em id="expV" style="font-style:normal;color:var(--paper)">0</em>/100</span><div class="bar"><i id="expBar"></i></div></div>
+  <div class="stat" id="energy" title="Pays for moving ships that have fought, and for scans. Refills every round."><span>Energy</span><b id="energyV">6</b></div>
+  <div class="stat" id="colonyS" title="The colony on the surface. If it falls, the run is lost."><span>Colony</span><b id="colonyV">600</b></div>
   <div class="stat"><span>Fleet</span><b id="capV">0/3</b></div>
   <button id="menuBtn" aria-label="Menu">☰</button>
 </header>
@@ -136,7 +145,7 @@ button.on{background:#3b3226;border-color:var(--amber);color:var(--amber)}
   <div id="hint"></div>
 </div>
 
-<div id="fightTop" class="hud"><div class="pill" id="clock">0:00</div><div class="pill" id="survey">Survey 0 s</div><div class="pill" id="tally">0 : 0</div></div>
+<div id="fightTop" class="hud"><div class="pill" id="clock">0:00</div><div class="pill" id="colonyPill">Colony 600</div><div class="pill" id="tally">0 : 0</div></div>
 <div id="feed"></div>
 <div id="fightBar" class="hud">
   <button id="pauseBtn">Pause</button><button data-speed="1" class="on">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button><button id="skipBtn">Skip</button>
@@ -144,7 +153,7 @@ button.on{background:#3b3226;border-color:var(--amber);color:var(--amber)}
 
 <footer id="tray" class="hud">
   <div id="doctrine"></div>
-  <div id="tabs"><button data-tab="vault">Vault</button><button data-tab="fleet" class="on">Fleet</button><button data-tab="hunter">Hunter</button></div>
+  <div id="tabs"><button data-tab="vault">Vault</button><button data-tab="fleet" class="on">Fleet</button><button data-tab="colony">Colony</button><button data-tab="hunter">Hunter</button></div>
   <div id="cards"></div>
   <div id="actions"><button id="scanBtn">Scan</button><button id="fightBtn" class="primary">Launch fight</button></div>
 </footer>

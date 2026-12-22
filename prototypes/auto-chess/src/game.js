@@ -434,7 +434,7 @@ function salvageOffers(s) {
       const d = DERELICTS.find(x => x.id === id);
       offers.push({ kind: 'derelict', id, title: d.name, text: 'A damaged ' + HULLS[d.hull].name + ' (' + d.roles.map(x => ROLES[x].name).join(', ') + ') drifting in the debris. Free, but it needs repair.' });
     } else {
-      offers.push({ kind: 'repair', title: 'Repair crew', text: 'Repairs every damaged ship.' });
+      offers.push({ kind: 'repair', title: 'Repair drones', text: 'Repairs every damaged ship.' });
     }
   }
   return offers;
