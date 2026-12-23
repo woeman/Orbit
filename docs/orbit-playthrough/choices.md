@@ -17,6 +17,10 @@ See `stage-3.md`. Early colony damage keeps a fraction, the careful planner rota
 
 See `stage-4.md`. The two new rules are a missed scan contact and a false bearing on round 7. Event costs stay small so a beginner who always takes the second choice still finishes about a quarter of runs. The last wave is 23.
 
+## Stage 5
+
+See `stage-5.md`. The renderer caps pixel ratio at 1 and drops antialias so a throttled phone run stays interactive. Tone mapping stays, because the faded light depends on it and the frame rate does not reach 30 fps either way on this software renderer.
+
 ## Stage 2
 
 See `stage-2.md`. Colony damage, fight sentences, coaching, tap size, and the phone labels were fixed before the fairness pass. Income stays 6. Wave sizes rose so the careful planner is not winning almost every run.

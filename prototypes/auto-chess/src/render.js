@@ -189,7 +189,7 @@ function badgeTexture(ship, side) {
 }
 
 // ---------- ship models (GLB hulls + hardpoint-mounted refits) ----------
-export const SHIP_SCALE = 2.35;
+export const SHIP_SCALE = 2.75;
 const geoCache = new Map();
 function cached(key, make) { if (!geoCache.has(key)) geoCache.set(key, make()); return geoCache.get(key); }
 
@@ -214,8 +214,10 @@ export function preloadHulls() {
           if (o.isMesh && o.material) {
             const ms = Array.isArray(o.material) ? o.material : [o.material];
             for (const mt of ms) {
-              if (mt.emissiveMap) mt.emissiveIntensity = 1.75;
-              if ('envMapIntensity' in mt) mt.envMapIntensity = 1.65;
+              if (mt.emissiveMap) mt.emissiveIntensity = 1.05;
+              if ('envMapIntensity' in mt) mt.envMapIntensity = 0.85;
+              if ('roughness' in mt) mt.roughness = Math.min(1, (mt.roughness ?? 0.6) + 0.18);
+              if ('metalness' in mt) mt.metalness = Math.max(0.08, (mt.metalness ?? 0.3) - 0.12);
             }
           }
         });
@@ -237,9 +239,9 @@ function mats(side) {
     core: new THREE.MeshBasicMaterial({ color: 0xeeb366 }),
   };
   return {
-    body: new THREE.MeshStandardMaterial({ color: 0x5b4a54, roughness: 0.5, metalness: 0.4, envMapIntensity: 1.25 }),
-    trim: new THREE.MeshStandardMaterial({ color: 0xb8a990, roughness: 0.65, metalness: 0.15, envMapIntensity: 1.25 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x18141c, roughness: 0.5, metalness: 0.5, envMapIntensity: 1.25 }),
+    body: new THREE.MeshStandardMaterial({ color: 0x5b4a54, roughness: 0.82, metalness: 0.16, envMapIntensity: 0.7 }),
+    trim: new THREE.MeshStandardMaterial({ color: 0xb8a990, roughness: 0.78, metalness: 0.08, envMapIntensity: 0.7 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x18141c, roughness: 0.8, metalness: 0.18, envMapIntensity: 0.7 }),
     glow: new THREE.MeshBasicMaterial({ color: C.crimson }),
     veil: new THREE.MeshStandardMaterial({ color: 0x251a2c, roughness: 0.4, metalness: 0.2, emissive: C.magenta, emissiveIntensity: 0.4, envMapIntensity: 1.1 }),
     core: new THREE.MeshBasicMaterial({ color: 0xe64545 }),
@@ -381,7 +383,7 @@ export function buildShip(spec, side) {
 // ---------- custom shaders for space, Enceladus rim, Saturn rings & colony shield ----------
 function buildStarfield(pixelRatio) {
   const r = rand(19);
-  const n = 2600;
+  const n = 1600;
   const pos = new Float32Array(n * 3);
   const col = new Float32Array(n * 3);
   const sizes = new Float32Array(n);
@@ -413,7 +415,7 @@ function buildStarfield(pixelRatio) {
       alphas[i] = 0.36 + r() * 0.30;
     } else {
       sizes[i] = 4.3 + r() * 2.1;
-      alphas[i] = 0.64 + r() * 0.24;
+      alphas[i] = 0.42 + r() * 0.18;
     }
     phases[i] = r() * Math.PI * 2;
   }
@@ -454,8 +456,8 @@ function buildStarfield(pixelRatio) {
         float d = dot(c, c) * 4.0;
         if (d > 1.0) discard;
         // Soft round star disk: crisp bright core + gentle optical halo, zero square edges
-        float core = exp(-d * 6.8);
-        float halo = exp(-d * 2.2) * 0.28;
+        float core = exp(-d * 5.4);
+        float halo = exp(-d * 1.8) * 0.22;
         float a = clamp((core + halo) * vAlpha, 0.0, 1.0);
         gl_FragColor = vec4(vColor, a);
       }
@@ -737,7 +739,7 @@ function buildShieldShell(radius) {
   const group = new THREE.Group();
   const mat = new THREE.ShaderMaterial({
     uniforms: {
-      uColor: { value: new THREE.Color(0x7cc8d4) },
+      uColor: { value: new THREE.Color(0x6a8f86) },
       uOpacity: { value: 0.24 },
     },
     vertexShader: `
@@ -785,7 +787,7 @@ function buildShieldShell(radius) {
   }
   const baseRing = new THREE.LineLoop(
     new THREE.BufferGeometry().setFromPoints(ringPts),
-    new THREE.LineBasicMaterial({ color: 0x7cc8d4, transparent: true, opacity: 0.24, depthWrite: false }),
+    new THREE.LineBasicMaterial({ color: 0x6a8f86, transparent: true, opacity: 0.22, depthWrite: false }),
   );
   baseRing.renderOrder = 4;
   group.add(baseRing);
@@ -799,8 +801,8 @@ function buildShieldShell(radius) {
 export class View {
   constructor(canvas) {
     this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.04;
@@ -876,11 +878,11 @@ export class View {
 
     // Enceladus: pale cream-white ice, teal cracks, fine surface relief & cool shadows (ice-shadow.png)
     this.moon = new THREE.Mesh(
-      new THREE.SphereGeometry(MOON_R, 96, 64),
+      new THREE.SphereGeometry(MOON_R, 64, 48),
       new THREE.MeshStandardMaterial({
         map: this.envTex.enceladusColor,
         normalMap: this.envTex.enceladusNormal,
-        normalScale: new THREE.Vector2(0.70, 0.70),
+        normalScale: new THREE.Vector2(0.86, 0.86),
         bumpMap: this.envTex.enceladusBump,
         bumpScale: 0.004,
         roughnessMap: this.envTex.enceladusRough,
@@ -963,7 +965,7 @@ export class View {
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return;
-    const pr = Math.min(window.devicePixelRatio || 1, 2);
+    const pr = Math.min(window.devicePixelRatio || 1, 1);
     this.renderer.setPixelRatio(pr);
     if (this.starMat) this.starMat.uniforms.uPixelRatio.value = pr;
     this.renderer.setSize(w, h, false);
@@ -1447,7 +1449,7 @@ export class View {
         r.position.set(x, 0.155, 0); g.add(r);
       }
       for (const y of [0.125, 0.160]) {
-        const coil = new THREE.Mesh(cached('railring', () => new THREE.TorusGeometry(0.012, 0.002, 5, 10).rotateX(Math.PI / 2)), glowM(0x7cc8d4));
+        const coil = new THREE.Mesh(cached('railring', () => new THREE.TorusGeometry(0.012, 0.002, 5, 10).rotateX(Math.PI / 2)), glowM(0x8a9a78));
         coil.position.y = y; g.add(coil);
       }
     } else if (type === 'shield') {
@@ -1456,7 +1458,7 @@ export class View {
       // Emitter ring cage instead of a glowing ball
       const r1 = new THREE.Mesh(cached('shring1', () => new THREE.TorusGeometry(0.018, 0.0026, 6, 14)), dark);
       r1.position.y = 0.088; g.add(r1);
-      const r2 = new THREE.Mesh(cached('shring2', () => new THREE.TorusGeometry(0.018, 0.0022, 6, 14).rotateY(Math.PI / 2)), glowM(0x7cc8d4));
+      const r2 = new THREE.Mesh(cached('shring2', () => new THREE.TorusGeometry(0.018, 0.0022, 6, 14).rotateY(Math.PI / 2)), glowM(0x8a9a78));
       r2.position.y = 0.088; g.add(r2);
     } else if (type === 'spire') {
       const n = new THREE.Mesh(cached('spn', () => new THREE.ConeGeometry(0.013, 0.155, 6)), body);
@@ -1499,7 +1501,7 @@ export class View {
       this.placeBars(sitex.bars, sitex.up.clone().multiplyScalar(MOON_R + 0.2), d ? Math.max(0, d.hp / d.maxHp) : 0, show, 0.22);
     }
   }
-  pulseShield(p) { if (this.colony) this.flash(p, 0x6ec4e8, 0.2, 0.24, { opacity: 0.42 }); }
+  pulseShield(p) { if (this.colony) this.flash(p, 0x8aa894, 0.2, 0.24, { opacity: 0.32 }); }
 
   // ---------- effects ----------
   attack(style, from, to, side, hit, onImpact) {
@@ -1514,9 +1516,9 @@ export class View {
       land(0.12, 0.22 + dist * 0.04);
       this.flash(A.toArray(), col, 0.08, 0.08, { opacity: 0.5 });
     } else if (style === 'destroyer') {
-      for (let i = 0; i < 3; i++) this.projectile(A, B, { colour: side ? 0xe04854 : 0x7fd8f0, size: 0.07, life: 0.18 + dist * 0.03, delay: i * 0.06, streak: 0.35 });
+      for (let i = 0; i < 3; i++) this.projectile(A, B, { colour: side ? 0xb4544c : 0x6a9a96, size: 0.07, life: 0.18 + dist * 0.03, delay: i * 0.06, streak: 0.35 });
       land(0.15, 0.3 + dist * 0.03);
-      this.flash(A.toArray(), side ? 0xd4404a : 0x70c8e0, 0.1, 0.1, { opacity: 0.5 });
+      this.flash(A.toArray(), side ? 0xb4544c : 0x6a9a96, 0.1, 0.1, { opacity: 0.42 });
     } else if (style === 'cruiser') {
       const up = A.clone().add(B).multiplyScalar(0.5).normalize().multiplyScalar(0.6 + dist * 0.2);
       for (let i = 0; i < 2; i++) {
@@ -1572,9 +1574,9 @@ export class View {
       });
     } else if (style === 'rail') {
       const g = new THREE.BufferGeometry().setFromPoints([A, B]);
-      const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x9fe4f8, transparent: true, depthWrite: false }));
+      const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xc4a46a, transparent: true, depthWrite: false }));
       this.scene.add(l); this.fx.push({ obj: l, t: 0, life: 0.3, kind: 'beam' });
-      this.flash(A.toArray(), 0x7ad4ec, 0.14, 0.18, { opacity: 0.52 });
+      this.flash(A.toArray(), 0xb89362, 0.14, 0.18, { opacity: 0.4 });
       land(0.18, 0.02);
     } else {
       land(0.1, 0.1);
