@@ -134,8 +134,9 @@ function startRun(mode, seed) {
 function hintFirst() {
   if (app.s.round === 1 && !app.s.fleet.length) {
     showModal(`<div class="eyebrow">Round 1 of ${RULES.rounds}</div>
-      <h1>The vault is open</h1>
-      <p>Pull one-off ships from the vault, station them round Enceladus and keep the colony standing while Exposure stays under 100.</p>
+      <h1>Hold the colony</h1>
+      <p>Pull a ship, tap Scan, and place it on a low cell over the colony.</p>
+      <p>Launch the fight. Keep the colony standing.</p>
       <div class="opts"><button class="primary" id="mOk"><b>Open the vault →</b></button></div>`);
     $('mOk').onclick = () => { closeModal(); app.tab = 'vault'; refresh(); };
   }
@@ -171,7 +172,7 @@ function refresh() {
   // Hunter intel line or scan result.
   const w = s.wave;
   let hl = '<b>Hunter</b>' + esc(w.voice || w.lines[0]);
-  if (s.scanned) hl = `<b>Scan</b>${w.ships.length} ship${w.ships.length === 1 ? '' : 's'} from ${esc(BEARINGS[w.approach].name)}${w.pincer != null ? ' + ' + esc(BEARINGS[w.pincer].name) : ''}.`;
+  if (s.scanned) hl = `<b>Scan</b>${w.ships.length} ship${w.ships.length === 1 ? '' : 's'} from ${esc(BEARINGS[w.approach].name)}${w.pincer != null ? ', and a second group from ' + esc(BEARINGS[w.pincer].name) : ''}.`;
   if (w.boss && !s.scanned) hl = '<b>Hunter</b>Main fleet inbound. Everything it has learned comes with it.';
   $('hunterLine').innerHTML = hl;
   for (const b of document.querySelectorAll('#lines button')) b.classList.toggle('on', b.dataset.line === app.line);
@@ -198,11 +199,11 @@ function refresh() {
   $('rerollBtn').disabled = !showReroll || s.flux < 1;
 
   renderCards(offers);
-  $('scanBtn').textContent = s.scanned ? 'Scanned' : 'Scan · ' + RULES.scanEnergy + ' Enr';
+  $('scanBtn').textContent = s.scanned ? 'Scanned' : 'Scan the wave · ' + RULES.scanEnergy;
   $('scanBtn').disabled = s.scanned || s.phase !== 'prep' || en < RULES.scanEnergy;
   $('scanBtn').classList.toggle('on', s.scanned);
   $('fightBtn').disabled = s.phase !== 'prep' || !G.deployed(s).length;
-  $('fightBtn').textContent = s.wave.boss ? 'Launch final fight →' : 'Launch fight →';
+  $('fightBtn').textContent = !G.deployed(s).length ? 'Place a ship first' : (s.wave.boss ? 'Launch final fight →' : 'Launch fight →');
   updateHint();
   view.setApproach(s.scanned || fight ? BEARINGS[w.approach].dir : null, (s.scanned || fight) && w.pincer != null ? BEARINGS[w.pincer].dir : null);
   if (app.sheetFor) openSheet(app.sheetFor, true);
@@ -225,13 +226,13 @@ function updateHint() {
 function shipCard(f) {
   const where = f.placed ? (f.placed.shell === LOW ? 'Low' : 'High') : 'Reserve';
   const badgeCls = f.damaged ? 'bad' : f.placed ? (f.placed.shell === LOW ? 'low' : 'high') : '';
-  const badgeTxt = f.damaged ? 'Damaged · ' + where : where;
-  const pwr = shipPower(f) || ATTACKS[f.hull].name;
+  const badgeTxt = f.damaged ? 'Hurt' : where;
+  const pwr = f.roles.map(r => ROLES[r].name).join(' · ') + ' · ' + ATTACKS[f.hull].name;
   return `<button class="card ${app.sel === 'f' + f.uid || app.placing === f.uid ? 'sel' : ''}" data-uid="${f.uid}">
     <div class="card-pic">
       <img src="${shipThumb(f.hull, 0)}" alt="${esc(HULLS[f.hull].name)}">
       <span class="card-badge ${badgeCls}">${badgeTxt}</span>
-      ${!f.fresh && f.placed ? `<span class="card-cost" style="color:var(--cool)">${MOVE_ENERGY[f.hull]} ENR</span>` : ''}
+      ${!f.fresh && f.placed ? `<span class="card-cost" style="color:var(--cool)">${MOVE_ENERGY[f.hull]} Energy</span>` : ''}
     </div>
     <div class="card-body">
       <div class="card-head"><span class="card-nm">${esc(f.name)}</span><span class="card-cls">${HULL_CODE[f.hull]}</span></div>
@@ -243,12 +244,12 @@ function shipCard(f) {
 function vaultCard(v) {
   const open = G.vaultOpen(app.s, v);
   const held = app.s.held === v.id;
-  const pwr = shipPower(v) || ATTACKS[v.hull].name;
+  const pwr = v.roles.map(r => ROLES[r].name).join(' · ') + ' · ' + ATTACKS[v.hull].name;
   return `<button class="card ${open ? '' : 'locked'} ${app.sel === 'v' + v.id ? 'sel' : ''}" data-vault="${v.id}">
     <div class="card-pic">
       <img src="${shipThumb(v.hull, 0)}" alt="${esc(HULLS[v.hull].name)}">
-      ${held ? '<span class="card-badge held">Held</span>' : (!open ? `<span class="card-badge">Rnd ${VAULT_LEVEL_ROUND[v.level]}</span>` : '')}
-      <span class="card-cost">${HULLS[v.hull].cost} FLX</span>
+      ${held ? '<span class="card-badge held">Held</span>' : (!open ? `<span class="card-badge">Round ${VAULT_LEVEL_ROUND[v.level]}</span>` : '')}
+      <span class="card-cost">${HULLS[v.hull].cost} Flux</span>
     </div>
     <div class="card-body">
       <div class="card-head"><span class="card-nm">${esc(v.name)}</span><span class="card-cls">${HULL_CODE[v.hull]}</span></div>
@@ -826,8 +827,8 @@ function launch() {
   clearPowerTags();
   app.battle = r.battle; app.acc = 0; app.paused = false; app.resultShown = false; app.feed = []; $('feed').innerHTML = '';
   app.placing = null; app.sel = null; closeSheet();
-  view.lookAtDir(BEARINGS[s.wave.approach].dir, 0.3);
-  view.zoom(1);
+  view.lookAtDir(s.colony.known ? G.colonyDir() : BEARINGS[s.wave.approach].dir, 0.22);
+  view.cam.tDist = 5.4;
   scheduleOpeningPowers(r.battle, prePos);
   refresh();
 }
@@ -920,7 +921,13 @@ function showResult() {
   const res = G.resolveFight(s, b);
   const e = res.entry;
   const won = e.result === 'win';
-  const colonyLine = e.colonyDamage ? `<div><span>Colony damage${e.shielded ? ' (shields soaked ' + e.shielded + ')' : ''}</span><span>+${e.colonyExp}</span></div>` : (e.shielded ? `<div><span>Shields soaked ${e.shielded}</span><span>+0</span></div>` : '');
+  const story = e.story || e.why || '';
+  if (e.focusUid != null) {
+    const focus = b.units.find(u => u.uid === e.focusUid);
+    if (focus) view.lookAtDir(focus.pos, 0.2);
+    app.sel = focus && focus.side === 0 && !focus.kind ? 'f' + focus.uid : null;
+  }
+  const colonyLine = e.colonyDamage ? `<div><span>Colony lost ${e.colonyDamage} hull${e.shielded ? ', shields soaked ' + e.shielded : ''}</span><span>+${e.colonyExp}</span></div>` : (e.shielded ? `<div><span>Shields soaked ${e.shielded}</span><span>+0</span></div>` : '');
   const lossBase = s.wave.boss ? RULES.exposure.bossLossBase : RULES.exposure.lossBase;
   const ledger = `<div class="ledger">
     ${!won ? `<div><span>Round lost</span><span>+${lossBase}</span></div>` : ''}
@@ -936,6 +943,7 @@ function showResult() {
   if (s.phase === 'over') { stopWatch(); return endScreen(res.entry); }
   showModal(`<div class="eyebrow">Debrief / round ${e.round} of ${RULES.rounds}</div>
     <h1 class="${won ? 'win' : 'loss'}">${won ? 'Wave stopped' : 'The wave got through'}</h1>
+    <p class="story">${esc(story)}</p>
     <div class="tally">
       <div><b class="${won ? 'cool' : ''}">${e.kills}/${e.waveSize}</b><small>Destroyed</small></div>
       <div><b>${e.seconds}s</b><small>Duration</small></div>
@@ -974,6 +982,7 @@ function endScreen(e) {
   showModal(`<div class="eyebrow">Final directive // seed ${s.seed}</div>
     <h1 class="${won ? 'win' : 'loss'}">${clean ? 'The hunter loses the trail' : won ? 'Earth is still hidden' : 'Earth is found'}</h1>
     <p>${esc(s.over.why)}</p>
+    ${e && e.story ? `<p class="story">${esc(e.story)}</p>` : ''}
     <div class="tally">
       <div><b class="${won ? 'cool' : 'warn'}">${wins}/${s.history.length}</b><small>Waves stopped</small></div>
       <div><b class="${s.exposure >= 100 ? 'warn' : ''}">${s.exposure}/100</b><small>Exposure</small></div>
@@ -1063,7 +1072,7 @@ function onTap(x, y) {
   if (fight || s.phase !== 'prep') return;
   if (app.placing) {
     const r = G.place(s, app.placing, hit.shell, hit.cell);
-    if (r.ok) { view.gateFlash(cellPos(hit.shell, hit.cell)); app.placing = null; }
+    if (r.ok) { view.gateFlash(cellPos(hit.shell, hit.cell)); app.placing = null; app.sel = null; }
     act(r);
     return;
   }

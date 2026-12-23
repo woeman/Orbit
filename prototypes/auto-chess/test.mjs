@@ -1,7 +1,7 @@
 // Headless checks for the auto-chess slice: node test.mjs
 import * as G from './src/game.js';
 import * as B from './src/bot.js';
-import { createBattle, runToEnd, step, battleHash, shipStats, roleCounts } from './src/sim.js';
+import { createBattle, runToEnd, step, battleHash, shipStats, roleCounts, explainFight } from './src/sim.js';
 import { BOARD, LOW, HIGH, BEARINGS, dot, CELL_COUNT, lineOfSight, SHELL_R } from './src/geo.js';
 import { HULLS, REFITS, REFIT_ORDER, VAULT, DERELICTS, RULES, DEFENCES, POWERS } from './src/data.js';
 import { playRun } from './tools/play.mjs';
@@ -504,6 +504,106 @@ const N = 100;
   check('hunter voice is not only about the colony', !colonyOnly, seen.join(' | '));
   check('hunter voice does not keep the same subject two rounds running', !repeated, subjects.join(','));
   check('hunter voice lines are not repeated in a run', new Set(seen).size === seen.length, seen.length + ' lines');
+}
+
+// 14. Playthrough fixes: colony screen, damage scale, fight story, round-1 beginner path.
+{
+  const over = BOARD.map(c => c.id).sort((a, c) => dot(BOARD[c].dir, G.colonyDir()) - dot(BOARD[a].dir, G.colonyDir()))[0];
+  const far = BOARD.map(c => c.id).sort((a, c) => dot(BOARD[a].dir, G.colonyDir()) - dot(BOARD[c].dir, G.colonyDir()))[0];
+  const col = { uid: 200, side: 0, kind: 'colony', name: 'The colony', pos: G.colonyDir().map(x => x * 1.06), hp: 600, maxHp: 600 };
+  const guarded = createBattle([
+    { uid: 1, side: 0, name: 'Guard', hull: 'destroyer', roles: ['picket'], refits: [], shell: LOW, cell: over, hpFrac: 1 },
+    { uid: 100, side: 1, name: 'Needle', hull: 'destroyer', roles: ['lance'], refits: [], shell: 1, cell: over, hpFrac: 1 },
+    col,
+  ], 3, { approachDir: BOARD[over].dir, colonyKnown: true });
+  let guardedFirst = null;
+  while (!guarded.over) {
+    step(guarded);
+    if (guardedFirst == null && guarded.colonyDamage > 0) guardedFirst = guarded.units.find(u => u.uid === 1).alive;
+  }
+  const bare = createBattle([
+    { uid: 1, side: 0, name: 'Far picket', hull: 'destroyer', roles: ['picket'], refits: [], shell: LOW, cell: far, hpFrac: 1 },
+    { uid: 100, side: 1, name: 'Needle', hull: 'destroyer', roles: ['lance'], refits: [], shell: HIGH, cell: over, hpFrac: 1 },
+    { ...col },
+  ], 3, { approachDir: BOARD[over].dir, colonyKnown: true });
+  let bareFirst = null;
+  while (!bare.over) {
+    step(bare);
+    if (bareFirst == null && bare.colonyDamage > 0) bareFirst = bare.units.find(u => u.uid === 1).alive;
+  }
+  check('a low ship over the colony is shot before the ice, and a far-side ship is not',
+    (guardedFirst === false || guarded.colonyDamage === 0) && bareFirst === true,
+    'guard alive at first colony hit: ' + guardedFirst + ', guarded damage: ' + guarded.colonyDamage + ', far guard alive: ' + bareFirst);
+  check('one hunter lance does not erase a bare colony in a single fight', bare.colonyDamage < 280, 'damage ' + bare.colonyDamage);
+  check('every finished fight names a cause in one sentence',
+    typeof guarded.story === 'string' && guarded.story.split(' ').length >= 4 && guarded.story.length < 140, guarded.story);
+  check('the fight story points at a ship', guarded.focusUid != null, String(guarded.focusUid));
+  const explained = explainFight(bare);
+  check('explainFight agrees with the stored story', explained.sentence === bare.story, bare.story);
+}
+
+{
+  // A new player who pulls, scans, places over the colony and launches can win round 1.
+  let wins = 0, n = 40;
+  for (let seed = 1; seed <= n; seed++) {
+    const s = G.newRun(seed);
+    G.scan(s);
+    const offer = G.offeredShips(s).filter(v => v.hull === 'corvette' || v.hull === 'destroyer').sort((a, b) => (a.roles.includes('picket') ? 0 : 1) - (b.roles.includes('picket') ? 0 : 1))[0]
+      || G.offeredShips(s)[0];
+    if (!offer || !G.pull(s, offer.id).ok) continue;
+    const ship = s.fleet[0];
+    const cells = BOARD.map(c => c.id).sort((a, c) => dot(BOARD[c].dir, G.colonyDir()) - dot(BOARD[a].dir, G.colonyDir()));
+    G.place(s, ship.uid, 0, cells[0]);
+    // second cheap ship if affordable
+    const second = G.offeredShips(s).find(v => (v.hull === 'corvette' || v.hull === 'destroyer'));
+    if (second && G.pull(s, second.id).ok) G.place(s, s.fleet[1].uid, 0, cells[1]);
+    const f = G.startFight(s);
+    if (!f.ok) continue;
+    runToEnd(f.battle);
+    if (f.battle.result === 'win' && s.colony.hp - f.battle.colonyDamage > 0) wins++;
+  }
+  check('scan, place over the colony, and fight wins round 1 more often than not', wins / n >= 0.55, wins + '/' + n);
+}
+
+{
+  const fs = await import('node:fs');
+  const html = fs.readFileSync('index.src.html', 'utf8');
+  const main = fs.readFileSync('src/main.js', 'utf8');
+  check('round 1 coaching is three short sentences or fewer',
+    /Pull a ship, tap Scan, and place it on a low cell over the colony/.test(main) && /Launch the fight. Keep the colony standing/.test(main));
+  check('the scan button says what it does', /Scan the wave/.test(main));
+  check('a finished fight shows its story sentence', /e\.story/.test(main) && /class="story"/.test(main));
+  check('prep hint text is at least 13 px', /#hint\{[^}]*font:13px/.test(html.replace(/\s+/g, '')));
+  check('the top bar names Energy, Exposure, Colony and Fleet in full',
+    /lbl">Energy</.test(html) && /lbl">Exposure</.test(html) && /lbl">Colony</.test(html) && /lbl">Fleet</.test(html));
+  check('a pincer scan names the second group', /and a second group from/.test(main));
+  check('Launch says to place a ship when none is down', /Place a ship first/.test(main));
+  check('a placed ship clears the placing hint', /app\.placing = null; app\.sel = null/.test(main));
+  const render = fs.readFileSync('src/render.js', 'utf8');
+  check('a near-miss tap still hits a cell within 44 px', /bestD = 44/.test(render));
+  check('phone layout keeps HUD labels at 13 px', /max-width:430px[\s\S]*\.inst \.lbl\{font-size:13px/.test(html));
+  check('a low ship over the colony takes less fire', /dmg \* 0\.88/.test(fs.readFileSync('src/sim.js', 'utf8')));
+  check('a locked Titan says which round it opens', /Round \$\{VAULT_LEVEL_ROUND/.test(main));
+  check('vault cards show the role and the attack, and the sheet keeps the full power',
+    /ATTACKS\[v\.hull\]\.name/.test(main) && /powerPlate\(v\)/.test(main));
+}
+
+{
+  // Lances that never fire should be named as the cause.
+  const near = BOARD.find(c => c.lat > 89).id;
+  const far = BOARD.find(c => c.lat < -89).id;
+  const col = { uid: 200, side: 0, kind: 'colony', name: 'The colony', pos: G.colonyDir().map(x => x * 1.06), hp: 600, maxHp: 600 };
+  const b = createBattle([
+    { uid: 1, side: 0, name: 'Escrow', hull: 'destroyer', roles: ['lance'], refits: [], shell: HIGH, cell: far, hpFrac: 1 },
+    { uid: 100, side: 1, name: 'Spear', hull: 'cruiser', roles: ['lance'], refits: [], shell: LOW, cell: near, hpFrac: 1 },
+    col,
+  ], 2, { approachDir: BOARD[near].dir, colonyKnown: false });
+  b.units.find(u => u.uid === 1).dealt = 0;
+  b.units.find(u => u.uid === 100).dealt = 80;
+  b.result = 'loss'; b.over = true; b.colonyDamage = 40;
+  const told = explainFight(b);
+  check('a loss names Lances that never reached a heavy hunter hull',
+    /Lances never reached/.test(told.sentence) && told.uid === 1, told.sentence);
 }
 
 console.log('\n' + pass + ' passed, ' + failN + ' failed');

@@ -189,7 +189,7 @@ function badgeTexture(ship, side) {
 }
 
 // ---------- ship models (GLB hulls + hardpoint-mounted refits) ----------
-export const SHIP_SCALE = 1.6;
+export const SHIP_SCALE = 2.35;
 const geoCache = new Map();
 function cached(key, make) { if (!geoCache.has(key)) geoCache.set(key, make()); return geoCache.get(key); }
 
@@ -917,7 +917,7 @@ export class View {
       const pts = [];
       for (const c of BOARD) {
         const centre = new THREE.Vector3(...c.dir).multiplyScalar(R);
-        const corners = c.corners.map(k => new THREE.Vector3(...k).multiplyScalar(R).lerp(centre, 0.08));
+        const corners = c.corners.map(k => new THREE.Vector3(...k).multiplyScalar(R).lerp(centre, 0.01));
         for (let i = 0; i < corners.length; i++) pts.push(corners[i], corners[(i + 1) % corners.length]);
 
         // Subtle fill mesh (also used for raycast picking)
@@ -1841,6 +1841,17 @@ export class View {
     const hits = this.raycaster.intersectObjects(meshes);
     const h = hits.find(x => !moonHit || x.distance < moonHit.distance);
     if (h) return { shell: h.object.userData.shell, cell: h.object.userData.cell };
+    // A near miss still counts: phone taps land between the thin hex lines.
+    let best = null, bestD = 44;
+    for (const m of meshes) {
+      const p = m.geometry.attributes.position;
+      const cx = (p.getX(0)), cy = (p.getY(0)), cz = (p.getZ(0));
+      const pr = this.projectPos([cx, cy, cz]);
+      if (!pr.visible) continue;
+      const d = Math.hypot(pr.x - clientX, pr.y - clientY);
+      if (d < bestD) { bestD = d; best = m; }
+    }
+    if (best) return { shell: best.userData.shell, cell: best.userData.cell };
     return null;
   }
 

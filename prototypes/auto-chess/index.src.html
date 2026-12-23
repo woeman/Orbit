@@ -116,11 +116,12 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 }
 .inst:last-child{border-right:0}
 .inst .lbl{
-  font:400 9px/1 var(--mono);
-  letter-spacing:.09em;text-transform:uppercase;
+  font:400 13px/1 var(--mono);
+  letter-spacing:.02em;text-transform:uppercase;
   color:var(--dim);
-  display:flex;justify-content:space-between;align-items:center;gap:2px;
-  white-space:nowrap;
+  display:block;
+  white-space:normal;
+  overflow:hidden;
 }
 .inst .val{
   font:700 15px/1.15 var(--mono);
@@ -131,8 +132,8 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 #instFlux .val{color:var(--fog)}
 #instEnergy .val{color:var(--cool)}
 #instColony .val{color:var(--amber)}
-#instExp{flex:1.45 1 0;min-width:68px}
-#instExp .val{font-size:12px;color:var(--paper);margin-top:0}
+#instExp{flex:1.35 1 0;min-width:64px}
+#instExp .val{font-size:15px;color:var(--paper);margin-top:2px}
 #instExp .bar{
   height:7px;margin-top:4px;
   background:var(--bezel);
@@ -195,9 +196,9 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 #lines button+button{margin-left:-1px}
 #lines button.on{background:var(--tealBg);border-color:#7aaca2;color:var(--cool);z-index:1}
 #hint{
-  align-self:flex-start;
+  align-self:stretch;
   background:rgba(24,20,14,.94);border:1px solid var(--amber);border-left:3px solid var(--amber);
-  padding:5px 9px;font:12px/1.25 var(--mono);color:var(--pale);max-width:460px;
+  padding:6px 9px;font:13px/1.3 var(--sans);color:var(--pale);max-width:none;
 }
 #hint:empty{display:none}
 
@@ -212,12 +213,12 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 #fightTop .fgauges{display:flex;flex:1;min-width:0;align-items:stretch}
 #fightTop .finst{
   flex:1 1 0;min-width:0;
-  display:flex;align-items:center;justify-content:center;gap:6px;
-  padding:0 6px;border-right:1px solid #35322b;
-  font:700 13.5px/1 var(--mono);color:var(--paper);white-space:nowrap;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  padding:4px 4px;border-right:1px solid #35322b;
+  font:700 14px/1 var(--mono);color:var(--paper);white-space:nowrap;
 }
 #fightTop .finst:last-child{border-right:0}
-#fightTop .finst small{font:400 9.5px/1 var(--mono);letter-spacing:.08em;color:var(--dim);text-transform:uppercase}
+#fightTop .finst small{font:400 13px/1 var(--mono);letter-spacing:.04em;color:var(--dim);text-transform:uppercase}
 #fColony{color:var(--amber)}
 #fColony .sh{color:var(--cool);margin-left:3px;font-size:12px}
 
@@ -227,7 +228,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
   display:none;flex-direction:column;gap:3px;pointer-events:none;max-width:min(78vw,340px);
 }
 #feed div{
-  font:400 11px/1.25 var(--mono);letter-spacing:.03em;
+  font:400 13px/1.25 var(--mono);letter-spacing:.03em;
   background:rgba(15,19,18,.84);border-left:2px solid var(--amber);
   padding:3px 7px;color:var(--paper);
   animation:feedFade 2.1s forwards;
@@ -298,7 +299,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
   width:62px;min-height:56px;height:100%;max-height:142px;padding:6px 4px;
   flex-direction:column;gap:4px;
   background:var(--bezel);border:1px solid var(--hair2);color:var(--pale);
-  font:400 10px/1.15 var(--mono);letter-spacing:.06em;text-align:center;
+  font:400 13px/1.15 var(--mono);letter-spacing:.04em;text-align:center;
 }
 #rerollBtn:hover:not(:disabled){border-color:var(--amber);background:#201c15;color:var(--amber)}
 #rerollBtn .rr-ico{font-size:17px;line-height:1;color:var(--amber)}
@@ -306,7 +307,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 
 /* Ship cards: large 3D portrait + name + cost + full untruncated exact power sentence */
 .card{
-  flex:0 0 198px;scroll-snap-align:start;
+  flex:0 0 176px;scroll-snap-align:start;
   background:var(--panel);border:1px solid var(--hair);
   padding:0;text-align:left;
   display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;
@@ -350,7 +351,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 }
 .card-cls{font:400 9.5px/1 var(--mono);letter-spacing:.06em;color:var(--dim);text-transform:uppercase;flex:none}
 .card-pwr{
-  font:400 11px/1.24 var(--sans);color:#e2dccb;
+  font:400 13px/1.24 var(--sans);color:#e2dccb;
   white-space:normal;overflow:visible;
 }
 
@@ -530,6 +531,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 #modal h1.win{color:var(--cool)}
 #modal h1.loss{color:var(--warn)}
 #modal p{margin:6px 0;font:13.5px/1.4 var(--sans);color:var(--text)}
+#modal p.story{color:var(--pale);font:15px/1.35 var(--sans)}
 #modal ul{padding-left:16px;margin:8px 0;color:var(--text);font-size:13px;line-height:1.42}
 #modal li{margin:4px 0}
 #modal li b{color:var(--paper);font-family:var(--display);font-size:15px;letter-spacing:.03em;text-transform:uppercase}
@@ -602,16 +604,16 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 
 /* ---------- RESPONSIVE PHONE (390 px) & DESKTOP (1280 px) ---------- */
 @media (max-width:430px){
-  .inst{padding:3px 4px}
-  .inst .lbl{font-size:8.5px;letter-spacing:.04em}
-  .inst .val{font-size:13.5px}
-  #instExp{min-width:60px}
-  #fightTop .finst{font-size:12px;gap:4px;padding:0 4px}
-  #fightTop .finst small{font-size:8.5px}
-  #lines button{padding:0 8px;font-size:11px}
-  .card{flex:0 0 186px;min-height:118px}
+  .inst{padding:3px 3px}
+  .inst .lbl{font-size:13px;letter-spacing:.02em}
+  .inst .val{font-size:14px}
+  #instExp{min-width:72px}
+  #fightTop .finst{font-size:13px;gap:4px;padding:0 4px}
+  #fightTop .finst small{font-size:13px}
+  #lines button{padding:0 8px;font-size:13px}
+  .card{flex:0 0 168px;min-height:132px}
   .card-pic{height:56px}
-  .card-pwr{font-size:10.5px;line-height:1.22}
+  .card-pwr{font-size:13px;line-height:1.22}
   #rerollBtn{width:58px}
   #scanBtn{min-width:104px}
 }
@@ -639,24 +641,24 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 <div id="topHud" class="hud">
   <header id="top">
     <div class="gauges">
-      <div class="inst"><span class="lbl">Rnd</span><b class="val" id="roundV">1/8</b></div>
+      <div class="inst"><span class="lbl">Round</span><b class="val" id="roundV">1/8</b></div>
       <div class="inst" id="instFlux"><span class="lbl">Flux</span><b class="val" id="fluxV">8</b></div>
-      <div class="inst" id="instEnergy"><span class="lbl">Enr</span><b class="val" id="energyV">6/6</b></div>
+      <div class="inst" id="instEnergy"><span class="lbl">Energy</span><b class="val" id="energyV">6/6</b></div>
       <div class="inst" id="instExp" title="How close the hunter is to finding Earth. At 100 it finds us.">
-        <span class="lbl"><span>Exp</span><b class="val" id="expV">0</b></span>
+        <span class="lbl">Exposure</span><b class="val" id="expV">0</b>
         <div class="bar"><i id="expBar"></i></div>
       </div>
-      <div class="inst" id="instColony" title="The colony on the ice. If it falls, the run is lost."><span class="lbl">Col</span><b class="val" id="colonyV">600</b></div>
-      <div class="inst"><span class="lbl">Flt</span><b class="val" id="capV">0/3</b></div>
+      <div class="inst" id="instColony" title="The colony on the ice. If it falls, the run is lost."><span class="lbl">Colony</span><b class="val" id="colonyV">600</b></div>
+      <div class="inst"><span class="lbl">Fleet</span><b class="val" id="capV">0/3</b></div>
     </div>
     <button id="menuBtn" aria-label="Menu">☰</button>
   </header>
 
   <header id="fightTop">
     <div class="fgauges">
-      <div class="finst"><small>Rnd</small><span id="fRound">1/8</span></div>
+      <div class="finst"><small>Round</small><span id="fRound">1/8</span></div>
       <div class="finst"><small>Time</small><span id="clock">0:00/45s</span></div>
-      <div class="finst" id="fColony"><small>Col</small><span id="colonyPill">600</span></div>
+      <div class="finst" id="fColony"><small>Colony</small><span id="colonyPill">600</span></div>
       <div class="finst"><small>Ships</small><span id="tally">0:0</span></div>
     </div>
     <button id="fightMenuBtn" aria-label="Menu">☰</button>
@@ -667,8 +669,8 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
   <div id="strip">
     <div id="hunterLine"></div>
     <div id="lines" role="group" aria-label="Orbit lines">
-      <button data-line="low">Low · front</button>
-      <button data-line="high">High · back</button>
+      <button data-line="low">Low orbit</button>
+      <button data-line="high">High orbit</button>
       <button data-line="both" class="on">Both</button>
     </div>
     <div id="hint"></div>
@@ -707,7 +709,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
     </div>
   </div>
   <div id="actions">
-    <button id="scanBtn" class="outline">Scan · 3</button>
+    <button id="scanBtn" class="outline">Scan the wave · 3</button>
     <button id="fightBtn" class="primary">Launch fight</button>
   </div>
 </footer>

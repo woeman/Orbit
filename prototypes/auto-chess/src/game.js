@@ -268,7 +268,7 @@ export function habits(memory) {
 export function bearingWeakness(memory) {
   // Lower is thinner. Recent fights count more.
   const recent = memory.slice(-3);
-  return BEARINGS.map((b, bi) => recent.reduce((t, m, i) => t + (i + 1) * m.sideStrength[bi], 0));
+  return BEARINGS.map((b, bi) => recent.reduce((t, m, i) => t + (i === recent.length - 1 ? 6 : i + 1) * m.sideStrength[bi], 0));
 }
 
 export function learnedLines(memory) {
@@ -508,7 +508,7 @@ export function resolveFight(s, b) {
   }
   s.memory.push(observe(s, b));
   s.formations = (s.formations || []).concat(formationKey(s));
-  const entry = { round: s.round, result: b.result, why: b.why, exposureDelta: delta, exposure: s.exposure, lost,
+  const entry = { round: s.round, result: b.result, why: b.why, story: b.story || b.why, focusUid: b.focusUid ?? null, exposureDelta: delta, exposure: s.exposure, lost,
     kills: b.units.filter(u => u.side === 1 && !u.alive).length, waveSize: s.wave.ships.length, survivorPts,
     approach: s.wave.approach, seconds: Math.round(b.tick / RULES.tickHz), colonyDamage: b.colonyDamage, colonyExp,
     shielded: b.units.filter(u => u.kind === 'defence' && u.st.shield).reduce((t, u) => t + u.st.shield, 0) - b.shieldLeft, razed,

@@ -3,6 +3,46 @@
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, lineOfSight, dist, dot, norm, add, scale } from './geo.js';
 import { HULLS, ROLES, RULES, DEFENCES, COLONY } from './data.js';
 
+export function explainFight(b) {
+  const fleet = b.units.filter(u => u.side === 0 && !u.fixed);
+  const hunters = b.units.filter(u => u.side === 1 && !u.fixed);
+  const byDealt = (a, c) => (c.dealt || 0) - (a.dealt || 0);
+  const topHunter = hunters.slice().sort(byDealt)[0];
+  const topAlly = fleet.slice().sort(byDealt)[0];
+  const fallen = fleet.filter(u => !u.alive);
+  const colonyDir = b.colony ? b.colony.pos : [0, 1, 0];
+  const overColony = fleet.filter(u => u.alive && u.shell === LOW && dot(BOARD[u.cell].dir, colonyDir) > 0.35);
+  const lances = fleet.filter(u => (u.roles || [])[0] === 'lance');
+  const heavy = hunters.filter(u => u.hull === 'cruiser' || u.hull === 'battleship' || u.hull === 'titan');
+  const lanceDealt = lances.reduce((t, u) => t + (u.dealt || 0), 0);
+  const pick = (sentence, uid) => ({ sentence, uid: uid ?? null });
+  if (b.colonyFell || (b.colonyDamage || 0) >= 180) {
+    const away = fleet.find(u => u.shell !== LOW) || fleet.find(u => dot(BOARD[u.cell].dir, colonyDir) <= 0.35) || fallen[0] || fleet[0];
+    const gun = topHunter;
+    if (away && gun) return pick(`${away.name} never covered the colony. ${gun.name} shelled the ice.`, away.uid);
+    return pick(`${gun ? gun.name : 'The hunter'} shelled the colony.`, gun ? gun.uid : null);
+  }
+  if (lances.length && heavy.length && lanceDealt < 36 && b.result !== 'win') {
+    const gun = lances.slice().sort(byDealt)[0];
+    const foe = heavy.slice().sort(byDealt)[0];
+    return pick(`Your Lances never reached the hunter's ${HULLS[foe.hull].name}.`, gun.uid);
+  }
+  if (b.result === 'win') {
+    const who = topAlly || fleet[0];
+    if (who && (b.colonyDamage || 0) === 0) return pick(`${who.name} broke the wave and the colony held.`, who.uid);
+    if (who) return pick(`${who.name} broke the wave.`, who.uid);
+    return pick('The wave is destroyed.', null);
+  }
+  const lost = fallen[0] || fleet.find(u => u.hp < u.maxHp * 0.5) || fleet[0];
+  const foe = topHunter || hunters.find(u => u.alive);
+  if (!overColony.length && (b.colonyDamage || 0) > 0) {
+    const ship = fleet.find(u => u.shell !== LOW) || fleet[0];
+    return pick('No ship stood over the colony, and the ice took the fire.', ship ? ship.uid : null);
+  }
+  if (lost && foe) return pick(`${lost.name} never stopped ${foe.name}.`, lost.uid);
+  return pick(b.why || 'The wave held the sky.', foe ? foe.uid : null);
+}
+
 export function rng(seed) {
   let a = seed >>> 0;
   return () => {
@@ -336,10 +376,17 @@ function candidates(b, u) {
   // Low orbit screens high orbit: ships in low orbit are shot first.
   // Harriers ignore the screen and dive on the backline.
   // Escrow ignores that screen when any allied Picket is in low orbit.
+  // A low-orbit ship over the colony also screens the ice.
   const escrowScreen = u.power === 'escrow' && u.shell === HIGH && b.units.some(o => o.alive && o.side === 0 && o.roles.includes('picket') && o.shell === LOW);
   if (u.roles[0] === 'harrier' || escrowScreen) return out;
   const low = out.filter(c => !c.e.fixed && c.e.shell === LOW && !c.e.move);
-  return low.length ? low : out;
+  if (low.length) return low;
+  const colonyDir = b.colony ? b.colony.pos : null;
+  if (u.side === 1 && colonyDir && out.some(c => c.e.kind === 'colony')) {
+    const guards = b.units.filter(o => o.alive && o.side === 0 && !o.fixed && o.shell === LOW && !o.move && dot(BOARD[o.cell].dir, colonyDir) > 0.35);
+    if (guards.length) return out.filter(c => c.e.kind !== 'colony');
+  }
+  return out;
 }
 
 function pickTarget(u, cands) {
@@ -549,12 +596,14 @@ function fire(b, u, e) {
 
 function applyDamage(b, u, e, dmg, ev) {
   if (e.kind === 'colony') {
+    dmg = Math.max(1, Math.round(dmg * (COLONY.damageTaken || 1)));
     const guard = b.units.find(o => o.alive && o.power === 'under' && o.shell === LOW && dot(BOARD[o.cell].dir, colonyDirOf(b)) > 0.7);
     if (guard) dmg = Math.round(dmg * 0.85);
   }
   if (!e.fixed && e.side === 0) {
     const ward = b.units.find(o => o.alive && o.power === 'receiver' && o !== e && o.shell === e.shell && adjacentCells(o.cell, e.cell));
     if (ward) dmg = Math.round(dmg * 0.85);
+    if (e.shell === LOW && b.colony && dot(norm(BOARD[e.cell].dir), norm(colonyDirOf(b))) > 0.35) dmg = Math.max(1, Math.round(dmg * 0.88));
   }
   if (e.kind === 'colony' && b.shieldLeft > 0) {
     const soak = Math.min(b.shieldLeft, dmg);
@@ -648,6 +697,9 @@ function end(b, result, why) {
   b.over = true; b.result = result; b.why = why;
   b.survivors = b.units.filter(u => u.alive && u.side === 1);
   b.colonyHp = b.colony ? b.colony.hp : null;
+  const story = explainFight(b);
+  b.story = story.sentence;
+  b.focusUid = story.uid;
   b.events.push({ type: 'end', result });
 }
 

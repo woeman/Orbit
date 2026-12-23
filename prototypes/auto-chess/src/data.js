@@ -5,7 +5,7 @@ export const HULLS = {
   destroyer:  { name: 'Destroyer',  cost: 3, hp: 120, moveS: 1.0, evasion: 0.18, slots: 2, dmgMul: 1.0,  points: 2, size: 0.2 },
   cruiser:    { name: 'Cruiser',    cost: 4, hp: 190, moveS: 1.3, evasion: 0.10, slots: 2, dmgMul: 1.35, points: 3, size: 0.28 },
   battleship: { name: 'Battleship', cost: 6, hp: 320, moveS: 1.8, evasion: 0.04, slots: 3, dmgMul: 1.9,  points: 5, size: 0.4 },
-  titan:      { name: 'Titan',      cost: 9, hp: 520, moveS: 2.6, evasion: 0.0,  slots: 4, dmgMul: 2.6,  points: 8, size: 0.58 },
+  titan:      { name: 'Titan',      cost: 9, hp: 470, moveS: 2.6, evasion: 0.0,  slots: 4, dmgMul: 2.15, points: 8, size: 0.58 },
 };
 // How each hull class fights on screen: the bigger the hull, the bigger the show.
 export const ATTACKS = {
@@ -20,7 +20,8 @@ export const MOVE_ENERGY = { corvette: 1, destroyer: 1, cruiser: 2, battleship: 
 
 // The colony: one glowing settlement on the surface. Defences go on the six
 // sites round it, paid for with Flux.
-export const COLONY = { hp: 600, repairPer: 150, repairCost: 2, exposurePerDamage: 15 };
+// damageTaken: hunter guns chip the ice; they do not erase a bare colony in one early fight.
+export const COLONY = { hp: 600, repairPer: 150, repairCost: 2, exposurePerDamage: 15, damageTaken: 0.24 };
 export const DEFENCES = {
   flak:   { name: 'Flak battery',  cost: 3, hp: 90,  gun: { range: 1.5, dmg: 4,  everyS: 0.6 }, flak: true,
             blurb: 'Fast guns. Shreds Corvettes and Destroyers overhead.' },
@@ -221,7 +222,7 @@ export const RULES = {
   reserveMax: 3,
   damagedHp: 0.6,
   // Hunter wave size in hull points (Corvette 1, Destroyer 2, Cruiser 3, Battleship 5, Titan 8).
-  waveBudget: [3, 5, 8, 11, 14, 16, 19, 22],
+  waveBudget: [3, 5, 9, 12, 17, 20, 23, 26],
   boss: 8,
   exposure: { lossBase: 8, perSurvivorPoint: 2, bossLossBase: 35, escapePoint: 1, max: 100 },
   fightCapS: 45,
