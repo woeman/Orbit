@@ -583,9 +583,18 @@ const N = 100;
   check('a near-miss tap still hits a cell within 44 px', /bestD = 44/.test(render));
   check('phone layout keeps HUD labels at 13 px', /max-width:430px[\s\S]*\.inst \.lbl\{font-size:13px/.test(html));
   check('a low ship over the colony takes less fire', /dmg \* 0\.88/.test(fs.readFileSync('src/sim.js', 'utf8')));
+  check('early colony chips can land below 1 hull', /colonyFrac/.test(fs.readFileSync('src/sim.js', 'utf8')));
   check('a locked Titan says which round it opens', /Round \$\{VAULT_LEVEL_ROUND/.test(main));
   check('vault cards show the role and the attack, and the sheet keeps the full power',
     /ATTACKS\[v\.hull\]\.name/.test(main) && /powerPlate\(v\)/.test(main));
+}
+{
+  const idle = playRun(118, 'idle').s;
+  check('a bare colony is still standing after round 4', idle.history.length >= 5, 'fell on round ' + idle.history.length);
+  const a = playRun(3, 'smart').s, b = playRun(4, 'smart').s, c = playRun(5, 'smart').s;
+  check('careful plans leave different hulls out',
+    !a.fleet.some(f => f.hull === 'destroyer') && !b.fleet.some(f => f.hull === 'corvette') && !c.fleet.some(f => f.hull === 'destroyer'),
+    [a, b, c].map(s => [...new Set(s.fleet.map(f => f.hull))].join('+')).join(' | '));
 }
 
 {

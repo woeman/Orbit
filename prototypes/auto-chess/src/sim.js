@@ -154,7 +154,7 @@ export function createBattle(specs, seed, opts = {}) {
   const b = {
     seed, tick: 0, capTicks: S(RULES.fightCapS), units, rand: rng(seed), events: [], over: false, result: null,
     occ: new Map(), seen: [new Set(), new Set()], lastSeen: [new Map(), new Map()], approachDir: opts.approachDir || [1, 0, 0],
-    colonyKnown: !!opts.colonyKnown, colonyDamage: 0, colonyFell: false,
+    colonyKnown: !!opts.colonyKnown, colonyDamage: 0, colonyFell: false, colonyFrac: 0, round: opts.round || 0,
     shieldLeft: units.filter(u => u.kind === 'defence' && u.st.shield).reduce((t, u) => t + u.st.shield, 0),
     log: [],
   };
@@ -596,7 +596,12 @@ function fire(b, u, e) {
 
 function applyDamage(b, u, e, dmg, ev) {
   if (e.kind === 'colony') {
-    dmg = Math.max(1, Math.round(dmg * (COLONY.damageTaken || 1)));
+    const scale = b.round && b.round <= (COLONY.earlyUntil || 0) ? (COLONY.earlyDamageTaken || COLONY.damageTaken) : COLONY.damageTaken;
+    // Small guns must not round every chip up to 1, or the scale cannot slow a long shelling.
+    b.colonyFrac = (b.colonyFrac || 0) + dmg * (scale || 1);
+    dmg = Math.floor(b.colonyFrac);
+    b.colonyFrac -= dmg;
+    if (dmg <= 0) { ev.dmg = 0; return; }
     const guard = b.units.find(o => o.alive && o.power === 'under' && o.shell === LOW && dot(BOARD[o.cell].dir, colonyDirOf(b)) > 0.7);
     if (guard) dmg = Math.round(dmg * 0.85);
   }

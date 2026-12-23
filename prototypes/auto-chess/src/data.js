@@ -3,8 +3,8 @@
 export const HULLS = {
   corvette:   { name: 'Corvette',   cost: 2, hp: 70,  moveS: 0.7, evasion: 0.30, slots: 1, dmgMul: 0.7,  points: 1, size: 0.13 },
   destroyer:  { name: 'Destroyer',  cost: 3, hp: 120, moveS: 1.0, evasion: 0.18, slots: 2, dmgMul: 1.0,  points: 2, size: 0.2 },
-  cruiser:    { name: 'Cruiser',    cost: 4, hp: 190, moveS: 1.3, evasion: 0.10, slots: 2, dmgMul: 1.35, points: 3, size: 0.28 },
-  battleship: { name: 'Battleship', cost: 6, hp: 320, moveS: 1.8, evasion: 0.04, slots: 3, dmgMul: 1.9,  points: 5, size: 0.4 },
+  cruiser:    { name: 'Cruiser',    cost: 4, hp: 230, moveS: 1.2, evasion: 0.12, slots: 2, dmgMul: 1.7,  points: 3, size: 0.28 },
+  battleship: { name: 'Battleship', cost: 6, hp: 380, moveS: 1.7, evasion: 0.05, slots: 3, dmgMul: 2.2,  points: 5, size: 0.4 },
   titan:      { name: 'Titan',      cost: 9, hp: 470, moveS: 2.6, evasion: 0.0,  slots: 4, dmgMul: 2.15, points: 8, size: 0.58 },
 };
 // How each hull class fights on screen: the bigger the hull, the bigger the show.
@@ -21,7 +21,7 @@ export const MOVE_ENERGY = { corvette: 1, destroyer: 1, cruiser: 2, battleship: 
 // The colony: one glowing settlement on the surface. Defences go on the six
 // sites round it, paid for with Flux.
 // damageTaken: hunter guns chip the ice; they do not erase a bare colony in one early fight.
-export const COLONY = { hp: 600, repairPer: 150, repairCost: 2, exposurePerDamage: 15, damageTaken: 0.24 };
+export const COLONY = { hp: 600, repairPer: 150, repairCost: 2, exposurePerDamage: 15, damageTaken: 0.16, earlyDamageTaken: 0.08, earlyUntil: 4 };
 export const DEFENCES = {
   flak:   { name: 'Flak battery',  cost: 3, hp: 90,  gun: { range: 1.5, dmg: 4,  everyS: 0.6 }, flak: true,
             blurb: 'Fast guns. Shreds Corvettes and Destroyers overhead.' },
@@ -222,9 +222,9 @@ export const RULES = {
   reserveMax: 3,
   damagedHp: 0.6,
   // Hunter wave size in hull points (Corvette 1, Destroyer 2, Cruiser 3, Battleship 5, Titan 8).
-  waveBudget: [3, 5, 9, 12, 17, 20, 23, 26],
+  waveBudget: [3, 5, 9, 8, 15, 20, 23, 24],
   boss: 8,
-  exposure: { lossBase: 8, perSurvivorPoint: 2, bossLossBase: 35, escapePoint: 1, max: 100 },
+  exposure: { lossBase: 6, perSurvivorPoint: 2, bossLossBase: 30, escapePoint: 1, max: 100 },
   fightCapS: 45,
   tickHz: 10,
 };

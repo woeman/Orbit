@@ -9,6 +9,10 @@ Open details, the option taken, and why.
 - **Skip after watching.** A full fight at headless frame rate would hide whether the fight was readable. Round 1 of the careful run and the beginner run was watched on screen first (`careful-r1-fight.png`, `beginner-r1-fight.png`).
 - **Bare colony target is a later stage.** Stage 1 records that the colony falls too soon. The retune belongs with the fairness pass.
 
+## Stage 3
+
+See `stage-3.md`. Early colony damage keeps a fraction, the careful planner rotates three hull habits, and the beginner plan leaves spare parts unfitted.
+
 ## Stage 2
 
 See `stage-2.md`. Colony damage, fight sentences, coaching, tap size, and the phone labels were fixed before the fairness pass. Income stays 6. Wave sizes rose so the careful planner is not winning almost every run.

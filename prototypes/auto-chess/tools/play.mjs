@@ -7,6 +7,13 @@ export function playRun(seed, style) {
   const rounds = [];
   while (s.phase !== 'over') {
     if (style === 'smart') B.smartPrep(s);
+    else if (style === 'beginner') B.beginnerPrep(s);
+    else if (style === 'screen') B.screenPrep(s);
+    else if (style === 'ambush') B.ambushPrep(s);
+    else if (style === 'dive') B.divePrep(s);
+    else if (style === 'heavy') B.heavyPrep(s);
+    else if (style === 'titan') B.titanPrep(s);
+    else if (style === 'mixed') B.mixedPrep(s);
     else if (style === 'repeat') B.repeatPrep(s, 0);
     else if (style === 'varied') B.variedPrep(s);
     else if (style === 'random') B.randomPrep(s);
@@ -16,7 +23,10 @@ export function playRun(seed, style) {
     runToEnd(f.battle);
     G.resolveFight(s, f.battle);
     rounds.push(f.battle.result);
-    if (s.phase === 'salvage') B.smartSalvage(s);
+    if (s.phase === 'salvage') {
+      if (style === 'beginner') G.pickSalvage(s, 0);
+      else B.smartSalvage(s);
+    }
   }
   return { s, rounds };
 }
