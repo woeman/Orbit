@@ -1,0 +1,10 @@
+# Choices made in this playthrough
+
+Open details, the option taken, and why.
+
+## Stage 1
+
+- **Viewport 390×844, headless Chrome.** The brief named that size.
+- **Hand-made plans, not the watch-mode planner.** Each of the ten runs followed a written plan and the on-screen cards.
+- **Skip after watching.** A full fight at headless frame rate would hide whether the fight was readable. Round 1 of the careful run and the beginner run was watched on screen first (`careful-r1-fight.png`, `beginner-r1-fight.png`).
+- **Bare colony target is a later stage.** Stage 1 records that the colony falls too soon. The retune belongs with the fairness pass.

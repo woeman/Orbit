@@ -1,0 +1,5553 @@
+[
+  {
+    "id": "careful",
+    "seed": 11,
+    "blurb": "Scan, mix roles, guard the colony, patch and build a few defences.",
+    "rounds": [
+      {
+        "round": 1,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Pull audit after reading its card.",
+          "Pull bylaw after reading its card."
+        ],
+        "understood": "On screen: Flux 1, Energy 3, colony 600, cap 3. Hunter line: “SCAN3 ships from the Saturn side.”. Scan showed the wave and approach.",
+        "fightRead": "Result win: The wave is destroyed.. Destroyed 3/3 in 15s, colony damage 145, exposure +9 (now 9). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERIt has never seen your fleet. It will come in blind.",
+        "offersOnOpen": [
+          "4 FLX BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "3 FLX NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "2 FLX TALLY NINE COR With another Harrier out, it shoots the same target as that Harrier.",
+          "3 FLX SILENT PARTNER DES If it slips to a free neighbouring cell, the incoming shot misses.",
+          "3 FLX DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.",
+          "2 FLX PETTY CASH COR After moving, the next shot cannot be dodged and roots 2 seconds."
+        ],
+        "offers": [
+          "4 FLX BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "3 FLX NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "2 FLX TALLY NINE COR With another Harrier out, it shoots the same target as that Harrier.",
+          "3 FLX SILENT PARTNER DES If it slips to a free neighbouring cell, the incoming shot misses.",
+          "3 FLX DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.",
+          "2 FLX PETTY CASH COR After moving, the next shot cannot be dodged and roots 2 seconds."
+        ],
+        "placed": [
+          {
+            "name": "Night Audit",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Bylaw",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          }
+        ],
+        "fleet": [
+          "Night Audit destroyer shade/harrier shell 0 cell 13",
+          "Bylaw cruiser picket/lance shell 0 cell 0"
+        ],
+        "result": {
+          "round": 1,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 9,
+          "exposure": 9,
+          "lost": [],
+          "kills": 3,
+          "waveSize": 3,
+          "survivorPts": 0,
+          "approach": 0,
+          "seconds": 15,
+          "colonyDamage": 145,
+          "colonyExp": 9,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": true
+        },
+        "resultText": "DEBRIEF / ROUND 1 OF 8 WAVE STOPPED 3/3 DESTROYED 15s DURATION 455 COLONY 9 EXPOSURE No allied hulls lost. The hunter sighted the colony. Later waves will target it. Colony damage +9 Exposure 9/100 SALVAGE · SELECT ONE +3 FLUX Stripped from the wrecks. SENSOR MAST A spare part. Fit it free to any ship with a slot. COIL BATTERY A spare part. Fit it free to any ship with a slot.",
+        "salvage": {
+          "i": 1,
+          "title": "Sensor mast"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 1 OF 8 WAVE STOPPED 3/3 DESTROYED 15s DURATION 455 COLONY 9 EXPOSURE No allied hulls lost. The hunter sighted the colony. Later waves will target it. Colony damage +9 Exposure 9/100 SALVAGE · SELECT ONE +3 FLUX Stripped from the wrecks. SENSOR MAST A spare part. Fit it free to any ship with a slot. COIL BATTERY A spare part. Fit it free to any ship with a slot."
+      },
+      {
+        "round": 2,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Patch the colony.",
+          "Pull stamp after reading its card."
+        ],
+        "understood": "On screen: Flux 1, Energy 3, colony 600, cap 3. Hunter line: “SCAN3 ships from the Saturn-leading side + the trailing side.”. Scan showed the wave and approach.",
+        "fightRead": "Result win: The wave is destroyed.. Destroyed 3/3 in 22s, colony damage 135, exposure +9 (now 18). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERThe colony glowed. I have the bearing now.",
+        "offersOnOpen": [
+          "LOW 1 ENR NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "LOW 2 ENR BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "SPARE PARTS SENSOR MAST Fit from a ship's panel."
+        ],
+        "offers": [
+          "2 FLX RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "2 FLX OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther.",
+          "2 FLX QUIET LEDGER COR On the far side it stays cloaked until it fires.",
+          "3 FLX HOSTILE BID DES Shot from beside it misses; shooter cannot move for 3 seconds.",
+          "2 FLX PETTY CASH COR After moving, the next shot cannot be dodged and roots 2 seconds.",
+          "3 FLX ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line."
+        ],
+        "placed": [
+          {
+            "name": "Night Audit",
+            "want": {
+              "shell": 0,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Bylaw",
+            "want": {
+              "shell": 0,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Rubber Stamp",
+            "want": {
+              "shell": 0,
+              "cell": 1
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          }
+        ],
+        "fleet": [
+          "Night Audit destroyer shade/harrier shell 0 cell 13",
+          "Bylaw cruiser picket/lance shell 0 cell 0",
+          "Rubber Stamp corvette picket shell 0 cell 1"
+        ],
+        "result": {
+          "round": 2,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 9,
+          "exposure": 18,
+          "lost": [
+            "Night Audit"
+          ],
+          "kills": 3,
+          "waveSize": 3,
+          "survivorPts": 0,
+          "approach": 1,
+          "seconds": 22,
+          "colonyDamage": 135,
+          "colonyExp": 9,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        "resultText": "DEBRIEF / ROUND 2 OF 8 WAVE STOPPED 3/3 DESTROYED 22s DURATION 465 COLONY 18 EXPOSURE Damaged: Night Audit (60% hull until repaired). Colony damage +9 Exposure 18/100 SALVAGE · SELECT ONE REPAIR DRONES Repairs every damaged ship. CLOAK VEIL A spare part. Fit it free to any ship with a slot. WIDOW CLAUSE A damaged Cruiser (Harrier) drifting in the debris. Free, but it needs repair. If an allied Harrier is destroyed, Widow Clause fires twice at once.",
+        "salvage": {
+          "i": 0,
+          "title": "Repair drones"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 2 OF 8 WAVE STOPPED 3/3 DESTROYED 22s DURATION 465 COLONY 18 EXPOSURE Damaged: Night Audit (60% hull until repaired). Colony damage +9 Exposure 18/100 SALVAGE · SELECT ONE REPAIR DRONES Repairs every damaged ship. CLOAK VEIL A spare part. Fit it free to any ship with a slot. WIDOW CLAUSE A damaged Cruiser (Harrier) drifting in the debris. Free, but it needs repair. If an allied Har"
+      },
+      {
+        "round": 3,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Patch the colony.",
+          "Pull diligence after reading its card."
+        ],
+        "understood": "On screen: Flux 3, Energy 3, colony 600, cap 4. Hunter line: “SCAN3 ships from the leading side.”. Scan showed the wave and approach.",
+        "fightRead": "Result win: The wave is destroyed.. Destroyed 3/3 in 23s, colony damage 36, exposure +2 (now 20). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERYour Pickets still hold the low cells I already measured.",
+        "offersOnOpen": [
+          "LOW 1 ENR NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "LOW 2 ENR BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "LOW 1 ENR RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "SPARE PARTS SENSOR MAST Fit from a ship's panel."
+        ],
+        "offers": [
+          "4 FLX CONTINGENCY CRU If a low-orbit ally falls, it takes that cell at full hull.",
+          "3 FLX DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.",
+          "4 FLX BEARER BOND CRU With no ally beside it, enemies cannot shoot it until it fires.",
+          "2 FLX PETTY CASH COR After moving, the next shot cannot be dodged and roots 2 seconds.",
+          "2 FLX TALLY NINE COR With another Harrier out, it shoots the same target as that Harrier.",
+          "6 FLX RECEIVERSHIP BAT Allies beside it take 15 percent less damage, and it gains 60 hull."
+        ],
+        "placed": [
+          {
+            "name": "Night Audit",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Bylaw",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Rubber Stamp",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          },
+          {
+            "name": "Due Diligence",
+            "want": {
+              "shell": 1,
+              "cell": 0
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 1,
+              "cell": 0
+            }
+          }
+        ],
+        "fleet": [
+          "Night Audit destroyer shade/harrier shell 0 cell 13",
+          "Bylaw cruiser picket/lance shell 0 cell 0",
+          "Rubber Stamp corvette picket shell 0 cell 1",
+          "Due Diligence destroyer lance shell 1 cell 0"
+        ],
+        "result": {
+          "round": 3,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 2,
+          "exposure": 20,
+          "lost": [
+            "Night Audit"
+          ],
+          "kills": 3,
+          "waveSize": 3,
+          "survivorPts": 0,
+          "approach": 2,
+          "seconds": 23,
+          "colonyDamage": 36,
+          "colonyExp": 2,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        "resultText": "DEBRIEF / ROUND 3 OF 8 WAVE STOPPED 3/3 DESTROYED 23s DURATION 564 COLONY 20 EXPOSURE Damaged: Night Audit (60% hull until repaired). Colony damage +2 Exposure 20/100 SALVAGE · SELECT ONE +4 FLUX Stripped from the wrecks. REPAIR DRONES Repairs every damaged ship. UNCLAIMED FREIGHT A damaged Destroyer (Picket) drifting in the debris. Free, but it needs repair. Starts every fight at full hull, and cannot be repaired between rounds.",
+        "salvage": {
+          "i": 1,
+          "title": "Repair drones"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 3 OF 8 WAVE STOPPED 3/3 DESTROYED 23s DURATION 564 COLONY 20 EXPOSURE Damaged: Night Audit (60% hull until repaired). Colony damage +2 Exposure 20/100 SALVAGE · SELECT ONE +4 FLUX Stripped from the wrecks. REPAIR DRONES Repairs every damaged ship. UNCLAIMED FREIGHT A damaged Destroyer (Picket) drifting in the debris. Free, but it needs repair. Starts every fight at full hull, and c"
+      },
+      {
+        "round": 4,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Patch the colony."
+        ],
+        "understood": "On screen: Flux 3, Energy 3, colony 600, cap 4. Hunter line: “SCAN5 ships from the leading side.”. Scan showed the wave and approach.",
+        "fightRead": "Result win: The wave is destroyed.. Destroyed 5/5 in 30s, colony damage 32, exposure +2 (now 22). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERYou scanned. I do not change the wave for a look.",
+        "offersOnOpen": [
+          "LOW 1 ENR NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "LOW 2 ENR BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "LOW 1 ENR RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "HIGH 1 ENR DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.",
+          "SPARE PARTS SENSOR MAST Fit from a ship's panel."
+        ],
+        "offers": [
+          "3 FLX LIEN HOLDER DES Roots the first same-hull enemy beside it for 6 seconds.",
+          "3 FLX PAPER TRAIL DES Until it fires, hunter ships treat it as cargo and do not shoot.",
+          "2 FLX BLIND ITEM COR The first enemy to see it cannot fire for 3 seconds.",
+          "2 FLX CARBON COPY COR First shot cannot be dodged, and the hunter counts it as two.",
+          "4 FLX BEARER BOND CRU With no ally beside it, enemies cannot shoot it until it fires.",
+          "3 FLX SILENT PARTNER DES If it slips to a free neighbouring cell, the incoming shot misses."
+        ],
+        "placed": [
+          {
+            "name": "Night Audit",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Bylaw",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Rubber Stamp",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          },
+          {
+            "name": "Due Diligence",
+            "want": {
+              "shell": 1,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 1,
+              "cell": 0
+            }
+          }
+        ],
+        "fleet": [
+          "Night Audit destroyer shade/harrier shell 0 cell 13",
+          "Bylaw cruiser picket/lance shell 0 cell 0",
+          "Rubber Stamp corvette picket shell 0 cell 1",
+          "Due Diligence destroyer lance shell 1 cell 0"
+        ],
+        "result": {
+          "round": 4,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 2,
+          "exposure": 22,
+          "lost": [
+            "Night Audit",
+            "Bylaw",
+            "Due Diligence"
+          ],
+          "kills": 5,
+          "waveSize": 5,
+          "survivorPts": 0,
+          "approach": 2,
+          "seconds": 30,
+          "colonyDamage": 32,
+          "colonyExp": 2,
+          "shielded": 0,
+          "razed": [
+            "Rail tower"
+          ],
+          "colonyFound": false
+        },
+        "resultText": "DEBRIEF / ROUND 4 OF 8 WAVE STOPPED 5/5 DESTROYED 30s DURATION 568 COLONY 22 EXPOSURE Damaged: Night Audit, Bylaw, Due Diligence (60% hull until repaired). Surface batteries lost: Rail tower. Colony damage +2 Exposure 22/100 SALVAGE · SELECT ONE REPAIR DRONES Repairs every damaged ship. COLD LANTERN A damaged Corvette (Lance) drifting in the debris. Free, but it needs repair. Hunter ships within three cells are revealed, even behind the moon. CLOAK VEIL A spare part. Fit it free to any ship with a slot.",
+        "salvage": {
+          "i": 0,
+          "title": "Repair drones"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 4 OF 8 WAVE STOPPED 5/5 DESTROYED 30s DURATION 568 COLONY 22 EXPOSURE Damaged: Night Audit, Bylaw, Due Diligence (60% hull until repaired). Surface batteries lost: Rail tower. Colony damage +2 Exposure 22/100 SALVAGE · SELECT ONE REPAIR DRONES Repairs every damaged ship. COLD LANTERN A damaged Corvette (Lance) drifting in the debris. Free, but it needs repair. Hunter ships within t"
+      },
+      {
+        "round": 5,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Patch the colony.",
+          "Pull escrow after reading its card."
+        ],
+        "understood": "On screen: Flux 0, Energy 2, colony 600, cap 5. Hunter line: “SCAN8 ships from the leading side + the Saturn-trailing side.”. Scan showed the wave and approach.",
+        "fightRead": "Result loss: The colony has fallen.. Destroyed 4/8 in 44s, colony damage 600, exposure +58 (now 80). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERYour Shades start dark. I am fitting masts.",
+        "offersOnOpen": [
+          "LOW 1 ENR NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "LOW 2 ENR BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "LOW 1 ENR RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "HIGH 1 ENR DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.",
+          "SPARE PARTS SENSOR MAST Fit from a ship's panel."
+        ],
+        "offers": [
+          "4 FLX BOARD MINUTE CRU Beside another Shade it cloaks 2 seconds longer and dodges 8 percent more.",
+          "3 FLX ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line.",
+          "4 FLX FORCED SALE CRU Each survived fight makes it 15 percent faster and adds 5 percent dodge.",
+          "4 FLX CASH FLOAT CRU Moves one free cell toward the wave; first shot cannot be dodged.",
+          "2 FLX CARBON COPY COR First shot cannot be dodged, and the hunter counts it as two.",
+          "4 FLX AMORTISER CRU Start cell: undodgeable shots reach two cells farther, dodge rises 8 percent."
+        ],
+        "placed": [
+          {
+            "name": "Night Audit",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 15
+            }
+          },
+          {
+            "name": "Bylaw",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Rubber Stamp",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          },
+          {
+            "name": "Due Diligence",
+            "want": {
+              "shell": 1,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 1,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Escrow",
+            "want": {
+              "shell": 1,
+              "cell": 1
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 1,
+              "cell": 1
+            }
+          }
+        ],
+        "fleet": [
+          "Night Audit destroyer shade/harrier shell 0 cell 15",
+          "Bylaw cruiser picket/lance shell 0 cell 0",
+          "Rubber Stamp corvette picket shell 0 cell 1",
+          "Due Diligence destroyer lance shell 1 cell 0",
+          "Escrow destroyer lance shell 1 cell 1"
+        ],
+        "result": {
+          "round": 5,
+          "result": "loss",
+          "why": "The colony has fallen.",
+          "exposureDelta": 58,
+          "exposure": 80,
+          "lost": [
+            "Night Audit",
+            "Bylaw",
+            "Rubber Stamp",
+            "Due Diligence",
+            "Escrow"
+          ],
+          "kills": 4,
+          "waveSize": 8,
+          "survivorPts": 5,
+          "approach": 2,
+          "seconds": 44,
+          "colonyDamage": 600,
+          "colonyExp": 40,
+          "shielded": 0,
+          "razed": [
+            "Flak battery",
+            "Rail tower"
+          ],
+          "colonyFound": false
+        },
+        "resultText": "FINAL DIRECTIVE // SEED 11 EARTH IS FOUND The colony has fallen. Its records lead the hunter to Earth. 4/5 WAVES STOPPED 100/100 EXPOSURE 0 COLONY R1 · Stopped · the Saturn side +9 R2 · Stopped · the Saturn-leading side +9 R3 · Stopped · the leading side +2 R4 · Stopped · the leading side +2 R5 · Breach · the leading side +58 PLAY AGAIN → REPLAY THIS SEED WATCH PLANNER PLAY THIS SEED"
+      }
+    ],
+    "bugs": [
+      {
+        "round": 1,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Bylaw"
+        ]
+      },
+      {
+        "round": 2,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Rubber Stamp"
+        ]
+      },
+      {
+        "round": 3,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Due Diligence"
+        ]
+      },
+      {
+        "round": 5,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Escrow"
+        ]
+      },
+      {
+        "round": 5,
+        "bug": "colony took 600 damage in one fight",
+        "colonyAfter": 0
+      }
+    ],
+    "dull": [
+      {
+        "round": 5,
+        "why": "fight ran the full 45 s clock"
+      }
+    ],
+    "words": [],
+    "outcome": {
+      "won": false,
+      "why": "The colony has fallen. Its records lead the hunter to Earth."
+    },
+    "screenshots": [
+      "careful-01-open.png",
+      "careful-r1-prep.png",
+      "careful-r1-fight.png",
+      "careful-r1-result.png",
+      "careful-r4-prep.png",
+      "careful-r5-result.png",
+      "careful-end.png"
+    ],
+    "uiAudit": [
+      {
+        "kind": "small-text",
+        "text": "RND",
+        "fs": 8.5
+      },
+      {
+        "kind": "small-text",
+        "text": "FLUX",
+        "fs": 8.5
+      },
+      {
+        "kind": "small-text",
+        "text": "ENR",
+        "fs": 8.5
+      },
+      {
+        "kind": "small-text",
+        "text": "EXP 0",
+        "fs": 8.5
+      },
+      {
+        "kind": "small-text",
+        "text": "0",
+        "fs": 12
+      },
+      {
+        "kind": "small-text",
+        "text": "COL",
+        "fs": 8.5
+      },
+      {
+        "kind": "small-text",
+        "text": "FLT",
+        "fs": 8.5
+      },
+      {
+        "kind": "small-text",
+        "text": "Rnd",
+        "fs": 8.5
+      },
+      {
+        "kind": "small-text",
+        "text": "Time",
+        "fs": 8.5
+      },
+      {
+        "kind": "small-text",
+        "text": "Col",
+        "fs": 8.5
+      },
+      {
+        "kind": "small-text",
+        "text": "Ships",
+        "fs": 8.5
+      },
+      {
+        "kind": "small-text",
+        "text": "HUNTERIt has never seen your fleet. It will come i",
+        "fs": 12
+      },
+      {
+        "kind": "small-text",
+        "text": "LOW · FRONT",
+        "fs": 11
+      },
+      {
+        "kind": "small-text",
+        "text": "HIGH · BACK",
+        "fs": 11
+      },
+      {
+        "kind": "small-text",
+        "text": "BOTH",
+        "fs": 11
+      },
+      {
+        "kind": "small-text",
+        "text": "Pause",
+        "fs": 12.5
+      },
+      {
+        "kind": "small-text",
+        "text": "1×",
+        "fs": 12.5
+      },
+      {
+        "kind": "small-text",
+        "text": "2×",
+        "fs": 12.5
+      },
+      {
+        "kind": "small-text",
+        "text": "4×",
+        "fs": 12.5
+      },
+      {
+        "kind": "small-text",
+        "text": "Skip",
+        "fs": 12.5
+      },
+      {
+        "kind": "small-text",
+        "text": "PICKET 0",
+        "fs": 10.5
+      },
+      {
+        "kind": "small-text",
+        "text": "LANCE 0",
+        "fs": 10.5
+      },
+      {
+        "kind": "small-text",
+        "text": "SHADE 0",
+        "fs": 10.5
+      },
+      {
+        "kind": "small-text",
+        "text": "HARRIER 0",
+        "fs": 10.5
+      },
+      {
+        "kind": "small-text",
+        "text": "4 FLX BYLAW CRU Low-orbit enemies shoot Bylaw befo",
+        "fs": 12.5
+      },
+      {
+        "kind": "small-text",
+        "text": "Low-orbit enemies shoot Bylaw before other ships, ",
+        "fs": 10.5
+      },
+      {
+        "kind": "small-text",
+        "text": "3 FLX NIGHT AUDIT DES After 10 seconds its cloak r",
+        "fs": 12.5
+      },
+      {
+        "kind": "small-text",
+        "text": "After 10 seconds its cloak returns for 4 seconds.",
+        "fs": 10.5
+      },
+      {
+        "kind": "small-text",
+        "text": "2 FLX TALLY NINE COR With another Harrier out, it ",
+        "fs": 12.5
+      },
+      {
+        "kind": "small-text",
+        "text": "With another Harrier out, it shoots the same targe",
+        "fs": 10.5
+      },
+      {
+        "kind": "small-text",
+        "text": "3 FLX SILENT PARTNER DES If it slips to a free nei",
+        "fs": 12.5
+      },
+      {
+        "kind": "small-text",
+        "text": "If it slips to a free neighbouring cell, the incom",
+        "fs": 10.5
+      },
+      {
+        "kind": "small-text",
+        "text": "3 FLX DUE DILIGENCE DES High orbit sees cloaks, sh",
+        "fs": 12.5
+      },
+      {
+        "kind": "small-text",
+        "text": "High orbit sees cloaks, shoots one cell farther, f",
+        "fs": 10.5
+      },
+      {
+        "kind": "small-text",
+        "text": "2 FLX PETTY CASH COR After moving, the next shot c",
+        "fs": 12.5
+      },
+      {
+        "kind": "small-text",
+        "text": "After moving, the next shot cannot be dodged and r",
+        "fs": 10.5
+      },
+      {
+        "kind": "small-text",
+        "text": "↻ NEW OFFER 1 FLX",
+        "fs": 10
+      }
+    ],
+    "console": [],
+    "final": {
+      "seed": 11,
+      "round": 5,
+      "phase": "over",
+      "flux": 0,
+      "energy": 1,
+      "exposure": 100,
+      "colony": {
+        "hp": 0,
+        "known": true
+      },
+      "scanned": true,
+      "cap": 5,
+      "offers": [
+        "minute",
+        "sale",
+        "float",
+        "copy",
+        "amort"
+      ],
+      "held": null,
+      "parts": [
+        "mast"
+      ],
+      "fleet": [
+        {
+          "uid": 1,
+          "id": "audit",
+          "name": "Night Audit",
+          "hull": "destroyer",
+          "roles": [
+            "shade",
+            "harrier"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 15
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 2,
+          "id": "bylaw",
+          "name": "Bylaw",
+          "hull": "cruiser",
+          "roles": [
+            "picket",
+            "lance"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 0
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 3,
+          "id": "stamp",
+          "name": "Rubber Stamp",
+          "hull": "corvette",
+          "roles": [
+            "picket"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 1
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 4,
+          "id": "diligence",
+          "name": "Due Diligence",
+          "hull": "destroyer",
+          "roles": [
+            "lance"
+          ],
+          "placed": {
+            "shell": 1,
+            "cell": 0
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 5,
+          "id": "escrow",
+          "name": "Escrow",
+          "hull": "destroyer",
+          "roles": [
+            "lance"
+          ],
+          "placed": {
+            "shell": 1,
+            "cell": 1
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        }
+      ],
+      "defences": [],
+      "wave": {
+        "approach": 2,
+        "ships": [
+          "Lamp/destroyer",
+          "Needle/destroyer",
+          "Lamp/destroyer",
+          "Spear/cruiser",
+          "Lamp/destroyer",
+          "Seeker/corvette",
+          "Seeker/corvette",
+          "Seeker/corvette"
+        ],
+        "lines": [
+          "It knows where the colony is. It is coming for it.",
+          "It has been ambushed from the far side. It is sending a group round the moon.",
+          "Your fleet hangs back in high orbit. It is building fast Seekers.",
+          "It knows your Pickets hold the front. It is bringing long guns.",
+          "It remembers which side you left thin."
+        ],
+        "voice": "Your Shades start dark. I am fitting masts.",
+        "pincer": 5
+      },
+      "salvage": null,
+      "history": [
+        {
+          "round": 1,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 9,
+          "exposure": 9,
+          "lost": [],
+          "kills": 3,
+          "waveSize": 3,
+          "survivorPts": 0,
+          "approach": 0,
+          "seconds": 15,
+          "colonyDamage": 145,
+          "colonyExp": 9,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": true
+        },
+        {
+          "round": 2,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 9,
+          "exposure": 18,
+          "lost": [
+            "Night Audit"
+          ],
+          "kills": 3,
+          "waveSize": 3,
+          "survivorPts": 0,
+          "approach": 1,
+          "seconds": 22,
+          "colonyDamage": 135,
+          "colonyExp": 9,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        {
+          "round": 3,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 2,
+          "exposure": 20,
+          "lost": [
+            "Night Audit"
+          ],
+          "kills": 3,
+          "waveSize": 3,
+          "survivorPts": 0,
+          "approach": 2,
+          "seconds": 23,
+          "colonyDamage": 36,
+          "colonyExp": 2,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        {
+          "round": 4,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 2,
+          "exposure": 22,
+          "lost": [
+            "Night Audit",
+            "Bylaw",
+            "Due Diligence"
+          ],
+          "kills": 5,
+          "waveSize": 5,
+          "survivorPts": 0,
+          "approach": 2,
+          "seconds": 30,
+          "colonyDamage": 32,
+          "colonyExp": 2,
+          "shielded": 0,
+          "razed": [
+            "Rail tower"
+          ],
+          "colonyFound": false
+        },
+        {
+          "round": 5,
+          "result": "loss",
+          "why": "The colony has fallen.",
+          "exposureDelta": 58,
+          "exposure": 80,
+          "lost": [
+            "Night Audit",
+            "Bylaw",
+            "Rubber Stamp",
+            "Due Diligence",
+            "Escrow"
+          ],
+          "kills": 4,
+          "waveSize": 8,
+          "survivorPts": 5,
+          "approach": 2,
+          "seconds": 44,
+          "colonyDamage": 600,
+          "colonyExp": 40,
+          "shielded": 0,
+          "razed": [
+            "Flak battery",
+            "Rail tower"
+          ],
+          "colonyFound": false
+        }
+      ],
+      "over": {
+        "won": false,
+        "why": "The colony has fallen. Its records lead the hunter to Earth."
+      }
+    }
+  },
+  {
+    "id": "greedy",
+    "seed": 22,
+    "blurb": "Spend every Flux on the most expensive hull on offer; skip defences and repairs until broke.",
+    "rounds": [
+      {
+        "round": 1,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Pull diligence after reading its card.",
+          "Pull silent after reading its card."
+        ],
+        "understood": "On screen: Flux 2, Energy 3, colony 600, cap 3. Hunter line: “SCAN2 ships from the leading side.”. Scan showed the wave and approach.",
+        "fightRead": "Result win: The wave is destroyed.. Destroyed 2/2 in 24s, colony damage 72, exposure +4 (now 4). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERIt has never seen your fleet. It will come in blind.",
+        "offersOnOpen": [
+          "2 FLX RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "3 FLX DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.",
+          "3 FLX SILENT PARTNER DES If it slips to a free neighbouring cell, the incoming shot misses.",
+          "2 FLX TALLY NINE COR With another Harrier out, it shoots the same target as that Harrier.",
+          "3 FLX MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "2 FLX QUIET LEDGER COR On the far side it stays cloaked until it fires."
+        ],
+        "offers": [
+          "2 FLX RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "3 FLX DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.",
+          "3 FLX SILENT PARTNER DES If it slips to a free neighbouring cell, the incoming shot misses.",
+          "2 FLX TALLY NINE COR With another Harrier out, it shoots the same target as that Harrier.",
+          "3 FLX MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "2 FLX QUIET LEDGER COR On the far side it stays cloaked until it fires."
+        ],
+        "placed": [
+          {
+            "name": "Due Diligence",
+            "want": {
+              "shell": 1,
+              "cell": 0
+            },
+            "ok": true,
+            "placed": {
+              "shell": 1,
+              "cell": 15
+            }
+          },
+          {
+            "name": "Silent Partner",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          }
+        ],
+        "fleet": [
+          "Due Diligence destroyer lance shell 1 cell 15",
+          "Silent Partner destroyer shade shell 0 cell 0"
+        ],
+        "result": {
+          "round": 1,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 4,
+          "exposure": 4,
+          "lost": [
+            "Due Diligence"
+          ],
+          "kills": 2,
+          "waveSize": 2,
+          "survivorPts": 0,
+          "approach": 2,
+          "seconds": 24,
+          "colonyDamage": 72,
+          "colonyExp": 4,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": true
+        },
+        "resultText": "DEBRIEF / ROUND 1 OF 8 WAVE STOPPED 2/2 DESTROYED 24s DURATION 528 COLONY 4 EXPOSURE Damaged: Due Diligence (60% hull until repaired). The hunter sighted the colony. Later waves will target it. Colony damage +4 Exposure 4/100 SALVAGE · SELECT ONE COLD LANTERN A damaged Corvette (Lance) drifting in the debris. Free, but it needs repair. Hunter ships within three cells are revealed, even behind the moon. DRIVE BLOOM A spare part. Fit it free to any ship with a slot. SENSOR MAST A spare part. Fit it free to any ship with a slot.",
+        "salvage": {
+          "i": 0,
+          "title": "Cold Lantern"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 1 OF 8 WAVE STOPPED 2/2 DESTROYED 24s DURATION 528 COLONY 4 EXPOSURE Damaged: Due Diligence (60% hull until repaired). The hunter sighted the colony. Later waves will target it. Colony damage +4 Exposure 4/100 SALVAGE · SELECT ONE COLD LANTERN A damaged Corvette (Lance) drifting in the debris. Free, but it needs repair. Hunter ships within three cells are revealed, even behind the "
+      },
+      {
+        "round": 2,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Pull margin after reading its card.",
+          "Pull lien after reading its card."
+        ],
+        "understood": "On screen: Flux 3, Energy 2, colony 528, cap 3. Hunter line: “SCAN3 ships from the Saturn-leading side + the trailing side.”. Scan showed the wave and approach.",
+        "fightRead": "Result win: The wave is destroyed.. Destroyed 3/3 in 33s, colony damage 315, exposure +21 (now 25). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERThe colony glowed. I have the bearing now.",
+        "offersOnOpen": [
+          "DAMAGED · HIGH 1 ENR DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.",
+          "LOW 1 ENR SILENT PARTNER DES If it slips to a free neighbouring cell, the incoming shot misses.",
+          "DAMAGED · RESERVE COLD LANTERN COR Hunter ships within three cells are revealed, even behind the moon."
+        ],
+        "offers": [
+          "3 FLX MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "2 FLX OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther.",
+          "2 FLX CARBON COPY COR First shot cannot be dodged, and the hunter counts it as two.",
+          "2 FLX TALLY NINE COR With another Harrier out, it shoots the same target as that Harrier.",
+          "3 FLX LIEN HOLDER DES Roots the first same-hull enemy beside it for 6 seconds.",
+          "3 FLX ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line."
+        ],
+        "placed": [
+          {
+            "name": "Due Diligence",
+            "want": {
+              "shell": 1,
+              "cell": 0
+            },
+            "ok": true,
+            "placed": {
+              "shell": 1,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Silent Partner",
+            "want": {
+              "shell": 0,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Cold Lantern",
+            "want": {
+              "shell": 1,
+              "cell": 0
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 1,
+              "cell": 0
+            }
+          }
+        ],
+        "fleet": [
+          "Due Diligence destroyer lance shell 1 cell 13",
+          "Silent Partner destroyer shade shell 0 cell 0",
+          "Cold Lantern corvette lance shell 1 cell 0"
+        ],
+        "result": {
+          "round": 2,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 21,
+          "exposure": 25,
+          "lost": [
+            "Cold Lantern"
+          ],
+          "kills": 3,
+          "waveSize": 3,
+          "survivorPts": 0,
+          "approach": 1,
+          "seconds": 33,
+          "colonyDamage": 315,
+          "colonyExp": 21,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        "resultText": "DEBRIEF / ROUND 2 OF 8 WAVE STOPPED 3/3 DESTROYED 33s DURATION 213 COLONY 25 EXPOSURE Damaged: Cold Lantern (60% hull until repaired). Colony damage +21 Exposure 25/100 SALVAGE · SELECT ONE REPAIR DRONES Repairs every damaged ship. COIL BATTERY A spare part. Fit it free to any ship with a slot. ASH TENDER A damaged Destroyer (Shade) drifting in the debris. Free, but it needs repair. Dodge chance doubles, up to 90 percent, and cloak lasts 3 seconds longer.",
+        "salvage": {
+          "i": 0,
+          "title": "Repair drones"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 2 OF 8 WAVE STOPPED 3/3 DESTROYED 33s DURATION 213 COLONY 25 EXPOSURE Damaged: Cold Lantern (60% hull until repaired). Colony damage +21 Exposure 25/100 SALVAGE · SELECT ONE REPAIR DRONES Repairs every damaged ship. COIL BATTERY A spare part. Fit it free to any ship with a slot. ASH TENDER A damaged Destroyer (Shade) drifting in the debris. Free, but it needs repair. Dodge chance d"
+      },
+      {
+        "round": 3,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Pull hush after reading its card.",
+          "Pull contingency after reading its card."
+        ],
+        "understood": "On screen: Flux 2, Energy 3, colony 213, cap 4. Hunter line: “SCAN5 ships from the Saturn-leading side + the trailing side.”. Scan showed the wave and approach.",
+        "fightRead": "Result loss: The colony has fallen.. Destroyed 1/5 in 17s, colony damage 213, exposure +30 (now 55). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERYour Shades start dark. I am fitting masts.",
+        "offersOnOpen": [
+          "HIGH 1 ENR DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.",
+          "LOW 1 ENR SILENT PARTNER DES If it slips to a free neighbouring cell, the incoming shot misses.",
+          "HIGH 1 ENR COLD LANTERN COR Hunter ships within three cells are revealed, even behind the moon.",
+          "RESERVE MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "RESERVE LIEN HOLDER DES Roots the first same-hull enemy beside it for 6 seconds."
+        ],
+        "offers": [
+          "3 FLX HOLDING ACTION DES Counts as Picket and Lance for doctrine, and dodge rises 10 percent.",
+          "4 FLX HUSH FUND CRU On the far side, firing does not break its cloak.",
+          "3 FLX HOSTILE BID DES Shot from beside it misses; shooter cannot move for 3 seconds.",
+          "3 FLX ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line.",
+          "4 FLX CONTINGENCY CRU If a low-orbit ally falls, it takes that cell at full hull.",
+          "2 FLX RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent."
+        ],
+        "placed": [
+          {
+            "name": "Due Diligence",
+            "want": {
+              "shell": 1,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 1,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Silent Partner",
+            "want": {
+              "shell": 0,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Cold Lantern",
+            "want": {
+              "shell": 1,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 1,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Margin Call",
+            "want": {
+              "shell": 0,
+              "cell": 1
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          }
+        ],
+        "fleet": [
+          "Due Diligence destroyer lance shell 1 cell 13",
+          "Silent Partner destroyer shade shell 0 cell 0",
+          "Cold Lantern corvette lance shell 1 cell 0",
+          "Margin Call destroyer picket shell 0 cell 1"
+        ],
+        "result": {
+          "round": 3,
+          "result": "loss",
+          "why": "The colony has fallen.",
+          "exposureDelta": 30,
+          "exposure": 55,
+          "lost": [
+            "Cold Lantern",
+            "Margin Call"
+          ],
+          "kills": 1,
+          "waveSize": 5,
+          "survivorPts": 4,
+          "approach": 1,
+          "seconds": 17,
+          "colonyDamage": 213,
+          "colonyExp": 14,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        "resultText": "FINAL DIRECTIVE // SEED 22 EARTH IS FOUND The colony has fallen. Its records lead the hunter to Earth. 2/3 WAVES STOPPED 100/100 EXPOSURE 0 COLONY R1 · Stopped · the leading side +4 R2 · Stopped · the Saturn-leading side +21 R3 · Breach · the Saturn-leading side +30 PLAY AGAIN → REPLAY THIS SEED WATCH PLANNER PLAY THIS SEED"
+      }
+    ],
+    "bugs": [
+      {
+        "round": 1,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Silent Partner"
+        ]
+      },
+      {
+        "round": 2,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Cold Lantern"
+        ]
+      },
+      {
+        "round": 2,
+        "bug": "colony took 315 damage in one fight",
+        "colonyAfter": 213
+      },
+      {
+        "round": 3,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Margin Call"
+        ]
+      },
+      {
+        "round": 3,
+        "bug": "colony took 213 damage in one fight",
+        "colonyAfter": 0
+      }
+    ],
+    "dull": [],
+    "words": [],
+    "outcome": {
+      "won": false,
+      "why": "The colony has fallen. Its records lead the hunter to Earth."
+    },
+    "screenshots": [
+      "greedy-01-open.png",
+      "greedy-r1-prep.png",
+      "greedy-r1-result.png",
+      "greedy-r3-result.png",
+      "greedy-end.png"
+    ],
+    "console": [],
+    "final": {
+      "seed": 22,
+      "round": 3,
+      "phase": "over",
+      "flux": 2,
+      "energy": 2,
+      "exposure": 100,
+      "colony": {
+        "hp": 0,
+        "known": true
+      },
+      "scanned": true,
+      "cap": 4,
+      "offers": [
+        "hold",
+        "bid",
+        "escrow",
+        "stamp"
+      ],
+      "held": null,
+      "parts": [],
+      "fleet": [
+        {
+          "uid": 1,
+          "id": "diligence",
+          "name": "Due Diligence",
+          "hull": "destroyer",
+          "roles": [
+            "lance"
+          ],
+          "placed": {
+            "shell": 1,
+            "cell": 13
+          },
+          "damaged": false,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 2,
+          "id": "silent",
+          "name": "Silent Partner",
+          "hull": "destroyer",
+          "roles": [
+            "shade"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 0
+          },
+          "damaged": false,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 3,
+          "id": "lantern",
+          "name": "Cold Lantern",
+          "hull": "corvette",
+          "roles": [
+            "lance"
+          ],
+          "placed": {
+            "shell": 1,
+            "cell": 0
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 4,
+          "id": "margin",
+          "name": "Margin Call",
+          "hull": "destroyer",
+          "roles": [
+            "picket"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 1
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 5,
+          "id": "lien",
+          "name": "Lien Holder",
+          "hull": "destroyer",
+          "roles": [
+            "picket"
+          ],
+          "placed": null,
+          "damaged": false,
+          "fresh": true,
+          "refits": []
+        },
+        {
+          "uid": 6,
+          "id": "hush",
+          "name": "Hush Fund",
+          "hull": "cruiser",
+          "roles": [
+            "shade"
+          ],
+          "placed": null,
+          "damaged": false,
+          "fresh": true,
+          "refits": []
+        },
+        {
+          "uid": 7,
+          "id": "contingency",
+          "name": "Contingency",
+          "hull": "cruiser",
+          "roles": [
+            "picket"
+          ],
+          "placed": null,
+          "damaged": false,
+          "fresh": true,
+          "refits": []
+        }
+      ],
+      "defences": [],
+      "wave": {
+        "approach": 1,
+        "ships": [
+          "Lamp/destroyer",
+          "Lamp/destroyer",
+          "Seeker/corvette",
+          "Seeker/corvette",
+          "Needle/destroyer"
+        ],
+        "lines": [
+          "It knows where the colony is. It is coming for it.",
+          "It has been ambushed from the far side. It is sending a group round the moon.",
+          "Your fleet hangs back in high orbit. It is building fast Seekers.",
+          "It remembers which side you left thin."
+        ],
+        "voice": "Your Shades start dark. I am fitting masts.",
+        "pincer": 4
+      },
+      "salvage": null,
+      "history": [
+        {
+          "round": 1,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 4,
+          "exposure": 4,
+          "lost": [
+            "Due Diligence"
+          ],
+          "kills": 2,
+          "waveSize": 2,
+          "survivorPts": 0,
+          "approach": 2,
+          "seconds": 24,
+          "colonyDamage": 72,
+          "colonyExp": 4,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": true
+        },
+        {
+          "round": 2,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 21,
+          "exposure": 25,
+          "lost": [
+            "Cold Lantern"
+          ],
+          "kills": 3,
+          "waveSize": 3,
+          "survivorPts": 0,
+          "approach": 1,
+          "seconds": 33,
+          "colonyDamage": 315,
+          "colonyExp": 21,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        {
+          "round": 3,
+          "result": "loss",
+          "why": "The colony has fallen.",
+          "exposureDelta": 30,
+          "exposure": 55,
+          "lost": [
+            "Cold Lantern",
+            "Margin Call"
+          ],
+          "kills": 1,
+          "waveSize": 5,
+          "survivorPts": 4,
+          "approach": 1,
+          "seconds": 17,
+          "colonyDamage": 213,
+          "colonyExp": 14,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        }
+      ],
+      "over": {
+        "won": false,
+        "why": "The colony has fallen. Its records lead the hunter to Earth."
+      }
+    }
+  },
+  {
+    "id": "one-type",
+    "seed": 33,
+    "blurb": "Buy only Lance ships and keep them in high orbit.",
+    "rounds": [
+      {
+        "round": 1,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Pull opening after reading its card.",
+          "Spend 1 Flux on a new offer, looking for the hull this plan wants.",
+          "Pull diligence.",
+          "Spend 1 Flux on a new offer, looking for the hull this plan wants.",
+          "Spend 1 Flux on a new offer, looking for the hull this plan wants."
+        ],
+        "understood": "On screen: Flux 0, Energy 3, colony 600, cap 3. Hunter line: “SCAN2 ships from the north pole.”. Scan showed the wave and approach.",
+        "fightRead": "Result win: The wave is destroyed.. Destroyed 2/2 in 20s, colony damage 96, exposure +6 (now 6). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERIt has never seen your fleet. It will come in blind.",
+        "offersOnOpen": [
+          "3 FLX LIEN HOLDER DES Roots the first same-hull enemy beside it for 6 seconds.",
+          "2 FLX OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther.",
+          "2 FLX QUIET LEDGER COR On the far side it stays cloaked until it fires.",
+          "3 FLX NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "3 FLX SILENT PARTNER DES If it slips to a free neighbouring cell, the incoming shot misses.",
+          "3 FLX HOSTILE BID DES Shot from beside it misses; shooter cannot move for 3 seconds."
+        ],
+        "offers": [
+          "3 FLX LIEN HOLDER DES Roots the first same-hull enemy beside it for 6 seconds.",
+          "2 FLX OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther.",
+          "2 FLX QUIET LEDGER COR On the far side it stays cloaked until it fires.",
+          "3 FLX NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "3 FLX SILENT PARTNER DES If it slips to a free neighbouring cell, the incoming shot misses.",
+          "3 FLX HOSTILE BID DES Shot from beside it misses; shooter cannot move for 3 seconds."
+        ],
+        "placed": [
+          {
+            "name": "Opening Balance",
+            "want": {
+              "shell": 1,
+              "cell": 0
+            },
+            "ok": true,
+            "placed": {
+              "shell": 1,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Due Diligence",
+            "want": {
+              "shell": 1,
+              "cell": 0
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 1,
+              "cell": 0
+            }
+          }
+        ],
+        "fleet": [
+          "Opening Balance corvette lance shell 1 cell 13",
+          "Due Diligence destroyer lance shell 1 cell 0"
+        ],
+        "result": {
+          "round": 1,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 6,
+          "exposure": 6,
+          "lost": [],
+          "kills": 2,
+          "waveSize": 2,
+          "survivorPts": 0,
+          "approach": 6,
+          "seconds": 20,
+          "colonyDamage": 96,
+          "colonyExp": 6,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": true
+        },
+        "resultText": "DEBRIEF / ROUND 1 OF 8 WAVE STOPPED 2/2 DESTROYED 20s DURATION 504 COLONY 6 EXPOSURE No allied hulls lost. The hunter sighted the colony. Later waves will target it. Colony damage +6 Exposure 6/100 SALVAGE · SELECT ONE COIL BATTERY A spare part. Fit it free to any ship with a slot. COLD LANTERN A damaged Corvette (Lance) drifting in the debris. Free, but it needs repair. Hunter ships within three cells are revealed, even behind the moon. +3 FLUX Stripped from the wrecks.",
+        "salvage": {
+          "i": 0,
+          "title": "Coil battery"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 1 OF 8 WAVE STOPPED 2/2 DESTROYED 20s DURATION 504 COLONY 6 EXPOSURE No allied hulls lost. The hunter sighted the colony. Later waves will target it. Colony damage +6 Exposure 6/100 SALVAGE · SELECT ONE COIL BATTERY A spare part. Fit it free to any ship with a slot. COLD LANTERN A damaged Corvette (Lance) drifting in the debris. Free, but it needs repair. Hunter ships within three "
+      },
+      {
+        "round": 2,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Pull escrow after reading its card."
+        ],
+        "understood": "On screen: Flux 4, Energy 3, colony 504, cap 3. Hunter line: “SCAN4 ships from the Saturn-leading side.”. Scan showed the wave and approach.",
+        "fightRead": "Result loss: The wave holds the sky.. Destroyed 2/4 in 45s, colony damage 420, exposure +38 (now 44). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERThe colony glowed. I have the bearing now.",
+        "offersOnOpen": [
+          "HIGH 1 ENR OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther.",
+          "HIGH 1 ENR DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.",
+          "SPARE PARTS COIL BATTERY Fit from a ship's panel."
+        ],
+        "offers": [
+          "2 FLX RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "3 FLX ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line.",
+          "2 FLX QUIET LEDGER COR On the far side it stays cloaked until it fires.",
+          "3 FLX NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "2 FLX TALLY NINE COR With another Harrier out, it shoots the same target as that Harrier.",
+          "2 FLX CARBON COPY COR First shot cannot be dodged, and the hunter counts it as two."
+        ],
+        "placed": [
+          {
+            "name": "Opening Balance",
+            "want": {
+              "shell": 1,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 1,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Due Diligence",
+            "want": {
+              "shell": 1,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 1,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Escrow",
+            "want": {
+              "shell": 1,
+              "cell": 1
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 1,
+              "cell": 1
+            }
+          }
+        ],
+        "fleet": [
+          "Opening Balance corvette lance shell 1 cell 13",
+          "Due Diligence destroyer lance shell 1 cell 0",
+          "Escrow destroyer lance shell 1 cell 1"
+        ],
+        "result": {
+          "round": 2,
+          "result": "loss",
+          "why": "The wave holds the sky.",
+          "exposureDelta": 38,
+          "exposure": 44,
+          "lost": [
+            "Opening Balance",
+            "Due Diligence",
+            "Escrow"
+          ],
+          "kills": 2,
+          "waveSize": 4,
+          "survivorPts": 1,
+          "approach": 1,
+          "seconds": 45,
+          "colonyDamage": 420,
+          "colonyExp": 28,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        "resultText": "DEBRIEF / ROUND 2 OF 8 THE WAVE GOT THROUGH 2/4 DESTROYED 45s DURATION 84 COLONY 44 EXPOSURE Damaged: Opening Balance, Due Diligence, Escrow (60% hull until repaired). Round lost +8 Surviving hunter hulls (1 pts) +2 Colony damage +28 Exposure 44/100 SALVAGE · SELECT ONE ARMOUR PLATING A spare part. Fit it free to any ship with a slot. FLAK LATTICE A spare part. Fit it free to any ship with a slot. WIDOW CLAUSE A damaged Cruiser (Harrier) drifting in the debris. Free, but it needs repair. If an allied Harrier is destroyed, Widow Clause fires twice at once.",
+        "salvage": {
+          "i": 0,
+          "title": "Armour plating"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 2 OF 8 THE WAVE GOT THROUGH 2/4 DESTROYED 45s DURATION 84 COLONY 44 EXPOSURE Damaged: Opening Balance, Due Diligence, Escrow (60% hull until repaired). Round lost +8 Surviving hunter hulls (1 pts) +2 Colony damage +28 Exposure 44/100 SALVAGE · SELECT ONE ARMOUR PLATING A spare part. Fit it free to any ship with a slot. FLAK LATTICE A spare part. Fit it free to any ship with a slot."
+      },
+      {
+        "round": 3,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Repair Opening Balance, Due Diligence, Escrow.",
+          "Pull bylaw after reading its card.",
+          "Pull paper."
+        ],
+        "understood": "On screen: Flux 0, Energy 3, colony 84, cap 4. Hunter line: “SCAN4 ships from the leading side.”. Scan showed the wave and approach.",
+        "fightRead": "Result loss: The colony has fallen.. Destroyed 0/4 in 6s, colony damage 84, exposure +25 (now 69). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERYour Lances hang high and fire late. I noted the delay.",
+        "offersOnOpen": [
+          "DAMAGED · HIGH 1 ENR OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther.",
+          "DAMAGED · HIGH 1 ENR DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.",
+          "DAMAGED · HIGH 1 ENR ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line.",
+          "SPARE PARTS COIL BATTERY ARMOUR PLATING Fit from a ship's panel."
+        ],
+        "offers": [
+          "4 FLX BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "3 FLX PAPER TRAIL DES Until it fires, hunter ships treat it as cargo and do not shoot.",
+          "2 FLX DUST CLAUSE COR Enemies beside it cannot dodge, and they cannot move for 2 seconds.",
+          "2 FLX RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "3 FLX HOSTILE BID DES Shot from beside it misses; shooter cannot move for 3 seconds.",
+          "4 FLX HUSH FUND CRU On the far side, firing does not break its cloak."
+        ],
+        "placed": [
+          {
+            "name": "Opening Balance",
+            "want": {
+              "shell": 1,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 1,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Due Diligence",
+            "want": {
+              "shell": 1,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 1,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Escrow",
+            "want": {
+              "shell": 1,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 1,
+              "cell": 1
+            }
+          },
+          {
+            "name": "Bylaw",
+            "want": {
+              "shell": 1,
+              "cell": 2
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 1,
+              "cell": 2
+            }
+          }
+        ],
+        "fleet": [
+          "Opening Balance corvette lance shell 1 cell 13",
+          "Due Diligence destroyer lance shell 1 cell 0",
+          "Escrow destroyer lance shell 1 cell 1",
+          "Bylaw cruiser picket/lance shell 1 cell 2"
+        ],
+        "result": {
+          "round": 3,
+          "result": "loss",
+          "why": "The colony has fallen.",
+          "exposureDelta": 25,
+          "exposure": 69,
+          "lost": [],
+          "kills": 0,
+          "waveSize": 4,
+          "survivorPts": 6,
+          "approach": 2,
+          "seconds": 6,
+          "colonyDamage": 84,
+          "colonyExp": 5,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        "resultText": "FINAL DIRECTIVE // SEED 33 EARTH IS FOUND The colony has fallen. Its records lead the hunter to Earth. 1/3 WAVES STOPPED 100/100 EXPOSURE 0 COLONY R1 · Stopped · the north pole +6 R2 · Breach · the Saturn-leading side +38 R3 · Breach · the leading side +25 PLAY AGAIN → REPLAY THIS SEED WATCH PLANNER PLAY THIS SEED"
+      }
+    ],
+    "bugs": [
+      {
+        "round": 1,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Due Diligence"
+        ]
+      },
+      {
+        "round": 2,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Escrow"
+        ]
+      },
+      {
+        "round": 2,
+        "bug": "colony took 420 damage in one fight",
+        "colonyAfter": 84
+      },
+      {
+        "round": 3,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Bylaw"
+        ]
+      }
+    ],
+    "dull": [
+      {
+        "round": 2,
+        "why": "fight ran the full 45 s clock"
+      }
+    ],
+    "words": [],
+    "outcome": {
+      "won": false,
+      "why": "The colony has fallen. Its records lead the hunter to Earth."
+    },
+    "screenshots": [
+      "one-type-01-open.png",
+      "one-type-r1-prep.png",
+      "one-type-r1-result.png",
+      "one-type-r3-result.png",
+      "one-type-end.png"
+    ],
+    "console": [],
+    "final": {
+      "seed": 33,
+      "round": 3,
+      "phase": "over",
+      "flux": 0,
+      "energy": 1,
+      "exposure": 100,
+      "colony": {
+        "hp": 0,
+        "known": true
+      },
+      "scanned": true,
+      "cap": 4,
+      "offers": [
+        "clause",
+        "stamp",
+        "bid",
+        "hush"
+      ],
+      "held": null,
+      "parts": [
+        "coil",
+        "plate"
+      ],
+      "fleet": [
+        {
+          "uid": 1,
+          "id": "opening",
+          "name": "Opening Balance",
+          "hull": "corvette",
+          "roles": [
+            "lance"
+          ],
+          "placed": {
+            "shell": 1,
+            "cell": 13
+          },
+          "damaged": false,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 2,
+          "id": "diligence",
+          "name": "Due Diligence",
+          "hull": "destroyer",
+          "roles": [
+            "lance"
+          ],
+          "placed": {
+            "shell": 1,
+            "cell": 0
+          },
+          "damaged": false,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 3,
+          "id": "escrow",
+          "name": "Escrow",
+          "hull": "destroyer",
+          "roles": [
+            "lance"
+          ],
+          "placed": {
+            "shell": 1,
+            "cell": 1
+          },
+          "damaged": false,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 4,
+          "id": "bylaw",
+          "name": "Bylaw",
+          "hull": "cruiser",
+          "roles": [
+            "picket",
+            "lance"
+          ],
+          "placed": {
+            "shell": 1,
+            "cell": 2
+          },
+          "damaged": false,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 5,
+          "id": "paper",
+          "name": "Paper Trail",
+          "hull": "destroyer",
+          "roles": [
+            "lance",
+            "shade"
+          ],
+          "placed": null,
+          "damaged": false,
+          "fresh": true,
+          "refits": []
+        }
+      ],
+      "defences": [],
+      "wave": {
+        "approach": 2,
+        "ships": [
+          "Seeker/corvette",
+          "Warden/cruiser",
+          "Spear/cruiser",
+          "Seeker/corvette"
+        ],
+        "lines": [
+          "It knows where the colony is. It is coming for it.",
+          "Your fleet hangs back in high orbit. It is building fast Seekers.",
+          "It remembers which side you left thin."
+        ],
+        "voice": "Your Lances hang high and fire late. I noted the delay.",
+        "pincer": null
+      },
+      "salvage": null,
+      "history": [
+        {
+          "round": 1,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 6,
+          "exposure": 6,
+          "lost": [],
+          "kills": 2,
+          "waveSize": 2,
+          "survivorPts": 0,
+          "approach": 6,
+          "seconds": 20,
+          "colonyDamage": 96,
+          "colonyExp": 6,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": true
+        },
+        {
+          "round": 2,
+          "result": "loss",
+          "why": "The wave holds the sky.",
+          "exposureDelta": 38,
+          "exposure": 44,
+          "lost": [
+            "Opening Balance",
+            "Due Diligence",
+            "Escrow"
+          ],
+          "kills": 2,
+          "waveSize": 4,
+          "survivorPts": 1,
+          "approach": 1,
+          "seconds": 45,
+          "colonyDamage": 420,
+          "colonyExp": 28,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        {
+          "round": 3,
+          "result": "loss",
+          "why": "The colony has fallen.",
+          "exposureDelta": 25,
+          "exposure": 69,
+          "lost": [],
+          "kills": 0,
+          "waveSize": 4,
+          "survivorPts": 6,
+          "approach": 2,
+          "seconds": 6,
+          "colonyDamage": 84,
+          "colonyExp": 5,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        }
+      ],
+      "over": {
+        "won": false,
+        "why": "The colony has fallen. Its records lead the hunter to Earth."
+      }
+    }
+  },
+  {
+    "id": "all-defences",
+    "seed": 44,
+    "blurb": "Fill every colony site, even if the fleet stays thin.",
+    "rounds": [
+      {
+        "round": 1,
+        "decided": [
+          "Pull margin before spending on sites.",
+          "Scan the wave (3 Energy) so the approach is visible."
+        ],
+        "understood": "On screen: Flux 0, Energy 3, colony 600, cap 3. Hunter line: “SCAN2 ships from the trailing side.”. Scan showed the wave and approach.",
+        "fightRead": "Result loss: The wave holds the sky.. Destroyed 1/2 in 45s, colony damage 236, exposure +25 (now 25). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERIt has never seen your fleet. It will come in blind.",
+        "offersOnOpen": [
+          "4 FLX BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "3 FLX NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "3 FLX ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line.",
+          "3 FLX HOSTILE BID DES Shot from beside it misses; shooter cannot move for 3 seconds.",
+          "2 FLX QUIET LEDGER COR On the far side it stays cloaked until it fires.",
+          "3 FLX MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent."
+        ],
+        "offers": [
+          "4 FLX BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "3 FLX NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "3 FLX ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line.",
+          "3 FLX HOSTILE BID DES Shot from beside it misses; shooter cannot move for 3 seconds.",
+          "2 FLX QUIET LEDGER COR On the far side it stays cloaked until it fires."
+        ],
+        "placed": [
+          {
+            "name": "Margin Call",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          }
+        ],
+        "fleet": [
+          "Margin Call destroyer picket shell 0 cell 0"
+        ],
+        "result": {
+          "round": 1,
+          "result": "loss",
+          "why": "The wave holds the sky.",
+          "exposureDelta": 25,
+          "exposure": 25,
+          "lost": [
+            "Margin Call"
+          ],
+          "kills": 1,
+          "waveSize": 2,
+          "survivorPts": 1,
+          "approach": 4,
+          "seconds": 45,
+          "colonyDamage": 236,
+          "colonyExp": 15,
+          "shielded": 0,
+          "razed": [
+            "Sensor spire"
+          ],
+          "colonyFound": true
+        },
+        "resultText": "DEBRIEF / ROUND 1 OF 8 THE WAVE GOT THROUGH 1/2 DESTROYED 45s DURATION 364 COLONY 25 EXPOSURE Damaged: Margin Call (60% hull until repaired). Surface batteries lost: Sensor spire. The hunter sighted the colony. Later waves will target it. Round lost +8 Surviving hunter hulls (1 pts) +2 Colony damage +15 Exposure 25/100 SALVAGE · SELECT ONE REPAIR DRONES Repairs every damaged ship. +3 FLUX Stripped from the wrecks. COLD LANTERN A damaged Corvette (Lance) drifting in the debris. Free, but it needs repair. Hunter ships within three cells are revealed, even behind the moon.",
+        "salvage": {
+          "i": 1,
+          "title": "+3 Flux"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 1 OF 8 THE WAVE GOT THROUGH 1/2 DESTROYED 45s DURATION 364 COLONY 25 EXPOSURE Damaged: Margin Call (60% hull until repaired). Surface batteries lost: Sensor spire. The hunter sighted the colony. Later waves will target it. Round lost +8 Surviving hunter hulls (1 pts) +2 Colony damage +15 Exposure 25/100 SALVAGE · SELECT ONE REPAIR DRONES Repairs every damaged ship. +3 FLUX Stripped"
+      },
+      {
+        "round": 2,
+        "decided": [
+          "Pull escrow before spending on sites.",
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Patch the colony."
+        ],
+        "understood": "On screen: Flux 1, Energy 2, colony 514, cap 3. Hunter line: “SCAN3 ships from the Saturn-leading side + the trailing side.”. Scan showed the wave and approach.",
+        "fightRead": "Result win: The wave is destroyed.. Destroyed 3/3 in 19s, colony damage 90, exposure +6 (now 31). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERThe colony glowed. I have the bearing now.",
+        "offersOnOpen": [
+          "DAMAGED · LOW 1 ENR MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent."
+        ],
+        "offers": [
+          "2 FLX RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "3 FLX SILENT PARTNER DES If it slips to a free neighbouring cell, the incoming shot misses.",
+          "3 FLX HOSTILE BID DES Shot from beside it misses; shooter cannot move for 3 seconds.",
+          "2 FLX QUIET LEDGER COR On the far side it stays cloaked until it fires.",
+          "2 FLX PETTY CASH COR After moving, the next shot cannot be dodged and roots 2 seconds."
+        ],
+        "placed": [
+          {
+            "name": "Margin Call",
+            "want": {
+              "shell": 0,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Escrow",
+            "want": {
+              "shell": 1,
+              "cell": 0
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 1,
+              "cell": 0
+            }
+          }
+        ],
+        "fleet": [
+          "Margin Call destroyer picket shell 0 cell 13",
+          "Escrow destroyer lance shell 1 cell 0"
+        ],
+        "result": {
+          "round": 2,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 6,
+          "exposure": 31,
+          "lost": [],
+          "kills": 3,
+          "waveSize": 3,
+          "survivorPts": 0,
+          "approach": 1,
+          "seconds": 19,
+          "colonyDamage": 90,
+          "colonyExp": 6,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        "resultText": "DEBRIEF / ROUND 2 OF 8 WAVE STOPPED 3/3 DESTROYED 19s DURATION 424 COLONY 31 EXPOSURE No allied hulls lost. Colony damage +6 Exposure 31/100 SALVAGE · SELECT ONE ASH TENDER A damaged Destroyer (Shade) drifting in the debris. Free, but it needs repair. Dodge chance doubles, up to 90 percent, and cloak lasts 3 seconds longer. DRIVE BLOOM A spare part. Fit it free to any ship with a slot. COIL BATTERY A spare part. Fit it free to any ship with a slot.",
+        "salvage": {
+          "i": 0,
+          "title": "Ash Tender"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 2 OF 8 WAVE STOPPED 3/3 DESTROYED 19s DURATION 424 COLONY 31 EXPOSURE No allied hulls lost. Colony damage +6 Exposure 31/100 SALVAGE · SELECT ONE ASH TENDER A damaged Destroyer (Shade) drifting in the debris. Free, but it needs repair. Dodge chance doubles, up to 90 percent, and cloak lasts 3 seconds longer. DRIVE BLOOM A spare part. Fit it free to any ship with a slot. COIL BATTER"
+      },
+      {
+        "round": 3,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Patch the colony."
+        ],
+        "understood": "On screen: Flux 1, Energy 3, colony 574, cap 4. Hunter line: “SCAN4 ships from the Saturn-leading side.”. Scan showed the wave and approach.",
+        "fightRead": "Result loss: The wave holds the sky.. Destroyed 3/4 in 45s, colony damage 384, exposure +37 (now 68). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERYou scanned. I do not change the wave for a look.",
+        "offersOnOpen": [
+          "DAMAGED · LOW 1 ENR MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "HIGH 1 ENR ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line.",
+          "DAMAGED · RESERVE ASH TENDER DES Dodge chance doubles, up to 90 percent, and cloak lasts 3 seconds longer."
+        ],
+        "offers": [
+          "6 FLX RECEIVERSHIP BAT Allies beside it take 15 percent less damage, and it gains 60 hull.",
+          "2 FLX STANDING ORDER COR Last round's cell: shots reach one cell farther, dodge rises 10 percent.",
+          "3 FLX NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "4 FLX BEARER BOND CRU With no ally beside it, enemies cannot shoot it until it fires.",
+          "2 FLX PETTY CASH COR After moving, the next shot cannot be dodged and roots 2 seconds.",
+          "2 FLX DUST CLAUSE COR Enemies beside it cannot dodge, and they cannot move for 2 seconds."
+        ],
+        "placed": [
+          {
+            "name": "Margin Call",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Escrow",
+            "want": {
+              "shell": 1,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 1,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Ash Tender",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          }
+        ],
+        "fleet": [
+          "Margin Call destroyer picket shell 0 cell 13",
+          "Escrow destroyer lance shell 1 cell 0",
+          "Ash Tender destroyer shade shell 0 cell 0"
+        ],
+        "result": {
+          "round": 3,
+          "result": "loss",
+          "why": "The wave holds the sky.",
+          "exposureDelta": 37,
+          "exposure": 68,
+          "lost": [
+            "Margin Call",
+            "Ash Tender"
+          ],
+          "kills": 3,
+          "waveSize": 4,
+          "survivorPts": 2,
+          "approach": 1,
+          "seconds": 45,
+          "colonyDamage": 384,
+          "colonyExp": 25,
+          "shielded": 0,
+          "razed": [
+            "Flak battery",
+            "Flak battery"
+          ],
+          "colonyFound": false
+        },
+        "resultText": "DEBRIEF / ROUND 3 OF 8 THE WAVE GOT THROUGH 3/4 DESTROYED 45s DURATION 190 COLONY 68 EXPOSURE Damaged: Margin Call, Ash Tender (60% hull until repaired). Surface batteries lost: Flak battery, Flak battery. Round lost +8 Surviving hunter hulls (2 pts) +4 Colony damage +25 Exposure 68/100 SALVAGE · SELECT ONE REPAIR DRONES Repairs every damaged ship. UNCLAIMED FREIGHT A damaged Destroyer (Picket) drifting in the debris. Free, but it needs repair. Starts every fight at full hull, and cannot be repaired between rounds. ARMOUR PLATING A spare part. Fit it free to any ship with a slot.",
+        "salvage": {
+          "i": 0,
+          "title": "Repair drones"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 3 OF 8 THE WAVE GOT THROUGH 3/4 DESTROYED 45s DURATION 190 COLONY 68 EXPOSURE Damaged: Margin Call, Ash Tender (60% hull until repaired). Surface batteries lost: Flak battery, Flak battery. Round lost +8 Surviving hunter hulls (2 pts) +4 Colony damage +25 Exposure 68/100 SALVAGE · SELECT ONE REPAIR DRONES Repairs every damaged ship. UNCLAIMED FREIGHT A damaged Destroyer (Picket) dr"
+      },
+      {
+        "round": 4,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Patch the colony."
+        ],
+        "understood": "On screen: Flux 0, Energy 3, colony 340, cap 4. Hunter line: “SCAN6 ships from the leading side.”. Scan showed the wave and approach.",
+        "fightRead": "Result loss: The wave holds the sky.. Destroyed 4/6 in 45s, colony damage 300, exposure +34 (now 100). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERI remember which side you left thin. I come from there.",
+        "offersOnOpen": [
+          "LOW 1 ENR MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "HIGH 1 ENR ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line.",
+          "LOW 1 ENR ASH TENDER DES Dodge chance doubles, up to 90 percent, and cloak lasts 3 seconds longer."
+        ],
+        "offers": [
+          "3 FLX HOLDING ACTION DES Counts as Picket and Lance for doctrine, and dodge rises 10 percent.",
+          "3 FLX NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "2 FLX BLIND ITEM COR The first enemy to see it cannot fire for 3 seconds.",
+          "2 FLX OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther.",
+          "2 FLX CARBON COPY COR First shot cannot be dodged, and the hunter counts it as two.",
+          "3 FLX HOSTILE BID DES Shot from beside it misses; shooter cannot move for 3 seconds."
+        ],
+        "placed": [
+          {
+            "name": "Margin Call",
+            "want": {
+              "shell": 0,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Escrow",
+            "want": {
+              "shell": 1,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 1,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Ash Tender",
+            "want": {
+              "shell": 0,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          }
+        ],
+        "fleet": [
+          "Margin Call destroyer picket shell 0 cell 13",
+          "Escrow destroyer lance shell 1 cell 0",
+          "Ash Tender destroyer shade shell 0 cell 0"
+        ],
+        "result": {
+          "round": 4,
+          "result": "loss",
+          "why": "The wave holds the sky.",
+          "exposureDelta": 34,
+          "exposure": 100,
+          "lost": [
+            "Margin Call",
+            "Ash Tender"
+          ],
+          "kills": 4,
+          "waveSize": 6,
+          "survivorPts": 3,
+          "approach": 2,
+          "seconds": 45,
+          "colonyDamage": 300,
+          "colonyExp": 20,
+          "shielded": 0,
+          "razed": [
+            "Flak battery"
+          ],
+          "colonyFound": false
+        },
+        "resultText": "FINAL DIRECTIVE // SEED 44 EARTH IS FOUND Exposure reached 100. The hunter has found Earth. 1/4 WAVES STOPPED 100/100 EXPOSURE 40 COLONY R1 · Breach · the trailing side +25 R2 · Stopped · the Saturn-leading side +6 R3 · Breach · the Saturn-leading side +37 R4 · Breach · the leading side +34 PLAY AGAIN → REPLAY THIS SEED WATCH PLANNER PLAY THIS SEED"
+      }
+    ],
+    "bugs": [
+      {
+        "round": 1,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Margin Call"
+        ]
+      },
+      {
+        "round": 1,
+        "bug": "colony took 236 damage in one fight",
+        "colonyAfter": 364
+      },
+      {
+        "round": 2,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Escrow"
+        ]
+      },
+      {
+        "round": 3,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Ash Tender"
+        ]
+      },
+      {
+        "round": 3,
+        "bug": "colony took 384 damage in one fight",
+        "colonyAfter": 190
+      },
+      {
+        "round": 4,
+        "bug": "colony took 300 damage in one fight",
+        "colonyAfter": 40
+      }
+    ],
+    "dull": [
+      {
+        "round": 1,
+        "why": "fight ran the full 45 s clock"
+      },
+      {
+        "round": 3,
+        "why": "fight ran the full 45 s clock"
+      },
+      {
+        "round": 4,
+        "why": "fight ran the full 45 s clock"
+      }
+    ],
+    "words": [],
+    "outcome": {
+      "won": false,
+      "why": "Exposure reached 100. The hunter has found Earth."
+    },
+    "screenshots": [
+      "all-defences-01-open.png",
+      "all-defences-r1-prep.png",
+      "all-defences-r1-result.png",
+      "all-defences-r4-prep.png",
+      "all-defences-r4-result.png",
+      "all-defences-end.png"
+    ],
+    "console": [],
+    "final": {
+      "seed": 44,
+      "round": 4,
+      "phase": "over",
+      "flux": 0,
+      "energy": 3,
+      "exposure": 100,
+      "colony": {
+        "hp": 40,
+        "known": true
+      },
+      "scanned": true,
+      "cap": 4,
+      "offers": [
+        "hold",
+        "audit",
+        "blind",
+        "opening",
+        "copy",
+        "bid"
+      ],
+      "held": null,
+      "parts": [],
+      "fleet": [
+        {
+          "uid": 1,
+          "id": "margin",
+          "name": "Margin Call",
+          "hull": "destroyer",
+          "roles": [
+            "picket"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 13
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 2,
+          "id": "escrow",
+          "name": "Escrow",
+          "hull": "destroyer",
+          "roles": [
+            "lance"
+          ],
+          "placed": {
+            "shell": 1,
+            "cell": 0
+          },
+          "damaged": false,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 3,
+          "id": "ash",
+          "name": "Ash Tender",
+          "hull": "destroyer",
+          "roles": [
+            "shade"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 0
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        }
+      ],
+      "defences": [
+        {
+          "site": 2,
+          "type": "rail"
+        },
+        {
+          "site": 1,
+          "type": "spire"
+        }
+      ],
+      "wave": {
+        "approach": 2,
+        "ships": [
+          "Warden/cruiser",
+          "Needle/destroyer",
+          "Needle/destroyer",
+          "Seeker/corvette",
+          "Needle/destroyer",
+          "Seeker/corvette"
+        ],
+        "lines": [
+          "It knows where the colony is. It is coming for it.",
+          "It remembers which side you left thin."
+        ],
+        "voice": "I remember which side you left thin. I come from there.",
+        "pincer": null
+      },
+      "salvage": null,
+      "history": [
+        {
+          "round": 1,
+          "result": "loss",
+          "why": "The wave holds the sky.",
+          "exposureDelta": 25,
+          "exposure": 25,
+          "lost": [
+            "Margin Call"
+          ],
+          "kills": 1,
+          "waveSize": 2,
+          "survivorPts": 1,
+          "approach": 4,
+          "seconds": 45,
+          "colonyDamage": 236,
+          "colonyExp": 15,
+          "shielded": 0,
+          "razed": [
+            "Sensor spire"
+          ],
+          "colonyFound": true
+        },
+        {
+          "round": 2,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 6,
+          "exposure": 31,
+          "lost": [],
+          "kills": 3,
+          "waveSize": 3,
+          "survivorPts": 0,
+          "approach": 1,
+          "seconds": 19,
+          "colonyDamage": 90,
+          "colonyExp": 6,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        {
+          "round": 3,
+          "result": "loss",
+          "why": "The wave holds the sky.",
+          "exposureDelta": 37,
+          "exposure": 68,
+          "lost": [
+            "Margin Call",
+            "Ash Tender"
+          ],
+          "kills": 3,
+          "waveSize": 4,
+          "survivorPts": 2,
+          "approach": 1,
+          "seconds": 45,
+          "colonyDamage": 384,
+          "colonyExp": 25,
+          "shielded": 0,
+          "razed": [
+            "Flak battery",
+            "Flak battery"
+          ],
+          "colonyFound": false
+        },
+        {
+          "round": 4,
+          "result": "loss",
+          "why": "The wave holds the sky.",
+          "exposureDelta": 34,
+          "exposure": 100,
+          "lost": [
+            "Margin Call",
+            "Ash Tender"
+          ],
+          "kills": 4,
+          "waveSize": 6,
+          "survivorPts": 3,
+          "approach": 2,
+          "seconds": 45,
+          "colonyDamage": 300,
+          "colonyExp": 20,
+          "shielded": 0,
+          "razed": [
+            "Flak battery"
+          ],
+          "colonyFound": false
+        }
+      ],
+      "over": {
+        "won": false,
+        "why": "Exposure reached 100. The hunter has found Earth."
+      }
+    }
+  },
+  {
+    "id": "no-defences",
+    "seed": 55,
+    "blurb": "Careful fleet play, never build a defence, never patch.",
+    "rounds": [
+      {
+        "round": 1,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Pull audit after reading its card.",
+          "Pull stamp after reading its card."
+        ],
+        "understood": "On screen: Flux 3, Energy 3, colony 600, cap 3. Hunter line: “SCAN2 ships from the outer side.”. Scan showed the wave and approach.",
+        "fightRead": "Result win: The wave is destroyed.. Destroyed 2/2 in 14s, colony damage 0, exposure +0 (now 0). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERIt has never seen your fleet. It will come in blind.",
+        "offersOnOpen": [
+          "2 FLX RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "3 FLX ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line.",
+          "2 FLX QUIET LEDGER COR On the far side it stays cloaked until it fires.",
+          "3 FLX NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "2 FLX TALLY NINE COR With another Harrier out, it shoots the same target as that Harrier.",
+          "3 FLX MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent."
+        ],
+        "offers": [
+          "2 FLX RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "3 FLX ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line.",
+          "2 FLX QUIET LEDGER COR On the far side it stays cloaked until it fires.",
+          "3 FLX NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "2 FLX TALLY NINE COR With another Harrier out, it shoots the same target as that Harrier.",
+          "3 FLX MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent."
+        ],
+        "placed": [
+          {
+            "name": "Night Audit",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 15
+            }
+          },
+          {
+            "name": "Rubber Stamp",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          }
+        ],
+        "fleet": [
+          "Night Audit destroyer shade/harrier shell 0 cell 15",
+          "Rubber Stamp corvette picket shell 0 cell 0"
+        ],
+        "result": {
+          "round": 1,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 0,
+          "exposure": 0,
+          "lost": [],
+          "kills": 2,
+          "waveSize": 2,
+          "survivorPts": 0,
+          "approach": 3,
+          "seconds": 14,
+          "colonyDamage": 0,
+          "colonyExp": 0,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        "resultText": "DEBRIEF / ROUND 1 OF 8 WAVE STOPPED 2/2 DESTROYED 14s DURATION 600 COLONY 0 EXPOSURE No allied hulls lost. Exposure 0/100 SALVAGE · SELECT ONE +3 FLUX Stripped from the wrecks. UNCLAIMED FREIGHT A damaged Destroyer (Picket) drifting in the debris. Free, but it needs repair. Starts every fight at full hull, and cannot be repaired between rounds. DRIVE BLOOM A spare part. Fit it free to any ship with a slot.",
+        "salvage": {
+          "i": 2,
+          "title": "Drive bloom"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 1 OF 8 WAVE STOPPED 2/2 DESTROYED 14s DURATION 600 COLONY 0 EXPOSURE No allied hulls lost. Exposure 0/100 SALVAGE · SELECT ONE +3 FLUX Stripped from the wrecks. UNCLAIMED FREIGHT A damaged Destroyer (Picket) drifting in the debris. Free, but it needs repair. Starts every fight at full hull, and cannot be repaired between rounds. DRIVE BLOOM A spare part. Fit it free to any ship wit"
+      },
+      {
+        "round": 2,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Pull bylaw after reading its card."
+        ],
+        "understood": "On screen: Flux 6, Energy 3, colony 600, cap 3. Hunter line: “SCAN3 ships from the trailing side + the Saturn-leading side.”. Scan showed the wave and approach.",
+        "fightRead": "Result win: The wave is destroyed.. Destroyed 3/3 in 16s, colony damage 0, exposure +0 (now 0). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERYour Shades start dark. I am fitting masts.",
+        "offersOnOpen": [
+          "LOW 1 ENR NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "LOW 1 ENR RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "SPARE PARTS DRIVE BLOOM Fit from a ship's panel."
+        ],
+        "offers": [
+          "3 FLX LIEN HOLDER DES Roots the first same-hull enemy beside it for 6 seconds.",
+          "4 FLX BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "2 FLX CARBON COPY COR First shot cannot be dodged, and the hunter counts it as two.",
+          "2 FLX TALLY NINE COR With another Harrier out, it shoots the same target as that Harrier.",
+          "3 FLX HOSTILE BID DES Shot from beside it misses; shooter cannot move for 3 seconds.",
+          "2 FLX PETTY CASH COR After moving, the next shot cannot be dodged and roots 2 seconds."
+        ],
+        "placed": [
+          {
+            "name": "Night Audit",
+            "want": {
+              "shell": 0,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 15
+            }
+          },
+          {
+            "name": "Rubber Stamp",
+            "want": {
+              "shell": 0,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Bylaw",
+            "want": {
+              "shell": 0,
+              "cell": 1
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          }
+        ],
+        "fleet": [
+          "Night Audit destroyer shade/harrier shell 0 cell 15",
+          "Rubber Stamp corvette picket shell 0 cell 0",
+          "Bylaw cruiser picket/lance shell 0 cell 1"
+        ],
+        "result": {
+          "round": 2,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 0,
+          "exposure": 0,
+          "lost": [],
+          "kills": 3,
+          "waveSize": 3,
+          "survivorPts": 0,
+          "approach": 4,
+          "seconds": 16,
+          "colonyDamage": 0,
+          "colonyExp": 0,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": true
+        },
+        "resultText": "DEBRIEF / ROUND 2 OF 8 WAVE STOPPED 3/3 DESTROYED 16s DURATION 600 COLONY 0 EXPOSURE No allied hulls lost. The hunter sighted the colony. Later waves will target it. Exposure 0/100 SALVAGE · SELECT ONE WIDOW CLAUSE A damaged Cruiser (Harrier) drifting in the debris. Free, but it needs repair. If an allied Harrier is destroyed, Widow Clause fires twice at once. +3 FLUX Stripped from the wrecks. FLAK LATTICE A spare part. Fit it free to any ship with a slot.",
+        "salvage": {
+          "i": 2,
+          "title": "Flak lattice"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 2 OF 8 WAVE STOPPED 3/3 DESTROYED 16s DURATION 600 COLONY 0 EXPOSURE No allied hulls lost. The hunter sighted the colony. Later waves will target it. Exposure 0/100 SALVAGE · SELECT ONE WIDOW CLAUSE A damaged Cruiser (Harrier) drifting in the debris. Free, but it needs repair. If an allied Harrier is destroyed, Widow Clause fires twice at once. +3 FLUX Stripped from the wrecks. FLA"
+      },
+      {
+        "round": 3,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Pull margin after reading its card."
+        ],
+        "understood": "On screen: Flux 10, Energy 2, colony 600, cap 4. Hunter line: “SCAN4 ships from the north pole + the south pole.”. Scan showed the wave and approach.",
+        "fightRead": "Result win: The wave is destroyed.. Destroyed 4/4 in 24s, colony damage 0, exposure +0 (now 0). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERThe colony glowed. I have the bearing now.",
+        "offersOnOpen": [
+          "LOW 1 ENR NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "LOW 1 ENR RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "LOW 2 ENR BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "SPARE PARTS DRIVE BLOOM FLAK LATTICE Fit from a ship's panel."
+        ],
+        "offers": [
+          "3 FLX MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "3 FLX DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.",
+          "3 FLX PAPER TRAIL DES Until it fires, hunter ships treat it as cargo and do not shoot.",
+          "3 FLX CLOSED SESSION DES First shot cannot be dodged, and a hit also strikes a neighbour.",
+          "4 FLX AMORTISER CRU Start cell: undodgeable shots reach two cells farther, dodge rises 8 percent.",
+          "3 FLX ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line."
+        ],
+        "placed": [
+          {
+            "name": "Night Audit",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Rubber Stamp",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Bylaw",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          },
+          {
+            "name": "Margin Call",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 2
+            }
+          }
+        ],
+        "fleet": [
+          "Night Audit destroyer shade/harrier shell 0 cell 13",
+          "Rubber Stamp corvette picket shell 0 cell 0",
+          "Bylaw cruiser picket/lance shell 0 cell 1",
+          "Margin Call destroyer picket shell 0 cell 2"
+        ],
+        "result": {
+          "round": 3,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 0,
+          "exposure": 0,
+          "lost": [],
+          "kills": 4,
+          "waveSize": 4,
+          "survivorPts": 0,
+          "approach": 6,
+          "seconds": 24,
+          "colonyDamage": 0,
+          "colonyExp": 0,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        "resultText": "DEBRIEF / ROUND 3 OF 8 WAVE STOPPED 4/4 DESTROYED 24s DURATION 600 COLONY 0 EXPOSURE No allied hulls lost. Exposure 0/100 SALVAGE · SELECT ONE SENSOR MAST A spare part. Fit it free to any ship with a slot. LANCE SPINE A spare part. Fit it free to any ship with a slot. +4 FLUX Stripped from the wrecks.",
+        "salvage": {
+          "i": 0,
+          "title": "Sensor mast"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 3 OF 8 WAVE STOPPED 4/4 DESTROYED 24s DURATION 600 COLONY 0 EXPOSURE No allied hulls lost. Exposure 0/100 SALVAGE · SELECT ONE SENSOR MAST A spare part. Fit it free to any ship with a slot. LANCE SPINE A spare part. Fit it free to any ship with a slot. +4 FLUX Stripped from the wrecks."
+      },
+      {
+        "round": 4,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible."
+        ],
+        "understood": "On screen: Flux 18, Energy 2, colony 600, cap 4. Hunter line: “SCAN6 ships from the south pole.”. Scan showed the wave and approach.",
+        "fightRead": "Result loss: The wave holds the sky.. Destroyed 4/6 in 45s, colony damage 407, exposure +43 (now 43). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERYour Pickets still hold the low cells I already measured.",
+        "offersOnOpen": [
+          "LOW 1 ENR NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "LOW 1 ENR RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "LOW 2 ENR BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "LOW 1 ENR MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "SPARE PARTS DRIVE BLOOM FLAK LATTICE SENSOR MAST Fit from a ship's panel."
+        ],
+        "offers": [
+          "3 FLX HOLDING ACTION DES Counts as Picket and Lance for doctrine, and dodge rises 10 percent.",
+          "3 FLX PAPER TRAIL DES Until it fires, hunter ships treat it as cargo and do not shoot.",
+          "3 FLX HOSTILE BID DES Shot from beside it misses; shooter cannot move for 3 seconds.",
+          "3 FLX SILENT PARTNER DES If it slips to a free neighbouring cell, the incoming shot misses.",
+          "4 FLX CASH FLOAT CRU Moves one free cell toward the wave; first shot cannot be dodged.",
+          "2 FLX BLIND ITEM COR The first enemy to see it cannot fire for 3 seconds."
+        ],
+        "placed": [
+          {
+            "name": "Night Audit",
+            "want": {
+              "shell": 0,
+              "cell": 3
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 15
+            }
+          },
+          {
+            "name": "Rubber Stamp",
+            "want": {
+              "shell": 0,
+              "cell": 3
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Bylaw",
+            "want": {
+              "shell": 0,
+              "cell": 3
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          },
+          {
+            "name": "Margin Call",
+            "want": {
+              "shell": 0,
+              "cell": 3
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 2
+            }
+          }
+        ],
+        "fleet": [
+          "Night Audit destroyer shade/harrier shell 0 cell 15",
+          "Rubber Stamp corvette picket shell 0 cell 0",
+          "Bylaw cruiser picket/lance shell 0 cell 1",
+          "Margin Call destroyer picket shell 0 cell 2"
+        ],
+        "result": {
+          "round": 4,
+          "result": "loss",
+          "why": "The wave holds the sky.",
+          "exposureDelta": 43,
+          "exposure": 43,
+          "lost": [
+            "Night Audit",
+            "Rubber Stamp",
+            "Bylaw",
+            "Margin Call"
+          ],
+          "kills": 4,
+          "waveSize": 6,
+          "survivorPts": 4,
+          "approach": 7,
+          "seconds": 45,
+          "colonyDamage": 407,
+          "colonyExp": 27,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        "resultText": "DEBRIEF / ROUND 4 OF 8 THE WAVE GOT THROUGH 4/6 DESTROYED 45s DURATION 193 COLONY 43 EXPOSURE Damaged: Night Audit, Rubber Stamp, Bylaw, Margin Call (60% hull until repaired). Round lost +8 Surviving hunter hulls (4 pts) +8 Colony damage +27 Exposure 43/100 SALVAGE · SELECT ONE +4 FLUX Stripped from the wrecks. REPAIR DRONES Repairs every damaged ship. FLAK LATTICE A spare part. Fit it free to any ship with a slot.",
+        "salvage": {
+          "i": 1,
+          "title": "Repair drones"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 4 OF 8 THE WAVE GOT THROUGH 4/6 DESTROYED 45s DURATION 193 COLONY 43 EXPOSURE Damaged: Night Audit, Rubber Stamp, Bylaw, Margin Call (60% hull until repaired). Round lost +8 Surviving hunter hulls (4 pts) +8 Colony damage +27 Exposure 43/100 SALVAGE · SELECT ONE +4 FLUX Stripped from the wrecks. REPAIR DRONES Repairs every damaged ship. FLAK LATTICE A spare part. Fit it free to any"
+      },
+      {
+        "round": 5,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Pull lien after reading its card."
+        ],
+        "understood": "On screen: Flux 22, Energy 3, colony 193, cap 5. Hunter line: “SCAN7 ships from the south pole.”. Scan showed the wave and approach.",
+        "fightRead": "Result loss: The colony has fallen.. Destroyed 2/7 in 26s, colony damage 193, exposure +36 (now 79). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERYou scanned. I do not change the wave for a look.",
+        "offersOnOpen": [
+          "LOW 1 ENR NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "LOW 1 ENR RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "LOW 2 ENR BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "LOW 1 ENR MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "SPARE PARTS DRIVE BLOOM FLAK LATTICE SENSOR MAST Fit from a ship's panel."
+        ],
+        "offers": [
+          "3 FLX LIEN HOLDER DES Roots the first same-hull enemy beside it for 6 seconds.",
+          "4 FLX AMORTISER CRU Start cell: undodgeable shots reach two cells farther, dodge rises 8 percent.",
+          "2 FLX BLIND ITEM COR The first enemy to see it cannot fire for 3 seconds.",
+          "4 FLX BOARD MINUTE CRU Beside another Shade it cloaks 2 seconds longer and dodges 8 percent more.",
+          "2 FLX LOST PROPERTY COR A hunter ship sees it only from a cell beside it.",
+          "4 FLX BEARER BOND CRU With no ally beside it, enemies cannot shoot it until it fires."
+        ],
+        "placed": [
+          {
+            "name": "Night Audit",
+            "want": {
+              "shell": 0,
+              "cell": 3
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 15
+            }
+          },
+          {
+            "name": "Rubber Stamp",
+            "want": {
+              "shell": 0,
+              "cell": 3
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Bylaw",
+            "want": {
+              "shell": 0,
+              "cell": 3
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          },
+          {
+            "name": "Margin Call",
+            "want": {
+              "shell": 0,
+              "cell": 3
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 2
+            }
+          },
+          {
+            "name": "Lien Holder",
+            "want": {
+              "shell": 0,
+              "cell": 3
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 3
+            }
+          }
+        ],
+        "fleet": [
+          "Night Audit destroyer shade/harrier shell 0 cell 15",
+          "Rubber Stamp corvette picket shell 0 cell 0",
+          "Bylaw cruiser picket/lance shell 0 cell 1",
+          "Margin Call destroyer picket shell 0 cell 2",
+          "Lien Holder destroyer picket shell 0 cell 3"
+        ],
+        "result": {
+          "round": 5,
+          "result": "loss",
+          "why": "The colony has fallen.",
+          "exposureDelta": 36,
+          "exposure": 79,
+          "lost": [
+            "Night Audit",
+            "Rubber Stamp",
+            "Bylaw",
+            "Margin Call",
+            "Lien Holder"
+          ],
+          "kills": 2,
+          "waveSize": 7,
+          "survivorPts": 8,
+          "approach": 7,
+          "seconds": 26,
+          "colonyDamage": 193,
+          "colonyExp": 12,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        "resultText": "FINAL DIRECTIVE // SEED 55 EARTH IS FOUND The colony has fallen. Its records lead the hunter to Earth. 3/5 WAVES STOPPED 100/100 EXPOSURE 0 COLONY R1 · Stopped · the outer side +0 R2 · Stopped · the trailing side +0 R3 · Stopped · the north pole +0 R4 · Breach · the south pole +43 R5 · Breach · the south pole +36 PLAY AGAIN → REPLAY THIS SEED WATCH PLANNER PLAY THIS SEED"
+      }
+    ],
+    "bugs": [
+      {
+        "round": 1,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Rubber Stamp"
+        ]
+      },
+      {
+        "round": 2,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Bylaw"
+        ]
+      },
+      {
+        "round": 3,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Margin Call"
+        ]
+      },
+      {
+        "round": 4,
+        "bug": "colony took 407 damage in one fight",
+        "colonyAfter": 193
+      },
+      {
+        "round": 5,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Lien Holder"
+        ]
+      }
+    ],
+    "dull": [
+      {
+        "round": 4,
+        "why": "fight ran the full 45 s clock"
+      }
+    ],
+    "words": [],
+    "outcome": {
+      "won": false,
+      "why": "The colony has fallen. Its records lead the hunter to Earth."
+    },
+    "screenshots": [
+      "no-defences-01-open.png",
+      "no-defences-r1-prep.png",
+      "no-defences-r1-result.png",
+      "no-defences-r4-prep.png",
+      "no-defences-r5-result.png",
+      "no-defences-end.png"
+    ],
+    "console": [],
+    "final": {
+      "seed": 55,
+      "round": 5,
+      "phase": "over",
+      "flux": 22,
+      "energy": 2,
+      "exposure": 100,
+      "colony": {
+        "hp": 0,
+        "known": true
+      },
+      "scanned": true,
+      "cap": 5,
+      "offers": [
+        "amort",
+        "blind",
+        "minute",
+        "lost",
+        "bearer"
+      ],
+      "held": null,
+      "parts": [
+        "drive",
+        "flak",
+        "mast"
+      ],
+      "fleet": [
+        {
+          "uid": 1,
+          "id": "audit",
+          "name": "Night Audit",
+          "hull": "destroyer",
+          "roles": [
+            "shade",
+            "harrier"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 15
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 2,
+          "id": "stamp",
+          "name": "Rubber Stamp",
+          "hull": "corvette",
+          "roles": [
+            "picket"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 0
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 3,
+          "id": "bylaw",
+          "name": "Bylaw",
+          "hull": "cruiser",
+          "roles": [
+            "picket",
+            "lance"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 1
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 4,
+          "id": "margin",
+          "name": "Margin Call",
+          "hull": "destroyer",
+          "roles": [
+            "picket"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 2
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 5,
+          "id": "lien",
+          "name": "Lien Holder",
+          "hull": "destroyer",
+          "roles": [
+            "picket"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 3
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        }
+      ],
+      "defences": [],
+      "wave": {
+        "approach": 7,
+        "ships": [
+          "Needle/destroyer",
+          "Needle/destroyer",
+          "Veiled/destroyer",
+          "Spear/cruiser",
+          "Seeker/corvette",
+          "Spear/cruiser",
+          "Seeker/corvette"
+        ],
+        "lines": [
+          "It knows where the colony is. It is coming for it.",
+          "It knows your Pickets hold the front. It is bringing long guns.",
+          "It remembers which side you left thin."
+        ],
+        "voice": "You scanned. I do not change the wave for a look.",
+        "pincer": null
+      },
+      "salvage": null,
+      "history": [
+        {
+          "round": 1,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 0,
+          "exposure": 0,
+          "lost": [],
+          "kills": 2,
+          "waveSize": 2,
+          "survivorPts": 0,
+          "approach": 3,
+          "seconds": 14,
+          "colonyDamage": 0,
+          "colonyExp": 0,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        {
+          "round": 2,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 0,
+          "exposure": 0,
+          "lost": [],
+          "kills": 3,
+          "waveSize": 3,
+          "survivorPts": 0,
+          "approach": 4,
+          "seconds": 16,
+          "colonyDamage": 0,
+          "colonyExp": 0,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": true
+        },
+        {
+          "round": 3,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 0,
+          "exposure": 0,
+          "lost": [],
+          "kills": 4,
+          "waveSize": 4,
+          "survivorPts": 0,
+          "approach": 6,
+          "seconds": 24,
+          "colonyDamage": 0,
+          "colonyExp": 0,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        {
+          "round": 4,
+          "result": "loss",
+          "why": "The wave holds the sky.",
+          "exposureDelta": 43,
+          "exposure": 43,
+          "lost": [
+            "Night Audit",
+            "Rubber Stamp",
+            "Bylaw",
+            "Margin Call"
+          ],
+          "kills": 4,
+          "waveSize": 6,
+          "survivorPts": 4,
+          "approach": 7,
+          "seconds": 45,
+          "colonyDamage": 407,
+          "colonyExp": 27,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        {
+          "round": 5,
+          "result": "loss",
+          "why": "The colony has fallen.",
+          "exposureDelta": 36,
+          "exposure": 79,
+          "lost": [
+            "Night Audit",
+            "Rubber Stamp",
+            "Bylaw",
+            "Margin Call",
+            "Lien Holder"
+          ],
+          "kills": 2,
+          "waveSize": 7,
+          "survivorPts": 8,
+          "approach": 7,
+          "seconds": 26,
+          "colonyDamage": 193,
+          "colonyExp": 12,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        }
+      ],
+      "over": {
+        "won": false,
+        "why": "The colony has fallen. Its records lead the hunter to Earth."
+      }
+    }
+  },
+  {
+    "id": "all-titans",
+    "seed": 66,
+    "blurb": "Save Flux and pull Titans as soon as they appear; fill earlier rounds with the heaviest hulls affordable after saving.",
+    "rounds": [
+      {
+        "round": 1,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Pull stamp after reading its card."
+        ],
+        "understood": "On screen: Flux 6, Energy 3, colony 600, cap 3. Hunter line: “SCAN2 ships from the Saturn side.”. Scan showed the wave and approach.",
+        "fightRead": "Result loss: The wave holds the sky.. Destroyed 0/2 in 45s, colony damage 501, exposure +45 (now 45). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERIt has never seen your fleet. It will come in blind.",
+        "offersOnOpen": [
+          "2 FLX RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "4 FLX BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "3 FLX NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "2 FLX PETTY CASH COR After moving, the next shot cannot be dodged and roots 2 seconds.",
+          "2 FLX TALLY NINE COR With another Harrier out, it shoots the same target as that Harrier.",
+          "2 FLX OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther."
+        ],
+        "offers": [
+          "2 FLX RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "4 FLX BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "3 FLX NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "2 FLX PETTY CASH COR After moving, the next shot cannot be dodged and roots 2 seconds.",
+          "2 FLX TALLY NINE COR With another Harrier out, it shoots the same target as that Harrier.",
+          "2 FLX OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther."
+        ],
+        "placed": [
+          {
+            "name": "Rubber Stamp",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          }
+        ],
+        "fleet": [
+          "Rubber Stamp corvette picket shell 0 cell 1"
+        ],
+        "result": {
+          "round": 1,
+          "result": "loss",
+          "why": "The wave holds the sky.",
+          "exposureDelta": 45,
+          "exposure": 45,
+          "lost": [
+            "Rubber Stamp"
+          ],
+          "kills": 0,
+          "waveSize": 2,
+          "survivorPts": 2,
+          "approach": 0,
+          "seconds": 45,
+          "colonyDamage": 501,
+          "colonyExp": 33,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": true
+        },
+        "resultText": "DEBRIEF / ROUND 1 OF 8 THE WAVE GOT THROUGH 0/2 DESTROYED 45s DURATION 99 COLONY 45 EXPOSURE Damaged: Rubber Stamp (60% hull until repaired). The hunter sighted the colony. Later waves will target it. Round lost +8 Surviving hunter hulls (2 pts) +4 Colony damage +33 Exposure 45/100 SALVAGE · SELECT ONE REPAIR DRONES Repairs every damaged ship. COLD LANTERN A damaged Corvette (Lance) drifting in the debris. Free, but it needs repair. Hunter ships within three cells are revealed, even behind the moon. ARMOUR PLATING A spare part. Fit it free to any ship with a slot.",
+        "salvage": {
+          "i": 0,
+          "title": "Repair drones"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 1 OF 8 THE WAVE GOT THROUGH 0/2 DESTROYED 45s DURATION 99 COLONY 45 EXPOSURE Damaged: Rubber Stamp (60% hull until repaired). The hunter sighted the colony. Later waves will target it. Round lost +8 Surviving hunter hulls (2 pts) +4 Colony damage +33 Exposure 45/100 SALVAGE · SELECT ONE REPAIR DRONES Repairs every damaged ship. COLD LANTERN A damaged Corvette (Lance) drifting in th"
+      },
+      {
+        "round": 2,
+        "decided": [],
+        "understood": "On screen: Flux 12, Energy 5, colony 99, cap 3. Hunter line: “HUNTERThe colony glowed. I have the bearing now.”. The approach stayed hidden.",
+        "fightRead": "Result loss: The colony has fallen.. Destroyed 0/3 in 11s, colony damage 99, exposure +24 (now 69). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERThe colony glowed. I have the bearing now.",
+        "offersOnOpen": [
+          "LOW 1 ENR RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent."
+        ],
+        "offers": [
+          "3 FLX LIEN HOLDER DES Roots the first same-hull enemy beside it for 6 seconds.",
+          "2 FLX OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther.",
+          "2 FLX CARBON COPY COR First shot cannot be dodged, and the hunter counts it as two.",
+          "2 FLX TALLY NINE COR With another Harrier out, it shoots the same target as that Harrier.",
+          "3 FLX ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line.",
+          "3 FLX DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds."
+        ],
+        "placed": [
+          {
+            "name": "Rubber Stamp",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 13
+            }
+          }
+        ],
+        "fleet": [
+          "Rubber Stamp corvette picket shell 0 cell 13"
+        ],
+        "result": {
+          "round": 2,
+          "result": "loss",
+          "why": "The colony has fallen.",
+          "exposureDelta": 24,
+          "exposure": 69,
+          "lost": [
+            "Rubber Stamp"
+          ],
+          "kills": 0,
+          "waveSize": 3,
+          "survivorPts": 5,
+          "approach": 1,
+          "seconds": 11,
+          "colonyDamage": 99,
+          "colonyExp": 6,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        "resultText": "FINAL DIRECTIVE // SEED 66 EARTH IS FOUND The colony has fallen. Its records lead the hunter to Earth. 0/2 WAVES STOPPED 100/100 EXPOSURE 0 COLONY R1 · Breach · the Saturn side +45 R2 · Breach · the Saturn-leading side +24 PLAY AGAIN → REPLAY THIS SEED WATCH PLANNER PLAY THIS SEED"
+      }
+    ],
+    "bugs": [
+      {
+        "round": 1,
+        "bug": "colony took 501 damage in one fight",
+        "colonyAfter": 99
+      }
+    ],
+    "dull": [
+      {
+        "round": 1,
+        "why": "fight ran the full 45 s clock"
+      }
+    ],
+    "words": [],
+    "outcome": {
+      "won": false,
+      "why": "The colony has fallen. Its records lead the hunter to Earth."
+    },
+    "screenshots": [
+      "all-titans-01-open.png",
+      "all-titans-r1-prep.png",
+      "all-titans-r1-result.png",
+      "all-titans-r2-result.png",
+      "all-titans-end.png"
+    ],
+    "console": [],
+    "final": {
+      "seed": 66,
+      "round": 2,
+      "phase": "over",
+      "flux": 12,
+      "energy": 5,
+      "exposure": 100,
+      "colony": {
+        "hp": 0,
+        "known": true
+      },
+      "scanned": false,
+      "cap": 3,
+      "offers": [
+        "lien",
+        "opening",
+        "copy",
+        "tally",
+        "escrow",
+        "diligence"
+      ],
+      "held": null,
+      "parts": [],
+      "fleet": [
+        {
+          "uid": 1,
+          "id": "stamp",
+          "name": "Rubber Stamp",
+          "hull": "corvette",
+          "roles": [
+            "picket"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 13
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        }
+      ],
+      "defences": [],
+      "wave": {
+        "approach": 1,
+        "ships": [
+          "Veiled/destroyer",
+          "Lamp/destroyer",
+          "Seeker/corvette"
+        ],
+        "lines": [
+          "It knows where the colony is. It is coming for it.",
+          "It remembers which side you left thin."
+        ],
+        "voice": "The colony glowed. I have the bearing now.",
+        "pincer": null
+      },
+      "salvage": null,
+      "history": [
+        {
+          "round": 1,
+          "result": "loss",
+          "why": "The wave holds the sky.",
+          "exposureDelta": 45,
+          "exposure": 45,
+          "lost": [
+            "Rubber Stamp"
+          ],
+          "kills": 0,
+          "waveSize": 2,
+          "survivorPts": 2,
+          "approach": 0,
+          "seconds": 45,
+          "colonyDamage": 501,
+          "colonyExp": 33,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": true
+        },
+        {
+          "round": 2,
+          "result": "loss",
+          "why": "The colony has fallen.",
+          "exposureDelta": 24,
+          "exposure": 69,
+          "lost": [
+            "Rubber Stamp"
+          ],
+          "kills": 0,
+          "waveSize": 3,
+          "survivorPts": 5,
+          "approach": 1,
+          "seconds": 11,
+          "colonyDamage": 99,
+          "colonyExp": 6,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        }
+      ],
+      "over": {
+        "won": false,
+        "why": "The colony has fallen. Its records lead the hunter to Earth."
+      }
+    }
+  },
+  {
+    "id": "all-corvettes",
+    "seed": 77,
+    "blurb": "Only Corvettes, as many as the cap allows.",
+    "rounds": [
+      {
+        "round": 1,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Pull copy after reading its card.",
+          "Pull petty after reading its card.",
+          "Pull stamp.",
+          "Pull opening."
+        ],
+        "understood": "On screen: Flux 0, Energy 3, colony 600, cap 3. Hunter line: “SCAN3 ships from the leading side.”. Scan showed the wave and approach.",
+        "fightRead": "Result loss: The wave holds the sky.. Destroyed 2/3 in 45s, colony damage 190, exposure +20 (now 20). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERIt has never seen your fleet. It will come in blind.",
+        "offersOnOpen": [
+          "4 FLX BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "2 FLX CARBON COPY COR First shot cannot be dodged, and the hunter counts it as two.",
+          "2 FLX PETTY CASH COR After moving, the next shot cannot be dodged and roots 2 seconds.",
+          "2 FLX RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "3 FLX SILENT PARTNER DES If it slips to a free neighbouring cell, the incoming shot misses.",
+          "2 FLX OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther."
+        ],
+        "offers": [
+          "4 FLX BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "2 FLX CARBON COPY COR First shot cannot be dodged, and the hunter counts it as two.",
+          "2 FLX PETTY CASH COR After moving, the next shot cannot be dodged and roots 2 seconds.",
+          "2 FLX RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "3 FLX SILENT PARTNER DES If it slips to a free neighbouring cell, the incoming shot misses.",
+          "2 FLX OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther."
+        ],
+        "placed": [
+          {
+            "name": "Carbon Copy",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Petty Cash",
+            "want": {
+              "shell": 1,
+              "cell": 0
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 1,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Rubber Stamp",
+            "want": {
+              "shell": 0,
+              "cell": 1
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          }
+        ],
+        "fleet": [
+          "Carbon Copy corvette shade shell 0 cell 0",
+          "Petty Cash corvette harrier shell 1 cell 0",
+          "Rubber Stamp corvette picket shell 0 cell 1"
+        ],
+        "result": {
+          "round": 1,
+          "result": "loss",
+          "why": "The wave holds the sky.",
+          "exposureDelta": 20,
+          "exposure": 20,
+          "lost": [
+            "Carbon Copy",
+            "Petty Cash",
+            "Rubber Stamp"
+          ],
+          "kills": 2,
+          "waveSize": 3,
+          "survivorPts": 0,
+          "approach": 2,
+          "seconds": 45,
+          "colonyDamage": 190,
+          "colonyExp": 12,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": true
+        },
+        "resultText": "DEBRIEF / ROUND 1 OF 8 THE WAVE GOT THROUGH 2/3 DESTROYED 45s DURATION 410 COLONY 20 EXPOSURE Damaged: Carbon Copy, Petty Cash, Rubber Stamp (60% hull until repaired). The hunter sighted the colony. Later waves will target it. Round lost +8 Colony damage +12 Exposure 20/100 SALVAGE · SELECT ONE UNCLAIMED FREIGHT A damaged Destroyer (Picket) drifting in the debris. Free, but it needs repair. Starts every fight at full hull, and cannot be repaired between rounds. REPAIR DRONES Repairs every damaged ship. COIL BATTERY A spare part. Fit it free to any ship with a slot.",
+        "salvage": {
+          "i": 1,
+          "title": "Repair drones"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 1 OF 8 THE WAVE GOT THROUGH 2/3 DESTROYED 45s DURATION 410 COLONY 20 EXPOSURE Damaged: Carbon Copy, Petty Cash, Rubber Stamp (60% hull until repaired). The hunter sighted the colony. Later waves will target it. Round lost +8 Colony damage +12 Exposure 20/100 SALVAGE · SELECT ONE UNCLAIMED FREIGHT A damaged Destroyer (Picket) drifting in the debris. Free, but it needs repair. Starts"
+      },
+      {
+        "round": 2,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Pull tally after reading its card."
+        ],
+        "understood": "On screen: Flux 4, Energy 2, colony 410, cap 3. Hunter line: “SCAN3 ships from the Saturn-leading side + the trailing side.”. Scan showed the wave and approach.",
+        "fightRead": "Result loss: The colony has fallen.. Destroyed 1/3 in 30s, colony damage 410, exposure +37 (now 57). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERThe colony glowed. I have the bearing now.",
+        "offersOnOpen": [
+          "LOW 1 ENR CARBON COPY COR First shot cannot be dodged, and the hunter counts it as two.",
+          "HIGH 1 ENR PETTY CASH COR After moving, the next shot cannot be dodged and roots 2 seconds.",
+          "LOW 1 ENR RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "RESERVE OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther."
+        ],
+        "offers": [
+          "3 FLX MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "3 FLX ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line.",
+          "3 FLX NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "3 FLX SILENT PARTNER DES If it slips to a free neighbouring cell, the incoming shot misses.",
+          "3 FLX HOSTILE BID DES Shot from beside it misses; shooter cannot move for 3 seconds.",
+          "2 FLX TALLY NINE COR With another Harrier out, it shoots the same target as that Harrier."
+        ],
+        "placed": [
+          {
+            "name": "Carbon Copy",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Petty Cash",
+            "want": {
+              "shell": 1,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 1,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Rubber Stamp",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          }
+        ],
+        "fleet": [
+          "Carbon Copy corvette shade shell 0 cell 13",
+          "Petty Cash corvette harrier shell 1 cell 0",
+          "Rubber Stamp corvette picket shell 0 cell 1"
+        ],
+        "result": {
+          "round": 2,
+          "result": "loss",
+          "why": "The colony has fallen.",
+          "exposureDelta": 37,
+          "exposure": 57,
+          "lost": [
+            "Carbon Copy"
+          ],
+          "kills": 1,
+          "waveSize": 3,
+          "survivorPts": 1,
+          "approach": 1,
+          "seconds": 30,
+          "colonyDamage": 410,
+          "colonyExp": 27,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        "resultText": "FINAL DIRECTIVE // SEED 77 EARTH IS FOUND The colony has fallen. Its records lead the hunter to Earth. 0/2 WAVES STOPPED 100/100 EXPOSURE 0 COLONY R1 · Breach · the leading side +20 R2 · Breach · the Saturn-leading side +37 PLAY AGAIN → REPLAY THIS SEED WATCH PLANNER PLAY THIS SEED"
+      }
+    ],
+    "bugs": [
+      {
+        "round": 1,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Carbon Copy",
+          "Petty Cash",
+          "Rubber Stamp"
+        ]
+      },
+      {
+        "round": 2,
+        "bug": "colony took 410 damage in one fight",
+        "colonyAfter": 0
+      }
+    ],
+    "dull": [
+      {
+        "round": 1,
+        "why": "fight ran the full 45 s clock"
+      }
+    ],
+    "words": [],
+    "outcome": {
+      "won": false,
+      "why": "The colony has fallen. Its records lead the hunter to Earth."
+    },
+    "screenshots": [
+      "all-corvettes-01-open.png",
+      "all-corvettes-r1-prep.png",
+      "all-corvettes-r1-result.png",
+      "all-corvettes-r2-result.png",
+      "all-corvettes-end.png"
+    ],
+    "console": [],
+    "final": {
+      "seed": 77,
+      "round": 2,
+      "phase": "over",
+      "flux": 4,
+      "energy": 2,
+      "exposure": 100,
+      "colony": {
+        "hp": 0,
+        "known": true
+      },
+      "scanned": true,
+      "cap": 3,
+      "offers": [
+        "margin",
+        "escrow",
+        "audit",
+        "silent",
+        "bid"
+      ],
+      "held": null,
+      "parts": [],
+      "fleet": [
+        {
+          "uid": 1,
+          "id": "copy",
+          "name": "Carbon Copy",
+          "hull": "corvette",
+          "roles": [
+            "shade"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 13
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 2,
+          "id": "petty",
+          "name": "Petty Cash",
+          "hull": "corvette",
+          "roles": [
+            "harrier"
+          ],
+          "placed": {
+            "shell": 1,
+            "cell": 0
+          },
+          "damaged": false,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 3,
+          "id": "stamp",
+          "name": "Rubber Stamp",
+          "hull": "corvette",
+          "roles": [
+            "picket"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 1
+          },
+          "damaged": false,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 4,
+          "id": "opening",
+          "name": "Opening Balance",
+          "hull": "corvette",
+          "roles": [
+            "lance"
+          ],
+          "placed": null,
+          "damaged": false,
+          "fresh": true,
+          "refits": []
+        },
+        {
+          "uid": 5,
+          "id": "tally",
+          "name": "Tally Nine",
+          "hull": "corvette",
+          "roles": [
+            "harrier"
+          ],
+          "placed": null,
+          "damaged": false,
+          "fresh": true,
+          "refits": []
+        }
+      ],
+      "defences": [],
+      "wave": {
+        "approach": 1,
+        "ships": [
+          "Lamp/destroyer",
+          "Seeker/corvette",
+          "Lamp/destroyer"
+        ],
+        "lines": [
+          "It knows where the colony is. It is coming for it.",
+          "It has been ambushed from the far side. It is sending a group round the moon.",
+          "It has seen a swarm of small hulls. It is fitting flak.",
+          "It remembers which side you left thin."
+        ],
+        "voice": "The colony glowed. I have the bearing now.",
+        "pincer": 4
+      },
+      "salvage": null,
+      "history": [
+        {
+          "round": 1,
+          "result": "loss",
+          "why": "The wave holds the sky.",
+          "exposureDelta": 20,
+          "exposure": 20,
+          "lost": [
+            "Carbon Copy",
+            "Petty Cash",
+            "Rubber Stamp"
+          ],
+          "kills": 2,
+          "waveSize": 3,
+          "survivorPts": 0,
+          "approach": 2,
+          "seconds": 45,
+          "colonyDamage": 190,
+          "colonyExp": 12,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": true
+        },
+        {
+          "round": 2,
+          "result": "loss",
+          "why": "The colony has fallen.",
+          "exposureDelta": 37,
+          "exposure": 57,
+          "lost": [
+            "Carbon Copy"
+          ],
+          "kills": 1,
+          "waveSize": 3,
+          "survivorPts": 1,
+          "approach": 1,
+          "seconds": 30,
+          "colonyDamage": 410,
+          "colonyExp": 27,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        }
+      ],
+      "over": {
+        "won": false,
+        "why": "The colony has fallen. Its records lead the hunter to Earth."
+      }
+    }
+  },
+  {
+    "id": "far-side",
+    "seed": 88,
+    "blurb": "Hide the whole fleet on the far side from the scanned approach.",
+    "rounds": [
+      {
+        "round": 1,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Pull margin after reading its card.",
+          "Pull opening after reading its card."
+        ],
+        "understood": "On screen: Flux 3, Energy 3, colony 600, cap 3. Hunter line: “SCAN2 ships from the north pole.”. Scan showed the wave and approach.",
+        "fightRead": "Result win: The wave is destroyed.. Destroyed 2/2 in 25s, colony damage 0, exposure +0 (now 0). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERIt has never seen your fleet. It will come in blind.",
+        "offersOnOpen": [
+          "3 FLX MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "2 FLX OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther.",
+          "2 FLX CARBON COPY COR First shot cannot be dodged, and the hunter counts it as two.",
+          "3 FLX HOSTILE BID DES Shot from beside it misses; shooter cannot move for 3 seconds.",
+          "2 FLX PETTY CASH COR After moving, the next shot cannot be dodged and roots 2 seconds.",
+          "3 FLX DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds."
+        ],
+        "offers": [
+          "3 FLX MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "2 FLX OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther.",
+          "2 FLX CARBON COPY COR First shot cannot be dodged, and the hunter counts it as two.",
+          "3 FLX HOSTILE BID DES Shot from beside it misses; shooter cannot move for 3 seconds.",
+          "2 FLX PETTY CASH COR After moving, the next shot cannot be dodged and roots 2 seconds.",
+          "3 FLX DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds."
+        ],
+        "placed": [
+          {
+            "name": "Margin Call",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Opening Balance",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          }
+        ],
+        "fleet": [
+          "Margin Call destroyer picket shell 0 cell 13",
+          "Opening Balance corvette lance shell 0 cell 0"
+        ],
+        "result": {
+          "round": 1,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 0,
+          "exposure": 0,
+          "lost": [
+            "Opening Balance"
+          ],
+          "kills": 2,
+          "waveSize": 2,
+          "survivorPts": 0,
+          "approach": 6,
+          "seconds": 25,
+          "colonyDamage": 0,
+          "colonyExp": 0,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": true
+        },
+        "resultText": "DEBRIEF / ROUND 1 OF 8 WAVE STOPPED 2/2 DESTROYED 25s DURATION 600 COLONY 0 EXPOSURE Damaged: Opening Balance (60% hull until repaired). The hunter sighted the colony. Later waves will target it. Exposure 0/100 SALVAGE · SELECT ONE REPAIR DRONES Repairs every damaged ship. UNCLAIMED FREIGHT A damaged Destroyer (Picket) drifting in the debris. Free, but it needs repair. Starts every fight at full hull, and cannot be repaired between rounds. LANCE SPINE A spare part. Fit it free to any ship with a slot.",
+        "salvage": {
+          "i": 0,
+          "title": "Repair drones"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 1 OF 8 WAVE STOPPED 2/2 DESTROYED 25s DURATION 600 COLONY 0 EXPOSURE Damaged: Opening Balance (60% hull until repaired). The hunter sighted the colony. Later waves will target it. Exposure 0/100 SALVAGE · SELECT ONE REPAIR DRONES Repairs every damaged ship. UNCLAIMED FREIGHT A damaged Destroyer (Picket) drifting in the debris. Free, but it needs repair. Starts every fight at full h"
+      },
+      {
+        "round": 2,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Pull copy after reading its card."
+        ],
+        "understood": "On screen: Flux 8, Energy 3, colony 600, cap 3. Hunter line: “SCAN3 ships from the Saturn-leading side.”. Scan showed the wave and approach.",
+        "fightRead": "Result win: The wave is destroyed.. Destroyed 3/3 in 19s, colony damage 34, exposure +2 (now 2). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERThe colony glowed. I have the bearing now.",
+        "offersOnOpen": [
+          "LOW 1 ENR MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "LOW 1 ENR OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther."
+        ],
+        "offers": [
+          "3 FLX LIEN HOLDER DES Roots the first same-hull enemy beside it for 6 seconds.",
+          "3 FLX DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.",
+          "2 FLX CARBON COPY COR First shot cannot be dodged, and the hunter counts it as two.",
+          "2 FLX PETTY CASH COR After moving, the next shot cannot be dodged and roots 2 seconds.",
+          "4 FLX BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "2 FLX QUIET LEDGER COR On the far side it stays cloaked until it fires."
+        ],
+        "placed": [
+          {
+            "name": "Margin Call",
+            "want": {
+              "shell": 0,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Opening Balance",
+            "want": {
+              "shell": 0,
+              "cell": 1
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Carbon Copy",
+            "want": {
+              "shell": 0,
+              "cell": 1
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          }
+        ],
+        "fleet": [
+          "Margin Call destroyer picket shell 0 cell 13",
+          "Opening Balance corvette lance shell 0 cell 0",
+          "Carbon Copy corvette shade shell 0 cell 1"
+        ],
+        "result": {
+          "round": 2,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 2,
+          "exposure": 2,
+          "lost": [],
+          "kills": 3,
+          "waveSize": 3,
+          "survivorPts": 0,
+          "approach": 1,
+          "seconds": 19,
+          "colonyDamage": 34,
+          "colonyExp": 2,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        "resultText": "DEBRIEF / ROUND 2 OF 8 WAVE STOPPED 3/3 DESTROYED 19s DURATION 566 COLONY 2 EXPOSURE No allied hulls lost. Colony damage +2 Exposure 2/100 SALVAGE · SELECT ONE +3 FLUX Stripped from the wrecks. WIDOW CLAUSE A damaged Cruiser (Harrier) drifting in the debris. Free, but it needs repair. If an allied Harrier is destroyed, Widow Clause fires twice at once. SENSOR MAST A spare part. Fit it free to any ship with a slot.",
+        "salvage": {
+          "i": 2,
+          "title": "Sensor mast"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 2 OF 8 WAVE STOPPED 3/3 DESTROYED 19s DURATION 566 COLONY 2 EXPOSURE No allied hulls lost. Colony damage +2 Exposure 2/100 SALVAGE · SELECT ONE +3 FLUX Stripped from the wrecks. WIDOW CLAUSE A damaged Cruiser (Harrier) drifting in the debris. Free, but it needs repair. If an allied Harrier is destroyed, Widow Clause fires twice at once. SENSOR MAST A spare part. Fit it free to any "
+      },
+      {
+        "round": 3,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Pull clause after reading its card."
+        ],
+        "understood": "On screen: Flux 13, Energy 3, colony 566, cap 4. Hunter line: “SCAN4 ships from the leading side + the Saturn-trailing side.”. Scan showed the wave and approach.",
+        "fightRead": "Result loss: The colony has fallen.. Destroyed 0/4 in 32s, colony damage 566, exposure +55 (now 57). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERYour Shades start dark. I am fitting masts.",
+        "offersOnOpen": [
+          "LOW 1 ENR MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "LOW 1 ENR OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther.",
+          "LOW 1 ENR CARBON COPY COR First shot cannot be dodged, and the hunter counts it as two.",
+          "SPARE PARTS SENSOR MAST Fit from a ship's panel."
+        ],
+        "offers": [
+          "2 FLX DUST CLAUSE COR Enemies beside it cannot dodge, and they cannot move for 2 seconds.",
+          "3 FLX ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line.",
+          "2 FLX BLIND ITEM COR The first enemy to see it cannot fire for 3 seconds.",
+          "4 FLX FORCED SALE CRU Each survived fight makes it 15 percent faster and adds 5 percent dodge.",
+          "2 FLX RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "3 FLX LIEN HOLDER DES Roots the first same-hull enemy beside it for 6 seconds."
+        ],
+        "placed": [
+          {
+            "name": "Margin Call",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Opening Balance",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Carbon Copy",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          },
+          {
+            "name": "Dust Clause",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 2
+            }
+          }
+        ],
+        "fleet": [
+          "Margin Call destroyer picket shell 0 cell 13",
+          "Opening Balance corvette lance shell 0 cell 0",
+          "Carbon Copy corvette shade shell 0 cell 1",
+          "Dust Clause corvette picket/harrier shell 0 cell 2"
+        ],
+        "result": {
+          "round": 3,
+          "result": "loss",
+          "why": "The colony has fallen.",
+          "exposureDelta": 55,
+          "exposure": 57,
+          "lost": [
+            "Margin Call",
+            "Opening Balance",
+            "Carbon Copy",
+            "Dust Clause"
+          ],
+          "kills": 0,
+          "waveSize": 4,
+          "survivorPts": 5,
+          "approach": 2,
+          "seconds": 32,
+          "colonyDamage": 566,
+          "colonyExp": 37,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        "resultText": "FINAL DIRECTIVE // SEED 88 EARTH IS FOUND The colony has fallen. Its records lead the hunter to Earth. 2/3 WAVES STOPPED 100/100 EXPOSURE 0 COLONY R1 · Stopped · the north pole +0 R2 · Stopped · the Saturn-leading side +2 R3 · Breach · the leading side +55 PLAY AGAIN → REPLAY THIS SEED WATCH PLANNER PLAY THIS SEED"
+      }
+    ],
+    "bugs": [
+      {
+        "round": 1,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Opening Balance"
+        ]
+      },
+      {
+        "round": 2,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Carbon Copy"
+        ]
+      },
+      {
+        "round": 3,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Dust Clause"
+        ]
+      },
+      {
+        "round": 3,
+        "bug": "colony took 566 damage in one fight",
+        "colonyAfter": 0
+      }
+    ],
+    "dull": [],
+    "words": [],
+    "outcome": {
+      "won": false,
+      "why": "The colony has fallen. Its records lead the hunter to Earth."
+    },
+    "screenshots": [
+      "far-side-01-open.png",
+      "far-side-r1-prep.png",
+      "far-side-r1-result.png",
+      "far-side-r3-result.png",
+      "far-side-end.png"
+    ],
+    "console": [],
+    "final": {
+      "seed": 88,
+      "round": 3,
+      "phase": "over",
+      "flux": 13,
+      "energy": 2,
+      "exposure": 100,
+      "colony": {
+        "hp": 0,
+        "known": true
+      },
+      "scanned": true,
+      "cap": 4,
+      "offers": [
+        "escrow",
+        "blind",
+        "sale",
+        "stamp",
+        "lien"
+      ],
+      "held": null,
+      "parts": [
+        "mast"
+      ],
+      "fleet": [
+        {
+          "uid": 1,
+          "id": "margin",
+          "name": "Margin Call",
+          "hull": "destroyer",
+          "roles": [
+            "picket"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 13
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 2,
+          "id": "opening",
+          "name": "Opening Balance",
+          "hull": "corvette",
+          "roles": [
+            "lance"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 0
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 3,
+          "id": "copy",
+          "name": "Carbon Copy",
+          "hull": "corvette",
+          "roles": [
+            "shade"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 1
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 4,
+          "id": "clause",
+          "name": "Dust Clause",
+          "hull": "corvette",
+          "roles": [
+            "picket",
+            "harrier"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 2
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        }
+      ],
+      "defences": [],
+      "wave": {
+        "approach": 2,
+        "ships": [
+          "Lamp/destroyer",
+          "Lamp/destroyer",
+          "Lamp/destroyer",
+          "Lamp/destroyer"
+        ],
+        "lines": [
+          "It knows where the colony is. It is coming for it.",
+          "It has been ambushed from the far side. It is sending a group round the moon.",
+          "It remembers which side you left thin."
+        ],
+        "voice": "Your Shades start dark. I am fitting masts.",
+        "pincer": 5
+      },
+      "salvage": null,
+      "history": [
+        {
+          "round": 1,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 0,
+          "exposure": 0,
+          "lost": [
+            "Opening Balance"
+          ],
+          "kills": 2,
+          "waveSize": 2,
+          "survivorPts": 0,
+          "approach": 6,
+          "seconds": 25,
+          "colonyDamage": 0,
+          "colonyExp": 0,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": true
+        },
+        {
+          "round": 2,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 2,
+          "exposure": 2,
+          "lost": [],
+          "kills": 3,
+          "waveSize": 3,
+          "survivorPts": 0,
+          "approach": 1,
+          "seconds": 19,
+          "colonyDamage": 34,
+          "colonyExp": 2,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        {
+          "round": 3,
+          "result": "loss",
+          "why": "The colony has fallen.",
+          "exposureDelta": 55,
+          "exposure": 57,
+          "lost": [
+            "Margin Call",
+            "Opening Balance",
+            "Carbon Copy",
+            "Dust Clause"
+          ],
+          "kills": 0,
+          "waveSize": 4,
+          "survivorPts": 5,
+          "approach": 2,
+          "seconds": 32,
+          "colonyDamage": 566,
+          "colonyExp": 37,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        }
+      ],
+      "over": {
+        "won": false,
+        "why": "The colony has fallen. Its records lead the hunter to Earth."
+      }
+    }
+  },
+  {
+    "id": "low-orbit",
+    "seed": 99,
+    "blurb": "Keep every ship in low orbit, facing the colony.",
+    "rounds": [
+      {
+        "round": 1,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Pull audit after reading its card.",
+          "Pull margin after reading its card."
+        ],
+        "understood": "On screen: Flux 2, Energy 3, colony 600, cap 3. Hunter line: “SCAN2 ships from the leading side.”. Scan showed the wave and approach.",
+        "fightRead": "Result win: The wave is destroyed.. Destroyed 2/2 in 17s, colony damage 65, exposure +4 (now 4). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERIt has never seen your fleet. It will come in blind.",
+        "offersOnOpen": [
+          "3 FLX MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "3 FLX DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.",
+          "3 FLX SILENT PARTNER DES If it slips to a free neighbouring cell, the incoming shot misses.",
+          "3 FLX NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "3 FLX LIEN HOLDER DES Roots the first same-hull enemy beside it for 6 seconds.",
+          "2 FLX OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther."
+        ],
+        "offers": [
+          "3 FLX MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "3 FLX DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.",
+          "3 FLX SILENT PARTNER DES If it slips to a free neighbouring cell, the incoming shot misses.",
+          "3 FLX NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "3 FLX LIEN HOLDER DES Roots the first same-hull enemy beside it for 6 seconds.",
+          "2 FLX OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther."
+        ],
+        "placed": [
+          {
+            "name": "Night Audit",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Margin Call",
+            "want": {
+              "shell": 0,
+              "cell": 1
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          }
+        ],
+        "fleet": [
+          "Night Audit destroyer shade/harrier shell 0 cell 0",
+          "Margin Call destroyer picket shell 0 cell 1"
+        ],
+        "result": {
+          "round": 1,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 4,
+          "exposure": 4,
+          "lost": [],
+          "kills": 2,
+          "waveSize": 2,
+          "survivorPts": 0,
+          "approach": 2,
+          "seconds": 17,
+          "colonyDamage": 65,
+          "colonyExp": 4,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": true
+        },
+        "resultText": "DEBRIEF / ROUND 1 OF 8 WAVE STOPPED 2/2 DESTROYED 17s DURATION 535 COLONY 4 EXPOSURE No allied hulls lost. The hunter sighted the colony. Later waves will target it. Colony damage +4 Exposure 4/100 SALVAGE · SELECT ONE +3 FLUX Stripped from the wrecks. WIDOW CLAUSE A damaged Cruiser (Harrier) drifting in the debris. Free, but it needs repair. If an allied Harrier is destroyed, Widow Clause fires twice at once. FLAK LATTICE A spare part. Fit it free to any ship with a slot.",
+        "salvage": {
+          "i": 2,
+          "title": "Flak lattice"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 1 OF 8 WAVE STOPPED 2/2 DESTROYED 17s DURATION 535 COLONY 4 EXPOSURE No allied hulls lost. The hunter sighted the colony. Later waves will target it. Colony damage +4 Exposure 4/100 SALVAGE · SELECT ONE +3 FLUX Stripped from the wrecks. WIDOW CLAUSE A damaged Cruiser (Harrier) drifting in the debris. Free, but it needs repair. If an allied Harrier is destroyed, Widow Clause fires t"
+      },
+      {
+        "round": 2,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Patch the colony.",
+          "Pull opening after reading its card."
+        ],
+        "understood": "On screen: Flux 5, Energy 2, colony 600, cap 3. Hunter line: “SCAN3 ships from the Saturn-leading side + the trailing side.”. Scan showed the wave and approach.",
+        "fightRead": "Result loss: The wave holds the sky.. Destroyed 1/3 in 45s, colony damage 509, exposure +43 (now 47). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERThe colony glowed. I have the bearing now.",
+        "offersOnOpen": [
+          "LOW 1 ENR NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "LOW 1 ENR MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "SPARE PARTS FLAK LATTICE Fit from a ship's panel."
+        ],
+        "offers": [
+          "3 FLX LIEN HOLDER DES Roots the first same-hull enemy beside it for 6 seconds.",
+          "4 FLX BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "2 FLX QUIET LEDGER COR On the far side it stays cloaked until it fires.",
+          "3 FLX HOSTILE BID DES Shot from beside it misses; shooter cannot move for 3 seconds.",
+          "2 FLX RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "2 FLX OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther."
+        ],
+        "placed": [
+          {
+            "name": "Night Audit",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Margin Call",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          },
+          {
+            "name": "Opening Balance",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          }
+        ],
+        "fleet": [
+          "Night Audit destroyer shade/harrier shell 0 cell 13",
+          "Margin Call destroyer picket shell 0 cell 1",
+          "Opening Balance corvette lance shell 0 cell 0"
+        ],
+        "result": {
+          "round": 2,
+          "result": "loss",
+          "why": "The wave holds the sky.",
+          "exposureDelta": 43,
+          "exposure": 47,
+          "lost": [
+            "Night Audit",
+            "Margin Call",
+            "Opening Balance"
+          ],
+          "kills": 1,
+          "waveSize": 3,
+          "survivorPts": 1,
+          "approach": 1,
+          "seconds": 45,
+          "colonyDamage": 509,
+          "colonyExp": 33,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        "resultText": "DEBRIEF / ROUND 2 OF 8 THE WAVE GOT THROUGH 1/3 DESTROYED 45s DURATION 91 COLONY 47 EXPOSURE Damaged: Night Audit, Margin Call, Opening Balance (60% hull until repaired). Round lost +8 Surviving hunter hulls (1 pts) +2 Colony damage +33 Exposure 47/100 SALVAGE · SELECT ONE UNCLAIMED FREIGHT A damaged Destroyer (Picket) drifting in the debris. Free, but it needs repair. Starts every fight at full hull, and cannot be repaired between rounds. CLOAK VEIL A spare part. Fit it free to any ship with a slot. REPAIR DRONES Repairs every damaged ship.",
+        "salvage": {
+          "i": 2,
+          "title": "Repair drones"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 2 OF 8 THE WAVE GOT THROUGH 1/3 DESTROYED 45s DURATION 91 COLONY 47 EXPOSURE Damaged: Night Audit, Margin Call, Opening Balance (60% hull until repaired). Round lost +8 Surviving hunter hulls (1 pts) +2 Colony damage +33 Exposure 47/100 SALVAGE · SELECT ONE UNCLAIMED FREIGHT A damaged Destroyer (Picket) drifting in the debris. Free, but it needs repair. Starts every fight at full h"
+      },
+      {
+        "round": 3,
+        "decided": [
+          "Scan the wave (3 Energy) so the approach is visible.",
+          "Patch the colony.",
+          "Pull lien after reading its card."
+        ],
+        "understood": "On screen: Flux 6, Energy 3, colony 241, cap 4. Hunter line: “SCAN4 ships from the leading side.”. Scan showed the wave and approach.",
+        "fightRead": "Result loss: The colony has fallen.. Destroyed 0/4 in 24s, colony damage 241, exposure +30 (now 77). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERYou scanned. I do not change the wave for a look.",
+        "offersOnOpen": [
+          "LOW 1 ENR NIGHT AUDIT DES After 10 seconds its cloak returns for 4 seconds.",
+          "LOW 1 ENR MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "LOW 1 ENR OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther.",
+          "SPARE PARTS FLAK LATTICE Fit from a ship's panel."
+        ],
+        "offers": [
+          "3 FLX LIEN HOLDER DES Roots the first same-hull enemy beside it for 6 seconds.",
+          "3 FLX ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line.",
+          "2 FLX BLIND ITEM COR The first enemy to see it cannot fire for 3 seconds.",
+          "3 FLX DUE DILIGENCE DES High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.",
+          "3 FLX SILENT PARTNER DES If it slips to a free neighbouring cell, the incoming shot misses.",
+          "6 FLX RECEIVERSHIP BAT Allies beside it take 15 percent less damage, and it gains 60 hull."
+        ],
+        "placed": [
+          {
+            "name": "Night Audit",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 13
+            }
+          },
+          {
+            "name": "Margin Call",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          },
+          {
+            "name": "Opening Balance",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Lien Holder",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 2
+            }
+          }
+        ],
+        "fleet": [
+          "Night Audit destroyer shade/harrier shell 0 cell 13",
+          "Margin Call destroyer picket shell 0 cell 1",
+          "Opening Balance corvette lance shell 0 cell 0",
+          "Lien Holder destroyer picket shell 0 cell 2"
+        ],
+        "result": {
+          "round": 3,
+          "result": "loss",
+          "why": "The colony has fallen.",
+          "exposureDelta": 30,
+          "exposure": 77,
+          "lost": [
+            "Night Audit",
+            "Margin Call",
+            "Opening Balance",
+            "Lien Holder"
+          ],
+          "kills": 0,
+          "waveSize": 4,
+          "survivorPts": 3,
+          "approach": 2,
+          "seconds": 24,
+          "colonyDamage": 241,
+          "colonyExp": 16,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        "resultText": "FINAL DIRECTIVE // SEED 99 EARTH IS FOUND The colony has fallen. Its records lead the hunter to Earth. 1/3 WAVES STOPPED 100/100 EXPOSURE 0 COLONY R1 · Stopped · the leading side +4 R2 · Breach · the Saturn-leading side +43 R3 · Breach · the leading side +30 PLAY AGAIN → REPLAY THIS SEED WATCH PLANNER PLAY THIS SEED"
+      }
+    ],
+    "bugs": [
+      {
+        "round": 1,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Night Audit",
+          "Margin Call"
+        ]
+      },
+      {
+        "round": 2,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Opening Balance"
+        ]
+      },
+      {
+        "round": 2,
+        "bug": "colony took 509 damage in one fight",
+        "colonyAfter": 91
+      },
+      {
+        "round": 3,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Lien Holder"
+        ]
+      },
+      {
+        "round": 3,
+        "bug": "colony took 241 damage in one fight",
+        "colonyAfter": 0
+      }
+    ],
+    "dull": [
+      {
+        "round": 2,
+        "why": "fight ran the full 45 s clock"
+      }
+    ],
+    "words": [],
+    "outcome": {
+      "won": false,
+      "why": "The colony has fallen. Its records lead the hunter to Earth."
+    },
+    "screenshots": [
+      "low-orbit-01-open.png",
+      "low-orbit-r1-prep.png",
+      "low-orbit-r1-result.png",
+      "low-orbit-r3-result.png",
+      "low-orbit-end.png"
+    ],
+    "console": [],
+    "final": {
+      "seed": 99,
+      "round": 3,
+      "phase": "over",
+      "flux": 6,
+      "energy": 2,
+      "exposure": 100,
+      "colony": {
+        "hp": 0,
+        "known": true
+      },
+      "scanned": true,
+      "cap": 4,
+      "offers": [
+        "escrow",
+        "blind",
+        "diligence",
+        "silent",
+        "receiver"
+      ],
+      "held": null,
+      "parts": [
+        "flak"
+      ],
+      "fleet": [
+        {
+          "uid": 1,
+          "id": "audit",
+          "name": "Night Audit",
+          "hull": "destroyer",
+          "roles": [
+            "shade",
+            "harrier"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 13
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 2,
+          "id": "margin",
+          "name": "Margin Call",
+          "hull": "destroyer",
+          "roles": [
+            "picket"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 1
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 3,
+          "id": "opening",
+          "name": "Opening Balance",
+          "hull": "corvette",
+          "roles": [
+            "lance"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 0
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 4,
+          "id": "lien",
+          "name": "Lien Holder",
+          "hull": "destroyer",
+          "roles": [
+            "picket"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 2
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        }
+      ],
+      "defences": [],
+      "wave": {
+        "approach": 2,
+        "ships": [
+          "Spear/cruiser",
+          "Lamp/destroyer",
+          "Lamp/destroyer",
+          "Seeker/corvette"
+        ],
+        "lines": [
+          "It knows where the colony is. It is coming for it.",
+          "It remembers which side you left thin."
+        ],
+        "voice": "You scanned. I do not change the wave for a look.",
+        "pincer": null
+      },
+      "salvage": null,
+      "history": [
+        {
+          "round": 1,
+          "result": "win",
+          "why": "The wave is destroyed.",
+          "exposureDelta": 4,
+          "exposure": 4,
+          "lost": [],
+          "kills": 2,
+          "waveSize": 2,
+          "survivorPts": 0,
+          "approach": 2,
+          "seconds": 17,
+          "colonyDamage": 65,
+          "colonyExp": 4,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": true
+        },
+        {
+          "round": 2,
+          "result": "loss",
+          "why": "The wave holds the sky.",
+          "exposureDelta": 43,
+          "exposure": 47,
+          "lost": [
+            "Night Audit",
+            "Margin Call",
+            "Opening Balance"
+          ],
+          "kills": 1,
+          "waveSize": 3,
+          "survivorPts": 1,
+          "approach": 1,
+          "seconds": 45,
+          "colonyDamage": 509,
+          "colonyExp": 33,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        {
+          "round": 3,
+          "result": "loss",
+          "why": "The colony has fallen.",
+          "exposureDelta": 30,
+          "exposure": 77,
+          "lost": [
+            "Night Audit",
+            "Margin Call",
+            "Opening Balance",
+            "Lien Holder"
+          ],
+          "kills": 0,
+          "waveSize": 4,
+          "survivorPts": 3,
+          "approach": 2,
+          "seconds": 24,
+          "colonyDamage": 241,
+          "colonyExp": 16,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        }
+      ],
+      "over": {
+        "won": false,
+        "why": "The colony has fallen. Its records lead the hunter to Earth."
+      }
+    }
+  },
+  {
+    "id": "beginner",
+    "seed": 7,
+    "blurb": "A first-time player who reads only what is on screen: pull cheap ships, tap cells, maybe miss Scan.",
+    "rounds": [
+      {
+        "round": 1,
+        "decided": [
+          "Did not scan: a new player reading only the board sees Scan · 3 Enr with no sentence saying the wave is hidden.",
+          "Pull copy after reading its card.",
+          "Pull tally after reading its card."
+        ],
+        "understood": "On screen: Flux 4, Energy 6, colony 600, cap 3. Hunter line: “HUNTERIt has never seen your fleet. It will come in blind.”. The approach stayed hidden. Only on-screen labels were used. Low · front / High · back does not say which ships belong where, or that the colony can fall.",
+        "fightRead": "Result loss: The wave holds the sky.. Destroyed 0/2 in 45s, colony damage 503, exposure +43 (now 43). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERIt has never seen your fleet. It will come in blind.",
+        "offersOnOpen": [
+          "4 FLX BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "2 FLX CARBON COPY COR First shot cannot be dodged, and the hunter counts it as two.",
+          "2 FLX TALLY NINE COR With another Harrier out, it shoots the same target as that Harrier.",
+          "2 FLX PETTY CASH COR After moving, the next shot cannot be dodged and roots 2 seconds.",
+          "3 FLX LIEN HOLDER DES Roots the first same-hull enemy beside it for 6 seconds.",
+          "3 FLX ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line."
+        ],
+        "offers": [
+          "4 FLX BYLAW CRU Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.",
+          "2 FLX CARBON COPY COR First shot cannot be dodged, and the hunter counts it as two.",
+          "2 FLX TALLY NINE COR With another Harrier out, it shoots the same target as that Harrier.",
+          "2 FLX PETTY CASH COR After moving, the next shot cannot be dodged and roots 2 seconds.",
+          "3 FLX LIEN HOLDER DES Roots the first same-hull enemy beside it for 6 seconds.",
+          "3 FLX ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line."
+        ],
+        "placed": [
+          {
+            "name": "Carbon Copy",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          },
+          {
+            "name": "Tally Nine",
+            "want": {
+              "shell": 0,
+              "cell": 1
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          }
+        ],
+        "fleet": [
+          "Carbon Copy corvette shade shell 0 cell 0",
+          "Tally Nine corvette harrier shell 0 cell 1"
+        ],
+        "result": {
+          "round": 1,
+          "result": "loss",
+          "why": "The wave holds the sky.",
+          "exposureDelta": 43,
+          "exposure": 43,
+          "lost": [
+            "Carbon Copy",
+            "Tally Nine"
+          ],
+          "kills": 0,
+          "waveSize": 2,
+          "survivorPts": 1,
+          "approach": 7,
+          "seconds": 45,
+          "colonyDamage": 503,
+          "colonyExp": 33,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": true
+        },
+        "resultText": "DEBRIEF / ROUND 1 OF 8 THE WAVE GOT THROUGH 0/2 DESTROYED 45s DURATION 97 COLONY 43 EXPOSURE Damaged: Carbon Copy, Tally Nine (60% hull until repaired). The hunter sighted the colony. Later waves will target it. Round lost +8 Surviving hunter hulls (1 pts) +2 Colony damage +33 Exposure 43/100 SALVAGE · SELECT ONE REPAIR DRONES Repairs every damaged ship. COLD LANTERN A damaged Corvette (Lance) drifting in the debris. Free, but it needs repair. Hunter ships within three cells are revealed, even behind the moon. +3 FLUX Stripped from the wrecks.",
+        "salvage": {
+          "i": 0,
+          "title": "Repair drones"
+        },
+        "salvageSeen": "DEBRIEF / ROUND 1 OF 8 THE WAVE GOT THROUGH 0/2 DESTROYED 45s DURATION 97 COLONY 43 EXPOSURE Damaged: Carbon Copy, Tally Nine (60% hull until repaired). The hunter sighted the colony. Later waves will target it. Round lost +8 Surviving hunter hulls (1 pts) +2 Colony damage +33 Exposure 43/100 SALVAGE · SELECT ONE REPAIR DRONES Repairs every damaged ship. COLD LANTERN A damaged Corvette (Lance) dri"
+      },
+      {
+        "round": 2,
+        "decided": [
+          "Did not scan: a new player reading only the board sees Scan · 3 Enr with no sentence saying the wave is hidden.",
+          "Pull ledger after reading its card."
+        ],
+        "understood": "On screen: Flux 8, Energy 5, colony 97, cap 3. Hunter line: “HUNTERThe colony glowed. I have the bearing now.”. The approach stayed hidden. Only on-screen labels were used. Low · front / High · back does not say which ships belong where, or that the colony can fall.",
+        "fightRead": "Result loss: The colony has fallen.. Destroyed 1/3 in 16s, colony damage 97, exposure +20 (now 63). The debrief did not say why the fight went that way.",
+        "hunter": "HUNTERThe colony glowed. I have the bearing now.",
+        "offersOnOpen": [
+          "LOW 1 ENR CARBON COPY COR First shot cannot be dodged, and the hunter counts it as two.",
+          "LOW 1 ENR TALLY NINE COR With another Harrier out, it shoots the same target as that Harrier."
+        ],
+        "offers": [
+          "3 FLX MARGIN CALL DES In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.",
+          "3 FLX ESCROW DES In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line.",
+          "2 FLX QUIET LEDGER COR On the far side it stays cloaked until it fires.",
+          "3 FLX HOSTILE BID DES Shot from beside it misses; shooter cannot move for 3 seconds.",
+          "2 FLX RUBBER STAMP COR First ally shot misses; shots reach one cell farther, dodge rises 10 percent.",
+          "2 FLX OPENING BALANCE COR In high orbit it reveals cloaked ships and shoots one cell farther."
+        ],
+        "placed": [
+          {
+            "name": "Carbon Copy",
+            "want": {
+              "shell": 0,
+              "cell": 2
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 15
+            }
+          },
+          {
+            "name": "Tally Nine",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "placed": {
+              "shell": 0,
+              "cell": 1
+            }
+          },
+          {
+            "name": "Quiet Ledger",
+            "want": {
+              "shell": 0,
+              "cell": 0
+            },
+            "ok": true,
+            "tapMiss": true,
+            "placed": {
+              "shell": 0,
+              "cell": 0
+            }
+          }
+        ],
+        "fleet": [
+          "Carbon Copy corvette shade shell 0 cell 15",
+          "Tally Nine corvette harrier shell 0 cell 1",
+          "Quiet Ledger corvette shade shell 0 cell 0"
+        ],
+        "result": {
+          "round": 2,
+          "result": "loss",
+          "why": "The colony has fallen.",
+          "exposureDelta": 20,
+          "exposure": 63,
+          "lost": [
+            "Carbon Copy",
+            "Tally Nine"
+          ],
+          "kills": 1,
+          "waveSize": 3,
+          "survivorPts": 3,
+          "approach": 1,
+          "seconds": 16,
+          "colonyDamage": 97,
+          "colonyExp": 6,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        },
+        "resultText": "FINAL DIRECTIVE // SEED 7 EARTH IS FOUND The colony has fallen. Its records lead the hunter to Earth. 0/2 WAVES STOPPED 100/100 EXPOSURE 0 COLONY R1 · Breach · the south pole +43 R2 · Breach · the Saturn-leading side +20 PLAY AGAIN → REPLAY THIS SEED WATCH PLANNER PLAY THIS SEED"
+      }
+    ],
+    "bugs": [
+      {
+        "round": 1,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Carbon Copy",
+          "Tally Nine"
+        ]
+      },
+      {
+        "round": 1,
+        "bug": "colony took 503 damage in one fight",
+        "colonyAfter": 97
+      },
+      {
+        "round": 2,
+        "bug": "cell tap missed; placement needed a fallback",
+        "detail": [
+          "Quiet Ledger"
+        ]
+      }
+    ],
+    "dull": [
+      {
+        "round": 1,
+        "why": "fight ran the full 45 s clock"
+      }
+    ],
+    "words": [],
+    "outcome": {
+      "won": false,
+      "why": "The colony has fallen. Its records lead the hunter to Earth."
+    },
+    "screenshots": [
+      "beginner-01-open.png",
+      "beginner-r1-prep.png",
+      "beginner-r1-fight.png",
+      "beginner-r1-result.png",
+      "beginner-r2-result.png",
+      "beginner-end.png"
+    ],
+    "console": [],
+    "final": {
+      "seed": 7,
+      "round": 2,
+      "phase": "over",
+      "flux": 8,
+      "energy": 4,
+      "exposure": 100,
+      "colony": {
+        "hp": 0,
+        "known": true
+      },
+      "scanned": false,
+      "cap": 3,
+      "offers": [
+        "margin",
+        "escrow",
+        "bid",
+        "stamp",
+        "opening"
+      ],
+      "held": null,
+      "parts": [],
+      "fleet": [
+        {
+          "uid": 1,
+          "id": "copy",
+          "name": "Carbon Copy",
+          "hull": "corvette",
+          "roles": [
+            "shade"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 15
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 2,
+          "id": "tally",
+          "name": "Tally Nine",
+          "hull": "corvette",
+          "roles": [
+            "harrier"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 1
+          },
+          "damaged": true,
+          "fresh": false,
+          "refits": []
+        },
+        {
+          "uid": 3,
+          "id": "ledger",
+          "name": "Quiet Ledger",
+          "hull": "corvette",
+          "roles": [
+            "shade"
+          ],
+          "placed": {
+            "shell": 0,
+            "cell": 0
+          },
+          "damaged": false,
+          "fresh": false,
+          "refits": []
+        }
+      ],
+      "defences": [],
+      "wave": {
+        "approach": 1,
+        "ships": [
+          "Lamp/destroyer",
+          "Seeker/corvette",
+          "Lamp/destroyer"
+        ],
+        "lines": [
+          "It knows where the colony is. It is coming for it.",
+          "It has been ambushed from the far side. It is sending a group round the moon.",
+          "It remembers which side you left thin."
+        ],
+        "voice": "The colony glowed. I have the bearing now.",
+        "pincer": 4
+      },
+      "salvage": null,
+      "history": [
+        {
+          "round": 1,
+          "result": "loss",
+          "why": "The wave holds the sky.",
+          "exposureDelta": 43,
+          "exposure": 43,
+          "lost": [
+            "Carbon Copy",
+            "Tally Nine"
+          ],
+          "kills": 0,
+          "waveSize": 2,
+          "survivorPts": 1,
+          "approach": 7,
+          "seconds": 45,
+          "colonyDamage": 503,
+          "colonyExp": 33,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": true
+        },
+        {
+          "round": 2,
+          "result": "loss",
+          "why": "The colony has fallen.",
+          "exposureDelta": 20,
+          "exposure": 63,
+          "lost": [
+            "Carbon Copy",
+            "Tally Nine"
+          ],
+          "kills": 1,
+          "waveSize": 3,
+          "survivorPts": 3,
+          "approach": 1,
+          "seconds": 16,
+          "colonyDamage": 97,
+          "colonyExp": 6,
+          "shielded": 0,
+          "razed": [],
+          "colonyFound": false
+        }
+      ],
+      "over": {
+        "won": false,
+        "why": "The colony has fallen. Its records lead the hunter to Earth."
+      }
+    }
+  }
+]
