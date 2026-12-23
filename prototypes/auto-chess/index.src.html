@@ -612,7 +612,10 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
   #fightTop .finst{font-size:13px;gap:4px;padding:0 4px}
   #fightTop .finst small{font-size:13px}
   #lines button{padding:0 8px;font-size:13px}
-  .card{flex:0 0 168px;min-height:132px}
+  #cards{flex-wrap:wrap;overflow-x:hidden;overflow-y:auto;max-height:38vh}
+  .card{flex:0 0 calc(50% - 3px);min-height:132px;max-width:calc(50% - 3px)}
+  .card.info-card,.card.colony-card,.card.intel-card{flex-basis:calc(50% - 3px);max-width:calc(50% - 3px)}
+  .card-nm{white-space:normal;overflow:visible;text-overflow:unset}
   .card-pic{height:56px}
   .card-pwr{font-size:13px;line-height:1.22}
   #rerollBtn{width:58px}

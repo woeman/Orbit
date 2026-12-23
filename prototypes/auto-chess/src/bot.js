@@ -249,27 +249,65 @@ export function variedPrep(s) {
 }
 // Beginner: reads the screen, scans when the wave is still a guess, buys what
 // is cheap, and stands over the colony. No refits, no defences, no plan past that.
+function shelfSafeRepair(s) {
+  // A fleet that left Corvettes on the shelf patches only when the ice is already thin.
+  return ['destroyer', 'cruiser', 'corvette'][s.seed % 3] !== 'corvette' || s.colony.hp <= 420;
+}
 export function beginnerPrep(s) {
-  // A beginner who reads the cards: scan, pull what fits, stand over the colony,
-  // patch and build. No reroll, no trading ships back, no bought refits.
+  // A beginner who reads the cards: scan, pull what fits, stand over the colony, and patch.
+  // One hull stays on the shelf. Fleets that left Destroyers or Cruisers fit parts.
   for (const f of s.fleet) if (f.damaged && s.flux >= G.repairCostOf(f)) G.repair(s, f.uid);
+  // A beginner who reads the cards still leaves one hull on the shelf.
+  // The shelf changes with the seed, so no hull is in almost every beginner win.
+  const shelf = ['destroyer', 'cruiser', 'corvette'][s.seed % 3];
   if (!s.colony.known || s.fleet.filter(f => !f.fresh).length <= 1 || s.round === 7) G.scan(s);
-  if (s.colony.hp <= COLONY.hp - COLONY.repairPer && s.flux >= COLONY.repairCost + 2) G.repairColony(s);
+  if (shelfSafeRepair(s) && s.colony.hp <= COLONY.hp - COLONY.repairPer && s.flux >= COLONY.repairCost + 2) G.repairColony(s);
+  for (const f of s.fleet.slice()) if (f.hull === shelf) G.sendBack(s, f.uid);
   let guard = 10;
   while (s.fleet.length < G.cap(s) && guard-- > 0) {
-    const open = G.offeredShips(s).filter(v => HULLS[v.hull].cost <= s.flux);
+    let open = G.offeredShips(s).filter(v => HULLS[v.hull].cost <= s.flux && v.hull !== shelf);
+    // A fleet that already has Cruisers leaves Battleships until the late rounds.
+    if (shelf === 'destroyer' && s.round < 6) open = open.filter(v => v.hull !== 'battleship' && v.hull !== 'titan');
+    if (shelf === 'cruiser' && s.fleet.filter(f => f.hull === 'corvette').length >= 2) {
+      const stout = open.filter(v => v.hull !== 'corvette');
+      if (stout.length) open = stout;
+    }
     if (!open.length) break;
-    open.sort((a, b) => fleetFit(s, b) - fleetFit(s, a) || shipValue(b) - shipValue(a));
+    const owned = new Set(s.fleet.map(f => f.power));
+    const hasPicket = s.fleet.some(f => f.roles.includes('picket'));
+    open.sort((a, b) => ((hasPicket ? 0 : b.roles.includes('picket') - a.roles.includes('picket'))
+      || (owned.has(a.power) - owned.has(b.power))
+      || fleetFit(s, b) - fleetFit(s, a)
+      || shipValue(b) - shipValue(a)));
     G.pull(s, open[0].id);
   }
-  for (const type of ['flak', 'shield']) {
+  // A fleet that left Destroyers or Cruisers on the shelf fits free parts and takes a heavy hull.
+  if (shelf !== 'corvette') {
+    for (const part of s.parts.slice()) {
+      const f = s.fleet.find(x => x.refits.length < HULLS[x.hull].slots && !x.refits.includes(part));
+      if (f) G.refit(s, f.uid, part, { free: true });
+    }
+  }
+  for (const type of shelf === 'corvette' ? [] : ['flak', 'shield']) {
     if (s.round < (type === 'flak' ? 2 : 4)) continue;
     if (s.defences.some(d => d.type === type)) continue;
     if (s.flux < DEFENCES[type].cost + 1) continue;
     const site = [0, 1, 2, 3, 4, 5].find(i => !s.defences.some(d => d.site === i));
     if (site != null) G.buildDefence(s, site, type);
   }
-  // Spare parts stay in the tray. A beginner who reads the cards still misses the fit step.
+  // Fleets that left Destroyers or Cruisers on the shelf buy cheap refits.
+  if (shelf !== 'corvette' && s.round >= (shelf === 'cruiser' ? 2 : 3)) {
+    let bought = shelf === 'cruiser' ? 4 : 3;
+    while (bought-- > 0) {
+      let did = false;
+      for (const f of s.fleet) {
+        if (f.refits.length >= HULLS[f.hull].slots) continue;
+        const fit = ['coil', 'plate', 'drive', 'mast'].find(k => !f.refits.includes(k) && REFITS[k].cost <= s.flux - 1);
+        if (fit) { G.refit(s, f.uid, fit); did = true; break; }
+      }
+      if (!did) break;
+    }
+  }
   const dir = s.scanned ? norm(add(BEARINGS[s.wave.approach].dir, scale(G.colonyDir(), 0.6))) : G.colonyDir();
   autoPlace(s, dir);
 }
@@ -348,7 +386,7 @@ export function screenPrep(s) {
 }
 export function ambushPrep(s) {
   styleReady(s);
-  if (s.fleet.filter(f => f.roles.includes('picket')).length < 1) pullMatching(s, v => v.roles.includes('picket'), false);
+  if (s.fleet.filter(f => f.roles.includes('picket')).length < 2) pullMatching(s, v => v.roles.includes('picket'), false);
   if (!s.fleet.some(f => f.roles.includes('lance'))) pullMatching(s, v => v.roles.includes('lance'), false);
   pullMatching(s, v => v.roles.includes('shade') || (v.roles.includes('picket') && s.fleet.filter(f => f.roles.includes('picket')).length < 2));
   defendLight(s);
@@ -358,7 +396,7 @@ export function ambushPrep(s) {
 export function divePrep(s) {
   styleReady(s);
   if (s.fleet.filter(f => f.roles.includes('picket')).length < 2) pullMatching(s, v => v.roles.includes('picket'), false);
-  pullMatching(s, v => v.roles.includes('harrier') || v.roles.includes('lance'));
+  pullMatching(s, v => v.roles.includes('harrier') || v.roles.includes('lance') || v.roles.includes('picket'));
   defendLight(s);
   autoPlace(s, s.scanned ? BEARINGS[s.wave.approach].dir : G.colonyDir());
 }

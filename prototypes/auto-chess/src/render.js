@@ -189,7 +189,7 @@ function badgeTexture(ship, side) {
 }
 
 // ---------- ship models (GLB hulls + hardpoint-mounted refits) ----------
-export const SHIP_SCALE = 2.75;
+export const SHIP_SCALE = 6.2;
 const geoCache = new Map();
 function cached(key, make) { if (!geoCache.has(key)) geoCache.set(key, make()); return geoCache.get(key); }
 
@@ -1166,7 +1166,12 @@ export class View {
         }
       });
 
-      const shipSpan = HULLS[s.spec.hull].size * SHIP_SCALE;
+      const baseSpan = HULLS[s.spec.hull].size * SHIP_SCALE;
+      const camDist = e.pos.distanceTo(this.camera.position);
+      // Far hulls stay readable when the camera is pulled back. Near hulls keep their true size.
+      const shipSpan = Math.max(baseSpan, camDist * 0.42);
+      const grow = shipSpan / baseSpan;
+      if (e.obj.userData.model) e.obj.userData.model.scale.setScalar((HULLS[s.spec.hull].size * SHIP_SCALE / LEN[s.spec.hull]) * grow);
       const bw = 0.27 * scaleK, bh = 0.036 * scaleK;
       const badgeW = 0.25 * scaleK, badgeH = 0.074 * scaleK;
       const at = e.pos.clone().addScaledVector(camUp, shipSpan * 0.56 + 0.085 * scaleK);

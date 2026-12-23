@@ -836,8 +836,9 @@ function launch() {
   clearPowerTags();
   app.battle = r.battle; app.acc = 0; app.paused = false; app.resultShown = false; app.feed = []; $('feed').innerHTML = '';
   app.placing = null; app.sel = null; closeSheet();
-  view.lookAtDir(s.colony.known ? G.colonyDir() : BEARINGS[s.wave.approach].dir, 0.22);
-  view.cam.tDist = 5.4;
+  view.lookAtDir(s.colony.known ? G.colonyDir() : BEARINGS[s.wave.approach].dir, 0.22, 0.22);
+  view.cam.dist = 4.45;
+  view.cam.tDist = 4.45;
   scheduleOpeningPowers(r.battle, prePos);
   refresh();
 }
@@ -936,7 +937,8 @@ function showResult() {
     if (focus) view.lookAtDir(focus.pos, 0.2);
     app.sel = focus && focus.side === 0 && !focus.kind ? 'f' + focus.uid : null;
   }
-  const colonyLine = e.colonyDamage ? `<div><span>Colony lost ${e.colonyDamage} hull${e.shielded ? ', shields soaked ' + e.shielded : ''}</span><span>+${e.colonyExp}</span></div>` : (e.shielded ? `<div><span>Shields soaked ${e.shielded}</span><span>+0</span></div>` : '');
+  const colonyExpLabel = e.colonyExp ? '+' + e.colonyExp : 'no Exposure, under ' + COLONY.exposurePerDamage + ' hull';
+  const colonyLine = e.colonyDamage ? `<div><span>Colony lost ${e.colonyDamage} hull${e.shielded ? ', shields soaked ' + e.shielded : ''}</span><span>${colonyExpLabel}</span></div>` : (e.shielded ? `<div><span>Shields soaked ${e.shielded}</span><span>no Exposure</span></div>` : '');
   const lossBase = s.wave.boss ? RULES.exposure.bossLossBase : RULES.exposure.lossBase;
   const ledger = `<div class="ledger">
     ${!won ? `<div><span>Round lost</span><span>+${lossBase}</span></div>` : ''}
@@ -1055,7 +1057,19 @@ async function runWatch() {
         Bot.smartPrep(s);
         app.tab = 'fleet';
         refresh();
-        view.lookAtDir(BEARINGS[s.wave.approach].dir, 0.3);
+        const placed = s.fleet.filter(f => f.placed);
+        const aim = placed.length
+          ? placed.reduce((acc, f) => {
+              const p = cellPos(f.placed.shell, f.placed.cell);
+              return [acc[0] + p[0], acc[1] + p[1], acc[2] + p[2]];
+            }, [0, 0, 0])
+          : G.colonyDir();
+        view.lookAtDir(aim, 0.1, -0.35);
+        // Phone cards cover the lower board. Drop the pitch so the fleet sits in the open band.
+        view.cam.tPitch = -0.42;
+        view.cam.pitch = -0.42;
+        view.cam.dist = 3.25;
+        view.cam.tDist = 3.25;
         caption('Launch.');
         await wait(700, token);
         setSpeed(2);
@@ -1247,7 +1261,9 @@ function syncView() {
 }
 
 function loop(now) {
-  const dt = Math.min(0.1, (now - app.lastFrame) / 1000);
+  // A slow software frame can take longer than 0.1 s. Keep the fight clock
+  // moving, and still refuse a jump longer than a third of a second.
+  const dt = Math.min(0.34, (now - app.lastFrame) / 1000);
   app.lastFrame = now;
   if (app.s && app.s.phase === 'fight') fightTick(dt);
   syncView();

@@ -40,20 +40,20 @@ A finished run answers how it was played.
 
 | Plan | Wins | Rate |
 |---|---|---|
-| Careful planner | 160/300 | 53.3% |
+| Careful planner | 179/300 | 59.7% |
 | Beginner plan | 80/300 | 26.7% |
 | Doing nothing | 0/300 | 0% |
-| Titan fleet | 140/300 | 46.7% |
-| Screen line | 179/300 | 59.7% |
-| Far-side ambush | 149/300 | 49.7% |
-| Harrier dive | 143/300 | 47.7% |
-| Heavy hulls | 180/300 | 60.0% |
+| Titan fleet | 152/300 | 50.7% |
+| Screen line | 196/300 | 65.3% |
+| Far-side ambush | 153/300 | 51.0% |
+| Harrier dive | 196/300 | 65.3% |
+| Heavy hulls | 187/300 | 62.3% |
 
-A bare colony never fell on round 4. Of 300 idle runs, 119 ended on round 5, 180 on round 6, and 1 on round 7.
+A bare colony never fell on round 4. Of 300 idle runs, 91 ended on round 5, 208 on round 6, and 1 on round 7.
 
-On careful wins, the Battleship is in 70.0%. Bylaw is in 51.9%. Drive bloom is in 62.5%. None is over 70%.
+On careful wins, the Corvette and the Cruiser are each in 66.5%. Bylaw is in 54.7%. Drive bloom is in 65.4%. None is over 70%. On beginner wins the Cruiser is in 70.0%, Bylaw in 63.8%, and Coil battery in 62.5%.
 
-A Titan fleet wins 46.7%, less often than the careful mixed planner at 53.3%.
+A Titan fleet wins 50.7%, less often than the careful mixed planner at 59.7%.
 
 ## Choices
 
@@ -65,4 +65,4 @@ A Titan fleet wins 46.7%, less often than the careful mixed planner at 53.3%.
 
 ## Still weak
 
-The Battleship sits on the 70% line in careful wins. Beginner wins still lean on Destroyers, Cruisers and Bylaw. The four fleets win between 47.7% and 60.0%, closer than Stage 3, and not equal.
+The Cruiser sits on the 70% line in beginner wins. The four fleets win between 51.0% and 65.3%. The ambush fleet is the one left behind, for the reason in `stage-3.md`.

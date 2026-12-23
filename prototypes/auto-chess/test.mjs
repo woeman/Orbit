@@ -591,6 +591,12 @@ const N = 100;
   check('a locked Titan says which round it opens', /Round \$\{VAULT_LEVEL_ROUND/.test(main));
   check('vault cards show the role and the attack, and the sheet keeps the full power',
     /ATTACKS\[v\.hull\]\.name/.test(main) && /powerPlate\(v\)/.test(main));
+  check('a colony chip under 15 hull does not sit beside a bare +0',
+    /no Exposure, under/.test(main) && !/Colony lost \$\{e\.colonyDamage\} hull[\s\S]{0,80}\+\$\{e\.colonyExp\}/.test(main));
+  check('phone cards take half the row so a name is not sliced at the edge',
+    /\.card\{flex:00calc\(50%-3px\)/.test(html.replace(/\s+/g, '')) && /#cards\{flex-wrap:wrap/.test(html.replace(/\s+/g, '')));
+  check('far ships keep a readable size when the camera pulls back',
+    /camDist \* 0\.42/.test(render) && /SHIP_SCALE = 6\.2/.test(render));
 }
 {
   const idle = playRun(118, 'idle').s;

@@ -11,7 +11,7 @@ Open details, the option taken, and why.
 
 ## Stage 3
 
-See `stage-3.md`. Early colony damage keeps a fraction, the careful planner rotates three hull habits, and the beginner plan leaves spare parts unfitted.
+See `stage-3.md`. Early colony damage keeps a fraction, the careful planner rotates three hull habits, and the beginner plan leaves one hull on the shelf.
 
 ## Stage 4
 
@@ -19,7 +19,7 @@ See `stage-4.md`. The two new rules are a missed scan contact and a false bearin
 
 ## Stage 5
 
-See `stage-5.md`. The renderer caps pixel ratio at 1 and drops antialias so a throttled phone run stays interactive. Tone mapping stays, because the faded light depends on it and the frame rate does not reach 30 fps either way on this software renderer.
+See `stage-5.md`. The renderer caps pixel ratio at 1 and drops antialias so a throttled phone run stays interactive. Tone mapping stays, because the faded light depends on it and the frame rate does not reach 30 fps either way on this software renderer. Ships draw larger, and a slow frame may advance the fight by up to 0.34 s so a throttled watch run can finish.
 
 ## Stage 2
 
