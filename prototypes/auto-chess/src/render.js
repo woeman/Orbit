@@ -810,7 +810,7 @@ export class View {
     this.scene.background = new THREE.Color(C.void);
     this.scene.environment = buildSpaceEnvMap(this.renderer);
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.05, 500);
-    this.cam = { yaw: 0.6, pitch: 0.35, dist: 6.6, tYaw: 0.6, tPitch: 0.35, tDist: 6.6 };
+    this.cam = { yaw: 0.6, pitch: 0.35, dist: 6.6, tYaw: 0.6, tPitch: 0.35, tDist: 6.6, lift: 0 };
     this.ships = new Map();
     this.fx = [];
     this.shake = 0;
@@ -973,11 +973,21 @@ export class View {
     // Keep the high shell on screen in portrait.
     this.camera.fov = w < h ? 40 + Math.min(18, (h / w - 1) * 22) : 44;
     this.camera.updateProjectionMatrix();
+    this.applyLift();
   }
 
   // ---------- camera ----------
   rotate(dYaw, dPitch) { this.cam.tYaw += dYaw; this.cam.tPitch = Math.max(-1.45, Math.min(1.45, this.cam.tPitch + dPitch)); }
-  zoom(f) { this.cam.tDist = Math.max(3.6, Math.min(11, this.cam.tDist * f)); }
+  zoom(f) { this.cam.tDist = Math.max(3.6, Math.min(13, this.cam.tDist * f)); }
+  // Shift the board up the phone so watch ships sit above the card tray.
+  applyLift() {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    if (!w || !h) return;
+    const lift = Math.round((this.cam.lift || 0) * (h / 844));
+    if (lift) this.camera.setViewOffset(w, h, 0, lift, w, h);
+    else this.camera.clearViewOffset();
+    this.camera.updateProjectionMatrix();
+  }
   lookAtDir(dir, pitchBias = 0.25, side = 0.75) {
     const yaw = Math.atan2(dir[0], dir[2]) + side;
     let dy = yaw - this.cam.tYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -990,6 +1000,7 @@ export class View {
     c.yaw += (c.tYaw - c.yaw) * k; c.pitch += (c.tPitch - c.pitch) * k; c.dist += (c.tDist - c.dist) * k;
     const cp = Math.cos(c.pitch);
     this.camera.position.set(Math.sin(c.yaw) * cp * c.dist, Math.sin(c.pitch) * c.dist, Math.cos(c.yaw) * cp * c.dist);
+    this.applyLift();
     this.camera.lookAt(0, 0, 0);
     if (this.shake > 0.0005) {
       this.camera.position.add(new THREE.Vector3((Math.random() - 0.5), (Math.random() - 0.5), (Math.random() - 0.5)).multiplyScalar(this.shake * c.dist));
@@ -1168,8 +1179,9 @@ export class View {
 
       const baseSpan = HULLS[s.spec.hull].size * SHIP_SCALE;
       const camDist = e.pos.distanceTo(this.camera.position);
-      // Far hulls stay readable when the camera is pulled back. Near hulls keep their true size.
-      const shipSpan = Math.max(baseSpan, camDist * 0.42);
+      // A far hull grows a little so it stays readable, and stops before it covers the moon.
+      const farSpan = Math.min(camDist * 0.11, Math.max(baseSpan, 0.82));
+      const shipSpan = Math.max(baseSpan, farSpan);
       const grow = shipSpan / baseSpan;
       if (e.obj.userData.model) e.obj.userData.model.scale.setScalar((HULLS[s.spec.hull].size * SHIP_SCALE / LEN[s.spec.hull]) * grow);
       const bw = 0.27 * scaleK, bh = 0.036 * scaleK;

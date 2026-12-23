@@ -126,7 +126,7 @@ function startRun(mode, seed) {
   history.replaceState(null, '', '#seed-' + app.s.seed + (mode === 'watch' ? '-watch' : ''));
   closeModal(); closeSheet();
   setGameChrome(true);
-  view.cam.tYaw = 0.9; view.cam.tPitch = 0.3;
+  view.cam.tYaw = 0.9; view.cam.tPitch = 0.3; view.cam.lift = 0; view.applyLift();
   refresh();
   if (mode === 'watch') runWatch();
   else hintFirst();
@@ -825,6 +825,23 @@ function detectStepPowers(b, snap) {
   }
 }
 
+// Aim the phone camera at a group of board points and pull back far enough to hold them.
+function framePoints(points, pitch, side, dist, lift = 0) {
+  const acc = [0, 0, 0];
+  for (const p of points) { acc[0] += p[0]; acc[1] += p[1]; acc[2] += p[2]; }
+  const len = Math.hypot(acc[0], acc[1], acc[2]);
+  const dir = len > 1e-4 ? [acc[0] / len, acc[1] / len, acc[2] / len] : [0, 0, 1];
+  view.lookAtDir(dir, 0, side);
+  // Keep the moon near the middle of the phone. A high aim pitch drops the fight under the HUD.
+  view.cam.tPitch = pitch;
+  view.cam.pitch = pitch;
+  view.cam.yaw = view.cam.tYaw;
+  view.cam.dist = dist;
+  view.cam.tDist = dist;
+  view.cam.lift = lift;
+  view.applyLift();
+}
+
 // ---------- fight ----------
 function launch() {
   const s = app.s;
@@ -836,9 +853,12 @@ function launch() {
   clearPowerTags();
   app.battle = r.battle; app.acc = 0; app.paused = false; app.resultShown = false; app.feed = []; $('feed').innerHTML = '';
   app.placing = null; app.sel = null; closeSheet();
-  view.lookAtDir(s.colony.known ? G.colonyDir() : BEARINGS[s.wave.approach].dir, 0.22, 0.22);
-  view.cam.dist = 4.45;
-  view.cam.tDist = 4.45;
+  const fightPoints = [];
+  if (s.colony.known) fightPoints.push(G.colonyDir());
+  for (const u of r.battle.units) if (u.alive && u.pos) fightPoints.push(u.pos);
+  if (!fightPoints.length) fightPoints.push(BEARINGS[s.wave.approach].dir);
+  // Pull back so the moon, the colony, and the ships in this fight share the phone frame.
+  framePoints(fightPoints, 0.10, -0.24, 9.85);
   scheduleOpeningPowers(r.battle, prePos);
   refresh();
 }
@@ -937,8 +957,14 @@ function showResult() {
     if (focus) view.lookAtDir(focus.pos, 0.2);
     app.sel = focus && focus.side === 0 && !focus.kind ? 'f' + focus.uid : null;
   }
-  const colonyExpLabel = e.colonyExp ? '+' + e.colonyExp : 'no Exposure, under ' + COLONY.exposurePerDamage + ' hull';
-  const colonyLine = e.colonyDamage ? `<div><span>Colony lost ${e.colonyDamage} hull${e.shielded ? ', shields soaked ' + e.shielded : ''}</span><span>${colonyExpLabel}</span></div>` : (e.shielded ? `<div><span>Shields soaked ${e.shielded}</span><span>no Exposure</span></div>` : '');
+  const hullWord = e.colonyDamage === 1 ? '1 hull' : e.colonyDamage + ' hull';
+  const soak = e.shielded ? ' after shields soaked ' + e.shielded : '';
+  const colonySentence = e.colonyDamage
+    ? (e.colonyExp
+      ? `The colony lost ${hullWord}${soak}, and Exposure rose by ${e.colonyExp}.`
+      : `The colony lost ${hullWord}${soak} and gained no Exposure, because the loss is under ${COLONY.exposurePerDamage} hull.`)
+    : (e.shielded ? `Shields soaked ${e.shielded}, and the colony gained no Exposure.` : '');
+  const colonyLine = colonySentence ? `<div class="note"><span>${colonySentence}</span></div>` : '';
   const lossBase = s.wave.boss ? RULES.exposure.bossLossBase : RULES.exposure.lossBase;
   const ledger = `<div class="ledger">
     ${!won ? `<div><span>Round lost</span><span>+${lossBase}</span></div>` : ''}
@@ -1058,18 +1084,13 @@ async function runWatch() {
         app.tab = 'fleet';
         refresh();
         const placed = s.fleet.filter(f => f.placed);
-        const aim = placed.length
-          ? placed.reduce((acc, f) => {
-              const p = cellPos(f.placed.shell, f.placed.cell);
-              return [acc[0] + p[0], acc[1] + p[1], acc[2] + p[2]];
-            }, [0, 0, 0])
-          : G.colonyDir();
-        view.lookAtDir(aim, 0.1, -0.35);
-        // Phone cards cover the lower board. Drop the pitch so the fleet sits in the open band.
-        view.cam.tPitch = -0.42;
-        view.cam.pitch = -0.42;
-        view.cam.dist = 3.25;
-        view.cam.tDist = 3.25;
+        const watchPoints = [G.colonyDir(), G.colonyDir(), G.colonyDir()];
+        for (const f of placed) watchPoints.push(cellPos(f.placed.shell, f.placed.cell));
+        if (s.scanned) {
+          for (const w of s.wave.ships) if (!w.hidden) watchPoints.push(cellPos(APPROACH, w.cell));
+        }
+        // Phone cards cover the lower board. Pull back and lift so the moon, the colony, the fleet, and the wave share the open band.
+        framePoints(watchPoints, -1.06, 0.40, 12.0, 30);
         caption('Launch.');
         await wait(700, token);
         setSpeed(2);
