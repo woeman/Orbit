@@ -3,7 +3,7 @@
 // the page and the bots drive it through the same commands.
 import { BOARD, CELL_COUNT, LOW, HIGH, APPROACH, BEARINGS, dot, scale, norm, add, zoneOf } from './geo.js';
 import { HULLS, ROLES, ROLE_ORDER, REFITS, REFIT_ORDER, VAULT, DERELICTS, HUNTER_PATTERNS, RULES, VAULT_LEVEL_ROUND,
-  MOVE_ENERGY, COLONY, DEFENCES, fleetCapAt, repairCost, sendBackRefund } from './data.js';
+  MOVE_ENERGY, COLONY, DEFENCES, ROUND_FACE, EVENTS, fleetCapAt, repairCost, sendBackRefund } from './data.js';
 import { rng, hashStr, createBattle, roleCounts, tierOf, SURFACE_R } from './sim.js';
 import HUNTER_LINES from '../../../docs/lore/grok/auto-chess/hunter-lines.json' with { type: 'json' };
 
@@ -25,7 +25,8 @@ export function newRun(seed) {
     history: [], salvage: null, over: null, derelictsLeft: DERELICTS.map(d => d.id),
     colony: { hp: COLONY.hp, known: false }, defences: [], roundStart: {},
     log: [], hunterSaid: [], hunterSubject: null, hunterSubjects: [], lastScanned: false, colonyPatched: false, formations: [],
-    offers: [], held: null, offerRoll: 0,
+    offers: [], held: null, offerRoll: 0, event: null, eventsSeen: [],
+    scanTax: 0, energyDebt: 0, freeScan: false,
   };
   refreshOffers(s);
   buildWave(s);
@@ -103,7 +104,7 @@ export function incomePreview(s) {
 // that have already fought cost Energy; a new ship's first placement is free.
 export const moveCost = f => (f.fresh ? 0 : MOVE_ENERGY[f.hull]);
 export function energyUsed(s) {
-  let used = s.scanned ? RULES.scanEnergy : 0;
+  let used = (s.energyDebt || 0) + (s.scanned ? scanCost(s) : 0);
   for (const f of s.fleet) {
     if (f.fresh || !f.placed) continue;
     const st = s.roundStart[f.uid];
@@ -112,6 +113,10 @@ export function energyUsed(s) {
   return used;
 }
 export const energyLeft = s => RULES.energy - energyUsed(s);
+export function scanCost(s) {
+  if (s.freeScan) return 0;
+  return RULES.scanEnergy + (s.scanTax || 0);
+}
 // What a move of this ship to here would cost now (0 if it is new, or going back where it started).
 export function moveQuote(s, f, shell, cell) {
   if (f.fresh) return 0;
@@ -215,9 +220,12 @@ export function sendBack(s, uid) {
 
 export function scan(s) {
   if (s.phase !== 'prep' || s.scanned) return fail('Already scanned.');
-  if (energyLeft(s) < RULES.scanEnergy) return fail('A scan needs ' + RULES.scanEnergy + ' Energy.');
+  const cost = scanCost(s);
+  if (energyLeft(s) < cost) return fail('A scan needs ' + cost + ' Energy.');
   s.scanned = true;
-  return ok('Scan: the wave comes from ' + BEARINGS[s.wave.approach].name + '.');
+  s.freeScan = false;
+  const hidden = (s.wave.ships || []).some(sh => sh.hidden);
+  return ok('Scan: the wave comes from ' + BEARINGS[s.wave.approach].name + (hidden ? '. One contact is missing.' : '.'));
 }
 
 export function buildDefence(s, site, type) {
@@ -366,6 +374,8 @@ export function buildWave(s) {
   if (h.big >= 1) { weights.needle *= 1.6; weights.spear *= 1.6; fits.push('coil'); }
   if (h.small >= 2.5) fits.push('flak');
   if (h.harrier >= 1.6) { weights.warden *= 2.2; fits.push('plate'); }
+  if (s.round === 3) weights.veiled += 1.4;
+  if (s.round === 6) weights.seeker *= 1.8;
   let budget = RULES.waveBudget[s.round - 1];
   const units = [];
   if (boss) { units.push('bell'); budget -= HULLS.titan.points; }
@@ -397,6 +407,10 @@ export function buildWave(s) {
   // Pincer: if it has been ambushed from the far side, a third goes round.
   let pincer = null;
   if (h.hidden >= 0.34 && ships.length >= 3) pincer = antipode(approach);
+  if (s.round === 5 || s.round === 7) {
+    const hidden = ships[ships.length - 1];
+    if (hidden) hidden.hidden = true;
+  }
   // Place on the approach shell, nearest cells first.
   const used = new Set();
   const cellsNear = dir => BOARD.map(c => c.id).sort((a, b) => dot(BOARD[b].dir, dir) - dot(BOARD[a].dir, dir));
@@ -414,7 +428,9 @@ export function buildWave(s) {
   const lines = learnedLines(s.memory);
   const cl = colonyLine(s); if (cl) lines.unshift(cl);
   const voice = pickHunterLine(s, h);
-  s.wave = { approach, pincer, ships, lines, voice, boss };
+  const face = ROUND_FACE[s.round];
+  const shownApproach = s.round === 7 ? (approach + 3) % BEARINGS.length : approach;
+  s.wave = { approach, shownApproach, pincer, ships, lines, voice, boss, face };
   s.scanned = false;
 }
 
@@ -519,9 +535,12 @@ export function resolveFight(s, b) {
   if (s.exposure >= E.max) { s.phase = 'over'; s.over = { won: false, why: 'Exposure reached 100. The hunter has found Earth.' }; return { ok: true, entry }; }
   if (s.round >= RULES.rounds) {
     s.phase = 'over';
-    s.over = { won: true, why: won ? 'The last wave is broken. The hunter loses the trail.' : 'The last wave got through, but the hunter still has not found Earth.' };
+    s.over = { won: true, why: endingWhy(s, won), manner: endingManner(s) };
     return { ok: true, entry };
   }
+  s.scanTax = 0;
+  s.energyDebt = 0;
+  s.freeScan = false;
   s.phase = 'salvage';
   s.salvage = salvageOffers(s);
   return { ok: true, entry };
@@ -573,8 +592,64 @@ export function pickSalvage(s, i) {
     s.fleet.push({ uid: s.nextUid++, id: d.id, power: d.power || d.id, name: d.name, hull: d.hull, roles: d.roles.slice(), refits: [], damaged: d.power !== 'freight',
       placed: null, derelict: true, note: 'Salvaged. Its last owner is not in any record.', arrived: s.round, fresh: true, survived: 0, deployRounds: 0, lastCell: null });
   }
-  nextRound(s);
+  offerEvent(s);
   return ok(o.title);
+}
+
+function offerEvent(s) {
+  const left = EVENTS.filter(e => !(s.eventsSeen || []).includes(e.id));
+  const pool = left.length ? left : EVENTS;
+  const r = rng(sub(s.seed, s.round, 'event'));
+  s.event = pool[Math.floor(r() * pool.length)];
+  s.eventsSeen = (s.eventsSeen || []).concat(s.event.id);
+  s.phase = 'event';
+}
+
+function applyCost(s, cost) {
+  if (!cost) return;
+  if (cost.flux) s.flux = Math.max(0, s.flux - cost.flux);
+  if (cost.exposure) s.exposure = Math.min(RULES.exposure.max, s.exposure + cost.exposure);
+  if (cost.colony) s.colony.hp = Math.max(1, s.colony.hp - cost.colony);
+  if (cost.scanTax) s.scanTax = (s.scanTax || 0) + cost.scanTax;
+  if (cost.energyDebt) s.energyDebt = (s.energyDebt || 0) + cost.energyDebt;
+  if (cost.freeScan) s.freeScan = true;
+  if (cost.part) s.parts.push(cost.part);
+  if (cost.damage) {
+    const f = s.fleet.find(x => !x.damaged) || s.fleet[0];
+    if (f) f.damaged = true;
+  }
+}
+
+export function pickEvent(s, side) {
+  if (s.phase !== 'event' || !s.event) return fail('Not now.');
+  const cost = side === 0 ? s.event.costA : s.event.costB;
+  if (cost && cost.flux > 0 && s.flux < cost.flux) return fail('Not enough Flux.');
+  if (!cost || !Object.keys(cost).length) return fail('That choice has no cost.');
+  applyCost(s, cost);
+  if (s.exposure >= RULES.exposure.max) {
+    s.phase = 'over';
+    s.over = { won: false, why: 'Exposure reached 100. The hunter has found Earth.' };
+    s.event = null;
+    return ok('Found.');
+  }
+  s.event = null;
+  nextRound(s);
+  return ok('Noted.');
+}
+
+export function endingManner(s) {
+  const losses = s.history.filter(h => h.result !== 'win').length;
+  if (s.exposure >= 70 || s.colony.hp < 220 || losses >= 3) return 'barely';
+  if (s.exposure <= 35 && losses === 0 && s.colony.hp >= 450) return 'quiet';
+  return 'loud';
+}
+function endingWhy(s, won) {
+  const manner = endingManner(s);
+  if (manner === 'quiet') return 'The trail goes cold. You kept the sky quiet, and the hunter loses the bearing.';
+  if (manner === 'barely') return won
+    ? 'The last wave is broken. The colony is hurt, and the hunter nearly had the trail.'
+    : 'The last wave got through. The colony still stands, and the hunter nearly had the trail.';
+  return 'The hunter loses the trail. The fighting was loud enough to hear, and not loud enough to find Earth.';
 }
 
 function nextRound(s) {

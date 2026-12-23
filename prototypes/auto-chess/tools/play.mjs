@@ -24,8 +24,10 @@ export function playRun(seed, style) {
     G.resolveFight(s, f.battle);
     rounds.push(f.battle.result);
     if (s.phase === 'salvage') {
-      if (style === 'beginner') G.pickSalvage(s, 0);
-      else B.smartSalvage(s);
+      if (style === 'beginner') {
+        G.pickSalvage(s, 0);
+        if (s.phase === 'event' && !G.pickEvent(s, 1).ok) G.pickEvent(s, 0);
+      } else B.smartSalvage(s);
     }
   }
   return { s, rounds };

@@ -17,5 +17,6 @@ while (s.phase !== 'over') {
   console.log('   wave :', wave, '| lines:', s.wave.lines.length);
   console.log('   units:', b.units.map(u => (u.side ? 'H:' : 'A:') + u.name + ' ' + u.hp + '/' + u.maxHp + ' k' + u.kills + ' d' + u.dealt).join(', '));
   if (s.phase === 'salvage') B.smartSalvage(s);
+  if (s.phase === 'event' && !G.pickEvent(s, 1).ok) G.pickEvent(s, 0);
 }
 console.log(s.over);

@@ -210,6 +210,59 @@ export const HUNTER_PATTERNS = {
   bell:    { name: 'Grave Bell', hull: 'titan',      roles: ['lance', 'picket'] },
 };
 
+// What each round is for. The hunter's arrival, aim and concealment change; the currencies do not.
+export const ROUND_FACE = [
+  null,
+  { arrive: 'It comes in from any side. This is a first look.', want: 'It wants to know whether the ice is empty.', hide: 'It hides nothing.' },
+  { arrive: 'It returns toward the side you left thin.', want: 'It wants a gap in the screen.', hide: 'It hides nothing.' },
+  { arrive: 'More of the wave comes in dark.', want: 'It wants the ships you parked out of sight.', hide: 'If you hid last time, a third comes round the far side.' },
+  { arrive: 'Once it has seen the colony, it comes in on that side.', want: 'It wants the colony, not your formation.', hide: 'It hides nothing.' },
+  { arrive: 'The wave arrives as before.', want: 'It wants a long look at whatever you show it.', hide: 'One ship is missing from the scan.' },
+  { arrive: 'Fast ships lead. The heavy hulls follow.', want: 'It wants your high orbit.', hide: 'It hides nothing.' },
+  { arrive: 'Without a scan, the bearing it shows is the wrong one.', want: 'It wants you to face the empty side.', hide: 'The true approach stays dark until you scan.' },
+  { arrive: 'The Grave Bell comes in with the main fleet.', want: 'It wants the colony finished.', hide: 'It hides nothing. There is nothing left to hide.' },
+];
+
+// Between rounds. Each choice spends something the run already uses.
+export const EVENTS = [
+  { id: 'relay', text: 'A relay on the ice is still transmitting. I have not answered it.',
+    a: 'Cut the relay. It costs 2 Flux.', b: 'Leave it talking. Exposure rises by 2.',
+    costA: { flux: 2 }, costB: { exposure: 2 } },
+  { id: 'lights', text: 'The colony lights can be seen from high orbit. I left them on too long.',
+    a: 'Dim them. The next scan costs 1 more Energy.', b: 'Leave the lights. Exposure rises by 2.',
+    costA: { scanTax: 1 }, costB: { exposure: 2 } },
+  { id: 'wreck', text: 'A wreck is still broadcasting a distress mark. No one living is coming for it.',
+    a: 'Strip the wreck. Gain 3 Flux. Exposure rises by 2.', b: 'Silence the mark. It costs 1 Flux.',
+    costA: { flux: -3, exposure: 2 }, costB: { flux: 1 } },
+  { id: 'ice', text: 'A seam in the ice is venting heat. Heat is a kind of signal.',
+    a: 'Seal the seam. It costs 2 Flux.', b: 'Let it vent. The colony loses 20 hull.',
+    costA: { flux: 2 }, costB: { colony: 20 } },
+  { id: 'log', text: 'A ship log names a cell used last round. I kept the log.',
+    a: 'Burn the log. It costs 1 Flux.', b: 'Keep the log. Exposure rises by 2.',
+    costA: { flux: 1 }, costB: { exposure: 2 } },
+  { id: 'drone', text: 'A dead drone still holds a spare coil. Taking it leaves a hole in the line.',
+    a: 'Take the coil. One ship starts the next fight damaged.', b: 'Leave the drone. Exposure rises by 1.',
+    costA: { part: 'coil', damage: true }, costB: { exposure: 1 } },
+  { id: 'quiet', text: 'The vault can stay dark until the wave has passed. Darkness has a price.',
+    a: 'Keep it dark. It costs 2 Flux.', b: 'Open it as usual. Exposure rises by 1.',
+    costA: { flux: 2 }, costB: { exposure: 1 } },
+  { id: 'bearing', text: 'A false bearing is sitting in the plot. I did not put it there.',
+    a: 'Clear it. The next round starts with 3 Energy already spent.', b: 'Leave the false bearing. Exposure rises by 1.',
+    costA: { energyDebt: 3 }, costB: { exposure: 1 } },
+  { id: 'names', text: 'The colony roll still lists a watch that no longer exists. Names are a kind of signal.',
+    a: 'Strike the names. It costs 2 Flux.', b: 'Leave the roll. Exposure rises by 2.',
+    costA: { flux: 2 }, costB: { exposure: 2 } },
+  { id: 'fuel', text: 'A tank on the surface can refill the colony tug. Drawing it leaves the ice thinner.',
+    a: 'Take the fuel. Gain 2 Flux. The colony loses 15 hull.', b: 'Leave the tank. The next round starts with 1 less Energy.',
+    costA: { flux: -2, colony: 15 }, costB: { energyDebt: 1 } },
+  { id: 'watch', text: 'The scan can run through the dark. Nothing living is left to sit with it.',
+    a: 'Keep the scan running. The next scan is free. Exposure rises by 1.', b: 'Stand down. The next scan costs 1 more Energy.',
+    costA: { freeScan: true, exposure: 1 }, costB: { scanTax: 1 } },
+  { id: 'trail', text: 'The last fight left a bright trail. I can wait, or the fleet can move while it is still visible.',
+    a: 'Wait it out. The next round starts with 1 less Energy.', b: 'Move now. Exposure rises by 1.',
+    costA: { energyDebt: 1 }, costB: { exposure: 1 } },
+];
+
 export const RULES = {
   rounds: 8,
   startFlux: 8,
@@ -222,7 +275,7 @@ export const RULES = {
   reserveMax: 3,
   damagedHp: 0.6,
   // Hunter wave size in hull points (Corvette 1, Destroyer 2, Cruiser 3, Battleship 5, Titan 8).
-  waveBudget: [3, 5, 9, 8, 15, 20, 23, 24],
+  waveBudget: [3, 5, 9, 8, 15, 19, 22, 23],
   boss: 8,
   exposure: { lossBase: 6, perSurvivorPoint: 2, bossLossBase: 30, escapePoint: 1, max: 100 },
   fightCapS: 45,

@@ -117,11 +117,13 @@ const N = 100;
   check('a scan costs ' + RULES.scanEnergy + ' Energy, not Flux', G.energyLeft(s) === RULES.energy - RULES.scanEnergy && s.flux === flux);
   const r = G.startFight(s); runToEnd(r.battle); G.resolveFight(s, r.battle);
   if (s.phase === 'salvage') G.pickSalvage(s, 0);
-  check('Energy refills to ' + RULES.energy + ' and unspent Energy is not banked', G.energyLeft(s) === RULES.energy && !s.scanned);
+  if (s.phase === 'event' && !G.pickEvent(s, 1).ok) G.pickEvent(s, 0);
+  const debt = s.energyDebt || 0;
+  check('Energy refills to ' + RULES.energy + ' and unspent Energy is not banked', G.energyLeft(s) === RULES.energy - debt && !s.scanned, G.energyLeft(s) + ' left, debt ' + debt);
   G.place(s, a.uid, LOW, 20);
-  check('moving a Destroyer that has fought costs 1 Energy', G.energyLeft(s) === RULES.energy - 1, G.energyLeft(s) + ' left');
+  check('moving a Destroyer that has fought costs 1 Energy', G.energyLeft(s) === RULES.energy - debt - 1, G.energyLeft(s) + ' left');
   G.place(s, a.uid, LOW, 9);
-  check('moving it back where it started is free again', G.energyLeft(s) === RULES.energy);
+  check('moving it back where it started is free again', G.energyLeft(s) === RULES.energy - debt);
   G.scan(s); G.place(s, c.uid, LOW, 30); G.place(s, a.uid, LOW, 31);
   const blocked = G.place(s, b.uid, HIGH, 32);
   check('a move with no Energy left is refused', !blocked.ok && G.energyLeft(s) === 0, blocked.ok ? 'allowed' : blocked.msg);
@@ -183,6 +185,7 @@ const N = 100;
         }
         const r2 = G.startFight(s); runToEnd(r2.battle); G.resolveFight(s, r2.battle);
         if (s.phase === 'salvage') B.smartSalvage(s);
+        if (s.phase === 'event' && !G.pickEvent(s, 1).ok) G.pickEvent(s, 0);
       }
     }
   }
@@ -496,6 +499,7 @@ const N = 100;
     subjects.push(replay.hunterSubject);
     const fight = G.startFight(replay); runToEnd(fight.battle); G.resolveFight(replay, fight.battle);
     if (replay.phase === 'salvage') B.smartSalvage(replay);
+    if (replay.phase === 'event' && !G.pickEvent(replay, 1).ok) G.pickEvent(replay, 0);
   }
   const colonyOnly = seen.length > 1 && seen.every(line => /colony|bearing|settlement|domes|ice/i.test(line));
   let repeated = false;
@@ -613,6 +617,31 @@ const N = 100;
   const told = explainFight(b);
   check('a loss names Lances that never reached a heavy hunter hull',
     /Lances never reached/.test(told.sentence) && told.uid === 1, told.sentence);
+}
+
+{
+  const { EVENTS, ROUND_FACE } = await import('./src/data.js');
+  check('eight rounds each say how the hunter arrives, what it wants, and what it hides',
+    ROUND_FACE.length === 9 && ROUND_FACE.slice(1).every(f => f.arrive && f.want && f.hide));
+  check('there are 12 events, each a choice with a cost on both sides', EVENTS.length === 12 && EVENTS.every(e => e.a && e.b && e.costA && e.costB && Object.keys(e.costA).length && Object.keys(e.costB).length));
+  const s = G.newRun(2);
+  B.smartPrep(s);
+  const f = G.startFight(s); runToEnd(f.battle); G.resolveFight(s, f.battle);
+  check('after salvage the Custodian offers a choice', s.phase === 'salvage' && G.pickSalvage(s, 0).ok && s.phase === 'event' && s.event && s.event.a && s.event.b);
+  const before = s.exposure;
+  G.pickEvent(s, 1);
+  check('an event choice changes the run and opens the next round', s.phase === 'prep' && s.round === 2, 'exposure ' + before + ' -> ' + s.exposure);
+  const late = G.newRun(4); late.round = 5; G.buildWave(late);
+  check('round 5 hides one ship from the scan', late.wave.ships.some(sh => sh.hidden));
+  const r7 = G.newRun(4); r7.round = 7; G.buildWave(r7);
+  check('round 7 shows a false bearing until the wave is scanned', r7.wave.shownApproach !== r7.wave.approach && r7.wave.ships.some(sh => sh.hidden));
+  const scanned = G.scan(r7);
+  check('a scan on round 7 names the true approach', scanned.ok && r7.scanned && scanned.msg.includes('Scan:'), scanned.msg);
+  const quiet = { history: [{ result: 'win' }, { result: 'win' }], exposure: 20, colony: { hp: 520 } };
+  const loud = { history: [{ result: 'win' }, { result: 'loss' }], exposure: 48, colony: { hp: 400 } };
+  const barely = { history: [{ result: 'loss' }, { result: 'loss' }, { result: 'loss' }], exposure: 80, colony: { hp: 180 } };
+  check('the ending can tell quiet, loud, and barely surviving apart',
+    G.endingManner(quiet) === 'quiet' && G.endingManner(loud) === 'loud' && G.endingManner(barely) === 'barely');
 }
 
 console.log('\n' + pass + ' passed, ' + failN + ' failed');

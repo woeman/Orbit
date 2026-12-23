@@ -172,7 +172,14 @@ function refresh() {
   // Hunter intel line or scan result.
   const w = s.wave;
   let hl = '<b>Hunter</b>' + esc(w.voice || w.lines[0]);
-  if (s.scanned) hl = `<b>Scan</b>${w.ships.length} ship${w.ships.length === 1 ? '' : 's'} from ${esc(BEARINGS[w.approach].name)}${w.pincer != null ? ', and a second group from ' + esc(BEARINGS[w.pincer].name) : ''}.`;
+  const seen = w.ships.filter(sh => !sh.hidden).length;
+  if (s.scanned) hl = `<b>Scan</b>${seen} ship${seen === 1 ? '' : 's'} from ${esc(BEARINGS[w.approach].name)}${w.pincer != null ? ', and a second group from ' + esc(BEARINGS[w.pincer].name) : ''}${seen < w.ships.length ? '. One contact is missing.' : '.'}`;
+  else if (w.face) {
+    const plot = (!s.scanned && w.shownApproach != null && w.shownApproach !== w.approach)
+      ? ' The plot shows ' + BEARINGS[w.shownApproach].name + '.'
+      : '';
+    hl = '<b>Hunter</b>' + esc(w.face.arrive + ' ' + w.face.want + ' ' + w.face.hide + plot);
+  }
   if (w.boss && !s.scanned) hl = '<b>Hunter</b>Main fleet inbound. Everything it has learned comes with it.';
   $('hunterLine').innerHTML = hl;
   for (const b of document.querySelectorAll('#lines button')) b.classList.toggle('on', b.dataset.line === app.line);
@@ -199,13 +206,15 @@ function refresh() {
   $('rerollBtn').disabled = !showReroll || s.flux < 1;
 
   renderCards(offers);
-  $('scanBtn').textContent = s.scanned ? 'Scanned' : 'Scan the wave · ' + RULES.scanEnergy;
-  $('scanBtn').disabled = s.scanned || s.phase !== 'prep' || en < RULES.scanEnergy;
+  $('scanBtn').textContent = s.scanned ? 'Scanned' : 'Scan the wave · ' + G.scanCost(s);
+  $('scanBtn').disabled = s.scanned || s.phase !== 'prep' || en < G.scanCost(s);
   $('scanBtn').classList.toggle('on', s.scanned);
   $('fightBtn').disabled = s.phase !== 'prep' || !G.deployed(s).length;
   $('fightBtn').textContent = !G.deployed(s).length ? 'Place a ship first' : (s.wave.boss ? 'Launch final fight →' : 'Launch fight →');
   updateHint();
-  view.setApproach(s.scanned || fight ? BEARINGS[w.approach].dir : null, (s.scanned || fight) && w.pincer != null ? BEARINGS[w.pincer].dir : null);
+  const plotSide = s.scanned || fight ? w.approach : (w.shownApproach ?? w.approach);
+  const showPlot = s.scanned || fight || (w.shownApproach != null && w.shownApproach !== w.approach);
+  view.setApproach(showPlot ? BEARINGS[plotSide].dir : null, (s.scanned || fight) && w.pincer != null ? BEARINGS[w.pincer].dir : null);
   if (app.sheetFor) openSheet(app.sheetFor, true);
 }
 
@@ -298,7 +307,7 @@ function renderCards(offers) {
   } else {
     html = '<div class="card intel-card"><div class="card-nm" style="color:var(--warn)">Hunter record</div>' +
       s.wave.lines.map(l => `<div class="hl">${esc(l)}</div>`).join('') + '</div>';
-    html += s.scanned ? s.wave.ships.map(hunterCard).join('') : '<div class="empty">Scan to reveal wave contacts.</div>';
+    html += s.scanned ? s.wave.ships.filter(sh => !sh.hidden).map(hunterCard).join('') + (s.wave.ships.some(sh => sh.hidden) ? '<div class="empty">One contact is missing from the scan.</div>' : '') : '<div class="empty">Scan to reveal wave contacts.</div>';
   }
   if (el.dataset.sig !== html) { const x = el.scrollLeft; el.innerHTML = html; el.dataset.sig = html; el.scrollLeft = x; }
 }
@@ -965,12 +974,31 @@ function pickSalvage(i) {
   const inc = G.incomePreview(s);
   const r = G.pickSalvage(s, i);
   if (!r.ok) return toast(r.msg);
+  if (s.phase === 'event') { showEvent(); return; }
   closeModal();
   toast(`Round ${s.round}: +${inc.base + inc.win + inc.interest} Flux`);
   const opened = Object.entries(VAULT_LEVEL_ROUND).find(([lv, r2]) => r2 === s.round && +lv > 1);
   if (opened) setTimeout(() => toast('Vault level ' + opened[0] + ' is open.'), 2300);
   if (G.cap(s) > G.cap({ ...s, round: s.round - 1 })) setTimeout(() => toast('Fleet cap is now ' + G.cap(s) + '.'), 4500);
   refresh();
+}
+
+function showEvent() {
+  const s = app.s, e = s.event;
+  if (!e) return;
+  showModal(`<div class="eyebrow">Between rounds</div>
+    <h1>The Custodian</h1>
+    <p>${esc(e.text)}</p>
+    <div class="opts">
+      <button class="choice" data-event="0" ${e.costA && e.costA.flux > 0 && s.flux < e.costA.flux ? 'disabled' : ''}><i class="radio"></i><span class="opt-txt"><b>${esc(e.a)}</b></span></button>
+      <button class="choice" data-event="1" ${e.costB && e.costB.flux > 0 && s.flux < e.costB.flux ? 'disabled' : ''}><i class="radio"></i><span class="opt-txt"><b>${esc(e.b)}</b></span></button>
+    </div>`);
+  for (const btn of document.querySelectorAll('[data-event]')) btn.onclick = () => {
+    const r = G.pickEvent(s, +btn.dataset.event);
+    if (!r.ok) return toast(r.msg);
+    closeModal();
+    refresh();
+  };
 }
 
 function endScreen(e) {
@@ -1022,15 +1050,14 @@ async function runWatch() {
     closeModal();
     while (s.phase !== 'over') {
       if (s.phase === 'prep') {
-        caption('Round ' + s.round + '. ' + (s.wave.voice || s.wave.lines[0]));
-        await wait(2600, token);
-        const lines = Bot.smartPrep(s);
+        caption('Round ' + s.round + '.');
+        await wait(900, token);
+        Bot.smartPrep(s);
         app.tab = 'fleet';
         refresh();
-        for (const l of lines) { caption(l); await wait(1900, token); }
         view.lookAtDir(BEARINGS[s.wave.approach].dir, 0.3);
-        caption('Launch the fight.');
-        await wait(1200, token);
+        caption('Launch.');
+        await wait(700, token);
         setSpeed(2);
         launch();
       }
@@ -1041,10 +1068,18 @@ async function runWatch() {
       if (s.phase === 'salvage') {
         await wait(2200, token);
         const choice = Bot.smartSalvageIndex(s);
-        caption('Salvage: ' + s.salvage[choice].title + '.');
-        await wait(1400, token);
+        caption('Salvage.');
+        await wait(700, token);
         pickSalvage(choice);
-        await wait(800, token);
+        await wait(400, token);
+      }
+      if (s.phase === 'event') {
+        const side = Bot.smartEventSide(s);
+        caption('Noted.');
+        await wait(600, token);
+        if (!G.pickEvent(s, side).ok) G.pickEvent(s, 1 - side);
+        closeModal();
+        refresh();
       }
       if (s.phase === 'fight' && !app.battle) await wait(300, token);
     }
@@ -1189,6 +1224,7 @@ function syncView() {
     }
     if (s.scanned && s.phase === 'prep') {
       s.wave.ships.forEach((w, i) => {
+        if (w.hidden) return;
         const st = shipStats(w, null);
         list.push({ key: 'h:' + (100 + i), spec: w, side: 1, pos: cellPos(APPROACH, w.cell), face: null, hp: st.hp, maxHp: st.hp, cloaked: false, visible: true, alive: true, selected: false });
       });

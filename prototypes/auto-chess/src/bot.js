@@ -100,7 +100,7 @@ export function smartPrep(s) {
   // where the colony is, it will come at it: skip the scan and keep the Energy
   // to move veterans over the colony.
   const veterans = s.fleet.filter(f => !f.fresh).length;
-  if (!s.colony.known || veterans <= 1) act(G.scan(s), 'Spend ' + RULES.scanEnergy + ' Energy on a scan to see the approach and the wave.');
+  if (!s.colony.known || veterans <= 1 || s.round === 7) act(G.scan(s), 'Spend ' + RULES.scanEnergy + ' Energy on a scan to see the approach and the wave.');
   else cap.push('No scan: the hunter knows where the colony is, so keep the Energy for moving ships.');
   if (s.colony.hp <= COLONY.hp - COLONY.repairPer && s.flux >= COLONY.repairCost + 2) act(G.repairColony(s), 'Patch the colony (' + COLONY.repairCost + ' Flux).');
   // Three careful fleets. Each leaves hulls out, so no hull is in every win.
@@ -200,7 +200,20 @@ export function smartSalvage(s) {
   const i = smartSalvageIndex(s);
   const title = s.salvage[i].title;
   G.pickSalvage(s, i);
+  if (s.phase === 'event') {
+    const side = smartEventSide(s);
+    if (!G.pickEvent(s, side).ok) G.pickEvent(s, 1 - side);
+  }
   return 'Salvage: take ' + title + '.';
+}
+export function smartEventSide(s) {
+  const e = s.event;
+  if (!e) return 0;
+  if (e.costA && e.costA.flux > 0 && s.flux < e.costA.flux + 2) return 1;
+  if (e.costA && (e.costA.damage || e.costA.colony || (e.costA.energyDebt || 0) >= 3)) return 1;
+  if (e.costB && e.costB.exposure) return 0;
+  if (e.costA && e.costA.exposure) return 1;
+  return 0;
 }
 
 export function smartSalvageIndex(s) {
@@ -240,7 +253,7 @@ export function beginnerPrep(s) {
   // A beginner who reads the cards: scan, pull what fits, stand over the colony,
   // patch and build. No reroll, no trading ships back, no bought refits.
   for (const f of s.fleet) if (f.damaged && s.flux >= G.repairCostOf(f)) G.repair(s, f.uid);
-  if (!s.colony.known || s.fleet.filter(f => !f.fresh).length <= 1) G.scan(s);
+  if (!s.colony.known || s.fleet.filter(f => !f.fresh).length <= 1 || s.round === 7) G.scan(s);
   if (s.colony.hp <= COLONY.hp - COLONY.repairPer && s.flux >= COLONY.repairCost + 2) G.repairColony(s);
   let guard = 10;
   while (s.fleet.length < G.cap(s) && guard-- > 0) {
@@ -323,7 +336,7 @@ function defendLight(s) {
 // Four fleets that should be able to win without sharing one shape.
 function styleReady(s) {
   repairFleet(s);
-  if (!s.colony.known || s.fleet.filter(f => !f.fresh).length <= 1) G.scan(s);
+  if (!s.colony.known || s.fleet.filter(f => !f.fresh).length <= 1 || s.round === 7) G.scan(s);
   if (s.colony.hp <= COLONY.hp - COLONY.repairPer && s.flux >= COLONY.repairCost + 2) G.repairColony(s);
 }
 export function screenPrep(s) {
@@ -344,7 +357,7 @@ export function ambushPrep(s) {
 }
 export function divePrep(s) {
   styleReady(s);
-  if (s.fleet.filter(f => f.roles.includes('picket')).length < 1) pullMatching(s, v => v.roles.includes('picket'), false);
+  if (s.fleet.filter(f => f.roles.includes('picket')).length < 2) pullMatching(s, v => v.roles.includes('picket'), false);
   pullMatching(s, v => v.roles.includes('harrier') || v.roles.includes('lance'));
   defendLight(s);
   autoPlace(s, s.scanned ? BEARINGS[s.wave.approach].dir : G.colonyDir());
@@ -358,7 +371,7 @@ export function heavyPrep(s) {
 }
 export function titanPrep(s) {
   repairFleet(s);
-  if (!s.colony.known) G.scan(s);
+  if ((!s.colony.known || s.round === 7) && G.energyLeft(s) >= G.scanCost(s)) G.scan(s);
   if (s.fleet.filter(f => f.roles.includes('picket')).length < 2) pullMatching(s, v => v.roles.includes('picket') && HULLS[v.hull].cost <= 3, false);
   if (s.flux >= 9) pullMatching(s, v => v.hull === 'titan', false);
   if (s.fleet.length < G.cap(s)) pullMatching(s, v => v.hull !== 'titan');
