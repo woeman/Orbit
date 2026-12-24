@@ -68,6 +68,8 @@ export function shipStats(spec, counts) {
     moveS: +moveS.toFixed(2), cloakS, evasion: +evasion.toFixed(2),
     sight: 3.1 + (fit('mast') ? 0.6 : 0), reveal: fit('mast') ? 2.0 : 0,
     accuracy: 0.92 + (fit('mast') ? 0.08 : 0), flak: fit('flak'),
+    ambush: RULES.ambush.shots + (fit('baffle') ? 2 : 0), pin: fit('grapnel') ? 1 : 0, aegis: fit('aegis') ? 80 : 0,
+    mend: fit('mend') ? 4 : 0, relay: fit('relay') ? 0.2 : 0,
     taunt: has('picket') && t('picket') === 2,
     pierce: has('lance') && t('lance') === 2,
     shadeStrike: has('shade') && t('shade') === 2,
@@ -107,7 +109,7 @@ export function createBattle(specs, seed, opts = {}) {
       cloakLeft: S(st.cloakS), cloaked: st.cloakS > 0, revealUntil: 0, firedFromCloak: false,
       facing: null, target: null, kills: 0, dealt: 0, firstSeenAt: -1, lastCombat: 0,
       startShell: spec.shell, startCell: spec.cell, powerFired: false, stampUsed: false, lienUsed: false,
-      blindUsed: false, rootedUntil: 0, undodge: false, seenBy: new Set(),
+      blindUsed: false, aegisLeft: st.aegis, dormant: !!(spec.hatchOf || spec.arriveS), arriveAt: spec.arriveS ? S(spec.arriveS) : 0, rootedUntil: 0, undodge: false, seenBy: new Set(),
     };
   });
   units.sort((a, b) => a.uid - b.uid);
@@ -116,15 +118,17 @@ export function createBattle(specs, seed, opts = {}) {
     occ: new Map(), seen: [new Set(), new Set()], lastSeen: [new Map(), new Map()], approachDir: opts.approachDir || [1, 0, 0],
     colonyKnown: !!opts.colonyKnown, colonyDamage: 0, colonyFell: false,
     shieldLeft: units.filter(u => u.kind === 'defence' && u.st.shield).reduce((t, u) => t + u.st.shield, 0),
-    log: [],
+    log: [], loot: 0, focus: !!opts.focus,
   };
+  // Ships still to come (a second wave, or a Brood's young) wait outside the fight.
+  for (const u of units) if (u.dormant) u.alive = false;
   b.colony = units.find(u => u.kind === 'colony') || null;
   applyOpeningPowers(b);
-  for (const u of units) if (!u.fixed) b.occ.set(key(u.shell, u.cell), u.uid);
+  for (const u of units) if (!u.fixed && u.alive) b.occ.set(key(u.shell, u.cell), u.uid);
   // The Underline: armada ships that start on the far side from the wave lie
   // in ambush. Their first three shots hit harder (Shades twice as hard).
   for (const u of units) {
-    u.ambushShots = u.side === 0 && !u.fixed && dot(BOARD[u.cell].dir, b.approachDir) < -0.35 ? 3 : 0;
+    u.ambushShots = u.side === 0 && !u.fixed && dot(BOARD[u.cell].dir, b.approachDir) < -0.35 ? u.st.ambush + (u.power === 'sunk' ? 3 : 0) : 0;
     u.underline = u.ambushShots > 0;
   }
   updateVisibility(b);
@@ -184,6 +188,7 @@ function applyOpeningPowers(b) {
       }
       u.startCell = u.cell;
     }
+    if (u.power === 'leader') u.st = { ...u.st, evasion: +(u.st.evasion + 0.15).toFixed(2) };
     if (u.power === 'stamp') u.st = { ...u.st, evasion: +(u.st.evasion + 0.10).toFixed(2) };
     if (u.power === 'copy') u.undodge = true;
     if (u.power === 'escrow' && u.shell === HIGH) u.st = { ...u.st, evasion: +(u.st.evasion + 0.10).toFixed(2) };
@@ -338,12 +343,16 @@ function candidates(b, u) {
   // Escrow ignores that screen when any allied Picket is in low orbit.
   const escrowScreen = u.power === 'escrow' && u.shell === HIGH && b.units.some(o => o.alive && o.side === 0 && o.roles.includes('picket') && o.shell === LOW);
   if (u.roles[0] === 'harrier' || escrowScreen) return out;
+  // Siege ships look past the fleet to the ice.
+  if (u.siege) { const ground = out.filter(c => c.e.fixed); if (ground.length) return ground; }
   const low = out.filter(c => !c.e.fixed && c.e.shell === LOW && !c.e.move);
   return low.length ? low : out;
 }
 
-function pickTarget(u, cands) {
+function pickTarget(b, u, cands) {
   const role = u.roles[0];
+  // A hunter that has learned to focus piles onto whatever its other ships are shooting.
+  const onIt = u.side === 1 && b.focus ? uid => b.units.reduce((n, o) => n + (o !== u && o.alive && o.side === 1 && o.target === uid ? 1 : 0), 0) : null;
   let best = null, bs = Infinity;
   for (const { e, d } of cands) {
     let s = d;
@@ -351,6 +360,7 @@ function pickTarget(u, cands) {
     if (e.fixed) {
       // The hunter's heavy guns go for the colony; its fast ships hunt the fleet.
       const heavy = role === 'lance' || role === 'picket';
+      if (u.siege) { s = d - 4 + (e.kind === 'colony' ? 0 : 0.3); if (s < bs) { bs = s; best = e; } continue; }
       s = d + (e.kind === 'colony' ? (heavy ? -2 : 1) : (heavy ? -0.5 : 0.8));
       if (s < bs) { bs = s; best = e; }
       continue;
@@ -359,6 +369,8 @@ function pickTarget(u, cands) {
     if (role === 'harrier') s = e.hp / 60 + (e.shell === HIGH ? -1 : 0) + d * 0.3 + (seenRoles[0] === 'shade' ? 0.4 : 0);
     else if (role === 'lance') s = -HULLS[e.hull].points + e.hp / e.maxHp + d * 0.2 + (u.side === 1 ? 2 : 0);
     else if (role === 'shade') s = e.hp / e.maxHp * 2 + d * 0.5;
+    if (e.power === 'leader') s -= 1.5;
+    if (onIt) { s -= 0.3 * Math.min(3, onIt(e.uid)); if (e.hp <= u.st.dmg) s -= 0.5; }
     if (u.target === e.uid) s -= 0.4; // stick to a target
     if (s < bs) { bs = s; best = e; }
   }
@@ -377,7 +389,7 @@ function goalFor(b, u) {
     }
   }
   const role = u.roles[0];
-  if (u.side === 1 && b.colonyKnown && b.colony && b.colony.alive && (role === 'lance' || role === 'picket' || !known.some(k => !k.e.fixed))) {
+  if (u.side === 1 && b.colonyKnown && b.colony && b.colony.alive && (u.siege || role === 'lance' || role === 'picket' || !known.some(k => !k.e.fixed))) {
     return { pos: scale(norm(b.colony.pos), SHELL_R[LOW]), direct: false };
   }
   if (known.length) {
@@ -494,16 +506,22 @@ function fire(b, u, e) {
   if (u.power === 'clause' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell)) evasion = 0;
   if (st.flak && small) { dmg *= 1.5; evasion *= 0.5; }
   // Ambush: the target's side could not see the shooter a moment ago.
-  if (u.ambushShots > 0) { dmg *= u.roles[0] === 'shade' ? 2 : 1.3; u.ambushShots--; tags.push('ambush'); }
+  if (u.ambushShots > 0) { dmg *= u.roles[0] === 'shade' ? RULES.ambush.shadeMul : RULES.ambush.mul; u.ambushShots--; tags.push('ambush'); }
   else if (!u.fixed && !b.prevSeen[e.side].has(u.uid)) { dmg *= 1.25; tags.push('unseen'); }
   if (u.cloaked && st.shadeStrike && !u.firedFromCloak) { dmg *= 1.5; tags.push('cloak strike'); }
+  if (u.power === 'moving' && (u.shots || 0) < 3) dmg *= 1.3;
+  if (u.power === 'arrears') { u.streak = u.target === e.uid ? Math.min(5, (u.streak || 0) + 1) : 0; dmg *= 1 + 0.12 * u.streak; }
+  if (u.siege && e.fixed) dmg *= 2;
+  u.shots = (u.shots || 0) + 1;
   if (st.harrierStrike && e.shell === HIGH) dmg *= 1.25;
   if (u.cloaked) { u.firedFromCloak = true; }
   // Firing gives a cloaked ship away for 2.5 s.
   if (u.cloakLeft > 0 && !(u.power === 'hush' && u.underline)) { u.cloaked = false; u.revealUntil = b.tick + S(2.5); }
   u.powerFired = true;
   if (u.power === 'sealed') u.hunterRoles = null;
-  u.cooldown = S(st.everyS);
+  // A command relay beside it, and Compound Interest, shorten the wait between shots.
+  const haste = 1 + relayFor(b, u) + (u.power === 'compound' ? 0.05 * Math.min(20, u.shots) : 0);
+  u.cooldown = Math.max(1, S(st.everyS / haste));
   u.lastCombat = b.tick; e.lastCombat = b.tick;
   u.target = e.uid;
   u.facing = e.pos.slice();
@@ -515,6 +533,11 @@ function fire(b, u, e) {
   if (hit) {
     dmg = Math.round(dmg);
     applyDamage(b, u, e, dmg, ev);
+    if (!e.fixed && e.alive) {
+      if (st.pin && e.hull !== 'titan') e.rootedUntil = Math.max(e.rootedUntil, b.tick + S(st.pin));
+      if (tags.includes('ambush')) e.cooldown += S(RULES.ambush.staggerS);
+    }
+    if (u.power === 'letter' && tags.includes('ambush') && b.loot < 2) { b.loot++; power(b, u, e); }
     if (u.power === 'session' && u.sessionArmed) {
       u.sessionArmed = false;
       const near = b.units.find(o => o.alive && o.side === e.side && o !== e && !o.fixed && o.shell === e.shell && adjacentCells(o.cell, e.cell));
@@ -547,6 +570,27 @@ function fire(b, u, e) {
   if (bidGuard) u.rootedUntil = b.tick + S(3);
 }
 
+const beside = (a, c) => a.shell === c.shell && adjacentCells(a.cell, c.cell);
+function relayFor(b, u) {
+  if (u.fixed) return 0;
+  let best = 0;
+  for (const o of b.units) if (o !== u && o.alive && o.side === u.side && !o.fixed && o.st.relay > best && beside(o, u)) best = o.st.relay;
+  return best;
+}
+// Tells the page that a signature power went off.
+function power(b, u, target) { b.events.push({ type: 'power', uid: u.uid, to: target ? target.uid : null }); }
+// A waiting ship joins the fight at the nearest free cell to where it should be.
+function wake(b, u, shell, cell, type) {
+  const near = [cell, ...neighbours(cell), ...neighbours(cell).flatMap(neighbours)];
+  const free = near.find(c => !b.occ.has(key(shell, c)));
+  if (free == null) return false;
+  u.dormant = false; u.alive = true; u.shell = shell; u.cell = free; u.pos = scale(BOARD[free].dir, SHELL_R[shell]);
+  u.cooldown = S(0.6);
+  b.occ.set(key(shell, free), u.uid);
+  b.events.push({ type, uid: u.uid });
+  return true;
+}
+
 // Damage beyond the main shot. Recorded as an event so the page can show it.
 function side(b, u, e, dmg, type) {
   const ev = { type, from: u.uid, to: e.uid, hit: true, dmg: 0, killed: false, tags: [] };
@@ -568,6 +612,20 @@ function applyDamage(b, u, e, dmg, ev) {
     b.shieldLeft -= soak; dmg -= soak; ev.shielded = soak;
     if (dmg <= 0) { ev.dmg = 0; return; }
   }
+  if (e.kind === 'colony' && b.colonyDamage + dmg >= COLONY.perFight) {
+    dmg = Math.max(0, COLONY.perFight - b.colonyDamage);
+    if (!b.sealed && e.hp > dmg) { b.sealed = true; b.events.push({ type: 'sealed' }); }
+    if (dmg <= 0) { ev.dmg = 0; return; }
+  }
+  if (e.aegisLeft > 0) {
+    const soak = Math.min(e.aegisLeft, dmg);
+    e.aegisLeft -= soak; dmg -= soak; ev.shielded = soak;
+    if (dmg <= 0) { ev.dmg = 0; return; }
+  }
+  if (e.power === 'grace') {
+    if (e.graceUntil && b.tick < e.graceUntil) { ev.dmg = 0; return; }
+    if (!e.graceUntil && dmg >= e.hp) { dmg = Math.max(0, e.hp - 1); e.graceUntil = b.tick + S(3); power(b, e); }
+  }
   const real = Math.min(e.hp, dmg);
   if (e.kind === 'colony') b.colonyDamage += real;
   e.hp -= real; ev.dmg = real; u.dealt += real;
@@ -577,6 +635,15 @@ function applyDamage(b, u, e, dmg, ev) {
     if (e.move) b.occ.delete(key(e.move.toShell, e.move.toCell));
     if (e.kind === 'colony') b.colonyFell = true;
     b.events.push({ type: 'destroyed', uid: e.uid, by: u.uid });
+    for (const o of b.units) if (o.dormant && o.hatchOf === e.uid) wake(b, o, e.shell === APPROACH ? HIGH : e.shell, e.cell, 'hatch');
+    if (e.power === 'handshake') {
+      power(b, e);
+      for (const o of b.units) if (o.alive && o.side === e.side && !o.fixed) { o.maxHp += 40; o.hp += 40; o.cooldown = 0; }
+    }
+    if (e.power === 'writeoff') {
+      power(b, e);
+      for (const o of b.units.filter(x => x.alive && x.side !== e.side && !x.fixed && dist(x.pos, e.pos) < 1.15)) side(b, e, o, 120, 'splash');
+    }
     if (e.side === 0 && !e.fixed && e.shell === LOW) {
       const spare = b.units.find(o => o.alive && o.power === 'contingency' && !o.move);
       if (spare && !b.occ.has(key(LOW, e.cell))) {
@@ -614,6 +681,10 @@ export function step(b) {
       }
     }
   }
+  for (const u of b.units) {
+    if (u.dormant && u.arriveAt && b.tick >= u.arriveAt) wake(b, u, APPROACH, u.cell, 'arrive');
+    if (u.alive && u.st.mend && b.tick % 10 === 0 && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + u.st.mend);
+  }
   for (const u of b.units) if (u.alive && u.move) stepMove(b, u);
   updateVisibility(b);
   for (const u of b.units) {
@@ -634,20 +705,28 @@ export function step(b) {
     // they cannot fire until they reach high orbit.
     const c = u.shell === APPROACH ? [] : candidates(b, u);
     if (c.length) {
-      if (u.cooldown <= 0) fire(b, u, pickTarget(u, c));
+      if (u.cooldown <= 0) fire(b, u, pickTarget(b, u, c));
     } else if (u.cooldown <= S(0.3) && !u.fixed) {
       planMove(b, u);
     }
   }
   const alive = [0, 1].map(s => b.units.filter(u => u.alive && u.side === s && !u.fixed));
-  if (!alive[1].length) end(b, 'win', 'The wave is destroyed.');
-  else if (b.colonyFell) end(b, 'loss', 'The colony has fallen.');
-  else if (!alive[0].length && !b.units.some(u => u.alive && u.kind === 'defence' && u.st.dmg > 0) && !b.colony) end(b, 'loss', 'The armada is wiped out.');
+  const toCome = b.units.filter(u => u.dormant && u.arriveAt);
+  if (!alive[1].length && toCome.length) {
+    // Nothing left to screen the second wave, so it comes in now.
+    for (const u of toCome) u.arriveAt = Math.min(u.arriveAt, b.tick + S(1));
+  } else if (!alive[1].length) end(b, 'win', 'The wave is destroyed');
+  else if (b.colonyFell) end(b, 'loss', 'The domes are dark');
+  else if (!alive[0].length && !b.goneAt) b.goneAt = b.tick;
+  if (b.over) return;
+  // With the armada gone the wave makes one pass at the colony, then leaves
+  // before anything else can find it.
+  if (b.goneAt && b.tick >= b.goneAt + S(RULES.lastPassS)) end(b, 'loss', 'The armada is wiped out');
   else if (b.tick >= b.capTicks) {
     // Time is up. The armada holds if it out-masses what is left of the wave two to one.
     const pts = s => alive[s].reduce((t, u) => t + HULLS[u.hull].points * (u.hp / u.maxHp), 0);
-    if (pts(0) >= pts(1) * 2) end(b, 'win', 'The wave breaks off.');
-    else end(b, 'loss', 'The wave holds the sky.');
+    if (pts(0) >= pts(1) * 2) end(b, 'win', 'The wave breaks off');
+    else end(b, 'loss', 'The wave holds the sky');
   }
 }
 

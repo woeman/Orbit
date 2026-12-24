@@ -11,13 +11,14 @@ const PREF = ['margin', 'escrow', 'ledger', 'bylaw', 'audit', 'amort', 'under', 
   'receiver', 'contingency', 'hold', 'float', 'paper', 'bearer', 'session', 'sale', 'lost', 'standing', 'blind',
   'bond', 'minute', 'sealed', 'consol', 'notice'];
 const prefRank = id => { const i = PREF.indexOf(id); return i < 0 ? PREF.length : i; };
-const FIT_PREF = { picket: ['plate', 'coil', 'flak'], lance: ['spine', 'coil', 'mast'], shade: ['veil', 'coil', 'drive'], harrier: ['drive', 'coil', 'flak'] };
+const FIT_PREF = { picket: ['plate', 'mend', 'coil', 'aegis', 'flak'], lance: ['spine', 'coil', 'relay', 'mast'], shade: ['baffle', 'coil', 'veil', 'drive'], harrier: ['drive', 'coil', 'aegis', 'flak'] };
 
 const POWER_VALUE = {
   margin: 16, lien: 19, escrow: 17, diligence: 17, ledger: 18, copy: 17, tally: 15, petty: 16,
   under: 18, receiver: 18, clause: 18, lost: 19, amort: 18, float: 18, hush: 17, bearer: 18,
   opening: 18, stamp: 16, silent: 17, bid: 17, audit: 16, bylaw: 16, hold: 16, standing: 16,
   paper: 18, blind: 19, session: 16, contingency: 17, sale: 19, hands: 17, minute: 16, bond: 17,
+  handshake: 17, letter: 17, leader: 17, arrears: 17, grace: 18, moving: 17, writeoff: 17, compound: 18, sunk: 18,
   sovereign: 19, consol: 19, sealed: 16, notice: 19, freight: 16, lantern: 15, widow: 16, ash: 17,
 };
 function shipValue(v) { return (POWER_VALUE[v.power] || 10) + v.roles.length * 2 - HULLS[v.hull].cost; }
@@ -83,6 +84,9 @@ export function autoPlace(s, approachDir, captions) {
   if (captions) captions.push('Pickets go low and in front, Lances high behind them, Shades low on the far side, Harriers high on the flank.');
 }
 
+// Which way to face: the wave if it was scanned, leaning over the colony; else the colony.
+export const faceDir = s => (s.scanned ? norm(add(BEARINGS[s.wave.approach].dir, scale(G.colonyDir(), 0.6))) : G.colonyDir());
+
 // One whole prep phase for the smart bot. Returns captions for watch mode.
 export function smartPrep(s) {
   const cap = [];
@@ -132,7 +136,7 @@ export function smartPrep(s) {
   // Fit spare parts, then buy refits but keep 2 Flux toward interest.
   for (const part of s.parts.slice()) {
     const f = s.fleet.filter(x => x.refits.length < HULLS[x.hull].slots && !x.refits.includes(part))
-      .sort((a, b) => FIT_PREF[a.roles[0]].indexOf(part) - FIT_PREF[b.roles[0]].indexOf(part))[0];
+      .sort((a, b) => (FIT_PREF[a.roles[0]].indexOf(part) + 9) % 9 - (FIT_PREF[b.roles[0]].indexOf(part) + 9) % 9)[0];
     if (f) act(G.refit(s, f.uid, part, { free: true }), 'Fit the spare ' + REFITS[part].name.toLowerCase() + ' to ' + f.name + '.');
   }
   guard = 10;
@@ -146,7 +150,7 @@ export function smartPrep(s) {
     if (!done) break;
   }
   // Face the wave if scanned, else stand over the colony.
-  const dir = s.scanned ? norm(add(BEARINGS[s.wave.approach].dir, scale(G.colonyDir(), 0.6))) : G.colonyDir();
+  const dir = faceDir(s);
   autoPlace(s, dir, cap);
   if (!s.scanned) cap.push('Without a scan, the fleet forms up over the colony.');
   return cap;
@@ -196,6 +200,24 @@ export function repeatPrep(s, variant = 0) {
 export function variedPrep(s) {
   const r = rng(hashStr('varied:' + s.seed + ':' + s.round));
   repeatPrep(s, Math.floor(r() * BEARINGS.length));
+}
+// Casual: a new player who gets the idea. Buys the biggest ship on offer, lines
+// up over the colony, patches it when it looks bad and builds a defence or two.
+// Never scans, never swaps, never plans ahead.
+export function casualPrep(s) {
+  for (const f of s.fleet) if (f.damaged && s.flux >= G.repairCostOf(f)) G.repair(s, f.uid);
+  if (s.colony.hp < COLONY.hp * 0.55) G.repairColony(s);
+  let guard = 10;
+  while (s.fleet.length < G.cap(s) && guard-- > 0) {
+    const v = G.offeredShips(s).filter(x => HULLS[x.hull].cost <= s.flux).sort((a, b) => HULLS[b.hull].cost - HULLS[a.hull].cost || (hashStr(s.seed + a.id) - hashStr(s.seed + b.id)))[0];
+    if (!v) break;
+    G.pull(s, v.id);
+  }
+  const type = s.round === 3 ? 'flak' : s.round === 5 ? 'shield' : null;
+  if (type && s.flux >= DEFENCES[type].cost) G.buildDefence(s, s.defences.length, type);
+  for (const part of s.parts.slice()) { const f = s.fleet.find(x => x.refits.length < HULLS[x.hull].slots && !x.refits.includes(part)); if (f) G.refit(s, f.uid, part, { free: true }); }
+  for (const f of s.fleet) { if (s.flux < 4 || f.refits.length) continue; const k = FIT_PREF[f.roles[0]][0]; if (REFITS[k].cost <= s.flux) G.refit(s, f.uid, k); }
+  autoPlace(s, G.colonyDir());
 }
 // Random: buys and places at random.
 export function randomPrep(s) {

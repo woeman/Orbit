@@ -2,11 +2,12 @@
 import * as G from '../src/game.js';
 import * as B from '../src/bot.js';
 import { runToEnd } from '../src/sim.js';
-export function playRun(seed, style) {
-  const s = G.newRun(seed);
+export function playRun(seed, style, level) {
+  const s = G.newRun(seed, level);
   const rounds = [];
   while (s.phase !== 'over') {
     if (style === 'smart') B.smartPrep(s);
+    else if (style === 'casual') B.casualPrep(s);
     else if (style === 'repeat') B.repeatPrep(s, 0);
     else if (style === 'varied') B.variedPrep(s);
     else if (style === 'random') B.randomPrep(s);

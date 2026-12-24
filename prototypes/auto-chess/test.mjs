@@ -214,7 +214,7 @@ const N = 100;
 {
   const ids = [...VAULT, ...DERELICTS].map(v => v.id);
   check('every vault ship and derelict has a power sentence under 14 words',
-    ids.length === 40 && ids.every(id => POWERS[id] && POWERS[id].split(/(?<=\.)\s+/).every(s => s.split(' ').length < 14)), ids.filter(id => !POWERS[id]).join(','));
+    ids.length === 49 && ids.every(id => POWERS[id] && POWERS[id].split(/(?<=\.)\s+/).every(s => s.split(' ').length < 14)), ids.filter(id => !POWERS[id]).join(','));
   const approach = [1, 0, 0];
   const far = BOARD.find(c => dot(c.dir, approach) < -0.35).id;
   const near = BOARD.find(c => dot(c.dir, approach) > 0.7).id;
@@ -331,7 +331,7 @@ const N = 100;
   { const b = fight([
       ship(1, 0, 'stamp', 'corvette', ['picket'], LOW, nFar),
       ship(2, 0, 'ledger', 'corvette', ['shade'], LOW, far, { hpFrac: 0.4 }),
-      foe(100, 'destroyer', ['harrier'], LOW, BOARD[far].neighbours.find(n => n !== nFar) ?? far),
+      foe(100, 'battleship', ['harrier'], LOW, BOARD[far].neighbours.find(n => n !== nFar) ?? far),
     ]);
     ticks(b, 40);
     check('Rubber Stamp turns aside the first shot meant for an ally on its shell', unit(b, 'stamp').stampUsed); }
