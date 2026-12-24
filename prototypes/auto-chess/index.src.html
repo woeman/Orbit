@@ -221,6 +221,26 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 #fColony{color:var(--amber)}
 #fColony .sh{color:var(--cool);margin-left:3px;font-size:12px}
 
+#fightTop #fTug{flex:2 1 0;gap:7px}
+#tallyA{color:var(--cool)}#tallyH{color:var(--red)}
+.tug{flex:1;max-width:130px;height:8px;background:var(--red);border:1px solid var(--bezel);position:relative;overflow:hidden}
+.tug i{position:absolute;inset:0;background:#63b4ae;transform-origin:left;transition:transform .25s;box-shadow:1px 0 0 var(--bezel)}
+
+/* Round openings and endings */
+#banner{
+  position:fixed;left:0;right:0;top:23%;z-index:20;pointer-events:none;visibility:hidden;text-align:center;
+  padding:13px 12px 14px;
+  background:linear-gradient(90deg,transparent,rgba(13,17,17,.86) 22%,rgba(13,17,17,.86) 78%,transparent);
+}
+#banner::before,#banner::after{content:'';position:absolute;left:12%;right:12%;height:1px;background:linear-gradient(90deg,transparent,var(--amber),transparent)}
+#banner::before{top:0}#banner::after{bottom:0}
+#banner small{display:block;font:400 11px/1.3 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--amber);margin-bottom:5px}
+#banner b{display:block;font:700 clamp(27px,8vw,42px)/1 var(--display);letter-spacing:.07em;text-transform:uppercase;color:var(--paper);text-shadow:0 2px 18px #000}
+#banner.win b{color:var(--cool)}#banner.loss b,#banner.boss b{color:var(--warn)}
+#banner.boss b{font-size:clamp(34px,11vw,58px);letter-spacing:.12em}
+#banner.show{visibility:visible;animation:banner 1.7s both}
+@keyframes banner{0%{opacity:0;transform:scaleY(.2)}12%{opacity:1;transform:none}80%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-10px)}}
+
 /* Fast-fading fight telemetry feed (bottom-left, max 2 lines, never covers ships) */
 #feed{
   position:fixed;left:8px;bottom:calc(62px + var(--safeB));z-index:9;
@@ -655,9 +675,9 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
   <header id="fightTop">
     <div class="fgauges">
       <div class="finst"><small>Rnd</small><span id="fRound">1/8</span></div>
-      <div class="finst"><small>Time</small><span id="clock">0:00/45s</span></div>
+      <div class="finst"><small>Left</small><span id="clock">0:45</span></div>
       <div class="finst" id="fColony"><small>Col</small><span id="colonyPill">600</span></div>
-      <div class="finst"><small>Ships</small><span id="tally">0:0</span></div>
+      <div class="finst" id="fTug"><span id="tallyA">0</span><span class="tug"><i id="tugA"></i></span><span id="tallyH">0</span></div>
     </div>
     <button id="fightMenuBtn" aria-label="Menu">☰</button>
   </header>
@@ -675,6 +695,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
   </div>
 </div>
 
+<div id="banner" role="status"></div>
 <div id="powerTags" aria-hidden="true"></div>
 <div id="feed"></div>
 

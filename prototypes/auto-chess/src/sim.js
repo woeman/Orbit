@@ -510,7 +510,7 @@ function fire(b, u, e) {
   const hit = !slipped && !bidGuard && b.rand() < Math.max(0.15, st.accuracy - evasion);
   const ev = { type: 'fire', from: u.uid, to: e.uid, hit, dmg: 0, killed: false, tags, role: u.roles[0] };
   if (!hit && e.power === 'hands' && e.cloaked) {
-    applyDamage(b, e, u, Math.max(1, Math.round(st.dmg)), { type: 'reflect', dmg: 0, killed: false });
+    side(b, e, u, Math.max(1, Math.round(st.dmg)), 'reflect');
   }
   if (hit) {
     dmg = Math.round(dmg);
@@ -518,12 +518,12 @@ function fire(b, u, e) {
     if (u.power === 'session' && u.sessionArmed) {
       u.sessionArmed = false;
       const near = b.units.find(o => o.alive && o.side === e.side && o !== e && !o.fixed && o.shell === e.shell && adjacentCells(o.cell, e.cell));
-      if (near) applyDamage(b, u, near, dmg, { type: 'splash', dmg: 0, killed: false });
+      if (near) side(b, u, near, dmg, 'splash');
     }
     if (u.power === 'consol') {
       for (const o of b.units) {
         if (!o.alive || o.side === u.side || o === e) continue;
-        if (b.seen[u.side].has(o.uid) && lineOfSight(u.pos, o.pos)) applyDamage(b, u, o, Math.round(dmg), { type: 'volley', dmg: 0, killed: false });
+        if (b.seen[u.side].has(o.uid) && lineOfSight(u.pos, o.pos)) side(b, u, o, Math.round(dmg), 'volley');
       }
     }
     if (st.pierce) {
@@ -545,6 +545,13 @@ function fire(b, u, e) {
   if (u.power === 'petty' && tags.includes('undodge') && !e.fixed) e.rootedUntil = b.tick + S(2);
   if (u.power === 'diligence' && u.shell === HIGH && !u.diligenceRoot && hit && !e.fixed) { e.rootedUntil = b.tick + S(3); u.diligenceRoot = true; }
   if (bidGuard) u.rootedUntil = b.tick + S(3);
+}
+
+// Damage beyond the main shot. Recorded as an event so the page can show it.
+function side(b, u, e, dmg, type) {
+  const ev = { type, from: u.uid, to: e.uid, hit: true, dmg: 0, killed: false, tags: [] };
+  applyDamage(b, u, e, dmg, ev);
+  b.events.push(ev);
 }
 
 function applyDamage(b, u, e, dmg, ev) {

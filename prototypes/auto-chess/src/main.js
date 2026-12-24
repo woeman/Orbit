@@ -6,6 +6,8 @@ import { UI_ASSETS } from 'virtual:ui-assets';
 import * as G from './game.js';
 import * as Bot from './bot.js';
 import { step, shipStats, roleCounts, tierOf } from './sim.js';
+import { sound } from './audio.js';
+import { settings, saveSettings } from './store.js';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -68,7 +70,8 @@ const POWER_META = {
 
 const app = {
   mode: 'title', s: null, battle: null, tab: 'vault', sel: null, placing: null, line: 'both',
-  speed: 1, paused: false, acc: 0, watch: null, feed: [], lastFrame: performance.now(), resultShown: false,
+  speed: 1, paused: false, acc: 0, watch: null, feed: [], lastFrame: performance.now(), touched: 0, manual: false, resultShown: false,
+  blown: new Set(), intro: 0, outro: 0, slow: null, called: false, skipped: false,
   pend: new Map(), // damage in flight: hull bars drop when the shot lands, not when it is fired
   powerTags: [], powerLast: new Map(), powerTimers: [], powerTriggers: 0,
 };
@@ -815,19 +818,48 @@ function detectStepPowers(b, snap) {
   }
 }
 
+// ---------- sound, touch and banners ----------
+const buzz = ms => { if (settings.buzz && navigator.vibrate) try { navigator.vibrate(ms); } catch { /* not allowed yet */ } };
+// Where a sound comes from: left or right of the screen, muffled behind the moon.
+function earAt(p) {
+  const q = Array.isArray(p) ? p : [p.x, p.y, p.z], c = view.camera.position;
+  return { pan: (view.projectPos(q).x / (window.innerWidth || 390)) * 1.4 - 0.7, far: !lineOfSight([c.x, c.y, c.z], q) };
+}
+view.blast.onSound = (name, p) => {
+  sound.play(name, earAt(p));
+  if (name === 'boomTitan') buzz([60, 40, 120]); else if (name === 'boomBig' || name === 'beam') buzz(55);
+};
+function banner(eyebrow, title, cls = '', life = 1700) {
+  const el = $('banner');
+  el.className = cls; el.innerHTML = `<small>${esc(eyebrow)}</small><b>${esc(title)}</b>`;
+  void el.offsetWidth; // restart the animation
+  el.style.animationDuration = life + 'ms'; el.classList.add('show');
+  clearTimeout(banner.t); banner.t = setTimeout(() => el.classList.remove('show'), life);
+}
+
 // ---------- fight ----------
+const keyOf = u => (u.side ? 'h:' : 'a:') + u.uid;
 function launch() {
   const s = app.s;
   const prePos = new Map();
   for (const f of s.fleet) if (f.placed) prePos.set(f.uid, cellPos(f.placed.shell, f.placed.cell));
   const r = G.startFight(s);
-  if (!r.ok) return toast(r.msg);
-  app.pend.clear();
+  if (!r.ok) { sound.play('deny'); return toast(r.msg); }
+  app.pend.clear(); app.blown.clear();
   clearPowerTags();
   app.battle = r.battle; app.acc = 0; app.paused = false; app.resultShown = false; app.feed = []; $('feed').innerHTML = '';
+  app.intro = app.speed >= 4 ? 0.7 : 1.6; app.outro = 0; app.slow = null; app.skipped = false;
   app.placing = null; app.sel = null; closeSheet();
-  view.lookAtDir(BEARINGS[s.wave.approach].dir, 0.3);
-  view.zoom(1);
+  setPaused(false);
+  const w = s.wave;
+  view.setDirector(settings.director);
+  view.lookAtDir(BEARINGS[w.approach].dir, 0.3, 0.5);
+  view.cam.tDist = 6.4;
+  // The wave falls out of transfer orbit, one hull after another.
+  r.battle.units.filter(u => u.side === 1 && !u.arriveAt).forEach((u, i) => view.enter(keyOf(u), 'drop', 0.25 + i * 0.09));
+  if (w.boss) { banner('Round ' + s.round + ' · main fleet', 'The Grave Bell', 'boss', 2300); sound.play('toll'); app.intro += 0.5; buzz([40, 60, 90]); }
+  else { banner('Round ' + s.round + ' of ' + RULES.rounds, 'Contact: ' + BEARINGS[w.approach].name, '', 1700); sound.play('alarm'); buzz(30); }
+  sound.setMood(w.boss ? 'boss' : 'fight', s.exposure / 100);
   scheduleOpeningPowers(r.battle, prePos);
   refresh();
 }
@@ -841,29 +873,50 @@ function pushFeed(text, colour) {
   setTimeout(() => el.remove(), 2200);
 }
 
+function slowMo(factor, life) {
+  if (!settings.director || app.speed > 2) return;
+  if (!app.slow || app.slow.f >= factor) app.slow = { f: factor, t: 0, life };
+}
+
 function attackStyle(u) { return u.kind === 'defence' ? u.type : u.hull; }
 function pendAdd(uid, n) { app.pend.set(uid, (app.pend.get(uid) || 0) + n); }
 function handleEvents(b) {
   const by = new Map(b.units.map(u => [u.uid, u]));
+  const killing = new Set();
   for (const e of b.events) {
-    if (e.type === 'fire' || e.type === 'pierce') {
+    if (e.type === 'fire' || e.type === 'pierce' || e.type === 'splash' || e.type === 'volley' || e.type === 'reflect') {
       const a = by.get(e.from), t = by.get(e.to);
       const seenA = a.side === 0 || b.seen[0].has(a.uid);
       const dmg = e.dmg || 0;
       if (dmg) pendAdd(t.uid, dmg);
-      const land = () => {
+      if (e.killed) killing.add(t.uid);
+      const at = () => { const p = !t.kind && view.posOf(keyOf(t)); return p ? [p.x, p.y, p.z] : t.pos; };
+      const land = dir => {
         if (dmg) pendAdd(t.uid, -dmg);
-        if (e.shielded) view.pulseShield(t.pos);
+        if (e.shielded) { view.pulseShield(t.pos); sound.play('shield', earAt(t.pos)); }
+        if (dmg && !t.kind) view.struck(keyOf(t), dir, Math.min(1, dmg / Math.max(60, t.maxHp) * 2.5));
+        if (dmg) view.interest(t.pos, Math.min(1.2, 0.15 + dmg / 90) * (t.kind === 'colony' ? 1.6 : 1));
         if (e.killed) blowUp(t);
       };
-      if (e.type === 'pierce') { setTimeout(land, 250); continue; }
+      if (e.type !== 'fire') {
+        const from = a.kind ? a.pos : view.muzzlePos(keyOf(a), a.pos);
+        if (e.type === 'volley' && seenA) view.attack('rail', from, at, a.side, true, land);
+        else view.blast.later(e.type === 'pierce' ? 0.25 : 0.4, () => { view.blast.hit(view.blastVec(at()), null, a.side, 0.08); land(); });
+        continue;
+      }
       if (seenA) {
-        const from = a.kind ? a.pos : view.muzzlePos((a.side ? 'h:' : 'a:') + a.uid, a.pos);
-        view.attack(attackStyle(a), from, t.pos, a.side, e.hit, land);
+        const from = a.kind ? a.pos : view.muzzlePos(keyOf(a), a.pos);
+        view.attack(attackStyle(a), from, at, a.side, e.hit, land, { surface: !!t.kind });
+        if (!a.kind) {
+          const to = at(), d = view.blastVec([from[0] - to[0], from[1] - to[1], from[2] - to[2]]).normalize();
+          view.recoil(keyOf(a), d, { corvette: 0.012, destroyer: 0.016, cruiser: 0.022, battleship: 0.045, titan: 0.06 }[a.hull]);
+        }
+        view.interest(a.pos, 0.08);
       } else land();
-      if (e.tags.includes('ambush') && a.side === 0 && a.ambushShots === 2) pushFeed(esc(a.name) + ' · Underline ambush', '#c9afd9');
+      if (e.tags.includes('ambush') && a.side === 0 && a.roles && !a.toldAmbush) { a.toldAmbush = true; pushFeed(esc(a.name) + ' · far-side ambush', '#c9afd9'); }
     } else if (e.type === 'destroyed') {
       const u = by.get(e.uid), k = by.get(e.by);
+      if (!killing.has(u.uid)) blowUp(u);
       if (u.kind === 'colony') pushFeed('Colony fallen', '#e06a5c');
       else if (u.kind === 'defence') pushFeed(esc(u.name) + ' destroyed', '#e06a5c');
       else pushFeed(u.side ? esc(u.name) + ' down (' + esc(k.name) + ')' : esc(u.name) + ' lost', u.side ? '#95d0c3' : '#e06a5c');
@@ -876,16 +929,38 @@ function handleEvents(b) {
   }
 }
 function blowUp(u) {
+  if (app.blown.has(u.uid)) return;
+  app.blown.add(u.uid);
+  const b = app.battle, key = keyOf(u);
   const size = u.kind === 'colony' ? 0.5 : u.kind === 'defence' ? 0.12 : HULLS[u.hull].size;
-  view.explode(u.pos, u.side, size);
-  if (u.kind === 'colony' || u.hull === 'titan' || u.hull === 'battleship') view.shake = Math.max(view.shake, u.kind === 'colony' ? 0.06 : 0.03);
+  const live = !u.kind && view.posOf(key), p = live ? [live.x, live.y, live.z] : u.pos;
+  const seen = u.side === 0 || !b || b.seen[0].has(u.uid) || u.firstSeenAt >= 0;
+  if (!seen) return;
+  view.explode(p, u.side, size, { hull: u.kind === 'colony' ? 'battleship' : u.kind ? 'destroyer' : u.hull, surface: !!u.kind });
+  if (!u.kind) view.wreck(key, u, u.side);
+  view.interest(p, 1.2 + size * 5);
+  if (!u.kind && u.side === 0) { sound.play('lost'); buzz(70); }
+  const lastOne = b && b.over && b.result === 'win' && !b.units.some(x => x.side === 1 && x.alive) && b.units.every(x => x.side !== 1 || app.blown.has(x.uid));
+  if (u.hull === 'titan') { view.closeUp(p, 3.2, 4.4); slowMo(0.35, 1.5); }
+  else if (u.kind === 'colony') { view.closeUp(p, 3, 4); slowMo(0.4, 1.4); }
+  else if (lastOne) { view.closeUp(p, 2.2, 4.6); slowMo(0.3, 1.1); }
+  else if (u.hull === 'battleship') { view.closeUp(p, 1.8, 5); slowMo(0.5, 0.7); }
 }
 
 function fightTick(dt) {
   const b = app.battle;
-  if (!b) return;
-  if (!b.over && !app.paused) {
-    app.acc += dt * app.speed;
+  if (!b) { view.fxRate = 1; return; }
+  let slow = 1;
+  if (app.slow && !app.paused) {
+    app.slow.t += dt;
+    const k = app.slow.t / app.slow.life;
+    if (k >= 1) app.slow = null; else slow = app.slow.f + (1 - app.slow.f) * Math.max(0, (k - 0.6) / 0.4);
+  }
+  // Effects keep pace with the fight, but not all the way: at 4x they still read.
+  view.fxRate = app.paused ? 0 : slow * (app.speed >= 4 ? 2.2 : app.speed >= 2 ? 1.45 : 1);
+  if (app.intro > 0) { if (!app.paused) app.intro -= dt; }
+  else if (!b.over && !app.paused) {
+    app.acc += dt * app.speed * slow;
     const T = 1 / RULES.tickHz;
     let n = 0;
     while (app.acc >= T && !b.over && n < 40) {
@@ -896,25 +971,46 @@ function fightTick(dt) {
       app.acc -= T; n++;
     }
   }
-  const t = Math.floor(b.tick / RULES.tickHz);
-  $('clock').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') + '/' + RULES.fightCapS + 's';
+  sound.heat(app.paused ? 0 : Math.min(1, 0.25 + view.dir.heat));
+  const t = Math.max(0, RULES.fightCapS - Math.floor(b.tick / RULES.tickHz));
+  setText('clock', '0:' + String(t).padStart(2, '0'));
   if (b.colony) {
     const chp = Math.max(0, Math.round(b.colony.hp + (app.pend.get(b.colony.uid) || 0)));
-    $('colonyPill').innerHTML = chp + (b.shieldLeft > 0 ? '<span class="sh">+' + Math.round(b.shieldLeft) + '</span>' : '');
+    const html = chp + (b.shieldLeft > 0 ? '<span class="sh">+' + Math.round(b.shieldLeft) + '</span>' : '');
+    if (app.colHtml !== html) { app.colHtml = html; $('colonyPill').innerHTML = html; }
   }
-  const alive = sd => b.units.filter(u => u.alive && u.side === sd && !u.kind).length;
-  $('tally').textContent = alive(0) + ':' + alive(1);
-  if (b.over && !app.resultShown) { app.resultShown = true; setTimeout(showResult, 900); }
+  // Tug of war: what is left of each side, by hull.
+  const mass = sd => b.units.reduce((n, u) => n + (u.side === sd && !u.kind ? Math.max(0, u.hp + (app.pend.get(u.uid) || 0)) : 0), 0);
+  const m0 = mass(0), m1 = mass(1);
+  $('tugA').style.transform = `scaleX(${(m0 / Math.max(1, m0 + m1)).toFixed(3)})`;
+  const alive = sd => b.units.filter(u => (u.alive || (app.pend.get(u.uid) || 0) > 0) && u.side === sd && !u.kind).length;
+  setText('tallyA', alive(0)); setText('tallyH', alive(1));
+  // The last blast plays out before the debrief comes up.
+  if (b.over && !app.resultShown && !app.paused) {
+    app.outro += dt;
+    if (!app.called && (app.skipped || !view.blast.busy || app.outro > 4)) {
+      app.called = true; app.outro = app.skipped ? 1.1 : 0;
+      const won = b.result === 'win';
+      banner(b.why, won ? 'Wave stopped' : b.colonyFell ? 'The colony is gone' : 'The wave got through', won ? 'win' : 'loss', 1900);
+      sound.play(won ? 'win' : 'lose'); buzz(won ? [30, 50, 30] : 160);
+    }
+    if (app.called && app.outro > 1.7) { app.resultShown = true; app.called = false; showResult(); }
+  }
 }
+function setText(id, v) { v = String(v); const el = $(id); if (el.textContent !== v) el.textContent = v; }
 
 function skipFight() {
   const b = app.battle;
   if (!b) return;
   while (!b.over) step(b);
-  app.pend.clear();
+  app.pend.clear(); view.blast.clear(); clearPowerTags();
+  for (const u of b.units) if (!u.alive) app.blown.add(u.uid);
+  app.intro = 0; app.slow = null; app.skipped = true; setPaused(false);
 }
 
 function showResult() {
+  view.setDirector(false); view.fxRate = 1; view.cam.tDist = 6.6;
+  sound.setMood('prep', app.s.exposure / 100);
   clearPowerTags();
   const s = app.s, b = app.battle;
   const res = G.resolveFight(s, b);
@@ -1026,8 +1122,7 @@ async function runWatch() {
         launch();
       }
       if (s.phase === 'fight') {
-        while (app.battle && !app.battle.over) { view.rotate(0.0018, 0); await wait(100, token); }
-        await wait(1600, token);
+        while (s.phase === 'fight') await wait(150, token);
       }
       if (s.phase === 'salvage') {
         await wait(2200, token);
@@ -1063,12 +1158,17 @@ function onTap(x, y) {
   if (fight || s.phase !== 'prep') return;
   if (app.placing) {
     const r = G.place(s, app.placing, hit.shell, hit.cell);
-    if (r.ok) { view.gateFlash(cellPos(hit.shell, hit.cell)); app.placing = null; }
+    if (r.ok) arrive(fleetShip(app.placing));
     act(r);
     return;
   }
   const occ = G.occupant(s, hit.shell, hit.cell);
   if (occ) { app.sel = 'f' + occ.uid; openSheet({ uid: occ.uid }); refresh(); }
+}
+
+function arrive(f) {
+  view.enter('a:' + f.uid, 'gate'); sound.play('gate', earAt(cellPos(f.placed.shell, f.placed.cell))); buzz(20);
+  app.placing = null;
 }
 
 function setupInput() {
@@ -1088,11 +1188,11 @@ function setupInput() {
     p.x = e.clientX; p.y = e.clientY;
     if (pts.size === 2) {
       const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinch) view.zoom(pinch / d); pinch = d;
+      if (pinch) { view.zoom(pinch / d); view.userMoved(); } pinch = d;
       return;
     }
     if (down) down.moved += Math.abs(dx) + Math.abs(dy);
-    if (!down || down.moved > 6) { view.rotate(-dx * 0.008, dy * 0.008); view.cam.yaw = view.cam.tYaw; view.cam.pitch = view.cam.tPitch; }
+    if (!down || down.moved > 6) { view.rotate(-dx * 0.008, dy * 0.008); view.userMoved(); view.cam.yaw = view.cam.tYaw; view.cam.pitch = view.cam.tPitch; }
   });
   const up = e => {
     if (down && pts.size === 1 && down.moved <= 6) onTap(e.clientX, e.clientY);
@@ -1102,11 +1202,12 @@ function setupInput() {
   };
   cv.addEventListener('pointerup', up);
   cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); down = null; pinch = null; });
-  cv.addEventListener('wheel', e => { e.preventDefault(); view.zoom(e.deltaY > 0 ? 1.08 : 1 / 1.08); }, { passive: false });
+  cv.addEventListener('wheel', e => { e.preventDefault(); view.zoom(e.deltaY > 0 ? 1.08 : 1 / 1.08); view.userMoved(); }, { passive: false });
   window.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;
     const k = e.key.toLowerCase();
     const step = 0.16;
+    if ('jliku o-='.includes(k) && k !== ' ') view.userMoved();
     if (k === 'j') view.rotate(-step, 0);
     else if (k === 'l') view.rotate(step, 0);
     else if (k === 'i') view.rotate(0, step);
@@ -1120,7 +1221,14 @@ function setupInput() {
     else if (k === 'escape') { if (app.placing) { app.placing = null; refresh(); } else closeSheet(); }
     else return;
   });
-  window.addEventListener('resize', () => view.resize());
+  window.addEventListener('resize', () => { view.resize(); insets(); });
+  const wake = () => { app.touched = performance.now(); sound.unlock(); };
+  for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchend']) window.addEventListener(ev, wake, { capture: true, passive: true });
+  window.addEventListener('pointermove', () => { app.touched = performance.now(); }, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { sound.sleep(); if (app.battle && !app.battle.over) setPaused(true); }
+    else { app.lastFrame = performance.now(); if (sound.s) sound.unlock(); }
+  });
 
   for (const b of document.querySelectorAll('#lines button')) b.onclick = () => setLine(b.dataset.line);
   for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => { app.tab = b.dataset.tab; refresh(); };
@@ -1150,7 +1258,8 @@ function setupInput() {
 }
 function setLine(l) { app.line = l; refresh(); }
 function setSpeed(x) { app.speed = x; for (const b of document.querySelectorAll('[data-speed]')) b.classList.toggle('on', +b.dataset.speed === x); }
-function togglePause() { app.paused = !app.paused; $('pauseBtn').textContent = app.paused ? 'Resume' : 'Pause'; $('pauseBtn').classList.toggle('on', app.paused); }
+function setPaused(p) { app.paused = p; $('pauseBtn').textContent = p ? 'Resume' : 'Pause'; $('pauseBtn').classList.toggle('on', p); }
+function togglePause() { if (app.battle) setPaused(!app.paused); }
 
 // ---------- per-frame sync to the view ----------
 function syncView() {
@@ -1164,7 +1273,8 @@ function syncView() {
       const pend = app.pend.get(u.uid) || 0;
       const vis = u.side === 0 || b.seen[0].has(u.uid);
       const ls = u.side === 1 ? b.lastSeen[0].get(u.uid) : null;
-      list.push({ key: (u.side ? 'h:' : 'a:') + u.uid, spec: u, side: u.side, pos: u.pos, face: u.facing && u.cooldown > 0 ? u.facing : null,
+      list.push({ key: (u.side ? 'h:' : 'a:') + u.uid, spec: u, side: u.side, pos: u.pos, face: u.facing, fight: true,
+        heading: u.move ? cellPos(u.move.toShell, u.move.toCell) : null,
         hp: u.hp + pend, maxHp: u.maxHp, cloaked: u.cloaked, visible: vis, echo: ls ? ls.pos : null, alive: u.alive || pend > 0, selected: u.side === 0 && app.sel === 'f' + u.uid });
     }
     view.setShellView('both');
@@ -1201,20 +1311,43 @@ function syncView() {
   view.syncShips(list);
 }
 
-function loop(now) {
-  const dt = Math.min(0.1, (now - app.lastFrame) / 1000);
-  app.lastFrame = now;
-  if (app.s && app.s.phase === 'fight') fightTick(dt);
+function insets() {
+  const s = app.s; if (!s || app.mode === 'title') return view.setInset(0, 0);
+  const wide = window.innerWidth >= 900 && window.innerWidth > window.innerHeight * 4 / 3;
+  if (s.phase === 'fight') return view.setInset(50, 58);
+  if (wide) return view.setInset(0, 0);
+  const sheet = $('sheet'), open = sheet.classList.contains('open');
+  view.setInset($('topHud').offsetHeight, open ? Math.max(sheet.offsetHeight, $('tray').offsetHeight) : $('tray').offsetHeight);
+}
+function frame(dt) {
+  if (app.s && app.s.phase === 'fight') fightTick(dt); else view.fxRate = 1;
   syncView();
   view.frame(dt, app.s ? app.s.phase : 'title');
-  updatePowerTags(dt);
-  requestAnimationFrame(loop);
+  updatePowerTags(dt * (view.fxRate || 0));
+  sound.tick();
+}
+// Between fights nothing moves fast, so half the frames are enough and the phone stays cool.
+let insetT = 0, skipOdd = false;
+function loop(now) {
+  if (!app.manual) requestAnimationFrame(loop);
+  const real = now - app.lastFrame;
+  const hidden = app.mode === 'title' && $('modal').classList.contains('title-mode');
+  const idle = !hidden && app.s && app.s.phase !== 'fight' && now - app.touched > 2500 && !view.blast.busy;
+  skipOdd = !skipOdd;
+  if (hidden) { app.lastFrame = now; sound.tick(); return; }
+  if (idle && skipOdd && real < 30) return;
+  app.lastFrame = now;
+  if ((insetT += real) > 200) { insetT = 0; insets(); }
+  if (!idle) view.watchSpeed(real);
+  frame(Math.min(0.1, real / 1000));
 }
 
 // Debug and test hooks.
 window.orbit = {
   app, G, Bot, view, startRun, launch, skipFight, refresh, step, openSheet,
-  triggerPowerFx,
+  triggerPowerFx, sound, frame, insets,
+  // Tests stop the clock and draw only the frames they want.
+  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); syncView(); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); updatePowerTags(dt / 1000); } view.renderless = false; },
   showCaption: caption,
   showEndScreen: () => app.s && app.s.over && endScreen(app.s.history[app.s.history.length - 1]),
 };
