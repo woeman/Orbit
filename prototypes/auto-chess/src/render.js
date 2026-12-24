@@ -353,6 +353,58 @@ function attachRefit(kind, hull, m, side, hullRoot) {
       g.add(plume);
       mount(hpName, g);
     }
+  } else if (kind === 'baffle') {
+    // A long open sleeve with fins that hides the engine glow.
+    const g = new THREE.Group(), r0 = R * 0.62;
+    const sleeve = new THREE.Mesh(cached('sleeve' + hull, () => new THREE.CylinderGeometry(r0 * 1.12, r0 * 1.42, L * 0.17, 14, 1, true).rotateX(Math.PI / 2)), m.dark);
+    sleeve.material.side = THREE.DoubleSide;
+    g.add(sleeve);
+    g.add(mesh(torus(r0 * 1.42, 0.012), m.trim, 0, 0, -L * 0.085));
+    for (let k = 0; k < 6; k++) {
+      const a = k * Math.PI / 3 + 0.5, rod = mesh(cyl(0.009, 0.014, L * 0.22, 5), m.trim, Math.cos(a) * r0 * 1.36, Math.sin(a) * r0 * 1.36, 0);
+      g.add(rod);
+    }
+    mount('hp_engine', g);
+  } else if (kind === 'grapnel') {
+    // A cable drum under the bow with three hooked prongs.
+    const g = new THREE.Group();
+    const drum = mesh(cyl(0.04, 0.04, 0.09, 10), m.dark, 0, 0, 0); drum.rotation.y = Math.PI / 2; g.add(drum);
+    g.add(mesh(cyl(0.011, 0.011, 0.2, 5), m.trim, 0, 0, 0.12));
+    for (let k = 0; k < 3; k++) {
+      const hook = mesh(cached('hook', () => new THREE.TorusGeometry(0.05, 0.010, 5, 10, Math.PI * 0.8)), m.trim, 0, 0, 0.22);
+      hook.rotation.set(0, Math.PI / 2, 0); hook.rotateX(k * Math.PI * 2 / 3); hook.translateY(0.05);
+      g.add(hook);
+    }
+    g.position.set(0, -R * 1.05, L * 0.24);
+    hullRoot.add(g);
+  } else if (kind === 'aegis') {
+    // Two field hoops standing clear of the hull, with amber emitters.
+    const g = new THREE.Group(), r0 = R * 1.34;
+    for (const z of [L * 0.09, -L * 0.07]) g.add(mesh(torus(r0, 0.011), m.trim, 0, 0, z));
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI / 4 + k * Math.PI / 2, x = Math.cos(a) * r0, y = Math.sin(a) * r0;
+      g.add(mesh(cyl(0.012, 0.012, L * 0.17, 5), m.dark, x, y, L * 0.01));
+      g.add(mesh(ball(0.026), m.core, x, y, L * 0.01));
+    }
+    hullRoot.add(g);
+  } else if (kind === 'mend') {
+    // Three small tenders keeping station round the hull.
+    for (let k = 0; k < 3; k++) {
+      const a = 0.6 + k * 2.1, g = new THREE.Group();
+      g.add(mesh(ball(0.03), m.trim));
+      g.add(mesh(torus(0.045, 0.007), m.dark));
+      g.add(mesh(ball(0.012), m.core, 0, 0, 0.03));
+      g.position.set(Math.cos(a) * R * 1.75, Math.sin(a) * R * 1.75, L * (0.22 - k * 0.2));
+      hullRoot.add(g);
+    }
+  } else if (kind === 'relay') {
+    // A stacked-disc aerial, set back from the sensor mast.
+    const g = new THREE.Group();
+    const pole = mesh(cyl(0.010, 0.016, 0.34, 6), m.dark, 0, 0.12, 0); pole.rotation.x = Math.PI / 2; g.add(pole);
+    [0.075, 0.055, 0.036].forEach((r, i) => { const d = mesh(cyl(r, r, 0.012, 14), m.trim, 0, 0.09 + i * 0.075, 0); d.rotation.x = Math.PI / 2; g.add(d); });
+    g.add(mesh(ball(0.017), m.core, 0, 0.30, 0));
+    g.position.z = -0.14;
+    mount('hp_mast', g);
   }
 }
 

@@ -404,7 +404,7 @@ const N = 100;
 
   { let reflected = 0;
     for (let seed = 1; seed <= 8; seed++) {
-      const b = fight([ship(1, 0, 'hands', 'battleship', ['lance', 'shade'], LOW, far), foe(100, 'titan', ['harrier'], LOW, nFar)], seed);
+      const b = createBattle([ship(1, 0, 'hands', 'battleship', ['lance', 'shade'], LOW, far), foe(100, 'titan', ['harrier'], LOW, nFar)], seed, { approachDir: approach });
       for (let i = 0; i < 300 && !b.over; i++) { step(b); reflected += b.events.filter(e => e.type === 'reflect').length; }
     }
     check('Clean Hands sends a miss back to the shooter', reflected > 0, reflected + ' sent back'); }

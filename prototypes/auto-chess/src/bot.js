@@ -89,6 +89,27 @@ export function autoPlace(s, approachDir, captions) {
 // Which way to face: the wave if it was scanned, leaning over the colony; else the colony.
 export const faceDir = s => (s.scanned ? norm(add(BEARINGS[s.wave.approach].dir, scale(G.colonyDir(), 0.6))) : G.colonyDir());
 
+// The Form up button. First press: fill the open slots from the reserve and
+// leave the rest alone. If nobody is waiting, shift veterans that are badly
+// out of place, as far as Energy allows.
+export function formUp(s) {
+  const dir = faceDir(s), before = JSON.stringify(s.fleet.map(f => f.placed));
+  const waiting = s.fleet.filter(f => !f.placed).sort((a, b) => (a.damaged - b.damaged) || HULLS[b.hull].points - HULLS[a.hull].points);
+  const open = G.cap(s) - G.deployed(s).length;
+  const placed = [];
+  if (waiting.length && open > 0) {
+    for (const f of waiting.slice(0, open)) {
+      const { shell, cells } = formationCells(f.roles[0], f.roles[0] === 'shade' && s.scanned ? BEARINGS[s.wave.approach].dir : dir);
+      for (const c of cells) if (!G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { placed.push(f); break; }
+    }
+    return { placed, moved: 0 };
+  }
+  const was = new Map(s.fleet.map(f => [f.uid, f.placed && { ...f.placed }]));
+  autoPlace(s, dir);
+  const moved = s.fleet.filter(f => f.placed && JSON.stringify(f.placed) !== JSON.stringify(was.get(f.uid)));
+  return { placed: moved, moved: JSON.stringify(s.fleet.map(f => f.placed)) === before ? 0 : moved.length };
+}
+
 // One whole prep phase for the smart bot. Returns captions for watch mode.
 export function smartPrep(s) {
   const cap = [];
