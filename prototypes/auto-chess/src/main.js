@@ -96,6 +96,9 @@ function fitChips(fits) {
 function toast(msg) {
   if (!msg) return;
   const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  // Keep clear of a tip that is showing in the top half.
+  const c = $('coach'), low = c.classList.contains('open') && c.getBoundingClientRect().top < window.innerHeight * 0.45;
+  t.style.top = low ? $('tray').getBoundingClientRect().top - t.offsetHeight - 10 + 'px' : $('topHud').offsetHeight + 8 + 'px';
   clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.display = 'none'; }, 2200);
 }
 function act(res, snd) { toast(res.msg); if (!res.ok) sound.play('deny'); else if (snd) sound.play(snd); refresh(); return res; }
@@ -181,7 +184,7 @@ function refresh() {
   $('expBar').style.width = s.exposure + '%';
   $('capV').textContent = G.deployed(s).length + '/' + G.cap(s);
   const en = G.energyLeft(s);
-  $('energyV').textContent = fight ? '–' : en + '/' + RULES.energy;
+  $('energyV').textContent = s.phase !== 'prep' ? '–' : en + '/' + RULES.energy;
   $('colonyV').textContent = s.colony.hp;
   $('colonyV').style.color = s.colony.hp < COLONY.hp * 0.35 ? 'var(--warn)' : '';
 
@@ -284,7 +287,7 @@ function hunterCard(w, i) {
   return `<button class="card hunter-card" data-hunter="${i}">
     <div class="card-pic">
       <img src="${shipThumb(w.hull, 1)}" alt="Hunter ${esc(HULLS[w.hull].name)}">
-      ${GROUP_TAG[w.group] ? `<span class="card-badge bad">${GROUP_TAG[w.group](w)}</span>` : ''}
+      ${GROUP_TAG[w.group](w) ? `<span class="card-badge bad">${GROUP_TAG[w.group](w)}</span>` : ''}
     </div>
     <div class="card-body">
       <div class="card-head"><span class="card-nm">${esc(w.name)}</span><span class="card-cls">${HULL_CODE[w.hull]}</span></div>
@@ -1173,9 +1176,10 @@ function pickSalvage(i) {
   if (!r.ok) return toast(r.msg);
   sound.play('fit');
   closeModal();
+  if (app.mode === 'play') app.tab = s.fleet.length < G.cap(s) + 1 ? 'vault' : 'fleet';
   toast(`Round ${s.round}: +${inc.base + inc.win + inc.interest} Flux`);
   const opened = Object.entries(VAULT_LEVEL_ROUND).find(([lv, r2]) => r2 === s.round && +lv > 1);
-  if (opened) setTimeout(() => toast('Vault level ' + opened[0] + ' is open.'), 2300);
+  if (opened) setTimeout(() => toast('Bigger ships are coming up in the vault.'), 2300);
   if (G.cap(s) > G.cap({ ...s, round: s.round - 1 })) setTimeout(() => toast('Fleet cap is now ' + G.cap(s) + '.'), 4500);
   refresh();
 }

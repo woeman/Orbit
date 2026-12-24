@@ -110,7 +110,7 @@ export const POWERS = {
   minute: 'Beside another Shade it cloaks 2 seconds longer and dodges 8 percent more.',
   bond: 'After 10 seconds its shots pass through the moon at full damage.',
   sovereign: 'Allies gain 80 hull; moves every 5.2 seconds, fires every 1.8 seconds.',
-  consol: 'Each shot hits every seen enemy, and it fires every 5.4 seconds.',
+  consol: 'Each shot hits every seen enemy, and it fires every 6.3 seconds.',
   sealed: 'Until it fires, hunters see a Shade. Its first shot always hits, for triple.',
   notice: 'Leaps beneath the nearest foe, roots everything near it, and fires very fast.',
   handshake: 'If destroyed, every ally gains 40 hull and fires at once.',
@@ -278,7 +278,7 @@ export const RULES = {
   reserveMax: 3,
   damagedHp: 0.6,
   // Hunter wave size in hull points (Corvette 1, Destroyer 2, Cruiser 3, Battleship 5, Titan 8).
-  waveBudget: [3, 5, 8, 11, 14, 18, 23, 28],
+  waveBudget: [3, 5, 8, 11, 14, 17, 22, 28],
   boss: 8,
   // Shots from the far side: how many, how hard, and how long they stagger the target.
   ambush: { shots: 3, mul: 1.6, shadeMul: 2.2, staggerS: 0.6 },

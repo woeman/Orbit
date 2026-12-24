@@ -7,7 +7,7 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); retu
 const drop = k => { try { localStorage.removeItem(k); } catch { /* nothing to forget */ } };
 
 const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-export const DEFAULTS = { sfx: 0.8, music: 0.55, buzz: true, director: true, shake: !calm, quality: 'auto', level: 'standard' };
+export const DEFAULTS = { sfx: 0.8, music: 0.55, buzz: true, director: true, shake: !calm, quality: 'auto', level: 'calm' };
 export const settings = { ...DEFAULTS, ...read(KEY.set, {}) };
 export const saveSettings = () => write(KEY.set, settings);
 

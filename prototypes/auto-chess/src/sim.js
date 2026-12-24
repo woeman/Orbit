@@ -210,7 +210,7 @@ function applyOpeningPowers(b) {
         if (o.shell === u.shell && adjacentCells(o.cell, u.cell)) { o.maxHp += 20; o.hp += 20; }
       }
     }
-    if (u.power === 'consol') u.st = { ...u.st, everyS: +(u.st.everyS * 3).toFixed(2) };
+    if (u.power === 'consol') u.st = { ...u.st, everyS: +(u.st.everyS * 3.5).toFixed(2) };
     if (u.power === 'sovereign') {
       u.st = { ...u.st, moveS: +(u.st.moveS * 2).toFixed(2), everyS: +(u.st.everyS * 1.8).toFixed(2) };
       for (const o of b.units) {

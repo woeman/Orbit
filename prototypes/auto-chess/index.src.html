@@ -377,7 +377,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 /* Colony / Defence / Info cards (same sharp hardware grammar) */
 .card.info-card{flex:0 0 132px;padding:7px 8px;gap:4px;justify-content:space-between}
 .card.colony-card{flex:0 0 158px;border-color:var(--hair2);padding:7px 8px;gap:4px}
-.card.intel-card{flex:0 0 216px;padding:7px 8px;gap:4px;cursor:default}
+.card.intel-card{flex:0 0 292px;padding:7px 8px;gap:4px;cursor:default}
 .card .hl{font:400 11px/1.25 var(--sans);color:var(--dim)}
 .card .ebar{height:5px;background:var(--bezel);border:1px solid var(--hair);overflow:hidden;margin:2px 0}
 .card .ebar i{display:block;height:100%;background:var(--amber)}
@@ -396,7 +396,8 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 /* ---------- DETAIL SHEET (#sheet): compact so Enceladus board stays visible above it ---------- */
 #sheet{
   position:fixed;z-index:25;left:0;right:0;bottom:0;max-height:48vh;overflow-y:auto;
-  background:#131716;border-top:2px solid var(--amber);
+  /* Not fully opaque: a solid sheet made some browsers stop painting the moon behind it. */
+  background:rgba(19,23,22,.985);border-top:2px solid var(--amber);
   padding:10px 12px calc(12px + var(--safeB));
   transform:translateY(calc(100% + 30px));visibility:hidden;pointer-events:none;
   transition:transform .2s ease,visibility 0s linear .2s;
@@ -617,7 +618,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
   position:fixed;z-index:55;left:50%;top:calc(136px + var(--safeT));transform:translateX(-50%);
   background:#1d1914;border:1px solid var(--amber);border-left:3px solid var(--amber);
   padding:6px 12px;font:400 12px/1.25 var(--mono);letter-spacing:.04em;color:var(--pale);
-  display:none;max-width:92vw;box-shadow:0 6px 20px rgba(0,0,0,.75);
+  display:none;width:max-content;max-width:92vw;box-shadow:0 6px 20px rgba(0,0,0,.75);
 }
 
 /* Loading screen: painted before the big script arrives */
@@ -693,6 +694,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
   #scanBtn,#formBtn{padding:0 10px;font-size:13.5px}
   .inst .lbl{font-size:8px;letter-spacing:.01em}
 }
+@media (max-width:380px){#fightTop .finst small{display:none}}
 @media (min-width:900px) and (min-aspect-ratio:4/3){
   #strip{max-width:440px}
   #caption{max-width:540px}
@@ -707,7 +709,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
   }
   #sheet.fight-sheet{right:14px;bottom:68px;max-height:46vh}
   #feed{bottom:20px}
-  #toast{top:56px;left:35%}
+  #toast{left:35%}
 }
 </style>
 </head>

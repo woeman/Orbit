@@ -379,7 +379,7 @@ function attachRefit(kind, hull, m, side, hullRoot) {
     hullRoot.add(g);
   } else if (kind === 'aegis') {
     // Two field hoops standing clear of the hull, with amber emitters.
-    const g = new THREE.Group(), r0 = R * 1.34;
+    const g = new THREE.Group(), r0 = R * 1.2 + 0.12;
     for (const z of [L * 0.09, -L * 0.07]) g.add(mesh(torus(r0, 0.011), m.trim, 0, 0, z));
     for (let k = 0; k < 4; k++) {
       const a = Math.PI / 4 + k * Math.PI / 2, x = Math.cos(a) * r0, y = Math.sin(a) * r0;
@@ -394,7 +394,8 @@ function attachRefit(kind, hull, m, side, hullRoot) {
       g.add(mesh(ball(0.03), m.trim));
       g.add(mesh(torus(0.045, 0.007), m.dark));
       g.add(mesh(ball(0.012), m.core, 0, 0, 0.03));
-      g.position.set(Math.cos(a) * R * 1.75, Math.sin(a) * R * 1.75, L * (0.22 - k * 0.2));
+      g.scale.setScalar(1.4);
+      g.position.set(Math.cos(a) * (R * 1.3 + 0.16), Math.sin(a) * (R * 1.3 + 0.16), L * (0.22 - k * 0.2));
       hullRoot.add(g);
     }
   } else if (kind === 'relay') {

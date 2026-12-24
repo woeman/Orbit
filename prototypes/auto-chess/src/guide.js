@@ -50,7 +50,7 @@ export class Guide {
       box.dataset.dir = above ? 'down' : 'up';
     } else {
       ring.style.display = 'none';
-      box.style.left = (W - bw) / 2 + 'px'; box.style.top = (c.low ? H * 0.5 : H * 0.2) + 'px'; box.dataset.dir = 'none';
+      box.style.left = (W - bw) / 2 + 'px'; box.style.top = Math.max(8, Math.round(H * 0.16)) + 'px'; box.dataset.dir = 'none';
     }
   }
 }
