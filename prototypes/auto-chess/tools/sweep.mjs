@@ -3,6 +3,12 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import os from 'node:os';
 import { playRun } from './play.mjs';
+import { RULES, COLONY } from '../src/data.js';
+
+// Try numbers without editing the data: TUNE='{"rules":{"waveBudget":[...]}}' node tools/sweep.mjs
+const T0 = JSON.parse(process.env.TUNE || '{}');
+for (const [k, v] of Object.entries(T0.rules || {})) RULES[k] = Array.isArray(v) || typeof v !== 'object' ? v : { ...RULES[k], ...v };
+Object.assign(COLONY, T0.colony || {});
 
 const blank = () => ({ n: 0, won: 0, clean: 0, exp: 0, last: 0, colony: 0, fell: 0, secs: 0, fights: 0, rw: Array(8).fill(0), rn: Array(8).fill(0), plans: {} });
 function run(style, level, from, to) {

@@ -68,7 +68,7 @@ export function shipStats(spec, counts) {
     moveS: +moveS.toFixed(2), cloakS, evasion: +evasion.toFixed(2),
     sight: 3.1 + (fit('mast') ? 0.6 : 0), reveal: fit('mast') ? 2.0 : 0,
     accuracy: 0.92 + (fit('mast') ? 0.08 : 0), flak: fit('flak'),
-    ambush: RULES.ambush.shots + (fit('baffle') ? 2 : 0), pin: fit('grapnel') ? 1 : 0, aegis: fit('aegis') ? 80 : 0,
+    ambush: RULES.ambush.shots + (fit('baffle') ? 2 : 0), pin: fit('grapnel') ? 1 : 0, veil: fit('veil'), aegis: fit('aegis') ? 80 : 0,
     mend: fit('mend') ? 4 : 0, relay: fit('relay') ? 0.2 : 0,
     taunt: has('picket') && t('picket') === 2,
     pierce: has('lance') && t('lance') === 2,
@@ -176,15 +176,15 @@ function applyOpeningPowers(b) {
         if (d < pd) { pd = d; prey = o; }
       }
       if (prey) {
+        // The wave is still on the approach shell and cannot shoot from there.
+        const under = prey.shell === APPROACH ? HIGH : prey.shell;
         const spots = [prey.cell, ...neighbours(prey.cell)];
-        const free = spots.find(c => c === u.cell || !b.units.some(o => o !== u && o.alive && !o.fixed && o.shell === prey.shell && o.cell === c));
+        const free = spots.find(c => !b.units.some(o => o !== u && o.alive && !o.fixed && o.shell === under && o.cell === c));
         if (free != null) {
-          u.shell = prey.shell; u.cell = free;
+          u.shell = under; u.cell = free;
           u.pos = scale(BOARD[u.cell].dir, SHELL_R[u.shell]);
         }
-        for (const o of foes) {
-          if (o.shell === u.shell && adjacentCells(o.cell, u.cell)) o.rootedUntil = S(3);
-        }
+        for (const o of foes) if (adjacentCells(o.cell, u.cell)) o.rootedUntil = S(3);
       }
       u.startCell = u.cell;
     }
@@ -218,7 +218,7 @@ function applyOpeningPowers(b) {
         o.maxHp += 80; o.hp += 80;
       }
     }
-    if (u.power === 'notice') u.st = { ...u.st, everyS: +(u.st.everyS * 2).toFixed(2) };
+    if (u.power === 'notice') u.st = { ...u.st, everyS: 0.8 };
     if (u.power === 'session') u.undodge = true;
     if (u.power === 'bylaw') { u.maxHp += 40; u.hp += 40; }
     if (u.power === 'ledger' && dot(BOARD[u.cell].dir, approach) < -0.35) {
@@ -320,7 +320,7 @@ function candidates(b, u) {
   const range = u.st.range;
   const extra = extraCells(u);
   const cellReach = extra ? gunCellReach(u) + extra : 0;
-  const throughMoon = u.power === 'bond' && b.tick >= S(30);
+  const throughMoon = u.power === 'bond' && b.tick >= S(10);
   for (const e of b.units) {
     if (!e.alive || e.side === u.side || !b.seen[u.side].has(e.uid)) continue;
     if (u.side === 1 && e.power === 'paper' && !e.powerFired) continue;
@@ -471,7 +471,8 @@ function stepMove(b, u) {
 
 function fire(b, u, e) {
   if (u.power === 'session' && !u.powerFired) u.sessionArmed = true;
-  if (u.power === 'sealed' && !u.powerFired) u.undodge = true;
+  const opener = u.power === 'sealed' && !u.powerFired;
+  if (opener) u.undodge = true;
   if (u.power === 'tally') {
     const mate = b.units.find(o => o !== u && o.alive && o.side === u.side && o.roles.includes('harrier') && o.target);
     const mateTarget = mate && b.units.find(o => o.uid === mate.target && o.alive);
@@ -485,16 +486,16 @@ function fire(b, u, e) {
     return;
   }
   let slipped = false;
-  if (e.power === 'silent') {
+  if (e.power === 'silent' && b.tick >= (e.slipAt || 0)) {
     const free = neighbours(e.cell).find(n => !b.occ.has(key(e.shell, n)));
     if (free != null) {
       b.occ.delete(key(e.shell, e.cell));
       e.cell = free; e.pos = scale(BOARD[e.cell].dir, SHELL_R[e.shell]);
       b.occ.set(key(e.shell, e.cell), e.uid);
-      slipped = true;
+      slipped = true; e.slipAt = b.tick + S(3); if (e.move) { b.occ.delete(key(e.move.toShell, e.move.toCell)); e.move = null; }
     }
   }
-  const bidGuard = e.power === 'bid' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell);
+  const bidGuard = e.power === 'bid' && (e.bids || 0) < 4 && u.shell === e.shell && adjacentCells(u.cell, e.cell);
   const st = u.st;
   let dmg = st.dmg;
   const tags = [];
@@ -509,6 +510,8 @@ function fire(b, u, e) {
   if (u.ambushShots > 0) { dmg *= u.roles[0] === 'shade' ? RULES.ambush.shadeMul : RULES.ambush.mul; u.ambushShots--; tags.push('ambush'); }
   else if (!u.fixed && !b.prevSeen[e.side].has(u.uid)) { dmg *= 1.25; tags.push('unseen'); }
   if (u.cloaked && st.shadeStrike && !u.firedFromCloak) { dmg *= 1.5; tags.push('cloak strike'); }
+  if (st.veil && u.cloaked && !(u.shots > 0)) { dmg *= 2; tags.push('cloak strike'); }
+  if (opener) dmg *= 3;
   if (u.power === 'moving' && (u.shots || 0) < 3) dmg *= 1.3;
   if (u.power === 'arrears') { u.streak = u.target === e.uid ? Math.min(5, (u.streak || 0) + 1) : 0; dmg *= 1 + 0.12 * u.streak; }
   if (u.siege && e.fixed) dmg *= 2;
@@ -527,14 +530,17 @@ function fire(b, u, e) {
   u.facing = e.pos.slice();
   const hit = !slipped && !bidGuard && b.rand() < Math.max(0.15, st.accuracy - evasion);
   const ev = { type: 'fire', from: u.uid, to: e.uid, hit, dmg: 0, killed: false, tags, role: u.roles[0] };
-  if (!hit && e.power === 'hands' && e.cloaked) {
+  if (!hit && e.power === 'hands') {
     side(b, e, u, Math.max(1, Math.round(st.dmg)), 'reflect');
   }
   if (hit) {
     dmg = Math.round(dmg);
     applyDamage(b, u, e, dmg, ev);
     if (!e.fixed && e.alive) {
-      if (st.pin && e.hull !== 'titan') e.rootedUntil = Math.max(e.rootedUntil, b.tick + S(st.pin));
+      if (st.pin) {
+        if (e.hull !== 'titan') e.rootedUntil = Math.max(e.rootedUntil, b.tick + S(st.pin));
+        e.cooldown += Math.round(S(st.everyS) * 0.2); // slow guns hold on longer
+      }
       if (tags.includes('ambush')) e.cooldown += S(RULES.ambush.staggerS);
     }
     if (u.power === 'letter' && tags.includes('ambush') && b.loot < 2) { b.loot++; power(b, u, e); }
@@ -567,7 +573,7 @@ function fire(b, u, e) {
   if (u.power === 'clause' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell)) e.rootedUntil = b.tick + S(2);
   if (u.power === 'petty' && tags.includes('undodge') && !e.fixed) e.rootedUntil = b.tick + S(2);
   if (u.power === 'diligence' && u.shell === HIGH && !u.diligenceRoot && hit && !e.fixed) { e.rootedUntil = b.tick + S(3); u.diligenceRoot = true; }
-  if (bidGuard) u.rootedUntil = b.tick + S(3);
+  if (bidGuard) { e.bids = (e.bids || 0) + 1; u.rootedUntil = b.tick + S(3); }
 }
 
 const beside = (a, c) => a.shell === c.shell && adjacentCells(a.cell, c.cell);
@@ -694,7 +700,7 @@ export function step(b) {
   }
   for (const u of b.units) {
     if (!u.alive || u.power !== 'lien' || u.lienUsed) continue;
-    const foe = b.units.find(o => o.alive && o.side !== u.side && !o.fixed && o.hull === u.hull && o.shell === u.shell && adjacentCells(o.cell, u.cell));
+    const foe = b.units.find(o => o.alive && o.side !== u.side && !o.fixed && o.shell === u.shell && adjacentCells(o.cell, u.cell));
     if (foe) { foe.cooldown = Math.max(foe.cooldown, S(6)); foe.rootedUntil = b.tick + S(6); u.lienUsed = true; }
   }
   for (const u of b.units) {

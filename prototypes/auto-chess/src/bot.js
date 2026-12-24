@@ -45,7 +45,7 @@ function fleetFit(s, v) {
 
 // Cells for a role, best first, around a guessed approach direction.
 export function formationCells(roleName, approachDir) {
-  const want = { picket: [LOW, 0.95], lance: [HIGH, 0.7], shade: [LOW, -0.35], harrier: [HIGH, 0.2] }[roleName];
+  const want = { picket: [LOW, 0.95], lance: [HIGH, 0.7], shade: [LOW, -0.5], harrier: [HIGH, 0.2] }[roleName];
   const [shell, target] = want;
   const cells = BOARD.map(c => c.id).sort((a, b) =>
     Math.abs(dot(BOARD[a].dir, approachDir) - target) - Math.abs(dot(BOARD[b].dir, approachDir) - target));
@@ -56,9 +56,11 @@ export function formationCells(roleName, approachDir) {
 // New ships place free; ships that have fought move only if Energy allows,
 // biggest hulls first, and only when they are badly out of place.
 export function autoPlace(s, approachDir, captions) {
-  const want = f => formationCells(f.roles[0], approachDir);
-  const target = f => ({ picket: 0.95, lance: 0.7, shade: -0.35, harrier: 0.2 }[f.roles[0]]);
-  const misfit = f => !f.placed ? 9 : Math.abs(dot(BOARD[f.placed.cell].dir, approachDir) - target(f)) + (f.placed.shell !== want(f).shell ? 0.5 : 0);
+  // Shades hide from the wave itself, so they take the true approach when it is known.
+  const from = f => (f.roles[0] === 'shade' && s.scanned ? BEARINGS[s.wave.approach].dir : approachDir);
+  const want = f => formationCells(f.roles[0], from(f));
+  const target = f => ({ picket: 0.95, lance: 0.7, shade: -0.5, harrier: 0.2 }[f.roles[0]]);
+  const misfit = f => !f.placed ? 9 : Math.abs(dot(BOARD[f.placed.cell].dir, from(f)) - target(f)) + (f.placed.shell !== want(f).shell ? 0.5 : 0);
   const order = s.fleet.slice().sort((a, b) => (a.damaged - b.damaged) || HULLS[b.hull].points - HULLS[a.hull].points);
   const chosen = order.slice(0, G.cap(s));
   // Bench anyone not chosen (free).

@@ -22,7 +22,7 @@ export const MOVE_ENERGY = { corvette: 1, destroyer: 1, cruiser: 2, battleship: 
 // sites round it, paid for with Flux.
 // Bulkheads stop the domes losing more than perFight hull in one fight, so one
 // bad round hurts without ending the run.
-export const COLONY = { hp: 600, repairPer: 150, repairCost: 2, exposurePerDamage: 15, perFight: 240 };
+export const COLONY = { hp: 600, repairPer: 150, repairCost: 2, exposurePerDamage: 16, perFight: 240 };
 export const DEFENCES = {
   flak:   { name: 'Flak battery',  cost: 3, hp: 90,  gun: { range: 1.5, dmg: 4,  everyS: 0.6 }, flak: true,
             blurb: 'Fast guns. Shreds Corvettes and Destroyers overhead.' },
@@ -63,12 +63,12 @@ export const REFITS = {
   coil:  { name: 'Coil battery',   kind: 'Gun',    cost: 2, blurb: '+25% damage.' },
   spine: { name: 'Lance spine',    kind: 'Gun',    cost: 4, blurb: '+0.5 range and +15% damage.' },
   flak:  { name: 'Flak lattice',   kind: 'Gun',    cost: 3, blurb: '+50% damage on Corvettes and Destroyers, and halves their dodge.' },
-  veil:  { name: 'Cloak veil',     kind: 'Cloak',  cost: 4, blurb: 'Starts cloaked for 5 s more (or gains a cloak).' },
+  veil:  { name: 'Cloak veil',     kind: 'Cloak',  cost: 2, blurb: 'Cloaked for 5 s more, and the first shot from cloak deals double.' },
   mast:  { name: 'Sensor mast',    kind: 'Sensor', cost: 2, blurb: 'Sees cloaked ships within 2.0, +8% accuracy.' },
   plate: { name: 'Armour plating', kind: 'Hull',   cost: 2, blurb: '+30% hull.' },
   drive: { name: 'Drive bloom',    kind: 'Engine', cost: 2, blurb: '+35% speed and +8% dodge.' },
   baffle: { name: 'Cold baffles',  kind: 'Engine', cost: 2, blurb: 'Two more ambush shots from the far side.' },
-  grapnel: { name: 'Grapnel',      kind: 'Gun',    cost: 2, blurb: 'Each hit holds the target in its cell for 1 s.' },
+  grapnel: { name: 'Grapnel',      kind: 'Gun',    cost: 2, blurb: 'Each hit holds the target in its cell and delays its next shot.' },
   aegis: { name: 'Aegis coil',     kind: 'Hull',   cost: 3, blurb: 'Stops the first 80 damage each fight.' },
   mend:  { name: 'Mender drones',  kind: 'Hull',   cost: 3, blurb: 'Restores 4 hull a second.' },
   relay: { name: 'Command relay',  kind: 'Sensor', cost: 3, blurb: 'Allies beside it fire 20% faster.' },
@@ -78,7 +78,7 @@ export const REFIT_ORDER = ['coil', 'spine', 'flak', 'grapnel', 'veil', 'baffle'
 // One signature power per vault ship and derelict. The sentence is the whole rule.
 export const POWERS = {
   margin: 'In low orbit, enemies beside it cannot climb, and dodge rises 12 percent.',
-  lien: 'Roots the first same-hull enemy beside it for 6 seconds.',
+  lien: 'The first enemy beside it cannot move or fire for 6 seconds.',
   escrow: 'In high orbit, shots reach one cell farther and dodge rises 10 percent. Any Picket in low orbit lets high-orbit Escrow shoot past the front line.',
   diligence: 'High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.',
   ledger: 'On the far side it stays cloaked until it fires.',
@@ -95,8 +95,8 @@ export const POWERS = {
   bearer: 'With no ally beside it, enemies cannot shoot it until it fires.',
   opening: 'In high orbit it reveals cloaked ships and shoots one cell farther.',
   stamp: 'First ally shot misses; shots reach one cell farther, dodge rises 10 percent.',
-  silent: 'If it slips to a free neighbouring cell, the incoming shot misses.',
-  bid: 'Shot from beside it misses; shooter cannot move for 3 seconds.',
+  silent: 'Every 3 seconds it can slip to a free cell, dodging one shot.',
+  bid: 'The first four shots from beside it miss and root the shooter.',
   audit: 'After 10 seconds its cloak returns for 4 seconds.',
   bylaw: 'Low-orbit enemies shoot Bylaw before other ships, and Bylaw gains 40 hull.',
   hold: 'Counts as Picket and Lance for doctrine, and dodge rises 10 percent.',
@@ -106,13 +106,13 @@ export const POWERS = {
   session: 'First shot cannot be dodged, and a hit also strikes a neighbour.',
   contingency: 'If a low-orbit ally falls, it takes that cell at full hull.',
   sale: 'Each survived fight makes it 15 percent faster and adds 5 percent dodge.',
-  hands: 'While cloaked, a missed shot returns full damage to the shooter.',
+  hands: 'A shot that misses it returns to the shooter at full damage.',
   minute: 'Beside another Shade it cloaks 2 seconds longer and dodges 8 percent more.',
-  bond: 'After 30 seconds its shots pass through the moon at full damage.',
+  bond: 'After 10 seconds its shots pass through the moon at full damage.',
   sovereign: 'Allies gain 80 hull; moves every 5.2 seconds, fires every 1.8 seconds.',
   consol: 'Each shot hits every seen enemy, and it fires every 5.4 seconds.',
-  sealed: 'Before firing, hunters see a Shade, and the first shot cannot be dodged.',
-  notice: 'Leaps beside nearest foe, roots neighbours 3 seconds, and fires every 1.2 seconds.',
+  sealed: 'Until it fires, hunters see a Shade. Its first shot always hits, for triple.',
+  notice: 'Leaps beneath the nearest foe, roots everything near it, and fires very fast.',
   handshake: 'If destroyed, every ally gains 40 hull and fires at once.',
   letter: 'Each far-side ambush shot it lands brings home 1 Flux, up to 2.',
   leader: 'Hunter ships prefer to shoot it, and dodge rises 15 percent.',
@@ -263,7 +263,7 @@ export const PLANS = {
 export const LEVELS = {
   calm:       { name: 'Calm',       wave: 0.8,  flux: 2, mend: 90, blurb: 'Smaller waves, 2 more Flux and faster colony repairs. A good first run.' },
   standard:   { name: 'Standard',   wave: 1,    flux: 0, mend: 60, blurb: 'The hunter as designed.' },
-  relentless: { name: 'Relentless', wave: 1.18, flux: 0, mend: 30, blurb: 'Bigger waves, and the colony barely mends.' },
+  relentless: { name: 'Relentless', wave: 1.1, flux: 0, mend: 30, blurb: 'Bigger waves, and the colony barely mends.' },
 };
 
 export const RULES = {
@@ -278,12 +278,12 @@ export const RULES = {
   reserveMax: 3,
   damagedHp: 0.6,
   // Hunter wave size in hull points (Corvette 1, Destroyer 2, Cruiser 3, Battleship 5, Titan 8).
-  waveBudget: [3, 5, 8, 11, 14, 16, 19, 22],
+  waveBudget: [3, 5, 8, 11, 14, 18, 23, 28],
   boss: 8,
   // Shots from the far side: how many, how hard, and how long they stagger the target.
   ambush: { shots: 3, mul: 1.6, shadeMul: 2.2, staggerS: 0.6 },
   lastPassS: 8,     // with the armada gone, the wave gets this long at the colony, then leaves
-  exposure: { lossBase: 8, perSurvivorPoint: 1, bossLossBase: 35, escapePoint: 1, max: 100 },
+  exposure: { lossBase: 7, perSurvivorPoint: 1, bossLossBase: 35, escapePoint: 1, max: 100 },
   fightCapS: 45,
   tickHz: 10,
 };
