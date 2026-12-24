@@ -1,11 +1,14 @@
 // Page controller: wires the run state, the battle sim, the 3D view and the HUD.
 import { View } from './render.js';
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, cellPos, dot, dist, lineOfSight } from './geo.js';
-import { HULLS, HULL_ORDER, ROLES, ROLE_ORDER, DOCTRINE, REFITS, REFIT_ORDER, POWERS, DERELICTS, RULES, VAULT_LEVEL_ROUND, repairCost, sendBackRefund, ATTACKS, DEFENCES, DEFENCE_ORDER, COLONY, MOVE_ENERGY } from './data.js';
+import { HULLS, HULL_ORDER, ROLES, ROLE_ORDER, DOCTRINE, REFITS, REFIT_ORDER, POWERS, DERELICTS, RULES, VAULT_LEVEL_ROUND, repairCost, sendBackRefund, ATTACKS, DEFENCES, DEFENCE_ORDER, COLONY, PLANS, LEVELS, HUNTER_PATTERNS } from './data.js';
 import { UI_ASSETS } from 'virtual:ui-assets';
 import * as G from './game.js';
 import * as Bot from './bot.js';
 import { step, shipStats, roleCounts, tierOf } from './sim.js';
+import { sound } from './audio.js';
+import { settings, saveSettings, saveRun, loadRun, clearRun, records, recordRun } from './store.js';
+import { Guide } from './guide.js';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -16,7 +19,7 @@ const HULL_CODE = { corvette: 'COR', destroyer: 'DES', cruiser: 'CRU', battleshi
 const shipPower = s => (s ? POWERS[s.power || s.id] || '' : '');
 const shipThumb = (hull, side = 0) => UI_ASSETS.thumbs[hull + '-' + (side ? 'hunter' : 'armada')] || '';
 
-// Short combat callouts & visual styles for all 40 unique ship powers (1970s muted instrument palette).
+// Short combat callouts & visual styles for every signature power (1970s muted instrument palette).
 const P_COL = {
   amber:  { hex: 0xe6a64c, css: '#e6a64c' },
   teal:   { hex: 0x74bdb4, css: '#74bdb4' },
@@ -60,6 +63,15 @@ const POWER_META = {
   consol:      { short: 'ALL-TARGET',  style: 'salvo',  ...P_COL.amber },
   sealed:      { short: 'FALSE SHADE', style: 'veil',   ...P_COL.violet },
   notice:      { short: 'LEAP · ROOT', style: 'shock',  ...P_COL.ochre },
+  handshake:   { short: 'PAYOUT +40',  style: 'shock',  ...P_COL.amber },
+  leader:      { short: 'BAIT',        style: 'shock',  ...P_COL.amber },
+  arrears:     { short: 'PILING ON',   style: 'tether', ...P_COL.teal },
+  letter:      { short: '+1 FLUX',     style: 'veil',   ...P_COL.violet },
+  grace:       { short: 'GRACE 3S',    style: 'shock',  ...P_COL.amber },
+  moving:      { short: 'RUN-UP',      style: 'salvo',  ...P_COL.ochre },
+  writeoff:    { short: 'TOTAL LOSS',  style: 'shock',  ...P_COL.ochre },
+  compound:    { short: 'COMPOUNDING', style: 'salvo',  ...P_COL.teal },
+  sunk:        { short: 'LONG AMBUSH', style: 'veil',   ...P_COL.violet },
   freight:     { short: 'FULL HULL',   style: 'shock',  ...P_COL.amber },
   lantern:     { short: 'DEEP SCAN',   style: 'scan',   ...P_COL.teal },
   widow:       { short: 'AVENGE ×2',   style: 'salvo',  ...P_COL.ochre },
@@ -68,7 +80,8 @@ const POWER_META = {
 
 const app = {
   mode: 'title', s: null, battle: null, tab: 'vault', sel: null, placing: null, line: 'both',
-  speed: 1, paused: false, acc: 0, watch: null, feed: [], lastFrame: performance.now(), resultShown: false,
+  speed: 1, paused: false, acc: 0, watch: null, feed: [], lastFrame: performance.now(), touched: 0, manual: false, resultShown: false,
+  blown: new Set(), intro: 0, outro: 0, slow: null, called: false, skipped: false,
   pend: new Map(), // damage in flight: hull bars drop when the shot lands, not when it is fired
   powerTags: [], powerLast: new Map(), powerTimers: [], powerTriggers: 0,
 };
@@ -83,9 +96,12 @@ function fitChips(fits) {
 function toast(msg) {
   if (!msg) return;
   const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  // Keep clear of a tip that is showing in the top half.
+  const c = $('coach'), low = c.classList.contains('open') && c.getBoundingClientRect().top < window.innerHeight * 0.45;
+  t.style.top = low ? $('tray').getBoundingClientRect().top - t.offsetHeight - 10 + 'px' : $('topHud').offsetHeight + 8 + 'px';
   clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.display = 'none'; }, 2200);
 }
-function act(res) { if (!res.ok) toast(res.msg); else if (res.msg) toast(res.msg); refresh(); return res; }
+function act(res, snd) { toast(res.msg); if (!res.ok) sound.play('deny'); else if (snd) sound.play(snd); refresh(); return res; }
 const fleetShip = uid => app.s.fleet.find(f => f.uid === uid);
 const lineOf = role => (role === 'lance' || role === 'harrier') ? 'high' : 'low';
 
@@ -119,17 +135,21 @@ function seedFromHash() {
   const m = location.hash.match(/seed-(\d+)/);
   return m ? +m[1] : (Date.now() % 100000);
 }
-function startRun(mode, seed) {
+const levelFromHash = () => (location.hash.match(/-(calm|standard|relentless)\b/) || [])[1];
+function startRun(mode, seed, level, saved) {
   stopWatch();
-  app.s = G.newRun(seed ?? seedFromHash());
-  app.mode = mode; app.battle = null; app.sel = null; app.placing = null; app.tab = 'vault'; app.feed = [];
-  history.replaceState(null, '', '#seed-' + app.s.seed + (mode === 'watch' ? '-watch' : ''));
+  app.s = saved || G.newRun(seed ?? seedFromHash(), level || levelFromHash() || settings.level);
+  app.mode = mode; setPaused(false); setSpeed(mode === 'watch' ? 2 : 1); app.battle = null; app.sel = null; app.placing = null; app.tab = 'vault'; app.feed = [];
+  history.replaceState(null, '', '#seed-' + app.s.seed + (app.s.level === 'standard' ? '' : '-' + app.s.level) + (mode === 'watch' ? '-watch' : ''));
   closeModal(); closeSheet();
   setGameChrome(true);
   view.cam.tYaw = 0.9; view.cam.tPitch = 0.3;
+  if (app.s.phase === 'prep' && app.s.fleet.length) app.tab = 'fleet';
+  sound.setMood('prep', app.s.exposure / 100);
   refresh();
-  if (mode === 'watch') runWatch();
-  else hintFirst();
+  if (mode === 'watch') { guide.stop(); runWatch(); }
+  else if (app.s.phase === 'salvage') debrief(app.s.history[app.s.history.length - 1]);
+  else { guide.start(); if (!guide.on) hintFirst(); }
 }
 function hintFirst() {
   if (app.s.round === 1 && !app.s.fleet.length) {
@@ -164,14 +184,15 @@ function refresh() {
   $('expBar').style.width = s.exposure + '%';
   $('capV').textContent = G.deployed(s).length + '/' + G.cap(s);
   const en = G.energyLeft(s);
-  $('energyV').textContent = fight ? '–' : en + '/' + RULES.energy;
+  $('energyV').textContent = s.phase !== 'prep' ? '–' : en + '/' + RULES.energy;
   $('colonyV').textContent = s.colony.hp;
   $('colonyV').style.color = s.colony.hp < COLONY.hp * 0.35 ? 'var(--warn)' : '';
 
   // Hunter intel line or scan result.
   const w = s.wave;
+  if (app.mode === 'play' && (s.phase === 'prep' || s.phase === 'salvage')) saveRun(s);
   let hl = '<b>Hunter</b>' + esc(w.voice || w.lines[0]);
-  if (s.scanned) hl = `<b>Scan</b>${w.ships.length} ship${w.ships.length === 1 ? '' : 's'} from ${esc(BEARINGS[w.approach].name)}${w.pincer != null ? ' + ' + esc(BEARINGS[w.pincer].name) : ''}.`;
+  if (s.scanned) hl = `<b>${esc(PLANS[w.plan].name)}</b>${w.ships.length} ship${w.ships.length === 1 ? '' : 's'}, mainly from ${esc(BEARINGS[w.approach].name)}. ${esc(PLANS[w.plan].text)}`;
   if (w.boss && !s.scanned) hl = '<b>Hunter</b>Main fleet inbound. Everything it has learned comes with it.';
   $('hunterLine').innerHTML = hl;
   for (const b of document.querySelectorAll('#lines button')) b.classList.toggle('on', b.dataset.line === app.line);
@@ -198,11 +219,13 @@ function refresh() {
   $('rerollBtn').disabled = !showReroll || s.flux < 1;
 
   renderCards(offers);
-  $('scanBtn').textContent = s.scanned ? 'Scanned' : 'Scan · ' + RULES.scanEnergy + ' Enr';
+  $('scanBtn').textContent = s.scanned ? 'Scanned' : 'Scan · ' + RULES.scanEnergy;
   $('scanBtn').disabled = s.scanned || s.phase !== 'prep' || en < RULES.scanEnergy;
   $('scanBtn').classList.toggle('on', s.scanned);
   $('fightBtn').disabled = s.phase !== 'prep' || !G.deployed(s).length;
-  $('fightBtn').textContent = s.wave.boss ? 'Launch final fight →' : 'Launch fight →';
+  $('fightBtn').textContent = s.wave.boss ? 'Final fight →' : 'Launch →';
+  $('formBtn').disabled = s.phase !== 'prep' || !s.fleet.length;
+  $('formBtn').classList.toggle('on', s.phase === 'prep' && s.fleet.some(f => !f.placed) && G.deployed(s).length < G.cap(s));
   updateHint();
   view.setApproach(s.scanned || fight ? BEARINGS[w.approach].dir : null, (s.scanned || fight) && w.pincer != null ? BEARINGS[w.pincer].dir : null);
   if (app.sheetFor) openSheet(app.sheetFor, true);
@@ -214,9 +237,9 @@ function updateHint() {
   if (s.phase === 'prep' && app.placing) {
     const f = fleetShip(app.placing);
     if (f) {
-      const c = f.fresh ? 0 : MOVE_ENERGY[f.hull];
+      const c = G.moveCost(f);
       h = 'Tap a cell for ' + f.name + ' (' + (lineOf(f.roles[0]) === 'low' ? 'low orbit' : 'high orbit') +
-        (f.fresh ? ' · free' : ' · ' + c + ' Enr') + ')';
+        (c ? ' · ' + c + ' Energy' : ' · free') + ')';
     }
   }
   $('hint').textContent = h;
@@ -231,7 +254,7 @@ function shipCard(f) {
     <div class="card-pic">
       <img src="${shipThumb(f.hull, 0)}" alt="${esc(HULLS[f.hull].name)}">
       <span class="card-badge ${badgeCls}">${badgeTxt}</span>
-      ${!f.fresh && f.placed ? `<span class="card-cost" style="color:var(--cool)">${MOVE_ENERGY[f.hull]} ENR</span>` : ''}
+      ${!f.fresh && f.placed ? `<span class="card-cost" style="color:var(--cool)">Move ${G.moveCost(f)}</span>` : ''}
     </div>
     <div class="card-body">
       <div class="card-head"><span class="card-nm">${esc(f.name)}</span><span class="card-cls">${HULL_CODE[f.hull]}</span></div>
@@ -248,7 +271,7 @@ function vaultCard(v) {
     <div class="card-pic">
       <img src="${shipThumb(v.hull, 0)}" alt="${esc(HULLS[v.hull].name)}">
       ${held ? '<span class="card-badge held">Held</span>' : (!open ? `<span class="card-badge">Rnd ${VAULT_LEVEL_ROUND[v.level]}</span>` : '')}
-      <span class="card-cost">${HULLS[v.hull].cost} FLX</span>
+      <span class="card-cost">${HULLS[v.hull].cost} Flux</span>
     </div>
     <div class="card-body">
       <div class="card-head"><span class="card-nm">${esc(v.name)}</span><span class="card-cls">${HULL_CODE[v.hull]}</span></div>
@@ -257,16 +280,18 @@ function vaultCard(v) {
   </button>`;
 }
 
+const GROUP_TAG = { pincer: () => 'Far side', feint: () => 'Decoy', reserve: () => 'Second wave', main: w => (w.arriveS ? 'Main force, later' : '') };
+const patternNote = w => (HUNTER_PATTERNS[w.pattern] || {}).note || '';
 function hunterCard(w, i) {
   const roles = w.roles.map(r => ROLES[r].name).join(' / ');
   return `<button class="card hunter-card" data-hunter="${i}">
     <div class="card-pic">
       <img src="${shipThumb(w.hull, 1)}" alt="Hunter ${esc(HULLS[w.hull].name)}">
-      ${w.group === 'pincer' ? '<span class="card-badge bad">Far side</span>' : ''}
+      ${GROUP_TAG[w.group](w) ? `<span class="card-badge bad">${GROUP_TAG[w.group](w)}</span>` : ''}
     </div>
     <div class="card-body">
       <div class="card-head"><span class="card-nm">${esc(w.name)}</span><span class="card-cls">${HULL_CODE[w.hull]}</span></div>
-      <div class="card-pwr">${esc(ATTACKS[w.hull].name)} · ${esc(roles)}</div>
+      <div class="card-pwr">${esc(roles)}. ${esc(patternNote(w) || ATTACKS[w.hull].blurb)}</div>
     </div>
   </button>`;
 }
@@ -347,8 +372,8 @@ function openSheet(what, quiet) {
       ${powerPlate(f)}`;
     if (s.phase === 'prep') {
       html += '<div class="row" style="margin:6px 0">';
-      const mc = f.fresh ? 0 : MOVE_ENERGY[f.hull];
-      html += `<button class="primary" id="shPlace"><b>${f.placed ? 'Move ship' : 'Place on sphere'} · ${mc ? mc + ' Enr' : 'Free'}</b><small>${lineOf(f.roles[0]) === 'low' ? 'Best in low orbit' : 'Best in high orbit'}${f.fresh ? ' · First placement is free' : ''}</small></button>`;
+      const mc = G.moveCost(f);
+      html += `<button class="primary" id="shPlace"><b>${f.placed ? 'Move ship' : 'Place on sphere'} · ${mc ? mc + ' Energy' : 'Free'}</b><small>${lineOf(f.roles[0]) === 'low' ? 'Best in low orbit' : 'Best in high orbit'}${f.fresh ? ' · First placement is free' : ''}</small></button>`;
       if (f.placed) html += `<button id="shBench"><b>Pull to reserve</b><small>Sits this fight out</small></button>`;
       html += '</div>';
     }
@@ -361,13 +386,13 @@ function openSheet(what, quiet) {
           if (f.refits.includes(k)) continue;
           const spare = s.parts.includes(k);
           const c = REFITS[k].cost;
-          html += `<button data-refit="${k}" data-free="${spare ? 1 : 0}" ${!spare && s.flux < c ? 'disabled' : ''}><b>${esc(REFITS[k].name)} <span class="c">${spare ? 'SPARE' : c + ' FLX'}</span></b><small>${REFITS[k].kind}: ${esc(REFITS[k].blurb)}</small></button>`;
+          html += `<button data-refit="${k}" data-free="${spare ? 1 : 0}" ${!spare && s.flux < c ? 'disabled' : ''}><b>${esc(REFITS[k].name)} <span class="c">${spare ? 'Spare' : c + ' Flux'}</span></b><small>${REFITS[k].kind}: ${esc(REFITS[k].blurb)}</small></button>`;
         }
         html += '</div>';
       }
       html += '<div class="sect">Yard</div><div class="row">';
-      if (f.damaged) html += `<button id="shRepair" ${s.flux < repairCost(f.hull) ? 'disabled' : ''}><b>Repair <span class="c">${repairCost(f.hull)} FLX</span></b><small>Restore full hull</small></button>`;
-      html += `<button id="shSend"><b>${f.derelict ? 'Scuttle' : 'Return to vault'} <span class="c">+${sendBackRefund(f.hull)} FLX</span></b><small>${f.derelict ? 'Gone for good' : 'Keeps its refits'}</small></button></div>`;
+      if (f.damaged) html += `<button id="shRepair" ${s.flux < repairCost(f.hull) ? 'disabled' : ''}><b>Repair <span class="c">${repairCost(f.hull)} Flux</span></b><small>Restore full hull</small></button>`;
+      html += `<button id="shSend"><b>${f.derelict ? 'Scuttle' : 'Return to vault'} <span class="c">+${sendBackRefund(f.hull)} Flux</span></b><small>${f.derelict ? 'Gone for good' : 'Keeps its refits'}</small></button></div>`;
     }
   } else if (what.vault) {
     const v = s.vault.find(x => x.id === what.vault);
@@ -398,14 +423,14 @@ function openSheet(what, quiet) {
           <div class="sub">Hunter ${HULLS[w.hull].name}</div>
         </div>
       </div>
-      ${attackLine(w.hull)}${rolesBlock(w.roles)}${statsGrid(st)}${fitChips(w.refits || [])}`;
+      ${patternNote(w) ? `<div class="power-box"><div class="ey">Watch for</div><p>${esc(patternNote(w))}</p></div>` : ''}${attackLine(w.hull)}${rolesBlock(w.roles)}${statsGrid(st)}${fitChips(w.refits || [])}`;
   } else if (what.colony) {
     const c = s.colony, cost = COLONY.repairCost;
     html += `<div class="eyebrow">Surface installation</div>
       <h2 style="color:var(--amber)">The colony</h2>
       <div class="sub">${c.hp}/${COLONY.hp} hull · ${c.known ? 'Known to the hunter' : 'Not yet found by the hunter'}</div>
       <div class="roleline">Domes on the ice holding the records that would lead the hunter to Earth. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure. If it falls, the run is lost.</div>
-      <div class="roleline">Once seen, later waves target it directly. Hull carries between rounds.</div>`;
+      <div class="roleline">Bulkheads seal after ${COLONY.perFight} damage in one fight. The domes mend ${LEVELS[s.level].mend} by themselves each round, and once seen, later waves come straight for them.</div>`;
     if (s.phase === 'prep') html += `<div class="row" style="margin-top:10px"><button class="primary" id="shColRepair" ${c.hp >= COLONY.hp || s.flux < cost ? 'disabled' : ''}><b>Patch domes · ${cost} Flux</b><small>+${COLONY.repairPer} hull</small></button></div>`;
   } else if (what.site != null) {
     const i = what.site, d = s.defences.find(x => x.site === i);
@@ -413,18 +438,29 @@ function openSheet(what, quiet) {
     if (d) {
       const D = DEFENCES[d.type];
       html += `<div class="eyebrow">Colony perimeter · site ${i + 1}</div><h2>${esc(D.name)}</h2><div class="sub">${D.hp} hull</div><div class="roleline">${esc(D.blurb || '')}</div>`;
-      if (s.phase === 'prep') html += `<div class="row" style="margin-top:10px"><button id="shScrap"><b>Scrap battery <span class="c">+${Math.floor(D.cost / 2)} FLX</span></b><small>Frees the site</small></button></div>`;
+      if (s.phase === 'prep') html += `<div class="row" style="margin-top:10px"><button id="shScrap"><b>Scrap battery <span class="c">+${Math.floor(D.cost / 2)} Flux</span></b><small>Frees the site</small></button></div>`;
     } else {
       html += `<div class="eyebrow">Colony perimeter · site ${i + 1}</div><h2>Empty site</h2><div class="sub">Defences remain until destroyed.</div>`;
       if (s.phase === 'prep') {
         html += '<div class="row" style="margin-top:8px">';
         for (const k of DEFENCE_ORDER) {
           const D = DEFENCES[k];
-          html += `<button data-build="${k}" ${s.flux < D.cost ? 'disabled' : ''}><b>${esc(D.name)} <span class="c">${D.cost} FLX</span></b><small>${esc(D.blurb || '')}</small></button>`;
+          html += `<button data-build="${k}" ${s.flux < D.cost ? 'disabled' : ''}><b>${esc(D.name)} <span class="c">${D.cost} Flux</span></b><small>${esc(D.blurb || '')}</small></button>`;
         }
         html += '</div>';
       }
     }
+  } else if (what.gauge) {
+    const inc = G.incomePreview(s);
+    const [name, now, text] = {
+      round: ['Round', s.round + ' of ' + RULES.rounds, `Survive ${RULES.rounds} waves. The last one is the hunter's main fleet. Bigger ships open in rounds ${VAULT_LEVEL_ROUND[2]} and ${VAULT_LEVEL_ROUND[3]}.`],
+      flux: ['Flux', String(s.flux), `Pays for ships, refits, repairs and defences. You get ${inc.base} next round, ${RULES.winBonus} more after a win, and 1 for every ${RULES.interestPer} you save, up to ${RULES.interestMax}.`],
+      energy: ['Energy', G.energyLeft(s) + ' of ' + RULES.energy, `Pays for scans and for moving ships that have already fought. It refills every round and cannot be saved. A new ship's first placement is free.`],
+      exposure: ['Exposure', s.exposure + ' of 100', `How close the hunter is to finding Earth. At 100 the run is lost. Lost rounds, hunter ships that get away and damage to the colony all add to it. It never goes down.`],
+      colony: ['Colony', s.colony.hp + ' of ' + COLONY.hp + ' hull', `If the domes fall, the run is lost. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure. Patch it and build defences in the Colony tab.`],
+      fleet: ['Fleet', G.deployed(s).length + ' of ' + G.cap(s) + ' placed', `How many ships can fight this round. The limit grows in rounds 3, 5 and 7. You can keep ${RULES.reserveMax} more in reserve.`],
+    }[what.gauge];
+    html += `<div class="eyebrow">Instruments</div><h2>${name}</h2><div class="sub">${now}</div><div class="roleline" style="font-size:14px">${esc(text)}</div>`;
   } else if (what.role) {
     const r = what.role, c = G.playerRoleCounts(s)[r];
     html += `<div class="eyebrow">Fleet doctrine</div><h2 style="color:${ROLES[r].colour}">${ROLES[r].name}</h2><div class="sub">${c} deployed ship${c === 1 ? '' : 's'}</div>
@@ -435,16 +471,16 @@ function openSheet(what, quiet) {
   el.classList.add('open');
   $('shClose').onclick = closeSheet;
   const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
-  on('shPull', () => { const r = act(G.pull(s, what.vault)); if (r.ok) { app.tab = 'fleet'; app.placing = r.uid; app.line = lineOf(fleetShip(r.uid).roles[0]); app.sel = 'f' + r.uid; closeSheet(); refresh(); } });
+  on('shPull', () => { const r = act(G.pull(s, what.vault)); if (r.ok) { sound.play('buy'); buzz(15); app.tab = 'fleet'; app.placing = r.uid; app.line = lineOf(fleetShip(r.uid).roles[0]); app.sel = 'f' + r.uid; closeSheet(); refresh(); } });
   on('shHold', () => act(G.holdOffer(s, what.vault)));
   on('shPlace', () => { app.placing = what.uid; app.line = lineOf(fleetShip(what.uid).roles[0]); closeSheet(); refresh(); });
   on('shBench', () => { act(G.unplace(s, what.uid)); });
-  on('shRepair', () => act(G.repair(s, what.uid)));
+  on('shRepair', () => act(G.repair(s, what.uid), 'fit'));
   on('shSend', () => { act(G.sendBack(s, what.uid)); closeSheet(); });
-  on('shColRepair', () => act(G.repairColony(s)));
+  on('shColRepair', () => act(G.repairColony(s), 'fit'));
   on('shScrap', () => act(G.scrapDefence(s, what.site)));
-  for (const b of el.querySelectorAll('[data-build]')) b.onclick = () => act(G.buildDefence(s, what.site, b.dataset.build));
-  for (const b of el.querySelectorAll('[data-refit]')) b.onclick = () => act(G.refit(s, what.uid, b.dataset.refit, { free: b.dataset.free === '1' }));
+  for (const b of el.querySelectorAll('[data-build]')) b.onclick = () => act(G.buildDefence(s, what.site, b.dataset.build), 'fit');
+  for (const b of el.querySelectorAll('[data-refit]')) b.onclick = () => act(G.refit(s, what.uid, b.dataset.refit, { free: b.dataset.free === '1' }), 'fit');
 }
 function closeSheet() { app.sheetFor = null; if (app.sel && app.sel[0] === 'd') app.sel = null; $('sheet').classList.remove('open'); }
 
@@ -464,7 +500,9 @@ function titleScreen() {
   app.mode = 'title';
   clearPowerTags();
   setGameChrome(false);
-  closeSheet();
+  closeSheet(); guide.stop();
+  sound.setMood('title');
+  const saved = loadRun(), rec = records();
   showModal(`<div class="title-stage" style="background-image:url('${UI_ASSETS.titleBg}')">
       <div class="title-top"><span><i class="dot"></i>SATURN SECTOR // ENCELADUS</span><span>DIRECTIVE 01</span></div>
       <div class="title-center">
@@ -472,45 +510,90 @@ function titleScreen() {
         <div class="title-sub">HOLD THE ICE · KEEP EARTH HIDDEN</div>
       </div>
       <div class="title-foot">
+        <div class="levels" role="group" aria-label="Difficulty">${Object.entries(LEVELS).map(([k, l]) => `<button data-level="${k}">${l.name}</button>`).join('')}</div>
+        <p class="lvl-blurb" id="lvlBlurb"></p>
         <div class="opts">
-          <button class="primary" id="tPlay"><b>Play →</b></button>
-          <button class="outline" id="tWatch"><span class="opt-txt"><b>Watch it play</b><small>The armada planner plays and narrates each turn</small></span></button>
-          <button id="tHelp"><span class="opt-txt"><b>How it works</b></span></button>
+          ${saved ? `<button class="primary" id="tCont"><b>Continue · round ${saved.round} →</b></button><button class="outline" id="tPlay"><b>New run</b></button>` : '<button class="primary" id="tPlay"><b>Play →</b></button>'}
+          <div class="trio"><button id="tWatch">Watch</button><button id="tHelp">How to play</button><button id="tSet">Settings</button></div>
         </div>
-        <p class="keys">Drag to orbit · Pinch/scroll to zoom · I J K L camera · U/O zoom · 1 2 3 lines</p>
+        <p class="keys">${rec.runs ? `${rec.survived} of ${rec.runs} runs survived${rec.lowExposure != null ? ' · lowest Exposure ' + rec.lowExposure : ' · furthest round ' + rec.bestRound}` : 'Eight waves. One secret. Best with sound.'}</p>
       </div>
     </div>`, { title: true });
-  $('tPlay').onclick = () => startRun('play');
-  $('tWatch').onclick = () => startRun('watch');
+  const lvl = levelFromHash(); // a shared link brings its own level
+  const setLevel = k => {
+    app.level = k;
+    for (const b of document.querySelectorAll('[data-level]')) { b.classList.toggle('on', b.dataset.level === k); b.setAttribute('aria-pressed', b.dataset.level === k); }
+    $('lvlBlurb').textContent = LEVELS[k].blurb;
+  };
+  setLevel(lvl || settings.level);
+  for (const b of document.querySelectorAll('[data-level]')) b.onclick = () => { setLevel(b.dataset.level); settings.level = app.level; saveSettings(); };
+  if (saved) $('tCont').onclick = () => startRun('play', saved.seed, saved.level, saved);
+  $('tPlay').onclick = () => startRun('play', undefined, app.level);
+  $('tWatch').onclick = () => startRun('watch', undefined, app.level);
   $('tHelp').onclick = helpScreen;
+  $('tSet').onclick = settingsScreen;
 }
 
 function helpScreen() {
   showModal(`<div class="eyebrow">Operations manual</div><h1>How it works</h1><ul>
-    <li><b>The vault.</b> Every ship is one of a kind with its own signature power. Each round offers 6 ships (every role represented, at least two affordable). Hold one for next round, or spend 1 Flux for a new offer. Deeper vault levels open in rounds ${VAULT_LEVEL_ROUND[2]} and ${VAULT_LEVEL_ROUND[3]}.</li>
+    <li><b>The vault.</b> Every ship is one of a kind with its own signature power. Each round offers 6 ships (every role represented, at least two affordable). Hold one for next round, or spend 1 Flux for a new offer. Bigger ships open in rounds ${VAULT_LEVEL_ROUND[2]} and ${VAULT_LEVEL_ROUND[3]}.</li>
     <li><b>Hulls.</b> Corvette (twin cannons), Destroyer (pulse laser), Cruiser (missile salvo), Battleship (broadside), Titan (spinal beam).</li>
     <li><b>Flux &amp; Energy.</b> Flux pulls ships, fits refits and builds defences. Energy (${RULES.energy}/round, never banked) pays for scans (${RULES.scanEnergy}) and moving veteran ships (1–3 Energy). A new ship's first placement is free.</li>
-    <li><b>The colony.</b> ${COLONY.hp} hull across rounds. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure; if it falls, the run is lost. Patch for ${COLONY.repairCost} Flux and build flak, rail towers, shields or sensor spires on the six perimeter sites.</li>
-    <li><b>Orbits &amp; Underline.</b> Low orbit screens the front; high orbit fires from the rear. The far side from the wave is the hidden Underline: ships there open with three ambush shots.</li>
-    <li><b>The hunter &amp; Exposure.</b> It learns only from ships it saw, probes thin sides and brings counters. Exposure at 100 reveals Earth.</li>
-    <li><b>Controls.</b> Drag to rotate, pinch or scroll to zoom. Keyboard: I, J, K, L rotate, U/O zoom, Space pauses, 1 2 3 switch lines.</li></ul>
+    <li><b>The colony.</b> ${COLONY.hp} hull across rounds. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure; if it falls, the run is lost. Its bulkheads seal after ${COLONY.perFight} damage in a fight. Patch it for ${COLONY.repairCost} Flux and build flak, rail towers, shields or sensor spires on the six perimeter sites.</li>
+    <li><b>Orbits.</b> Low orbit is the front line and gets shot first. High orbit fires over it. A ship on the far side of the moon from the wave opens with ${RULES.ambush.shots} ambush shots that hit ${Math.round((RULES.ambush.mul - 1) * 100)}% harder and stagger the target. A Shade's ambush more than doubles.</li>
+    <li><b>The hunter &amp; Exposure.</b> It learns only from ships it saw, probes thin sides, and repeats the plans that hurt you: a second wave, a pincer, a feint or a siege. A scan names the plan. At 100 Exposure it has found Earth.</li>
+    <li><b>Doctrine.</b> Two or three ships that share a role give each other a bonus. Tap a role above the tabs to see it.</li>
+    <li><b>Controls.</b> Drag to rotate, pinch or scroll to zoom. Tap any number at the top to see what it means. Keyboard: I, J, K, L rotate, U/O zoom, Space pauses, 1 2 3 switch orbits.</li></ul>
     <div class="opts"><button id="hBack" class="primary"><b>Back</b></button></div>`);
-  $('hBack').onclick = () => { if (app.s) closeModal(); else titleScreen(); };
+  $('hBack').onclick = () => { if (app.s) menuScreen(); else titleScreen(); };
+}
+
+function settingsScreen() {
+  const row = (k, name, note) => `<label class="setrow"><span><b>${name}</b><small>${note}</small></span><input type="checkbox" role="switch" data-set="${k}" ${settings[k] ? 'checked' : ''}></label>`;
+  const slide = (k, name) => `<label class="setrow"><span><b>${name}</b></span><input type="range" min="0" max="1" step="0.05" value="${settings[k]}" data-set="${k}" aria-label="${name}"></label>`;
+  showModal(`<div class="eyebrow">Ship's systems</div><h1>Settings</h1>
+    ${slide('sfx', 'Effects')}${slide('music', 'Music')}
+    ${navigator.vibrate ? row('buzz', 'Vibration', 'A short buzz on big hits') : ''}
+    ${row('director', 'Fight camera', 'Follows the action until you drag')}
+    ${row('shake', 'Screen shake', 'Heavy hits rock the view')}
+    <div class="setrow"><span><b>Graphics</b><small>Auto lowers the detail if the phone struggles</small></span>
+      <div class="levels small">${['auto', 'high', 'low'].map(q => `<button data-quality="${q}" class="${settings.quality === q ? 'on' : ''}">${q}</button>`).join('')}</div></div>
+    <div class="opts"><button id="sTips"><span class="opt-txt"><b>Show the tips again</b><small>From the start of your next run</small></span></button><button id="sBack" class="primary"><b>Done</b></button></div>`);
+  for (const i of document.querySelectorAll('[data-set]')) i.oninput = () => {
+    settings[i.dataset.set] = i.type === 'checkbox' ? i.checked : +i.value;
+    applySettings(); saveSettings();
+    if (i.dataset.set === 'sfx') sound.play('tap');
+    if (i.dataset.set === 'buzz') buzz(40);
+  };
+  for (const b of document.querySelectorAll('[data-quality]')) b.onclick = () => { settings.quality = b.dataset.quality; applySettings(); saveSettings(); settingsScreen(); };
+  $('sTips').onclick = () => { guide.replay(); toast('Tips are back on.'); };
+  $('sBack').onclick = () => { if (app.s) menuScreen(); else titleScreen(); };
+}
+function applySettings() {
+  sound.volumes(settings.sfx, settings.music);
+  view.shakeMul = settings.shake ? 1 : 0;
+  view.setQuality(settings.quality);
+  if (!settings.director) view.setDirector(false); else if (app.battle) view.setDirector(true);
 }
 
 function menuScreen() {
-  showModal(`<div class="eyebrow">System hold // seed ${app.s ? app.s.seed : ''}</div><h1>Paused</h1>
-    <p>Share the page address to replay this exact seed.</p>
+  if (app.battle && !app.paused) { app.menuPaused = true; setPaused(true); }
+  const back = () => { closeModal(); if (app.menuPaused) { app.menuPaused = false; setPaused(false); } };
+  if (app.s.phase === 'salvage') return debrief(app.s.history[app.s.history.length - 1]);
+  showModal(`<div class="eyebrow">${LEVELS[app.s.level].name} // seed ${app.s.seed}</div><h1>Paused</h1>
+    <p>Your run is saved at the start of each round${app.mode === 'watch' ? ' once you take over' : ''}. Share the page address to give someone this same run.</p>
     <div class="opts">
       <button class="primary" id="mResume"><b>Resume →</b></button>
-      <button id="mHelp"><b>How it works</b></button>
+      <button id="mHelp"><b>How to play</b></button>
+      <button id="mSet"><b>Settings</b></button>
       <button id="mWatch"><b>${app.mode === 'watch' ? 'Take over from planner' : 'Let planner play from here'}</b></button>
       <button id="mNew"><b>Return to title</b></button>
     </div>`);
-  $('mResume').onclick = closeModal;
+  $('mResume').onclick = back;
+  $('mSet').onclick = settingsScreen;
   $('mHelp').onclick = helpScreen;
-  $('mWatch').onclick = () => { closeModal(); if (app.mode === 'watch') { stopWatch(); app.mode = 'play'; refresh(); } else { app.mode = 'watch'; runWatch(); } };
-  $('mNew').onclick = () => { stopWatch(); app.s = null; titleScreen(); };
+  $('mWatch').onclick = () => { back(); if (app.mode === 'watch') { stopWatch(); app.mode = 'play'; refresh(); } else { app.mode = 'watch'; runWatch(); } };
+  $('mNew').onclick = () => { stopWatch(); app.menuPaused = false; setPaused(false); app.battle = null; app.s = null; $('feed').innerHTML = ''; history.replaceState(null, '', location.pathname + location.search); titleScreen(); };
 }
 
 // ---------- combat power visuals & floating short-name tags ----------
@@ -692,7 +775,7 @@ function detectStepPowers(b, snap) {
   const by = new Map(b.units.map(u => [u.uid, u]));
   const colDir = b.colony ? b.colony.pos : [0, 1, 0];
 
-  // 1. State-transition powers (recloak, blind jam, lien clamp, slip, contingency, bond 30s unlock).
+  // 1. State-transition powers (recloak, blind jam, lien clamp, slip, contingency, bond's 10 s unlock).
   for (const u of b.units) {
     if (u.fixed || u.side !== 0 || !u.power) continue;
     const pr = snap.units.get(u.uid);
@@ -704,13 +787,13 @@ function detectStepPowers(b, snap) {
       const jammed = b.units.find(o => o.alive && o.side === 1 && !o.fixed && o.cooldown >= 28 && o.cooldown > (snap.units.get(o.uid)?.cooldown || 0) + 5);
       triggerPowerFx(u, { targetPos: jammed ? jammed.pos.slice() : null, force: true });
     } else if (p === 'lien' && u.lienUsed && !pr.lienUsed) {
-      const clamped = b.units.find(o => o.alive && o.side === 1 && !o.fixed && o.hull === u.hull && o.rootedUntil > (snap.units.get(o.uid)?.rootedUntil || 0));
+      const clamped = b.units.find(o => o.alive && o.side === 1 && !o.fixed && o.rootedUntil > (snap.units.get(o.uid)?.rootedUntil || 0));
       triggerPowerFx(u, { targetPos: clamped ? clamped.pos.slice() : null, force: true });
     } else if (p === 'silent' && u.alive && u.cell !== pr.cell && !u.move && !pr.move) {
       triggerPowerFx(u, { fromPos: pr.pos, force: true });
     } else if (p === 'contingency' && u.alive && u.cell !== pr.cell && !u.move && !pr.move) {
       triggerPowerFx(u, { fromPos: pr.pos, force: true });
-    } else if (p === 'bond' && u.alive && b.tick === 300) {
+    } else if (p === 'bond' && u.alive && b.tick === 100) {
       triggerPowerFx(u, { label: 'MOON PIERCE', style: 'shock', force: true });
     } else if (p === 'diligence' && u.diligenceRoot && !pr.diligenceRoot) {
       const pinned = b.units.find(o => o.side === 1 && !o.fixed && o.rootedUntil > (snap.units.get(o.uid)?.rootedUntil || 0));
@@ -751,12 +834,13 @@ function detectStepPowers(b, snap) {
       if (!e.hit && t.power === 'bid' && prA && a.rootedUntil > prA.rootedUntil) {
         triggerPowerFx(t, { targetPos: a.pos.slice(), force: true });
       }
-      if (!e.hit && t.power === 'hands' && t.cloaked && prA && a.hp < prA.hp) {
+      if (!e.hit && t.power === 'hands' && prA && a.hp < prA.hp) {
         triggerPowerFx(t, { targetPos: a.pos.slice(), force: true });
       }
       if (!e.hit && t.power === 'ash' && t.side === 0) {
         triggerPowerFx(t, { label: 'EVADE', cooldownMs: 4200 });
       }
+      if (t.power === 'leader' && a.side === 1) triggerPowerFx(t, { cooldownMs: 5200 });
       if (t.power === 'bylaw' && a.side === 1 && a.shell === LOW) {
         triggerPowerFx(t, { label: 'TAUNT', cooldownMs: 5200 });
       }
@@ -772,7 +856,7 @@ function detectStepPowers(b, snap) {
       } else if (ap === 'session' && e.hit && prA && !prA.powerFired) {
         const near = b.units.find(o => o.side === 1 && o !== t && !o.fixed && o.shell === t.shell && adjCells(o.cell, t.cell) && o.hp < (snap.units.get(o.uid)?.hp ?? o.hp));
         triggerPowerFx(a, { targetPos: t.pos.slice(), targets: near ? [near.pos.slice()] : null, force: true });
-      } else if (ap === 'bond' && b.tick >= 300) {
+      } else if (ap === 'bond' && b.tick >= 100) {
         const pierced = !lineOfSight(a.pos, t.pos);
         triggerPowerFx(a, { label: pierced ? 'MOON PIERCE' : 'LONG BOND', targetPos: t.pos.slice(), cooldownMs: 2600 });
       } else if (ap === 'sealed' && e.tags.includes('undodge')) {
@@ -803,6 +887,14 @@ function detectStepPowers(b, snap) {
         triggerPowerFx(a, { force: true });
       } else if (ap === 'lost' && e.tags.includes('unseen')) {
         triggerPowerFx(a, { cooldownMs: 4800 });
+      } else if (ap === 'arrears' && (a.streak || 0) >= 3) {
+        triggerPowerFx(a, { label: '+' + a.streak * 12 + '%', targetPos: t.pos.slice(), cooldownMs: 3200 });
+      } else if (ap === 'compound' && (a.shots === 10 || a.shots === 20)) {
+        triggerPowerFx(a, { label: a.shots === 20 ? 'DOUBLE RATE' : 'COMPOUNDING', targetPos: t.pos.slice(), force: true });
+      } else if (ap === 'moving' && a.shots <= 3) {
+        triggerPowerFx(a, { targetPos: t.pos.slice(), cooldownMs: 1500 });
+      } else if (ap === 'sunk' && e.tags.includes('ambush')) {
+        triggerPowerFx(a, { targetPos: t.pos.slice(), cooldownMs: 2800 });
       } else if (ap === 'margin' && a.shell === LOW && t.shell === LOW && adjCells(a.cell, t.cell)) {
         triggerPowerFx(a, { targetPos: t.pos.slice(), cooldownMs: 4800 });
       }
@@ -815,19 +907,48 @@ function detectStepPowers(b, snap) {
   }
 }
 
+// ---------- sound, touch and banners ----------
+const buzz = ms => { if (settings.buzz && navigator.vibrate) try { navigator.vibrate(ms); } catch { /* not allowed yet */ } };
+// Where a sound comes from: left or right of the screen, muffled behind the moon.
+function earAt(p) {
+  const q = Array.isArray(p) ? p : [p.x, p.y, p.z], c = view.camera.position;
+  return { pan: (view.projectPos(q).x / (window.innerWidth || 390)) * 1.4 - 0.7, far: !lineOfSight([c.x, c.y, c.z], q) };
+}
+view.blast.onSound = (name, p) => {
+  sound.play(name, earAt(p));
+  if (name === 'boomTitan') buzz([60, 40, 120]); else if (name === 'boomBig' || name === 'beam') buzz(55);
+};
+function banner(eyebrow, title, cls = '', life = 1700) {
+  const el = $('banner');
+  el.className = cls; el.innerHTML = `<small>${esc(eyebrow)}</small><b>${esc(title)}</b>`;
+  void el.offsetWidth; // restart the animation
+  el.style.animationDuration = life + 'ms'; el.classList.add('show');
+  clearTimeout(banner.t); banner.t = setTimeout(() => el.classList.remove('show'), life);
+}
+
 // ---------- fight ----------
+const keyOf = u => (u.side ? 'h:' : 'a:') + u.uid;
 function launch() {
   const s = app.s;
   const prePos = new Map();
   for (const f of s.fleet) if (f.placed) prePos.set(f.uid, cellPos(f.placed.shell, f.placed.cell));
   const r = G.startFight(s);
-  if (!r.ok) return toast(r.msg);
-  app.pend.clear();
+  if (!r.ok) { sound.play('deny'); return toast(r.msg); }
+  app.pend.clear(); app.blown.clear(); app.toldArrive = app.toldHatch = false;
   clearPowerTags();
   app.battle = r.battle; app.acc = 0; app.paused = false; app.resultShown = false; app.feed = []; $('feed').innerHTML = '';
+  app.intro = app.speed >= 4 ? 0.7 : 1.6; app.outro = 0; app.slow = null; app.skipped = false;
   app.placing = null; app.sel = null; closeSheet();
-  view.lookAtDir(BEARINGS[s.wave.approach].dir, 0.3);
-  view.zoom(1);
+  setPaused(false);
+  const w = s.wave;
+  view.setDirector(settings.director);
+  view.lookAtDir(BEARINGS[w.approach].dir, 0.3, 0.5);
+  view.cam.tDist = 6.4;
+  // The wave falls out of transfer orbit, one hull after another.
+  r.battle.units.filter(u => u.side === 1 && !u.arriveAt).forEach((u, i) => view.enter(keyOf(u), 'drop', 0.25 + i * 0.09));
+  if (w.boss) { banner('Round ' + s.round + ' · main fleet', 'The Grave Bell', 'boss', 2300); sound.play('toll'); app.intro += 0.5; buzz([40, 60, 90]); }
+  else { banner('Round ' + s.round + ' of ' + RULES.rounds, 'Contact: ' + BEARINGS[w.approach].name, '', 1700); sound.play('alarm'); buzz(30); }
+  sound.setMood(w.boss ? 'boss' : 'fight', s.exposure / 100);
   scheduleOpeningPowers(r.battle, prePos);
   refresh();
 }
@@ -841,51 +962,111 @@ function pushFeed(text, colour) {
   setTimeout(() => el.remove(), 2200);
 }
 
+function slowMo(factor, life) {
+  if (!settings.director || app.speed > 2) return;
+  if (!app.slow || app.slow.f >= factor) app.slow = { f: factor, t: 0, life };
+}
+
 function attackStyle(u) { return u.kind === 'defence' ? u.type : u.hull; }
 function pendAdd(uid, n) { app.pend.set(uid, (app.pend.get(uid) || 0) + n); }
 function handleEvents(b) {
   const by = new Map(b.units.map(u => [u.uid, u]));
+  const killing = new Set();
   for (const e of b.events) {
-    if (e.type === 'fire' || e.type === 'pierce') {
+    if (e.type === 'fire' || e.type === 'pierce' || e.type === 'splash' || e.type === 'volley' || e.type === 'reflect') {
       const a = by.get(e.from), t = by.get(e.to);
       const seenA = a.side === 0 || b.seen[0].has(a.uid);
       const dmg = e.dmg || 0;
       if (dmg) pendAdd(t.uid, dmg);
-      const land = () => {
+      if (e.killed) killing.add(t.uid);
+      const at = () => { const p = !t.kind && view.posOf(keyOf(t)); return p ? [p.x, p.y, p.z] : t.pos; };
+      const land = dir => {
         if (dmg) pendAdd(t.uid, -dmg);
-        if (e.shielded) view.pulseShield(t.pos);
+        if (e.shielded) { if (t.kind) view.pulseShield(t.pos); else view.struck(keyOf(t), dir, 0.25); sound.play('shield', earAt(t.pos)); }
+        if (dmg && !t.kind) view.struck(keyOf(t), dir, Math.min(1, dmg / Math.max(60, t.maxHp) * 2.5));
+        if (dmg) view.interest(t.pos, Math.min(1.2, 0.15 + dmg / 90) * (t.kind === 'colony' ? 1.6 : 1));
         if (e.killed) blowUp(t);
       };
-      if (e.type === 'pierce') { setTimeout(land, 250); continue; }
+      if (e.type !== 'fire') {
+        const from = a.kind ? a.pos : view.muzzlePos(keyOf(a), a.pos);
+        if (e.type === 'volley' && seenA) view.attack('rail', from, at, a.side, true, land);
+        else view.blast.later(e.type === 'pierce' ? 0.25 : 0.4, () => { view.blast.hit(view.blastVec(at()), null, a.side, 0.08); land(); });
+        continue;
+      }
       if (seenA) {
-        const from = a.kind ? a.pos : view.muzzlePos((a.side ? 'h:' : 'a:') + a.uid, a.pos);
-        view.attack(attackStyle(a), from, t.pos, a.side, e.hit, land);
+        const from = a.kind ? a.pos : view.muzzlePos(keyOf(a), a.pos);
+        view.attack(attackStyle(a), from, at, a.side, e.hit, land, { surface: !!t.kind });
+        if (!a.kind) {
+          const to = at(), d = view.blastVec([from[0] - to[0], from[1] - to[1], from[2] - to[2]]).normalize();
+          view.recoil(keyOf(a), d, { corvette: 0.012, destroyer: 0.016, cruiser: 0.022, battleship: 0.045, titan: 0.06 }[a.hull]);
+        }
+        view.interest(a.pos, 0.08);
       } else land();
-      if (e.tags.includes('ambush') && a.side === 0 && a.ambushShots === 2) pushFeed(esc(a.name) + ' · Underline ambush', '#c9afd9');
+      if (e.tags.includes('ambush') && a.side === 0 && a.roles && !a.toldAmbush) { a.toldAmbush = true; pushFeed(esc(a.name) + ' · far-side ambush', '#c9afd9'); }
     } else if (e.type === 'destroyed') {
       const u = by.get(e.uid), k = by.get(e.by);
+      if (!killing.has(u.uid)) blowUp(u);
       if (u.kind === 'colony') pushFeed('Colony fallen', '#e06a5c');
       else if (u.kind === 'defence') pushFeed(esc(u.name) + ' destroyed', '#e06a5c');
       else pushFeed(u.side ? esc(u.name) + ' down (' + esc(k.name) + ')' : esc(u.name) + ' lost', u.side ? '#95d0c3' : '#e06a5c');
     } else if (e.type === 'spot') {
       const u = by.get(e.uid);
       if (u.firstSeenAt > 2) pushFeed('Contact: ' + esc(u.name), '#eeb366');
+    } else if (e.type === 'power') {
+      const u = by.get(e.uid), t = e.to != null ? by.get(e.to) : null;
+      triggerPowerFx(u, { targetPos: t ? t.pos.slice() : null, targets: u.power === 'handshake' ? b.units.filter(o => o.alive && o.side === 0 && !o.fixed).map(o => o.pos.slice()) : null, force: true });
+    } else if (e.type === 'arrive') {
+      const u = by.get(e.uid);
+      view.enter(keyOf(u), 'drop', 0); view.interest(u.pos, 1.2);
+      if (!app.toldArrive) {
+        app.toldArrive = true;
+        const feint = app.s.wave.plan === 'feint';
+        banner(feint ? 'The first ones were decoys' : 'More contacts dropping in', feint ? 'It was a feint' : 'Second wave', 'loss', 1500);
+        sound.play('alarm'); buzz(40);
+      }
+    } else if (e.type === 'hatch') {
+      view.enter(keyOf(by.get(e.uid)), 'drop', 0);
+      if (!app.toldHatch) { app.toldHatch = true; pushFeed('The Brood splits', '#e06a5c'); }
+    } else if (e.type === 'sealed') {
+      pushFeed('Bulkheads sealed: the domes hold', '#eeb366');
     } else if (e.type === 'colonyFound') {
       pushFeed('Colony sighted by hunter', '#fa9579');
     }
   }
 }
 function blowUp(u) {
+  if (app.blown.has(u.uid)) return;
+  app.blown.add(u.uid);
+  const b = app.battle, key = keyOf(u);
   const size = u.kind === 'colony' ? 0.5 : u.kind === 'defence' ? 0.12 : HULLS[u.hull].size;
-  view.explode(u.pos, u.side, size);
-  if (u.kind === 'colony' || u.hull === 'titan' || u.hull === 'battleship') view.shake = Math.max(view.shake, u.kind === 'colony' ? 0.06 : 0.03);
+  const live = !u.kind && view.posOf(key), p = live ? [live.x, live.y, live.z] : u.pos;
+  const seen = u.side === 0 || !b || b.seen[0].has(u.uid) || u.firstSeenAt >= 0;
+  if (!seen) return;
+  view.explode(p, u.side, size, { hull: u.kind === 'colony' ? 'battleship' : u.kind ? 'destroyer' : u.hull, surface: !!u.kind });
+  if (!u.kind) view.wreck(key, u, u.side);
+  view.interest(p, 1.2 + size * 5);
+  if (!u.kind && u.side === 0) { sound.play('lost'); buzz(70); }
+  const lastOne = b && b.over && b.result === 'win' && !b.units.some(x => x.side === 1 && x.alive) && b.units.every(x => x.side !== 1 || x.dormant || app.blown.has(x.uid));
+  if (u.hull === 'titan') { view.closeUp(p, 3.2, 4.4); slowMo(0.35, 1.5); }
+  else if (u.kind === 'colony') { view.closeUp(p, 3, 4); slowMo(0.4, 1.4); }
+  else if (lastOne) { view.closeUp(p, 2.2, 4.6); slowMo(0.3, 1.1); }
+  else if (u.hull === 'battleship') { view.closeUp(p, 1.8, 5); slowMo(0.5, 0.7); }
 }
 
 function fightTick(dt) {
   const b = app.battle;
-  if (!b) return;
-  if (!b.over && !app.paused) {
-    app.acc += dt * app.speed;
+  if (!b) { view.fxRate = 1; return; }
+  let slow = 1;
+  if (app.slow && !app.paused) {
+    app.slow.t += dt;
+    const k = app.slow.t / app.slow.life;
+    if (k >= 1) app.slow = null; else slow = app.slow.f + (1 - app.slow.f) * Math.max(0, (k - 0.6) / 0.4);
+  }
+  // Effects keep pace with the fight, but not all the way: at 4x they still read.
+  view.fxRate = app.paused ? 0 : slow * (app.speed >= 4 ? 2.2 : app.speed >= 2 ? 1.45 : 1);
+  if (app.intro > 0) { if (!app.paused) app.intro -= dt; }
+  else if (!b.over && !app.paused) {
+    app.acc += dt * app.speed * slow;
     const T = 1 / RULES.tickHz;
     let n = 0;
     while (app.acc >= T && !b.over && n < 40) {
@@ -896,30 +1077,62 @@ function fightTick(dt) {
       app.acc -= T; n++;
     }
   }
-  const t = Math.floor(b.tick / RULES.tickHz);
-  $('clock').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') + '/' + RULES.fightCapS + 's';
+  sound.heat(app.paused ? 0 : Math.min(1, 0.25 + view.dir.heat));
+  const t = Math.max(0, RULES.fightCapS - Math.floor(b.tick / RULES.tickHz));
+  setText('clock', '0:' + String(t).padStart(2, '0'));
   if (b.colony) {
     const chp = Math.max(0, Math.round(b.colony.hp + (app.pend.get(b.colony.uid) || 0)));
-    $('colonyPill').innerHTML = chp + (b.shieldLeft > 0 ? '<span class="sh">+' + Math.round(b.shieldLeft) + '</span>' : '');
+    const html = chp + (b.shieldLeft > 0 ? '<span class="sh">+' + Math.round(b.shieldLeft) + '</span>' : '');
+    if (app.colHtml !== html) { app.colHtml = html; $('colonyPill').innerHTML = html; }
   }
-  const alive = sd => b.units.filter(u => u.alive && u.side === sd && !u.kind).length;
-  $('tally').textContent = alive(0) + ':' + alive(1);
-  if (b.over && !app.resultShown) { app.resultShown = true; setTimeout(showResult, 900); }
+  // Tug of war: what is left of each side, by hull.
+  const mass = sd => b.units.reduce((n, u) => n + (u.side === sd && !u.kind && !(u.dormant && u.hatchOf) ? Math.max(0, u.hp + (app.pend.get(u.uid) || 0)) : 0), 0);
+  const m0 = mass(0), m1 = mass(1);
+  $('tugA').style.transform = `scaleX(${(m0 / Math.max(1, m0 + m1)).toFixed(3)})`;
+  const alive = sd => b.units.filter(u => (u.alive || (app.pend.get(u.uid) || 0) > 0) && u.side === sd && !u.kind).length;
+  setText('tallyA', alive(0)); setText('tallyH', alive(1));
+  // The last blast plays out before the debrief comes up.
+  if (b.over && !app.resultShown && !app.paused) {
+    app.outro += dt;
+    if (!app.called && (app.skipped || !view.blast.busy || app.outro > 4)) {
+      app.called = true; app.outro = app.skipped ? 1.1 : 0;
+      const won = b.result === 'win';
+      banner(b.why, won ? 'Wave stopped' : b.colonyFell ? 'The colony is gone' : 'The wave got through', won ? 'win' : 'loss', 1900);
+      sound.play(won ? 'win' : 'lose'); buzz(won ? [30, 50, 30] : 160);
+    }
+    if (app.called && app.outro > 1.7) { app.resultShown = true; app.called = false; showResult(); }
+  }
 }
+function setText(id, v) { v = String(v); const el = $(id); if (el.textContent !== v) el.textContent = v; }
 
 function skipFight() {
   const b = app.battle;
   if (!b) return;
   while (!b.over) step(b);
-  app.pend.clear();
+  app.pend.clear(); view.blast.clear(); clearPowerTags();
+  for (const u of b.units) if (!u.alive) app.blown.add(u.uid);
+  app.intro = 0; app.slow = null; app.skipped = true; setPaused(false);
 }
 
 function showResult() {
+  view.setDirector(false); view.fxRate = 1; view.cam.tDist = 6.6;
+  sound.setMood('prep', app.s.exposure / 100);
   clearPowerTags();
   const s = app.s, b = app.battle;
   const res = G.resolveFight(s, b);
-  const e = res.entry;
-  const won = e.result === 'win';
+  app.battle = null;
+  if (app.mode === 'play') {
+    if (s.phase === 'over') { clearRun(); app.rec = recordRun({ won: s.over.won, clean: s.over.won && b.result === 'win', round: s.round, exposure: s.exposure }); }
+    else saveRun(s);
+  }
+  if (s.phase === 'over') { stopWatch(); return endScreen(res.entry); }
+  debrief(res.entry);
+}
+
+const damageBars = list => { const top = Math.max(1, ...list.map(x => x.dealt)); return list.map(x => `<div class="dmgrow ${x.alive ? '' : 'out'}"><span>${esc(x.name)}</span><i><em style="width:${Math.round(100 * x.dealt / top)}%"></em></i><b>${x.dealt}</b>${x.kills ? `<small>${x.kills} down</small>` : '<small></small>'}</div>`).join(''); };
+// The report between rounds. Also what a run saved here comes back to.
+function debrief(e) {
+  const s = app.s, won = e.result === 'win';
   const colonyLine = e.colonyDamage ? `<div><span>Colony damage${e.shielded ? ' (shields soaked ' + e.shielded + ')' : ''}</span><span>+${e.colonyExp}</span></div>` : (e.shielded ? `<div><span>Shields soaked ${e.shielded}</span><span>+0</span></div>` : '');
   const lossBase = s.wave.boss ? RULES.exposure.bossLossBase : RULES.exposure.lossBase;
   const ledger = `<div class="ledger">
@@ -932,8 +1145,7 @@ function showResult() {
   if (e.razed.length) notes += `<p style="color:var(--warn)">Surface batteries lost: ${e.razed.map(esc).join(', ')}.</p>`;
   if (e.colonyFound) notes += `<p style="color:var(--amber)">The hunter sighted the colony. Later waves will target it.</p>`;
 
-  app.battle = null;
-  if (s.phase === 'over') { stopWatch(); return endScreen(res.entry); }
+  if (e.loot) notes += `<p style="color:var(--fog)">Dead Letter brought home ${e.loot} Flux.</p>`;
   showModal(`<div class="eyebrow">Debrief / round ${e.round} of ${RULES.rounds}</div>
     <h1 class="${won ? 'win' : 'loss'}">${won ? 'Wave stopped' : 'The wave got through'}</h1>
     <div class="tally">
@@ -942,36 +1154,49 @@ function showResult() {
       <div><b class="gold">${s.colony.hp}</b><small>Colony</small></div>
       <div><b class="${e.exposure >= 70 ? 'warn' : ''}">${e.exposure}</b><small>Exposure</small></div>
     </div>
-    ${notes}${ledger}
-    <div class="sect">Salvage · select one</div>
+    <p class="planline">${esc(PLAN_PAST[e.plan] || '')}</p>
+    ${notes}
+    <div class="sect">Salvage · take one</div>
     <div class="opts">${s.salvage.map((o, i) => {
       const dpwr = o.kind === 'derelict' ? (POWERS[o.id] || '') : '';
       return `<button class="choice" data-salv="${i}"><i class="radio"></i><span class="opt-txt"><b>${esc(o.title)}</b><small>${esc(o.text)}</small>${dpwr ? `<span class="opt-pwr">${esc(dpwr)}</span>` : ''}</span></button>`;
-    }).join('')}</div>`);
+    }).join('')}</div>
+    <div class="sect">Damage dealt</div>${damageBars(e.fleet || [])}
+    <div class="sect">Exposure</div>${ledger}`);
   for (const btn of document.querySelectorAll('[data-salv]')) btn.onclick = () => pickSalvage(+btn.dataset.salv);
   refresh();
 }
+
+const PLAN_PAST = { mass: 'It came all at once.', reserve: 'It held part of the wave back.', pincer: 'It came from both sides of the moon.', feint: 'It opened with decoys.', siege: 'It came for the colony.' };
 
 function pickSalvage(i) {
   const s = app.s;
   const inc = G.incomePreview(s);
   const r = G.pickSalvage(s, i);
   if (!r.ok) return toast(r.msg);
+  sound.play('fit');
   closeModal();
+  if (app.mode === 'play') app.tab = s.fleet.length < G.cap(s) + 1 ? 'vault' : 'fleet';
   toast(`Round ${s.round}: +${inc.base + inc.win + inc.interest} Flux`);
   const opened = Object.entries(VAULT_LEVEL_ROUND).find(([lv, r2]) => r2 === s.round && +lv > 1);
-  if (opened) setTimeout(() => toast('Vault level ' + opened[0] + ' is open.'), 2300);
+  if (opened) setTimeout(() => toast('Bigger ships are coming up in the vault.'), 2300);
   if (G.cap(s) > G.cap({ ...s, round: s.round - 1 })) setTimeout(() => toast('Fleet cap is now ' + G.cap(s) + '.'), 4500);
   refresh();
 }
 
+// Each ship's whole run, added up.
+function career(s) {
+  const m = new Map();
+  for (const h of s.history) for (const x of h.fleet || []) { const c = m.get(x.uid) || { name: x.name, dealt: 0, kills: 0, alive: true }; c.dealt += x.dealt; c.kills += x.kills; m.set(x.uid, c); }
+  return [...m.values()].sort((a, b) => b.dealt - a.dealt);
+}
 function endScreen(e) {
   const s = app.s;
   refresh();
   const wins = s.history.filter(h => h.result === 'win').length;
   const won = s.over.won;
   const clean = won && e && e.result === 'win';
-  showModal(`<div class="eyebrow">Final directive // seed ${s.seed}</div>
+  showModal(`<div class="eyebrow">${LEVELS[s.level].name} // seed ${s.seed}</div>
     <h1 class="${won ? 'win' : 'loss'}">${clean ? 'The hunter loses the trail' : won ? 'Earth is still hidden' : 'Earth is found'}</h1>
     <p>${esc(s.over.why)}</p>
     <div class="tally">
@@ -979,15 +1204,26 @@ function endScreen(e) {
       <div><b class="${s.exposure >= 100 ? 'warn' : ''}">${s.exposure}/100</b><small>Exposure</small></div>
       <div><b class="gold">${s.colony.hp}</b><small>Colony</small></div>
     </div>
+    ${app.mode === 'play' && app.rec ? `<p class="planline">${app.rec.survived} of ${app.rec.runs} runs survived${won && app.rec.streak > 1 ? ' · ' + app.rec.streak + ' in a row' : ''}${won && s.exposure === app.rec.lowExposure ? ' · your lowest Exposure yet' : ''}</p>` : ''}
+    <div class="sect">Your fleet's damage</div>${damageBars(career(s).slice(0, 6))}
+    <div class="sect">Rounds</div>
     <div class="ledger">${s.history.map(h => `<div><span>R${h.round} · ${h.result === 'win' ? 'Stopped' : 'Breach'} · ${esc(BEARINGS[h.approach].name)}</span><span>+${h.exposureDelta}</span></div>`).join('')}</div>
     <div class="opts">
       <button class="primary" id="eAgain"><b>Play again →</b></button>
+      <button class="outline" id="eLevel" style="display:none"></button>
       <button class="outline" id="eSame"><b>Replay this seed</b></button>
       <button id="eWatch"><b>Watch planner play this seed</b></button>
+      <button id="eTitle"><b>Return to title</b></button>
     </div>`);
-  $('eAgain').onclick = () => startRun('play', Date.now() % 100000);
-  $('eSame').onclick = () => startRun('play', s.seed);
-  $('eWatch').onclick = () => startRun('watch', s.seed);
+  $('eTitle').onclick = () => { app.s = null; history.replaceState(null, '', location.pathname + location.search); titleScreen(); };
+  $('eAgain').onclick = () => startRun('play', Date.now() % 100000, s.level);
+  if (s.level === 'calm' && won || s.level !== 'calm' && !won) {
+    const other = won ? 'standard' : s.level === 'relentless' ? 'standard' : 'calm', b = $('eLevel');
+    b.style.display = ''; b.innerHTML = `<b>${won ? 'Step up to' : 'Try'} ${LEVELS[other].name}</b>`;
+    b.onclick = () => { settings.level = other; saveSettings(); startRun('play', Date.now() % 100000, other); };
+  }
+  $('eSame').onclick = () => startRun('play', s.seed, s.level);
+  $('eWatch').onclick = () => startRun('watch', s.seed, s.level);
 }
 
 // ---------- watch mode ----------
@@ -1026,8 +1262,7 @@ async function runWatch() {
         launch();
       }
       if (s.phase === 'fight') {
-        while (app.battle && !app.battle.over) { view.rotate(0.0018, 0); await wait(100, token); }
-        await wait(1600, token);
+        while (s.phase === 'fight') await wait(150, token);
       }
       if (s.phase === 'salvage') {
         await wait(2200, token);
@@ -1042,6 +1277,38 @@ async function runWatch() {
     caption('Run over.');
   } catch (e) { if (e.message !== 'stopped') throw e; }
 }
+
+// ---------- the guided first run ----------
+const inPrep = () => app.s && app.mode === 'play' && app.s.phase === 'prep' && !$('modal').classList.contains('open');
+const noSheet = () => !$('sheet').classList.contains('open');
+const guide = new Guide([
+  { id: 'vault', when: () => inPrep() && noSheet(), at: () => { if (app.tab !== 'vault') { app.tab = 'vault'; refresh(); } return document.querySelector('#cards .card'); },
+    done: () => app.s && (app.s.fleet.length > 0 || !noSheet()), text: '<b>The vault.</b> Every ship is one of a kind. Tap one to see what it does.' },
+  { id: 'pull', when: () => inPrep() && !app.s.fleet.length && !!$('shPull'), at: () => $('shPull'),
+    done: () => app.s && app.s.fleet.length > 0, text: 'Flux is your money. <b>Pull</b> brings this ship through the gate.' },
+  { id: 'place', when: () => inPrep() && app.s.fleet.length > 0 && noSheet(), done: () => app.s && G.deployed(app.s).length > 0,
+    text: 'Drag to turn the moon, then <b>tap a lit cell</b> to station your ship. The amber glow is the colony you are guarding.' },
+  { id: 'form', when: () => inPrep() && G.deployed(app.s).length > 0 && noSheet(), at: () => (app.s.fleet.some(f => !f.placed) ? $('formBtn') : document.querySelector('#tabs [data-tab=vault]')),
+    done: () => app.s && (G.deployed(app.s).length > 1 || app.s.round > 1), ok: 'Got it', text: 'Two ships beat one. Pull another, then tap <b>Form up</b> and it finds its own place.' },
+  { id: 'scan', when: () => inPrep() && G.deployed(app.s).length > 0 && noSheet(), at: () => $('scanBtn'), done: () => app.s && (app.s.scanned || app.s.round > 1), ok: 'Not now',
+    text: 'A <b>scan</b> spends Energy to show which side the wave comes from, and how. Energy refills every round.' },
+  { id: 'launch', when: () => inPrep() && G.deployed(app.s).length > 0 && noSheet(), at: () => $('fightBtn'), done: () => app.s && (app.s.phase !== 'prep' || app.s.round > 1),
+    text: 'When you are happy, <b>launch</b>. Your ships fight by themselves.' },
+  { id: 'fight', when: () => app.mode === 'play' && app.battle && app.intro <= 0 && !app.battle.over, at: () => document.querySelector('#fightBar .spd'), ok: 'Got it', done: () => app.s && app.s.round > 1,
+    text: 'Drag and pinch to look around. Speed it up here, or tap a ship to see how it is doing.' },
+  { id: 'salvage', when: () => app.s && app.mode === 'play' && app.s.phase === 'salvage' && !!document.querySelector('[data-salv]'), at: () => document.querySelector('[data-salv]'), done: () => app.s && app.s.round > 1,
+    text: 'After each fight, <b>take one</b> piece of salvage. Spare parts fit any ship with a free slot.' },
+  { id: 'exposure', when: () => inPrep() && app.s.round > 1 && noSheet(), at: () => $('instExp'), ok: 'Got it',
+    text: '<b>Exposure</b> is the one to watch. At 100 the hunter has found Earth. Tap any number up here to see what it means.' },
+  { id: 'refit', when: () => inPrep() && app.s.round > 1 && noSheet(), at: () => document.querySelector('#tabs [data-tab=fleet]'), ok: 'Got it',
+    text: 'Tap a ship in your <b>fleet</b> to refit, repair or move it. Refits show on its hull.' },
+  { id: 'colony', when: () => inPrep() && app.s.round > 2 && noSheet(), at: () => document.querySelector('#tabs [data-tab=colony]'), ok: 'Got it',
+    text: 'The <b>colony</b> takes six defences. A flak battery and a shield dome go a long way.' },
+  { id: 'hunter', when: () => inPrep() && app.s.round > 2 && noSheet(), at: () => document.querySelector('#tabs [data-tab=hunter]'), ok: 'Got it',
+    text: 'The <b>hunter</b> learns from every ship it sees. This is what it thinks it knows about you.' },
+  { id: 'ambush', when: () => inPrep() && app.s.round > 1 && noSheet() && app.s.fleet.some(f => f.roles.includes('shade')), ok: 'Got it',
+    text: 'You have a <b>Shade</b>. Scan, then hide it on the far side of the moon from the wave: its first shots there hit more than twice as hard.' },
+]);
 
 // ---------- input ----------
 function onTap(x, y) {
@@ -1063,12 +1330,17 @@ function onTap(x, y) {
   if (fight || s.phase !== 'prep') return;
   if (app.placing) {
     const r = G.place(s, app.placing, hit.shell, hit.cell);
-    if (r.ok) { view.gateFlash(cellPos(hit.shell, hit.cell)); app.placing = null; }
+    if (r.ok) arrive(fleetShip(app.placing));
     act(r);
     return;
   }
   const occ = G.occupant(s, hit.shell, hit.cell);
   if (occ) { app.sel = 'f' + occ.uid; openSheet({ uid: occ.uid }); refresh(); }
+}
+
+function arrive(f) {
+  view.enter('a:' + f.uid, 'gate'); sound.play('gate', earAt(cellPos(f.placed.shell, f.placed.cell))); buzz(20);
+  app.placing = null;
 }
 
 function setupInput() {
@@ -1088,11 +1360,11 @@ function setupInput() {
     p.x = e.clientX; p.y = e.clientY;
     if (pts.size === 2) {
       const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinch) view.zoom(pinch / d); pinch = d;
+      if (pinch) { view.zoom(pinch / d); view.userMoved(); } pinch = d;
       return;
     }
     if (down) down.moved += Math.abs(dx) + Math.abs(dy);
-    if (!down || down.moved > 6) { view.rotate(-dx * 0.008, dy * 0.008); view.cam.yaw = view.cam.tYaw; view.cam.pitch = view.cam.tPitch; }
+    if (!down || down.moved > 6) { view.rotate(-dx * 0.008, dy * 0.008); view.userMoved(); view.cam.yaw = view.cam.tYaw; view.cam.pitch = view.cam.tPitch; }
   });
   const up = e => {
     if (down && pts.size === 1 && down.moved <= 6) onTap(e.clientX, e.clientY);
@@ -1102,11 +1374,12 @@ function setupInput() {
   };
   cv.addEventListener('pointerup', up);
   cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); down = null; pinch = null; });
-  cv.addEventListener('wheel', e => { e.preventDefault(); view.zoom(e.deltaY > 0 ? 1.08 : 1 / 1.08); }, { passive: false });
+  cv.addEventListener('wheel', e => { e.preventDefault(); view.zoom(e.deltaY > 0 ? 1.08 : 1 / 1.08); view.userMoved(); }, { passive: false });
   window.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;
     const k = e.key.toLowerCase();
     const step = 0.16;
+    if ('jliku o-='.includes(k) && k !== ' ') view.userMoved();
     if (k === 'j') view.rotate(-step, 0);
     else if (k === 'l') view.rotate(step, 0);
     else if (k === 'i') view.rotate(0, step);
@@ -1120,11 +1393,18 @@ function setupInput() {
     else if (k === 'escape') { if (app.placing) { app.placing = null; refresh(); } else closeSheet(); }
     else return;
   });
-  window.addEventListener('resize', () => view.resize());
+  window.addEventListener('resize', () => { view.resize(); insets(); });
+  const wake = () => { app.touched = performance.now(); sound.unlock(); };
+  for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchend']) window.addEventListener(ev, wake, { capture: true, passive: true });
+  window.addEventListener('pointermove', () => { app.touched = performance.now(); }, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { sound.sleep(); if (app.battle && !app.battle.over) setPaused(true); }
+    else { app.lastFrame = performance.now(); if (sound.s) sound.unlock(); }
+  });
 
   for (const b of document.querySelectorAll('#lines button')) b.onclick = () => setLine(b.dataset.line);
   for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => { app.tab = b.dataset.tab; refresh(); };
-  $('rerollBtn').onclick = () => act(G.rerollOffers(app.s));
+  $('rerollBtn').onclick = () => act(G.rerollOffers(app.s), 'buy');
   $('cards').addEventListener('click', e => {
     const c = e.target.closest('.card'); if (!c) return;
     if (c.dataset.uid) {
@@ -1138,8 +1418,18 @@ function setupInput() {
     else if (c.dataset.site) { openSheet({ site: +c.dataset.site }); refresh(); }
   });
   $('doctrine').addEventListener('click', e => { const d = e.target.closest('.doc'); if (d) openSheet({ role: d.dataset.role }); });
-  $('scanBtn').onclick = () => { const r = act(G.scan(app.s)); if (r.ok) view.lookAtDir(BEARINGS[app.s.wave.approach].dir, 0.35); };
+  $('scanBtn').onclick = () => { const r = act(G.scan(app.s)); if (r.ok) { sound.play('scan'); buzz(20); app.tab = 'hunter'; view.lookAtDir(BEARINGS[app.s.wave.approach].dir, 0.35); refresh(); } };
   $('fightBtn').onclick = launch;
+  $('formBtn').onclick = () => {
+    const s = app.s, r = Bot.formUp(s);
+    app.placing = null;
+    r.placed.forEach((f, i) => { view.enter('a:' + f.uid, 'gate', i * 0.14); });
+    if (r.placed.length) { sound.play('gate'); buzz(20); }
+    toast(r.placed.length ? (r.moved ? 'Formation adjusted.' : r.placed.length === 1 ? r.placed[0].name + ' takes station.' : r.placed.length + ' ships take station.') : 'Already in formation.');
+    app.tab = 'fleet'; refresh();
+  };
+  for (const g of document.querySelectorAll('[data-gauge]')) g.onclick = () => { if (app.s && app.s.phase === 'prep') { sound.play('tap'); openSheet({ gauge: g.dataset.gauge }); } };
+  document.addEventListener('click', e => { if (e.target.closest('button, .doc') && !e.target.closest('#fightBtn, #formBtn, #scanBtn, [data-refit], [data-build], #shPull')) sound.play('tap'); }, true);
   $('hunterLine').onclick = () => { app.tab = 'hunter'; refresh(); };
   const openMenu = () => { if (app.s) menuScreen(); else titleScreen(); };
   $('menuBtn').onclick = openMenu;
@@ -1150,7 +1440,8 @@ function setupInput() {
 }
 function setLine(l) { app.line = l; refresh(); }
 function setSpeed(x) { app.speed = x; for (const b of document.querySelectorAll('[data-speed]')) b.classList.toggle('on', +b.dataset.speed === x); }
-function togglePause() { app.paused = !app.paused; $('pauseBtn').textContent = app.paused ? 'Resume' : 'Pause'; $('pauseBtn').classList.toggle('on', app.paused); }
+function setPaused(p) { app.paused = p; $('pauseBtn').textContent = p ? 'Resume' : 'Pause'; $('pauseBtn').classList.toggle('on', p); }
+function togglePause() { if (app.battle) setPaused(!app.paused); }
 
 // ---------- per-frame sync to the view ----------
 function syncView() {
@@ -1160,11 +1451,12 @@ function syncView() {
   const b = app.battle;
   if (b) {
     for (const u of b.units) {
-      if (u.kind) continue;
+      if (u.kind || u.dormant) continue;
       const pend = app.pend.get(u.uid) || 0;
       const vis = u.side === 0 || b.seen[0].has(u.uid);
       const ls = u.side === 1 ? b.lastSeen[0].get(u.uid) : null;
-      list.push({ key: (u.side ? 'h:' : 'a:') + u.uid, spec: u, side: u.side, pos: u.pos, face: u.facing && u.cooldown > 0 ? u.facing : null,
+      list.push({ key: (u.side ? 'h:' : 'a:') + u.uid, spec: u, side: u.side, pos: u.pos, face: u.facing, fight: true,
+        heading: u.move ? cellPos(u.move.toShell, u.move.toCell) : null,
         hp: u.hp + pend, maxHp: u.maxHp, cloaked: u.cloaked, visible: vis, echo: ls ? ls.pos : null, alive: u.alive || pend > 0, selected: u.side === 0 && app.sel === 'f' + u.uid });
     }
     view.setShellView('both');
@@ -1201,26 +1493,51 @@ function syncView() {
   view.syncShips(list);
 }
 
-function loop(now) {
-  const dt = Math.min(0.1, (now - app.lastFrame) / 1000);
-  app.lastFrame = now;
-  if (app.s && app.s.phase === 'fight') fightTick(dt);
+function insets() {
+  const s = app.s; if (!s || app.mode === 'title') return view.setInset(0, 0);
+  const wide = window.innerWidth >= 900 && window.innerWidth > window.innerHeight * 4 / 3;
+  if (s.phase === 'fight') return view.setInset(50, 58);
+  if (wide) return view.setInset(0, 0);
+  const sheet = $('sheet'), open = sheet.classList.contains('open');
+  view.setInset($('topHud').offsetHeight, open ? Math.max(sheet.offsetHeight, $('tray').offsetHeight) : $('tray').offsetHeight);
+}
+function frame(dt) {
+  if (app.s && app.s.phase === 'fight') fightTick(dt); else view.fxRate = 1;
   syncView();
   view.frame(dt, app.s ? app.s.phase : 'title');
-  updatePowerTags(dt);
-  requestAnimationFrame(loop);
+  updatePowerTags(dt * (view.fxRate || 0));
+  sound.tick();
+}
+// Between fights nothing moves fast, so half the frames are enough and the phone stays cool.
+let insetT = 0, skipOdd = false;
+function loop(now) {
+  if (!app.manual) requestAnimationFrame(loop);
+  const real = now - app.lastFrame;
+  const hidden = app.mode === 'title' && $('modal').classList.contains('title-mode');
+  const idle = !hidden && app.s && app.s.phase !== 'fight' && now - app.touched > 2500 && !view.blast.busy;
+  skipOdd = !skipOdd;
+  if (hidden) { app.lastFrame = now; sound.tick(); return; }
+  if (idle && skipOdd && real < 30) return;
+  app.lastFrame = now;
+  if ((insetT += real) > 200) { insetT = 0; insets(); guide.tick(); }
+  if (!idle) view.watchSpeed(real);
+  frame(Math.min(0.1, real / 1000));
 }
 
 // Debug and test hooks.
 window.orbit = {
   app, G, Bot, view, startRun, launch, skipFight, refresh, step, openSheet,
-  triggerPowerFx,
+  triggerPowerFx, sound, frame, insets, guide, settings, debrief,
+  // Tests stop the clock and draw only the frames they want.
+  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); syncView(); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); updatePowerTags(dt / 1000); } view.renderless = false; },
   showCaption: caption,
   showEndScreen: () => app.s && app.s.over && endScreen(app.s.history[app.s.history.length - 1]),
 };
 
 view.resize();
 setupInput();
+applySettings();
+$('boot').remove();
 if (location.hash.includes('watch')) startRun('watch');
 else titleScreen();
 requestAnimationFrame(loop);

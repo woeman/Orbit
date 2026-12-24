@@ -221,6 +221,26 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 #fColony{color:var(--amber)}
 #fColony .sh{color:var(--cool);margin-left:3px;font-size:12px}
 
+#fightTop #fTug{flex:2 1 0;gap:7px}
+#tallyA{color:var(--cool)}#tallyH{color:var(--red)}
+.tug{flex:1;max-width:130px;height:8px;background:var(--red);border:1px solid var(--bezel);position:relative;overflow:hidden}
+.tug i{position:absolute;inset:0;background:#63b4ae;transform-origin:left;transition:transform .25s;box-shadow:1px 0 0 var(--bezel)}
+
+/* Round openings and endings */
+#banner{
+  position:fixed;left:0;right:0;top:23%;z-index:20;pointer-events:none;visibility:hidden;text-align:center;
+  padding:13px 12px 14px;
+  background:linear-gradient(90deg,transparent,rgba(13,17,17,.86) 22%,rgba(13,17,17,.86) 78%,transparent);
+}
+#banner::before,#banner::after{content:'';position:absolute;left:12%;right:12%;height:1px;background:linear-gradient(90deg,transparent,var(--amber),transparent)}
+#banner::before{top:0}#banner::after{bottom:0}
+#banner small{display:block;font:400 11px/1.3 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--amber);margin-bottom:5px}
+#banner b{display:block;font:700 clamp(27px,8vw,42px)/1 var(--display);letter-spacing:.07em;text-transform:uppercase;color:var(--paper);text-shadow:0 2px 18px #000}
+#banner.win b{color:var(--cool)}#banner.loss b,#banner.boss b{color:var(--warn)}
+#banner.boss b{font-size:clamp(34px,11vw,58px);letter-spacing:.12em}
+#banner.show{visibility:visible;animation:banner 1.7s both}
+@keyframes banner{0%{opacity:0;transform:scaleY(.2)}12%{opacity:1;transform:none}80%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-10px)}}
+
 /* Fast-fading fight telemetry feed (bottom-left, max 2 lines, never covers ships) */
 #feed{
   position:fixed;left:8px;bottom:calc(62px + var(--safeB));z-index:9;
@@ -357,7 +377,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 /* Colony / Defence / Info cards (same sharp hardware grammar) */
 .card.info-card{flex:0 0 132px;padding:7px 8px;gap:4px;justify-content:space-between}
 .card.colony-card{flex:0 0 158px;border-color:var(--hair2);padding:7px 8px;gap:4px}
-.card.intel-card{flex:0 0 216px;padding:7px 8px;gap:4px;cursor:default}
+.card.intel-card{flex:0 0 292px;padding:7px 8px;gap:4px;cursor:default}
 .card .hl{font:400 11px/1.25 var(--sans);color:var(--dim)}
 .card .ebar{height:5px;background:var(--bezel);border:1px solid var(--hair);overflow:hidden;margin:2px 0}
 .card .ebar i{display:block;height:100%;background:var(--amber)}
@@ -370,13 +390,14 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 
 /* Bottom primary action bar */
 #actions{display:flex;gap:6px}
-#scanBtn{flex:0 0 auto;min-width:116px;min-height:46px;font:700 14px/1 var(--display);letter-spacing:.08em}
+#scanBtn,#formBtn{flex:0 0 auto;padding:0 12px;min-height:46px;font:700 14px/1 var(--display);letter-spacing:.08em}
 #fightBtn{flex:1;min-height:46px}
 
 /* ---------- DETAIL SHEET (#sheet): compact so Enceladus board stays visible above it ---------- */
 #sheet{
   position:fixed;z-index:25;left:0;right:0;bottom:0;max-height:48vh;overflow-y:auto;
-  background:#131716;border-top:2px solid var(--amber);
+  /* Not fully opaque: a solid sheet made some browsers stop painting the moon behind it. */
+  background:rgba(19,23,22,.985);border-top:2px solid var(--amber);
   padding:10px 12px calc(12px + var(--safeB));
   transform:translateY(calc(100% + 30px));visibility:hidden;pointer-events:none;
   transition:transform .2s ease,visibility 0s linear .2s;
@@ -597,8 +618,65 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
   position:fixed;z-index:55;left:50%;top:calc(136px + var(--safeT));transform:translateX(-50%);
   background:#1d1914;border:1px solid var(--amber);border-left:3px solid var(--amber);
   padding:6px 12px;font:400 12px/1.25 var(--mono);letter-spacing:.04em;color:var(--pale);
-  display:none;max-width:92vw;box-shadow:0 6px 20px rgba(0,0,0,.75);
+  display:none;width:max-content;max-width:92vw;box-shadow:0 6px 20px rgba(0,0,0,.75);
 }
+
+/* Loading screen: painted before the big script arrives */
+#boot{position:fixed;inset:0;z-index:90;background:#0e1010;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+#boot b{font:700 58px/1 var(--display);letter-spacing:.16em;padding-left:.16em;color:var(--paper)}
+#boot i{width:150px;height:3px;background:linear-gradient(90deg,transparent,var(--amber),transparent) 0/60px 100% no-repeat #23251f;animation:boot 1.1s linear infinite}
+#boot span{font:400 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+@keyframes boot{from{background-position:-60px 0}to{background-position:150px 0}}
+
+/* Title: difficulty and records */
+.levels{display:flex}
+.levels button{flex:1;font:700 15px/1 var(--display);letter-spacing:.06em;background:rgba(17,21,20,.86);color:var(--dim)}
+.levels button+button{margin-left:-1px}
+.levels button.on{background:#221c14;border-color:var(--amber);color:var(--amber);z-index:1}
+.levels.small button{font-size:13px;min-width:52px;padding:0 8px}
+.title-foot .lvl-blurb{margin:0 0 2px!important;text-align:center;font:12.5px/1.35 var(--sans)!important;color:var(--text);min-height:34px}
+.trio{display:flex;gap:7px}
+#modal .opts .trio button{flex:1;justify-content:center;text-align:center;padding:0 4px;font:700 14px/1 var(--display);letter-spacing:.05em;text-transform:uppercase;background:rgba(23,28,27,.9)}
+#modal .opts #tPlay.outline,#modal .opts #eLevel{justify-content:center;text-align:center}
+
+/* Settings */
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;padding:5px 0;border-bottom:1px solid #2e2c26}
+.setrow b{display:block;font:700 16px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase}
+.setrow small{font:12px/1.25 var(--sans);color:var(--dim)}
+.setrow input[type=range]{width:52%;height:44px;accent-color:var(--amber)}
+.setrow input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:28px;margin:8px 0;border:1px solid var(--hair2);background:var(--bezel);position:relative;cursor:pointer}
+.setrow input[type=checkbox]::after{content:'';position:absolute;top:4px;left:4px;width:20px;height:18px;background:var(--dim);transition:transform .15s}
+.setrow input[type=checkbox]:checked{border-color:var(--amber);background:#2a2115}
+.setrow input[type=checkbox]:checked::after{transform:translateX(22px);background:var(--amber)}
+.setrow input:focus-visible{outline:2px solid var(--cool);outline-offset:2px}
+
+/* Debrief: who did the work */
+.dmgrow{display:grid;grid-template-columns:118px 1fr 40px 50px;align-items:center;gap:8px;font:12px/1.7 var(--sans);color:var(--text)}
+.dmgrow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dmgrow i{height:7px;background:var(--bezel);border:1px solid #35322b}
+.dmgrow em{display:block;height:100%;background:var(--amber)}
+.dmgrow b{font:700 12px/1 var(--mono);text-align:right;color:var(--paper)}
+.dmgrow small{font:10px/1 var(--mono);color:var(--cool);white-space:nowrap}
+.dmgrow.out span{color:var(--warn)}.dmgrow.out em{background:var(--red)}
+#modal p.planline{color:var(--pale);margin:2px 0 6px}
+
+/* Guided first run */
+#coach{position:fixed;z-index:52;visibility:hidden;width:min(310px,calc(100vw - 24px));background:#1d1914;border:1px solid var(--amber);padding:11px 12px 7px;box-shadow:0 10px 30px rgba(0,0,0,.8);--tip:50%}
+#coach.open{visibility:visible;animation:coach .22s both}
+@keyframes coach{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+#coach::after{content:'';position:absolute;left:var(--tip);width:12px;height:12px;margin-left:-6px;background:#1d1914;border:1px solid var(--amber);border-width:0 1px 1px 0}
+#coach[data-dir=down]::after{bottom:-7px;transform:rotate(45deg)}
+#coach[data-dir=up]::after{top:-7px;transform:rotate(-135deg)}
+#coach[data-dir=none]::after{display:none}
+#coach .ct{font:14px/1.42 var(--sans);color:var(--paper)}
+#coach .ct b{color:var(--pale)}
+#coach .cb{display:flex;justify-content:space-between;margin-top:3px}
+#coach .cb button{min-height:44px;background:none;border:0;padding:0 4px;color:var(--dim)}
+#coach .cb .ok{color:var(--amber);font-weight:700;padding:0 8px}
+#coachRing{position:fixed;z-index:51;display:none;pointer-events:none;border:2px solid var(--amber);box-shadow:0 0 0 3px rgba(238,179,102,.22);animation:ring 1.4s ease-in-out infinite}
+@keyframes ring{50%{box-shadow:0 0 0 8px rgba(238,179,102,.05)}}
+.inst[data-gauge]{cursor:pointer}
+@media (prefers-reduced-motion:reduce){#coachRing,#coach.open,#boot i{animation:none}}
 
 /* ---------- RESPONSIVE PHONE (390 px) & DESKTOP (1280 px) ---------- */
 @media (max-width:430px){
@@ -613,8 +691,10 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
   .card-pic{height:56px}
   .card-pwr{font-size:10.5px;line-height:1.22}
   #rerollBtn{width:58px}
-  #scanBtn{min-width:104px}
+  #scanBtn,#formBtn{padding:0 10px;font-size:13.5px}
+  .inst .lbl{font-size:8px;letter-spacing:.01em}
 }
+@media (max-width:380px){#fightTop .finst small{display:none}}
 @media (min-width:900px) and (min-aspect-ratio:4/3){
   #strip{max-width:440px}
   #caption{max-width:540px}
@@ -629,35 +709,36 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
   }
   #sheet.fight-sheet{right:14px;bottom:68px;max-height:46vh}
   #feed{bottom:20px}
-  #toast{top:56px;left:35%}
+  #toast{left:35%}
 }
 </style>
 </head>
 <body>
+<div id="boot"><b>ORBIT</b><i></i><span>Opening the vault</span></div>
 <canvas id="view" aria-label="The sphere board round Enceladus"></canvas>
 
 <div id="topHud" class="hud">
   <header id="top">
     <div class="gauges">
-      <div class="inst"><span class="lbl">Rnd</span><b class="val" id="roundV">1/8</b></div>
-      <div class="inst" id="instFlux"><span class="lbl">Flux</span><b class="val" id="fluxV">8</b></div>
-      <div class="inst" id="instEnergy"><span class="lbl">Enr</span><b class="val" id="energyV">6/6</b></div>
-      <div class="inst" id="instExp" title="How close the hunter is to finding Earth. At 100 it finds us.">
-        <span class="lbl"><span>Exp</span><b class="val" id="expV">0</b></span>
+      <div class="inst" data-gauge="round" role="button" tabindex="0"><span class="lbl">Round</span><b class="val" id="roundV">1/8</b></div>
+      <div class="inst" id="instFlux" data-gauge="flux" role="button" tabindex="0"><span class="lbl">Flux</span><b class="val" id="fluxV">8</b></div>
+      <div class="inst" id="instEnergy" data-gauge="energy" role="button" tabindex="0"><span class="lbl">Energy</span><b class="val" id="energyV">6/6</b></div>
+      <div class="inst" id="instExp" data-gauge="exposure" role="button" tabindex="0">
+        <span class="lbl"><span>Exposure</span><b class="val" id="expV">0</b></span>
         <div class="bar"><i id="expBar"></i></div>
       </div>
-      <div class="inst" id="instColony" title="The colony on the ice. If it falls, the run is lost."><span class="lbl">Col</span><b class="val" id="colonyV">600</b></div>
-      <div class="inst"><span class="lbl">Flt</span><b class="val" id="capV">0/3</b></div>
+      <div class="inst" id="instColony" data-gauge="colony" role="button" tabindex="0"><span class="lbl">Colony</span><b class="val" id="colonyV">600</b></div>
+      <div class="inst" data-gauge="fleet" role="button" tabindex="0"><span class="lbl">Fleet</span><b class="val" id="capV">0/3</b></div>
     </div>
     <button id="menuBtn" aria-label="Menu">☰</button>
   </header>
 
   <header id="fightTop">
     <div class="fgauges">
-      <div class="finst"><small>Rnd</small><span id="fRound">1/8</span></div>
-      <div class="finst"><small>Time</small><span id="clock">0:00/45s</span></div>
-      <div class="finst" id="fColony"><small>Col</small><span id="colonyPill">600</span></div>
-      <div class="finst"><small>Ships</small><span id="tally">0:0</span></div>
+      <div class="finst"><small>Round</small><span id="fRound">1/8</span></div>
+      <div class="finst"><small>Left</small><span id="clock">0:45</span></div>
+      <div class="finst" id="fColony"><small>Colony</small><span id="colonyPill">600</span></div>
+      <div class="finst" id="fTug"><span id="tallyA">0</span><span class="tug"><i id="tugA"></i></span><span id="tallyH">0</span></div>
     </div>
     <button id="fightMenuBtn" aria-label="Menu">☰</button>
   </header>
@@ -675,6 +756,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
   </div>
 </div>
 
+<div id="banner" role="status"></div>
 <div id="powerTags" aria-hidden="true"></div>
 <div id="feed"></div>
 
@@ -702,18 +784,21 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
       <button id="rerollBtn" title="Spend 1 Flux for six new vault ships">
         <span class="rr-ico">↻</span>
         <span>New offer</span>
-        <span class="rr-cost">1 FLX</span>
+        <span class="rr-cost">1 Flux</span>
       </button>
     </div>
   </div>
   <div id="actions">
     <button id="scanBtn" class="outline">Scan · 3</button>
-    <button id="fightBtn" class="primary">Launch fight</button>
+    <button id="formBtn" class="outline">Form up</button>
+    <button id="fightBtn" class="primary">Launch →</button>
   </div>
 </footer>
 
 <aside id="sheet" aria-label="Details"></aside>
 <div id="modal"><div class="box" id="modalBox"></div></div>
+<div id="coachRing"></div>
+<div id="coach" role="status"></div>
 <div id="toast"></div>
 
 <script>/*APP*/</script>

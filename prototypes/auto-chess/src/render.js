@@ -7,6 +7,7 @@ import { HULL_GLBS } from 'virtual:hull-glbs';
 import { ENV_TEXTURES } from 'virtual:env-textures';
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, MOON_R, dot } from './geo.js';
 import { HULLS, ROLES } from './data.js';
+import { Fx } from './fx.js';
 
 const C = {
   void: 0x0e0d10, teal: 0x2f7274, tealLight: 0x6cb8b4, ochre: 0xcf743a, cream: 0xeae0c8,
@@ -188,6 +189,14 @@ function badgeTexture(ship, side) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+// Badges repeat across a run, so each is drawn once and kept.
+const badges = new Map();
+function badgeFor(ship, side) {
+  const k = [ship.hull, side, ...ship.roles].join('|');
+  if (!badges.has(k)) badges.set(k, badgeTexture(ship, side));
+  return badges.get(k);
+}
+
 // ---------- ship models (GLB hulls + hardpoint-mounted refits) ----------
 export const SHIP_SCALE = 1.6;
 const geoCache = new Map();
@@ -344,7 +353,105 @@ function attachRefit(kind, hull, m, side, hullRoot) {
       g.add(plume);
       mount(hpName, g);
     }
+  } else if (kind === 'baffle') {
+    // A long open sleeve with fins that hides the engine glow.
+    const g = new THREE.Group(), r0 = R * 0.62;
+    const sleeve = new THREE.Mesh(cached('sleeve' + hull, () => new THREE.CylinderGeometry(r0 * 1.12, r0 * 1.42, L * 0.17, 14, 1, true).rotateX(Math.PI / 2)), m.dark);
+    sleeve.material.side = THREE.DoubleSide;
+    g.add(sleeve);
+    g.add(mesh(torus(r0 * 1.42, 0.012), m.trim, 0, 0, -L * 0.085));
+    for (let k = 0; k < 6; k++) {
+      const a = k * Math.PI / 3 + 0.5, rod = mesh(cyl(0.009, 0.014, L * 0.22, 5), m.trim, Math.cos(a) * r0 * 1.36, Math.sin(a) * r0 * 1.36, 0);
+      g.add(rod);
+    }
+    mount('hp_engine', g);
+  } else if (kind === 'grapnel') {
+    // A cable drum under the bow with three hooked prongs.
+    const g = new THREE.Group();
+    const drum = mesh(cyl(0.04, 0.04, 0.09, 10), m.dark, 0, 0, 0); drum.rotation.y = Math.PI / 2; g.add(drum);
+    g.add(mesh(cyl(0.011, 0.011, 0.2, 5), m.trim, 0, 0, 0.12));
+    for (let k = 0; k < 3; k++) {
+      const hook = mesh(cached('hook', () => new THREE.TorusGeometry(0.05, 0.010, 5, 10, Math.PI * 0.8)), m.trim, 0, 0, 0.22);
+      hook.rotation.set(0, Math.PI / 2, 0); hook.rotateX(k * Math.PI * 2 / 3); hook.translateY(0.05);
+      g.add(hook);
+    }
+    g.position.set(0, -R * 1.05, L * 0.24);
+    hullRoot.add(g);
+  } else if (kind === 'aegis') {
+    // Two field hoops standing clear of the hull, with amber emitters.
+    const g = new THREE.Group(), r0 = R * 1.2 + 0.12;
+    for (const z of [L * 0.09, -L * 0.07]) g.add(mesh(torus(r0, 0.011), m.trim, 0, 0, z));
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI / 4 + k * Math.PI / 2, x = Math.cos(a) * r0, y = Math.sin(a) * r0;
+      g.add(mesh(cyl(0.012, 0.012, L * 0.17, 5), m.dark, x, y, L * 0.01));
+      g.add(mesh(ball(0.026), m.core, x, y, L * 0.01));
+    }
+    hullRoot.add(g);
+  } else if (kind === 'mend') {
+    // Three small tenders keeping station round the hull.
+    for (let k = 0; k < 3; k++) {
+      const a = 0.6 + k * 2.1, g = new THREE.Group();
+      g.add(mesh(ball(0.03), m.trim));
+      g.add(mesh(torus(0.045, 0.007), m.dark));
+      g.add(mesh(ball(0.012), m.core, 0, 0, 0.03));
+      g.scale.setScalar(1.4);
+      g.position.set(Math.cos(a) * (R * 1.3 + 0.16), Math.sin(a) * (R * 1.3 + 0.16), L * (0.22 - k * 0.2));
+      hullRoot.add(g);
+    }
+  } else if (kind === 'relay') {
+    // A stacked-disc aerial, set back from the sensor mast.
+    const g = new THREE.Group();
+    const pole = mesh(cyl(0.010, 0.016, 0.34, 6), m.dark, 0, 0.12, 0); pole.rotation.x = Math.PI / 2; g.add(pole);
+    [0.075, 0.055, 0.036].forEach((r, i) => { const d = mesh(cyl(r, r, 0.012, 14), m.trim, 0, 0.09 + i * 0.075, 0); d.rotation.x = Math.PI / 2; g.add(d); });
+    g.add(mesh(ball(0.017), m.core, 0, 0.30, 0));
+    g.position.z = -0.14;
+    mount('hp_mast', g);
   }
+}
+
+// One look for every hull part: a rim light so dark hulls read against dark
+// space, a flash when hit, a shimmer when cloaked and a burn-away when lost.
+// All parts of a ship share one set of uniforms, and all ships one program.
+const RIM = [new THREE.Color(0.20, 0.36, 0.36), new THREE.Color(0.52, 0.13, 0.12)];
+function dressShip(root, side) {
+  const u = { uHit: { value: 0 }, uBurn: { value: 0 }, uGhost: { value: 0 }, uWorn: { value: 0 }, uT: { value: 0 }, uRim: { value: RIM[side ? 1 : 0] } };
+  const list = [];
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    for (const mt of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!mt.isMeshStandardMaterial || list.includes(mt)) continue;
+      list.push(mt);
+      mt.onBeforeCompile = sh => {
+        Object.assign(sh.uniforms, u);
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObjP;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvObjP = position;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+          varying vec3 vObjP; uniform float uHit, uBurn, uGhost, uWorn, uT; uniform vec3 uRim;
+          float sHash(vec3 p) { return fract(sin(dot(p, vec3(17.1, 113.5, 71.7))) * 43758.5); }
+          float sNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(mix(sHash(i), sHash(i + vec3(1,0,0)), f.x), mix(sHash(i + vec3(0,1,0)), sHash(i + vec3(1,1,0)), f.x), f.y),
+                       mix(mix(sHash(i + vec3(0,0,1)), sHash(i + vec3(1,0,1)), f.x), mix(sHash(i + vec3(0,1,1)), sHash(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
+          .replace('#include <opaque_fragment>', `
+          float rimK = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.4);
+          outgoingLight += uRim * rimK * (1.0 - uBurn);
+          if (uWorn > 0.0) {
+            float w = sNoise(vObjP * 11.0);
+            outgoingLight *= 1.0 - 0.55 * uWorn * smoothstep(0.45, 0.7, w);
+            outgoingLight += vec3(0.85, 0.28, 0.07) * uWorn * smoothstep(0.70, 0.80, w) * (0.55 + 0.45 * sin(uT * 7.0 + w * 40.0));
+          }
+          if (uBurn > 0.0) {
+            float n = sNoise(vObjP * 9.0) * 0.7 + sNoise(vObjP * 23.0) * 0.3;
+            if (n < uBurn * 1.05 - 0.05) discard;
+            outgoingLight = outgoingLight * (1.0 - 0.75 * min(1.0, uBurn * 2.0)) + vec3(1.0, 0.36, 0.09) * 1.7 * smoothstep(uBurn + 0.13, uBurn, n);
+          }
+          outgoingLight = mix(outgoingLight, vec3(1.0, 0.80, 0.56) * 1.2, uHit * 0.55);
+          diffuseColor.a *= mix(1.0, 0.13 + 0.62 * rimK + 0.09 * sin(vObjP.z * 46.0 - uT * 5.0), uGhost);
+          #include <opaque_fragment>`);
+      };
+      mt.customProgramCacheKey = () => 'orbit-ship';
+    }
+  });
+  return { u, list };
 }
 
 export function buildShip(spec, side) {
@@ -374,7 +481,10 @@ export function buildShip(spec, side) {
   const s = HULLS[spec.hull].size * SHIP_SCALE / LEN[spec.hull];
   model.scale.setScalar(s);
   root.add(model);
-  root.userData = { model, mats: m, side, muzzle };
+  const look = dressShip(model, side);
+  const plumes = [];
+  model.traverse(o => { if (o.userData.isPlume) plumes.push({ o, size: o.scale.x }); });
+  root.userData = { model, side, muzzle, look, plumes, scale: s, used: [m.body, m.trim, m.dark, m.glow, m.veil, m.core] };
   return root;
 }
 
@@ -761,7 +871,7 @@ function buildShieldShell(radius) {
         float ndv = abs(dot(N, V));
         // Transparent center, crisp delicate Fresnel rim shell
         float rim = pow(1.0 - ndv, 2.8);
-        float a = clamp((0.02 + 0.98 * rim) * uOpacity, 0.0, 0.34);
+        float a = clamp((0.02 + 0.98 * rim) * uOpacity, 0.0, 0.6);
         gl_FragColor = vec4(uColor, a);
       }
     `,
@@ -811,7 +921,12 @@ export class View {
     this.cam = { yaw: 0.6, pitch: 0.35, dist: 6.6, tYaw: 0.6, tPitch: 0.35, tDist: 6.6 };
     this.ships = new Map();
     this.fx = [];
-    this.shake = 0;
+    this.wrecks = [];
+    this.trauma = 0; this.shakeMul = 1; this.fovKick = 0; this.kickDir = new THREE.Vector3();
+    this.dir = { on: false, hold: 0, focus: new THREE.Vector3(), heat: 0, cine: null, drift: 0 };
+    this.inset = { top: 0, bottom: 0, y: 0 };
+    this.fxRate = 1; this.shieldHit = 0;
+    this.quality = 'auto'; this.pr = Math.min(window.devicePixelRatio || 1, 2); this.slow = 0; this.ema = 16;
     this.shellView = 'both';
     this.highlight = { cells: null, zone: null };
     const env = loadEnvTextures(this.renderer.capabilities.getMaxAnisotropy());
@@ -820,6 +935,8 @@ export class View {
     this.buildBoard();
     this.raycaster = new THREE.Raycaster();
     this.time = 0;
+    this.blast = new Fx(this.scene);
+    this.blast.onKick = (k, dir) => this.kick(k, dir);
     this.ready = Promise.all([preloadHulls(), env.ready]);
   }
 
@@ -963,14 +1080,38 @@ export class View {
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return;
-    const pr = Math.min(window.devicePixelRatio || 1, 2);
-    this.renderer.setPixelRatio(pr);
-    if (this.starMat) this.starMat.uniforms.uPixelRatio.value = pr;
+    this.renderer.setPixelRatio(this.pr);
+    if (this.starMat) this.starMat.uniforms.uPixelRatio.value = this.pr;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // Keep the high shell on screen in portrait.
-    this.camera.fov = w < h ? 40 + Math.min(18, (h / w - 1) * 22) : 44;
+    this.baseFov = w < h ? 40 + Math.min(18, (h / w - 1) * 22) : 44;
+    this.applyLens();
+  }
+  // The moon sits in the middle of whatever the panels leave free.
+  setInset(top, bottom) { this.inset.top = top; this.inset.bottom = bottom; }
+  applyLens() {
+    const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1;
+    this.camera.fov = this.baseFov * (1 - this.fovKick * 0.05);
+    this.camera.setViewOffset(w, h, 0, Math.round(this.inset.y), w, h);
     this.camera.updateProjectionMatrix();
+    this.blast.setScale(h * this.pr / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))));
+  }
+  // 'auto' starts sharp and steps down only if the phone cannot keep up.
+  setQuality(q) {
+    this.quality = q; this.slow = 0; this.ema = 16;
+    this.pr = Math.min(window.devicePixelRatio || 1, q === 'low' ? 1.2 : 2);
+    this.blast.budget = q === 'low' ? 0.55 : 1;
+    this.resize();
+  }
+  watchSpeed(ms) {
+    if (this.quality !== 'auto' || ms > 250) return;
+    this.ema += (ms - this.ema) * 0.05;
+    this.slow = this.ema > 24 ? this.slow + ms : 0;
+    if (this.slow < 1400) return;
+    this.slow = 0; this.ema = 18;
+    if (this.pr > 1.05) { this.pr = Math.max(1, this.pr - 0.35); this.resize(); }
+    else this.blast.budget = 0.5;
   }
 
   // ---------- camera ----------
@@ -982,17 +1123,66 @@ export class View {
     this.cam.tYaw += dy;
     this.cam.tPitch = Math.max(-1.2, Math.min(1.2, Math.asin(Math.max(-1, Math.min(1, dir[1]))) + pitchBias));
   }
+  // A blow the camera feels. dir pushes it the way the shot went.
+  kick(k, dir) {
+    this.trauma = Math.min(1, this.trauma + k * 0.75);
+    this.fovKick = Math.min(1, this.fovKick + k * 0.6);
+    if (dir) this.kickDir.addScaledVector(dir, k * 0.05);
+  }
+  // ---- fight director: leans toward the action unless the player is steering ----
+  setDirector(on) { this.dir.on = on; this.dir.hold = 0; this.dir.focus.set(0, 0, 0); this.dir.cine = null; this.dir.heat = 0; }
+  userMoved() { this.dir.hold = 5; this.dir.cine = null; }
+  interest(p, w) {
+    this.dir.focus.addScaledVector(new THREE.Vector3(...p).normalize(), w);
+    this.dir.heat = Math.min(1, this.dir.heat + w * 0.05);
+  }
+  closeUp(p, life = 1.6, dist = 4.7) { if (this.dir.on && this.dir.hold <= 0) this.dir.cine = { d: new THREE.Vector3(...p).normalize(), t: 0, life, dist }; }
+  updateDirector(dt) {
+    const D = this.dir, c = this.cam;
+    D.heat *= Math.exp(-dt * 0.35);
+    D.focus.multiplyScalar(Math.exp(-dt * 0.5));
+    if (D.hold > 0) { D.hold -= dt; return; }
+    if (!D.on || !dt) return;
+    let aim = null, rate = 0.55, dist = 5.75;
+    if (D.cine) {
+      D.cine.t += dt;
+      if (D.cine.t > D.cine.life) D.cine = null; else { aim = D.cine.d; rate = 2.8; dist = D.cine.dist * (this.camera.aspect < 1 ? 1.2 : 1); }
+    }
+    if (!aim && D.focus.lengthSq() > 0.09) aim = D.focus;
+    c.tDist += (dist - c.tDist) * Math.min(1, dt * (D.cine ? 3 : 0.7));
+    if (!aim) { c.tYaw += dt * 0.05; return; }
+    // Stand off to one side of the fight, so fire crosses the screen instead of coming at the lens.
+    D.drift += dt;
+    const n = aim.clone().normalize();
+    const yaw = Math.atan2(n.x, n.z) + 0.38 * Math.sin(D.drift * 0.13 + 0.9);
+    const pitch = Math.max(-1.05, Math.min(1.05, Math.asin(n.y) * 0.8 + 0.12));
+    let dy = yaw - c.tYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    const cap = rate * dt;
+    c.tYaw += Math.max(-cap, Math.min(cap, dy * dt * (D.cine ? 5 : 2.2)));
+    c.tPitch += Math.max(-cap, Math.min(cap, (pitch - c.tPitch) * dt * 2.2));
+  }
   updateCamera(dt) {
     const k = 1 - Math.exp(-dt * 8);
     const c = this.cam;
     c.yaw += (c.tYaw - c.yaw) * k; c.pitch += (c.tPitch - c.pitch) * k; c.dist += (c.tDist - c.dist) * k;
     const cp = Math.cos(c.pitch);
     this.camera.position.set(Math.sin(c.yaw) * cp * c.dist, Math.sin(c.pitch) * c.dist, Math.cos(c.yaw) * cp * c.dist);
+    this.camera.rotation.z = 0;
     this.camera.lookAt(0, 0, 0);
-    if (this.shake > 0.0005) {
-      this.camera.position.add(new THREE.Vector3((Math.random() - 0.5), (Math.random() - 0.5), (Math.random() - 0.5)).multiplyScalar(this.shake * c.dist));
-      this.shake *= Math.exp(-dt * 7);
+    const amt = this.trauma * this.trauma * this.shakeMul;
+    if (amt > 0.0004) {
+      const t = this.time * 31, a = amt * c.dist * 0.014;
+      this.camera.translateX(a * (Math.sin(t) + Math.sin(t * 2.3 + 1)));
+      this.camera.translateY(a * (Math.sin(t * 1.17 + 4) + Math.sin(t * 2.7)));
+      this.camera.rotateZ(amt * 0.012 * Math.sin(t * 0.9 + 2));
     }
+    if (this.kickDir.lengthSq() > 1e-7) this.camera.position.addScaledVector(this.kickDir, c.dist * 0.25 * this.shakeMul);
+    this.trauma = Math.max(0, this.trauma - dt * 1.9);
+    this.kickDir.multiplyScalar(Math.exp(-dt * 9));
+    this.fovKick *= Math.exp(-dt * 5);
+    const wantY = (this.inset.bottom - this.inset.top) / 2;
+    this.inset.y += (wantY - this.inset.y) * (1 - Math.exp(-dt * 7));
+    this.applyLens();
   }
 
   // ---------- board state ----------
@@ -1096,21 +1286,65 @@ export class View {
     const bg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x16121b, transparent: true, opacity: 0.8, depthTest: false }));
     const fill = new THREE.Sprite(new THREE.SpriteMaterial({ color: s.side ? C.crimson : C.tealLight, transparent: true, opacity: 1, depthTest: false }));
     bg.center.set(0, 0.5); fill.center.set(0, 0.5);
-    const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTexture(s.spec, s.side), transparent: true, opacity: 1, depthTest: false }));
+    const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeFor(s.spec, s.side), transparent: true, opacity: 1, depthTest: false }));
     const sel = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.ring, color: C.cream, transparent: true, depthTest: false }));
     const echo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.ring, color: C.crimson, transparent: true, opacity: 0.52, depthTest: false }));
     for (const sp of [bg, fill, badge, sel, echo]) { sp.renderOrder = 10; this.scene.add(sp); }
     const hit = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
     this.scene.add(hit);
     hit.userData.key = s.key;
-    return { obj, bg, fill, badge, sel, echo, hit, sig, pos: new THREE.Vector3(...s.pos), face: null, tagOp: 1 };
+    return { obj, bg, fill, badge, sel, echo, hit, sig, pos: new THREE.Vector3(...s.pos), face: null, tagOp: 1,
+      kick: new THREE.Vector3(), roll: 0, hitT: 0, ghost: 0, smokeT: 0, enter: null, seen: false };
   }
 
   removeShip(k) {
     const e = this.ships.get(k);
     if (!e) return;
     for (const o of [e.obj, e.bg, e.fill, e.badge, e.sel, e.echo, e.hit]) this.scene.remove(o);
+    // Free the copies this ship made. Hull geometry and textures are shared and stay.
+    this.freeShip(e.obj);
+    for (const o of [e.bg, e.fill, e.badge, e.sel, e.echo, e.hit]) o.material.dispose();
+    e.hit.geometry.dispose();
     this.ships.delete(k);
+  }
+  freeShip(obj) {
+    const d = obj.userData;
+    if (!d || !d.look) return;
+    for (const m of new Set([...d.look.list, ...d.used])) m.dispose();
+    for (const p of d.plumes) p.o.material.dispose();
+  }
+  posOf(key) { const e = this.ships.get(key); return e ? e.pos : null; }
+  // A ship comes in: 'gate' folds it out of the wormhole, 'drop' falls from transfer orbit.
+  enter(key, kind, delay = 0) { (this.entering = this.entering || new Map()).set(key, { kind, t: -delay, life: kind === 'gate' ? 0.55 : 0.95, rang: false }); }
+  recoil(key, dir, k) { const e = this.ships.get(key); if (e) e.kick.addScaledVector(dir, k); }
+  struck(key, dir, k) {
+    const e = this.ships.get(key); if (!e) return;
+    e.hitT = Math.min(1, e.hitT + 0.22 + k * 0.6); if (dir) e.kick.addScaledVector(dir, 0.03 + k * 0.06);
+  }
+  // The hull stays behind for a moment: it tumbles, blackens and burns away.
+  wreck(key, spec, side) {
+    const e = this.ships.get(key); if (!e || e.dead) return;
+    e.dead = true;
+    if (!e.obj.visible) return;
+    const big = spec.hull === 'titan' ? 1.45 : spec.hull === 'battleship' ? 0.78 : 0;
+    const out = e.pos.clone().normalize();
+    this.wrecks.push({ obj: e.obj, t: -big, life: 1.1 + HULLS[spec.hull].size * 3.4, vel: e.kick.clone().multiplyScalar(1.4).addScaledVector(out, 0.03),
+      ax: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), spin: 0.5 + Math.random() * 0.9, side });
+    for (const p of e.obj.userData.plumes) p.o.visible = false;
+    e.obj = new THREE.Group(); this.scene.add(e.obj);
+  }
+  updateWrecks(dt) {
+    if (!this.wrecks.length) return;
+    this.wrecks = this.wrecks.filter(w => {
+      w.t += dt;
+      const k = Math.max(0, w.t / w.life), u = w.obj.userData.look.u;
+      if (k >= 1) { this.scene.remove(w.obj); this.freeShip(w.obj); return false; }
+      w.obj.position.addScaledVector(w.vel, dt);
+      w.obj.rotateOnWorldAxis(w.ax, w.spin * dt * (0.3 + k));
+      u.uWorn.value = 1; u.uBurn.value = k; u.uHit.value *= Math.exp(-dt * 9); u.uT.value = this.time;
+      if (Math.random() < dt * 14 * (1 - k)) this.blast.smoke(w.obj.position, 1, 0.1, 0.9, { alpha: 0.35 });
+      return true;
+    });
   }
 
   muzzlePos(key, fallback) {
@@ -1136,33 +1370,75 @@ export class View {
     for (const e of this.ships.values()) {
       const s = e.state;
       const target = new THREE.Vector3(...s.pos);
-      e.pos.lerp(target, s.snap ? 1 : 1 - Math.exp(-dt * 18));
-      const show = s.alive && s.visible;
+      e.pos.lerp(target, 1 - Math.exp(-dt * 14));
+      if (this.entering && this.entering.has(s.key)) { e.enter = this.entering.get(s.key); this.entering.delete(s.key); }
+      let show = s.alive && s.visible;
+      const D = e.obj.userData, L = D.look;
+      let stretch = 1, grow = 1, gone = 0;
+      if (e.enter) {
+        const n = e.enter; n.t += dt;
+        const k = Math.max(0, Math.min(1, n.t / n.life)), ease = 1 - Math.pow(1 - k, 3);
+        if (n.t < 0) show = false;
+        else if (n.kind === 'gate') {
+          if (!n.rang) { n.rang = true; this.blast.gate(e.pos.clone()); }
+          grow = 0.15 + 0.85 * ease + 0.12 * Math.sin(k * Math.PI); stretch = 1 + (1 - ease) * 2.2; gone = 1 - k;
+        } else {
+          gone = 0; stretch = 1 + (1 - ease) * 2.5;
+          e.kick.copy(target).normalize().multiplyScalar((1 - ease) * 3.2);
+          if (k < 0.9 && Math.random() < dt * 60) this.blast.smoke(e.pos.clone().add(e.kick), 1, 0.07, 0.6, { alpha: 0.4 });
+        }
+        if (n.t >= n.life) { e.enter = null; if (n.kind === 'drop') { e.kick.set(0, 0, 0); this.blast.ring(e.pos, [0.86, 0.25, 0.25], 0.3, 0.35, 0.5); } }
+      } else e.kick.multiplyScalar(Math.exp(-dt * 7));
       e.obj.visible = show;
-      e.obj.position.copy(e.pos);
+      e.obj.position.copy(e.pos).add(e.kick);
+      const speed = s.heading ? 1 : 0;
       const up = e.pos.clone().normalize();
       let fwd;
-      if (s.face) fwd = new THREE.Vector3(...s.face).sub(e.pos);
+      if (s.heading) fwd = new THREE.Vector3(...s.heading).sub(e.pos);
+      else if (s.face) fwd = new THREE.Vector3(...s.face).sub(e.pos);
+      else if (e.face) fwd = e.face.clone();
       else fwd = new THREE.Vector3(0, 1, 0).cross(up);
       fwd.sub(up.clone().multiplyScalar(fwd.dot(up)));
       if (fwd.lengthSq() < 1e-6) fwd.set(1, 0, 0);
       fwd.normalize();
-      if (!e.face) e.face = fwd.clone(); else e.face.lerp(fwd, 1 - Math.exp(-dt * 6)).normalize();
+      if (!e.face) e.face = fwd.clone();
+      else {
+        const turn = e.face.clone().cross(fwd).dot(up);
+        e.roll += (Math.max(-0.7, Math.min(0.7, turn * 1.1)) - e.roll) * (1 - Math.exp(-dt * 4));
+        // Big hulls swing round slowly.
+        e.face.lerp(fwd, 1 - Math.exp(-dt * (6.5 - HULLS[s.spec.hull].size * 7)));
+        e.face.addScaledVector(up, -e.face.dot(up)).normalize();
+      }
       const m = new THREE.Matrix4().lookAt(new THREE.Vector3(), e.face.clone().negate(), up);
       e.obj.quaternion.setFromRotationMatrix(m);
-
-      const ghost = s.cloaked && s.side === 0;
-      e.obj.traverse(o => {
-        if (o.material && o.isMesh) {
-          const ms = Array.isArray(o.material) ? o.material : [o.material];
-          for (const mt of ms) {
-            mt.transparent = ghost || s.damaged;
-            mt.opacity = ghost ? 0.32 : s.damaged ? 0.72 : 1;
-          }
-        } else if (o.isSprite && o.userData && o.userData.isPlume) {
-          o.material.opacity = ghost ? 0.22 : 0.72;
+      if (L) {
+        e.obj.rotateZ(-e.roll);
+        const ms = D.scale * grow;
+        D.model.scale.set(ms / Math.sqrt(stretch), ms / Math.sqrt(stretch), ms * stretch);
+        const hpk = s.hp / s.maxHp, ghost = Math.max(s.cloaked && s.side === 0 ? 1 : 0, gone);
+        e.ghost += (ghost - e.ghost) * (1 - Math.exp(-dt * 9));
+        if (e.ghost < 0.01) e.ghost = 0;
+        const see = e.ghost > 0;
+        if (see !== D.see) { D.see = see; for (const mt of L.list) { mt.transparent = see; mt.needsUpdate = true; } }
+        e.hitT *= Math.exp(-dt * 11);
+        L.u.uHit.value = Math.min(1, e.hitT); L.u.uGhost.value = e.ghost; L.u.uT.value = this.time;
+        L.u.uWorn.value = s.damaged ? 0.8 : Math.max(0, Math.min(1, (0.6 - hpk) * 2.4));
+        for (const p of D.plumes) {
+          const w = p.size * (0.85 + 0.75 * speed + 0.08 * Math.sin(this.time * 23 + e.pos.x * 9));
+          p.o.scale.setScalar(p.o.scale.x + (w - p.o.scale.x) * (1 - Math.exp(-dt * 8)));
+          p.o.material.opacity = 0.72 * (1 - e.ghost * 0.75);
         }
-      });
+        // Holed hulls trail smoke and embers.
+        if (show && s.fight && hpk < 0.45 && hpk > 0 && e.ghost < 0.5) {
+          e.smokeT -= dt * (1.6 - hpk * 2);
+          if (e.smokeT < 0) {
+            e.smokeT = 0.11;
+            const q = e.pos.clone().addScaledVector(e.face, -HULLS[s.spec.hull].size * 0.4);
+            this.blast.smoke(q, 1, 0.05 + HULLS[s.spec.hull].size * 0.16, 0.9, { alpha: 0.42 });
+            if (Math.random() < 0.4) this.blast.sparks(q, null, 2, 0.35, [0.95, 0.5, 0.2], { life: 0.5, size: 0.016 });
+          }
+        }
+      }
 
       const shipSpan = HULLS[s.spec.hull].size * SHIP_SCALE;
       const bw = 0.27 * scaleK, bh = 0.036 * scaleK;
@@ -1484,7 +1760,7 @@ export class View {
     co.beacon.material.color.setHex(Math.sin(this.time * 5) > 0 ? 0xeeb366 : 0x5a462a);
     co.dome.visible = st.alive && st.shield > 0;
     if (co.dome.visible && co.dome.userData.shellMat) {
-      co.dome.userData.shellMat.uniforms.uOpacity.value = 0.22 + 0.05 * pulse;
+      co.dome.userData.shellMat.uniforms.uOpacity.value = 0.22 + 0.05 * pulse + 0.75 * this.shieldHit;
       co.dome.userData.ringMat.opacity = 0.22 + 0.06 * pulse;
     }
     const at = co.up.clone().multiplyScalar(MOON_R + 0.42);
@@ -1499,110 +1775,15 @@ export class View {
       this.placeBars(sitex.bars, sitex.up.clone().multiplyScalar(MOON_R + 0.2), d ? Math.max(0, d.hp / d.maxHp) : 0, show, 0.22);
     }
   }
-  pulseShield(p) { if (this.colony) this.flash(p, 0x6ec4e8, 0.2, 0.24, { opacity: 0.42 }); }
+  pulseShield(p) { this.shieldHit = 1; this.blast.ring(new THREE.Vector3(...p), [0.42, 0.78, 0.85], 0.42, 0.4, 0.6); }
 
   // ---------- effects ----------
-  attack(style, from, to, side, hit, onImpact) {
-    const A = new THREE.Vector3(...from), B = new THREE.Vector3(...to);
-    if (!hit) B.add(new THREE.Vector3(Math.sin(this.time * 37), Math.cos(this.time * 23), Math.sin(this.time * 11)).multiplyScalar(0.22));
-    const col = side ? C.crimson : C.ochre;
-    const hot = side ? 0xd94444 : 0xe47e32;
-    const land = (size, delay) => this.later(delay, () => { if (hit) this.flash(B.toArray(), hot, size, 0.28, { opacity: 0.56 }); onImpact && onImpact(); });
-    const dist = A.distanceTo(B);
-    if (style === 'corvette' || style === 'flak') {
-      for (let i = 0; i < 2; i++) this.projectile(A, B, { colour: hot, size: 0.075, life: 0.14 + dist * 0.04, delay: i * 0.07, trail: 0.15 });
-      land(0.12, 0.22 + dist * 0.04);
-      this.flash(A.toArray(), col, 0.08, 0.08, { opacity: 0.5 });
-    } else if (style === 'destroyer') {
-      for (let i = 0; i < 3; i++) this.projectile(A, B, { colour: side ? 0xe04854 : 0x7fd8f0, size: 0.07, life: 0.18 + dist * 0.03, delay: i * 0.06, streak: 0.35 });
-      land(0.15, 0.3 + dist * 0.03);
-      this.flash(A.toArray(), side ? 0xd4404a : 0x70c8e0, 0.1, 0.1, { opacity: 0.5 });
-    } else if (style === 'cruiser') {
-      const up = A.clone().add(B).multiplyScalar(0.5).normalize().multiplyScalar(0.6 + dist * 0.2);
-      for (let i = 0; i < 2; i++) {
-        const side2 = new THREE.Vector3().subVectors(B, A).cross(A).normalize().multiplyScalar(i ? 0.35 : -0.35);
-        const ctrl = A.clone().add(B).multiplyScalar(0.5).add(up).add(side2);
-        this.projectile(A, B, { colour: hot, size: 0.095, life: 0.55 + dist * 0.05, delay: i * 0.12, ctrl, smoke: true });
-      }
-      this.later(0.7 + dist * 0.05, () => {
-        if (hit) {
-          this.flash(B.toArray(), col, 0.26, 0.36, { opacity: 0.58 });
-          this.flash(B.toArray(), hot, 0.13, 0.18, { opacity: 0.65 });
-        }
-        onImpact && onImpact();
-      });
-    } else if (style === 'battleship') {
-      const across = new THREE.Vector3().subVectors(B, A).cross(A).normalize();
-      for (let i = 0; i < 4; i++) {
-        const o = A.clone().add(across.clone().multiplyScalar((i - 1.5) * 0.07));
-        this.flash(o.toArray(), hot, 0.13, 0.15, { opacity: 0.52 });
-        this.projectile(o, B.clone().add(across.clone().multiplyScalar((i - 1.5) * 0.05)), { colour: side ? 0xe05248 : 0xe89642, size: 0.12, life: 0.32 + dist * 0.05, delay: i * 0.05, trail: 0.25 });
-      }
-      this.later(0.45 + dist * 0.05, () => {
-        if (hit) {
-          this.flash(B.toArray(), col, 0.30, 0.38, { opacity: 0.60 });
-          this.flash(B.toArray(), hot, 0.16, 0.20, { opacity: 0.66 });
-        }
-        onImpact && onImpact();
-      });
-      this.shake = Math.max(this.shake, 0.012);
-    } else if (style === 'titan') {
-      this.flash(A.toArray(), side ? 0xd93838 : 0xe48834, 0.1, 0.5, { opacity: 0.65 });
-      this.fx[this.fx.length - 1].kind = 'charge';
-      this.later(0.45, () => {
-        const dir = new THREE.Vector3().subVectors(B, A), L = dir.length();
-        const geo = new THREE.CylinderGeometry(0.032, 0.032, L, 8, 1, true);
-        geo.translate(0, L / 2, 0); geo.rotateX(Math.PI / 2);
-        const mat = new THREE.MeshBasicMaterial({ color: side ? 0xe84242 : 0xf0a64c, transparent: true, opacity: 0.9, depthWrite: false });
-        const beam = new THREE.Mesh(geo, mat);
-        beam.position.copy(A); beam.lookAt(B);
-        this.scene.add(beam);
-        this.fx.push({ obj: beam, t: 0, life: 0.55, kind: 'beamMesh', base: 0.9 });
-        const glow = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.32, depthWrite: false }));
-        glow.position.copy(A); glow.lookAt(B); glow.scale.set(2.6, 2.6, 1);
-        this.scene.add(glow);
-        this.fx.push({ obj: glow, t: 0, life: 0.55, kind: 'beamMesh', base: 0.32 });
-        if (hit) {
-          this.flash(B.toArray(), col, 0.44, 0.5, { opacity: 0.62 });
-          this.flash(B.toArray(), hot, 0.22, 0.26, { opacity: 0.70 });
-          this.ring(B, side, 0.48);
-        }
-        this.shake = 0.05;
-        onImpact && onImpact();
-      });
-    } else if (style === 'rail') {
-      const g = new THREE.BufferGeometry().setFromPoints([A, B]);
-      const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x9fe4f8, transparent: true, depthWrite: false }));
-      this.scene.add(l); this.fx.push({ obj: l, t: 0, life: 0.3, kind: 'beam' });
-      this.flash(A.toArray(), 0x7ad4ec, 0.14, 0.18, { opacity: 0.52 });
-      land(0.18, 0.02);
-    } else {
-      land(0.1, 0.1);
-    }
+  // target: () => [x, y, z], read as the shot flies so it follows a moving ship.
+  attack(style, from, target, side, hit, onImpact, opts) {
+    this.blast.attack(style, new THREE.Vector3(...from), () => new THREE.Vector3(...target()), side, hit, onImpact, opts);
   }
+  blastVec(p) { return new THREE.Vector3(...p); }
   later(delay, fn) { this.fx.push({ t: 0, life: delay, kind: 'timer', fn }); }
-  projectile(A, B, o) {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.dot, color: o.colour, transparent: true, opacity: 0.9, depthWrite: false }));
-    sp.scale.setScalar(o.size); sp.visible = false; sp.renderOrder = 6;
-    this.scene.add(sp);
-    let streak = null;
-    if (o.streak || o.trail) {
-      streak = new THREE.Line(new THREE.BufferGeometry().setFromPoints([A, A]), new THREE.LineBasicMaterial({ color: o.colour, transparent: true, opacity: 0.85, depthWrite: false }));
-      streak.visible = false; this.scene.add(streak);
-    }
-    this.fx.push({ obj: sp, t: -(o.delay || 0), life: o.life, kind: 'proj', A: A.clone(), B: B.clone(), ctrl: o.ctrl || null, streak, len: o.streak || o.trail || 0, smoke: o.smoke });
-  }
-  pathAt(f, k) {
-    if (!f.ctrl) return f.A.clone().lerp(f.B, k);
-    const a = f.A.clone().lerp(f.ctrl, k), b = f.ctrl.clone().lerp(f.B, k);
-    return a.lerp(b, k);
-  }
-  ring(p, side, maxScale = 0.45) {
-    const r = new THREE.Mesh(cached('shock', () => new THREE.RingGeometry(0.82, 1, 32)), new THREE.MeshBasicMaterial({ color: side ? 0xd43e44 : 0xe0742c, transparent: true, opacity: 0.58, side: THREE.DoubleSide, depthWrite: false }));
-    r.position.copy(p); r.lookAt(this.camera.position); r.scale.setScalar(0.05);
-    this.scene.add(r);
-    this.fx.push({ obj: r, t: 0, life: 0.52, kind: 'shock', maxScale, base: 0.58 });
-  }
   flash(p, colour, size, life, { opacity = 0.58, additive = false } = {}) {
     let activeFlashes = 0;
     for (const f of this.fx) if (f.kind === 'flash') activeFlashes++;
@@ -1621,37 +1802,8 @@ export class View {
     this.fx.push({ obj: s, t: 0, life, kind: 'flash', size: Math.min(size, 0.62), base });
     return s;
   }
-  explode(p, side, size) {
-    const outer = side ? 0xc42e36 : 0xd45e22;
-    const core = side ? 0xe64c44 : 0xec8e38;
-    const r = Math.min(0.56, size * 1.38);
-    this.flash(p, outer, r, 0.58, { opacity: 0.62 });
-    this.flash(p, core, r * 0.5, 0.24, { opacity: 0.72 });
-    this.ring(new THREE.Vector3(...p), side, Math.min(0.46, size * 1.05));
-    const n = 24, pos = new Float32Array(n * 3), vel = [];
-    for (let i = 0; i < n; i++) {
-      pos.set(p, i * 3);
-      const v = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(0.4 + Math.random() * 0.8);
-      vel.push(v);
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    // Round radial spark sprite so debris never draws square WebGL pixels
-    const pts = new THREE.Points(g, new THREE.PointsMaterial({
-      color: side ? 0xd45252 : 0xd87434,
-      map: this.tex.spark,
-      size: 4.5,
-      sizeAttenuation: false,
-      transparent: true,
-      alphaTest: 0.05,
-      depthWrite: false,
-    }));
-    this.scene.add(pts);
-    this.fx.push({ obj: pts, t: 0, life: 1.05, kind: 'debris', vel });
-  }
-  gateFlash(p) {
-    this.flash(p, C.glow, 0.2, 0.85, { opacity: 0.62, additive: true });
-    this.fx[this.fx.length - 1].kind = 'gate';
-  }
+  explode(p, side, size, opts) { this.blast.explode(new THREE.Vector3(...p), side, size, opts); }
+  gateFlash(p) { this.blast.gate(new THREE.Vector3(...p)); }
   // Project a 3D world point to canvas CSS pixel coordinates for crisp HUD power tags.
   projectPos(pos) {
     const v = new THREE.Vector3(...pos);
@@ -1770,7 +1922,7 @@ export class View {
       spireM.renderOrder = 7;
       this.scene.add(spireM);
       this.fx.push({ obj: spireM, t: 0, life: titan ? 1.05 : 0.72, kind: 'pSpire', base: 0.64 });
-      this.shake = Math.max(this.shake, titan ? 0.045 : 0.020);
+      this.kick(titan ? 0.4 : 0.2);
     }
   }
   updateFx(dt) {
@@ -1782,37 +1934,16 @@ export class View {
       if (f.kind === 'timer') { if (k >= 1) { f.fn(); return false; } return true; }
       if (k >= 1) {
         this.scene.remove(f.obj);
-        if (!f.obj.isSprite && f.kind !== 'shock' && f.kind !== 'pRing' && f.kind !== 'pShrink') f.obj.geometry?.dispose?.();
+        if (!f.obj.isSprite && f.kind !== 'pRing' && f.kind !== 'pShrink') f.obj.geometry?.dispose?.();
         f.obj.material?.dispose?.();
-        if (f.streak) { this.scene.remove(f.streak); f.streak.geometry.dispose(); f.streak.material.dispose(); }
         return false;
-      }
-      if (f.kind === 'proj') {
-        if (f.t < 0) return true;
-        const p = this.pathAt(f, k);
-        f.obj.visible = true; f.obj.position.copy(p);
-        if (f.streak) {
-          const back = this.pathAt(f, Math.max(0, k - f.len / Math.max(0.3, f.A.distanceTo(f.B))));
-          f.streak.visible = true; f.streak.geometry.setFromPoints([back, p]);
-        }
-        if (f.smoke && Math.random() < 0.45) { this.flash(p.toArray(), 0x5c534c, 0.04, 0.42, { opacity: 0.28 }); this.fx[this.fx.length - 1].kind = 'smoke'; }
-        return true;
       }
       if (f.kind === 'beam') f.obj.material.opacity = 1 - k;
       else if (f.kind === 'beamMesh') { f.obj.material.opacity = (f.base ?? 0.9) * (1 - k); f.obj.scale.x = f.obj.scale.y = (f.base < 0.5 ? 2.6 : 1) * (1 - k * 0.55); }
-      else if (f.kind === 'charge') { f.obj.material.opacity = (f.base ?? 0.65) * (0.6 + 0.4 * k); f.obj.scale.setScalar(0.08 + k * 0.34); }
-      else if (f.kind === 'shock') { f.obj.material.opacity = (f.base ?? 0.58) * (1 - k); f.obj.scale.setScalar(0.05 + k * (f.maxScale ?? 0.45)); }
       else if (f.kind === 'pRing') { const e = 1 - (1 - k) * (1 - k); f.obj.material.opacity = (f.base ?? 0.68) * (1 - k); f.obj.scale.setScalar(0.08 + e * (f.maxScale ?? 0.45)); }
       else if (f.kind === 'pShrink') { const e = 1 - (1 - k) * (1 - k); f.obj.material.opacity = (f.base ?? 0.72) * (1 - k * 0.85); f.obj.scale.setScalar((f.maxScale ?? 0.35) * (1 - 0.76 * e)); }
       else if (f.kind === 'pSpire') { f.obj.material.opacity = (f.base ?? 0.62) * (1 - k); f.obj.scale.set(1 + k * 0.9, 1 + k * 0.5, 1 + k * 0.9); }
-      else if (f.kind === 'smoke') { f.obj.material.opacity = 0.26 * (1 - k); f.obj.scale.setScalar(0.04 + k * 0.07); }
       else if (f.kind === 'flash') { f.obj.material.opacity = (f.base ?? 0.58) * (1 - k); f.obj.scale.setScalar(f.size * (0.85 + 0.45 * k)); }
-      else if (f.kind === 'gate') { f.obj.material.opacity = (f.base ?? 0.62) * (1 - k); f.obj.scale.setScalar(0.2 + k * 0.8); }
-      else if (f.kind === 'debris') {
-        const a = f.obj.geometry.attributes.position;
-        for (let i = 0; i < a.count; i++) a.setXYZ(i, a.getX(i) + f.vel[i].x * dt * 0.3, a.getY(i) + f.vel[i].y * dt * 0.3, a.getZ(i) + f.vel[i].z * dt * 0.3);
-        a.needsUpdate = true; f.obj.material.opacity = 1 - k;
-      }
       return true;
     });
     this.fx = kept.concat(this.fx);
@@ -1854,12 +1985,17 @@ export class View {
     }
     if (this.approach.visible && this.approach.userData.spin) this.approach.userData.spin.rotation.z = this.time * 0.18;
     if (this.pincer.visible && this.pincer.userData.spin) this.pincer.userData.spin.rotation.z = -this.time * 0.18;
+    const ft = dt * this.fxRate; // fight time: slows for big moments, stops on pause
+    this.updateDirector(dt);
     this.updateCamera(dt);
     this.updateBoard(phase);
-    this.updateShips(dt);
+    this.updateShips(ft);
+    this.updateWrecks(ft);
+    this.shieldHit *= Math.exp(-dt * 5);
     this.updateColony(phase);
-    this.updateFx(dt);
+    this.updateFx(ft);
+    this.blast.update(ft);
     this.moon.rotation.y = 0;
-    this.renderer.render(this.scene, this.camera);
+    if (!this.renderless) this.renderer.render(this.scene, this.camera);
   }
 }

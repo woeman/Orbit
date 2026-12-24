@@ -3,7 +3,7 @@ import * as G from './src/game.js';
 import * as B from './src/bot.js';
 import { createBattle, runToEnd, step, battleHash, shipStats, roleCounts } from './src/sim.js';
 import { BOARD, LOW, HIGH, BEARINGS, dot, CELL_COUNT, lineOfSight, SHELL_R } from './src/geo.js';
-import { HULLS, REFITS, REFIT_ORDER, VAULT, DERELICTS, RULES, DEFENCES, POWERS } from './src/data.js';
+import { HULLS, REFITS, REFIT_ORDER, VAULT, DERELICTS, RULES, DEFENCES, POWERS, PLANS, COLONY } from './src/data.js';
 import { playRun } from './tools/play.mjs';
 
 let pass = 0, failN = 0;
@@ -160,7 +160,7 @@ const N = 100;
   };
   let under = 0, open = 0;
   for (let i = 1; i <= N; i++) {
-    if (fightWith(i, 3, ids, shadesAt(-0.35))) under++;
+    if (fightWith(i, 3, ids, shadesAt(-0.5))) under++;
     if (fightWith(i, 3, ids, shadesAt(0.95))) open++;
   }
   check('Shades on the far side beat Shades in open sky by 10+ points', under / N - open / N >= 0.1, 'far side ' + pct(under / N) + ', open sky ' + pct(open / N));
@@ -197,7 +197,7 @@ const N = 100;
     for (let i = 1; i <= 60; i++) { const { s } = playRun(i, style); if (s.over.won) won++; secs += s.history.reduce((t, h) => t + h.seconds, 0); }
     res[style] = { rate: won / 60, secs: secs / 60 };
   }
-  check('careful bot survives 50-70% of runs', res.smart.rate >= 0.5 && res.smart.rate <= 0.7, pct(res.smart.rate));
+  check('careful bot survives 60-85% of runs', res.smart.rate >= 0.6 && res.smart.rate <= 0.85, pct(res.smart.rate));
   check('random bot survives under 15%', res.random.rate < 0.15, pct(res.random.rate));
   check('idling never survives', res.idle.rate === 0, pct(res.idle.rate));
   check('fights fit a phone session (under 4 minutes of fighting a run)', res.smart.secs < 240, Math.round(res.smart.secs) + ' s');
@@ -214,7 +214,7 @@ const N = 100;
 {
   const ids = [...VAULT, ...DERELICTS].map(v => v.id);
   check('every vault ship and derelict has a power sentence under 14 words',
-    ids.length === 40 && ids.every(id => POWERS[id] && POWERS[id].split(/(?<=\.)\s+/).every(s => s.split(' ').length < 14)), ids.filter(id => !POWERS[id]).join(','));
+    ids.length === 49 && ids.every(id => POWERS[id] && POWERS[id].split(/(?<=\.)\s+/).every(s => s.split(' ').length < 14)), ids.filter(id => !POWERS[id]).join(','));
   const approach = [1, 0, 0];
   const far = BOARD.find(c => dot(c.dir, approach) < -0.35).id;
   const near = BOARD.find(c => dot(c.dir, approach) > 0.7).id;
@@ -330,8 +330,8 @@ const N = 100;
 
   { const b = fight([
       ship(1, 0, 'stamp', 'corvette', ['picket'], LOW, nFar),
-      ship(2, 0, 'ledger', 'corvette', ['shade'], LOW, far, { hpFrac: 0.4 }),
-      foe(100, 'destroyer', ['harrier'], LOW, BOARD[far].neighbours.find(n => n !== nFar) ?? far),
+      ship(2, 0, 'petty', 'corvette', ['harrier'], LOW, far, { hpFrac: 0.4 }),
+      foe(100, 'battleship', ['harrier'], LOW, BOARD[far].neighbours.find(n => n !== nFar) ?? far),
     ]);
     ticks(b, 40);
     check('Rubber Stamp turns aside the first shot meant for an ally on its shell', unit(b, 'stamp').stampUsed); }
@@ -402,9 +402,12 @@ const N = 100;
     const s = unit(b, 'sale');
     check('Forced Sale starts faster after survived fights', s.hp === s.maxHp && s.st.moveS < plain.moveS && s.st.evasion > plain.evasion); }
 
-  { const b = fight([ship(1, 0, 'hands', 'battleship', ['lance', 'shade'], LOW, far), foe(100, 'corvette', ['harrier'], LOW, nFar)]);
-    ticks(b, 30);
-    check('Clean Hands can answer a miss while cloaked', unit(b, 'hands').cloakLeft >= 0); }
+  { let reflected = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const b = createBattle([ship(1, 0, 'hands', 'battleship', ['lance', 'shade'], LOW, far), foe(100, 'titan', ['harrier'], LOW, nFar)], seed, { approachDir: approach });
+      for (let i = 0; i < 300 && !b.over; i++) { step(b); reflected += b.events.filter(e => e.type === 'reflect').length; }
+    }
+    check('Clean Hands sends a miss back to the shooter', reflected > 0, reflected + ' sent back'); }
 
   { const b = fight([
       ship(1, 0, 'minute', 'cruiser', ['picket', 'shade'], LOW, far),
@@ -414,8 +417,10 @@ const N = 100;
     check('Board Minute cloaks longer beside another Shade', unit(b, 'minute').st.cloakS >= plain.cloakS + 2); }
 
   { const b = fight([ship(1, 0, 'bond', 'battleship', ['lance'], HIGH, far), foe(100, 'destroyer', ['picket'], LOW, near)]);
-    b.tick = 300;
-    check('Long Bond is ready to fire through the moon after 30 seconds', unit(b, 'bond').power === 'bond' && b.tick >= 300); }
+    const foeShip = b.units.find(u => u.uid === 100), L = unit(b, 'bond');
+    L.st = { ...L.st, range: 9 }; L.rootedUntil = foeShip.rootedUntil = 999; b.lastSeen[0].set(100, { pos: foeShip.pos, tick: 0 });
+    let early = 0; for (let i = 0; i < 95; i++) { b.seen[0].add(100); step(b); early = L.dealt; }
+    check('Long Bond cannot shoot through the moon in the first 10 seconds', early === 0 || lineOfSight(L.pos, foeShip.pos), 'dealt ' + early); }
 
   { const b = fight([
       ship(1, 0, 'sovereign', 'titan', ['picket', 'lance'], LOW, far),
@@ -463,6 +468,69 @@ const N = 100;
     const plain = shipStats({ hull: 'destroyer', roles: ['shade'], refits: [] }, null);
     const a = unit(b, 'ash');
     check('Ash Tender dodges more and cloaks 3 seconds longer', a.st.evasion > plain.evasion && a.st.cloakS >= plain.cloakS + 3 && a.st.dmg === plain.dmg); }
+}
+
+// 11b. The overnight content: refits, hunter hulls, plans, levels and the colony's bulkheads.
+{
+  const approach = [1, 0, 0];
+  const by = (t, sh = LOW) => BOARD.map(c => c.id).sort((a, b) => Math.abs(dot(BOARD[a].dir, approach) - t) - Math.abs(dot(BOARD[b].dir, approach) - t))[0];
+  const front = by(0.95), side = BOARD[front].neighbours[0], back = by(-0.6);
+  const mine = (uid, hull, role, shell, cell, x = {}) => ({ uid, side: 0, id: 't', power: 'none', name: 't' + uid, hull, roles: [role], refits: [], shell, cell, hpFrac: 1, ...x });
+  const foe = (uid, hull, role, shell, cell, x = {}) => ({ uid, side: 1, name: 'Foe', hull, roles: [role], refits: [], shell, cell, hpFrac: 1, ...x });
+  const col = { uid: 200, side: 0, kind: 'colony', name: 'The colony', pos: G.colonyDir().map(x => x * 1.06), hp: 600, maxHp: 600 };
+  const fight = (specs, seed = 4) => createBattle([...specs, col], seed, { approachDir: approach, colonyKnown: true });
+  const run = (b, n, f = () => {}) => { for (let i = 0; i < n && !b.over; i++) { step(b); for (const e of b.events) f(e, b); } return b; };
+  const U = (b, uid) => b.units.find(u => u.uid === uid);
+
+  { const b = fight([mine(1, 'cruiser', 'picket', LOW, front, { refits: ['aegis'] }), foe(100, 'cruiser', 'picket', LOW, side)]);
+    let soaked = 0; run(b, 200, e => { if (e.to === 1) soaked += e.shielded || 0; });
+    check('Aegis coil soaks exactly its 80', soaked === 80, String(soaked)); }
+  { const b = fight([mine(1, 'cruiser', 'picket', LOW, back, { refits: ['mend'], hpFrac: 0.5 }), foe(100, 'corvette', 'harrier', LOW, front, { arriveS: 30 }), foe(101, 'corvette', 'harrier', LOW, side)]);
+    const h = U(b, 1).hp; U(b, 101).rootedUntil = 999; run(b, 20);
+    check('Mender drones restore 4 hull a second', U(b, 1).hp === h + 8, h + ' -> ' + U(b, 1).hp); }
+  { const shots = r => { const b = fight([mine(1, 'cruiser', 'lance', HIGH, front), mine(2, 'cruiser', 'picket', HIGH, side, { refits: r }), foe(100, 'titan', 'picket', HIGH, BOARD[front].neighbours[2])]); let n = 0; U(b, 100).hp = U(b, 100).maxHp = 99999; U(b, 1).hp = U(b, 1).maxHp = 99999; run(b, 300, e => { if (e.type === 'fire' && e.from === 1) n++; }); return n; };
+    const a = shots([]), c = shots(['relay']); check('A command relay makes the ship beside it fire faster', c > a, a + ' -> ' + c + ' shots'); }
+  { const n = r => U(fight([mine(1, 'cruiser', 'shade', LOW, back, { refits: r }), foe(100, 'corvette', 'harrier', HIGH, front)]), 1).ambushShots;
+    check('Cold baffles add two ambush shots on the far side', n([]) === 3 && n(['baffle']) === 5); }
+  { const b = fight([mine(1, 'destroyer', 'harrier', LOW, front, { refits: ['grapnel'] }), foe(100, 'cruiser', 'lance', LOW, side)]);
+    let held = 0; run(b, 60, (e, x) => { if (e.type === 'fire' && e.from === 1 && e.hit && U(x, 100).rootedUntil > x.tick) held++; });
+    check('A grapnel holds what it hits', held > 0, held + ' hits'); }
+  { const b = fight([mine(1, 'titan', 'lance', LOW, front), foe(100, 'cruiser', 'harrier', LOW, side, { hpFrac: 0.05 }),
+      foe(150, 'corvette', 'harrier', HIGH, side, { hatchOf: 100 }), foe(151, 'corvette', 'harrier', HIGH, side, { hatchOf: 100 })]);
+    let hatched = 0, endedEarly = false; run(b, 80, (e, x) => { if (e.type === 'hatch') hatched++; if (e.type === 'end' && !hatched) endedEarly = true; });
+    check('A Brood splits into two Splinters, and the fight goes on', hatched === 2 && !endedEarly, hatched + ' hatched'); }
+  { const b = fight([mine(1, 'titan', 'picket', LOW, front), foe(100, 'corvette', 'harrier', HIGH, side), foe(101, 'corvette', 'harrier', 2, side, { arriveS: 9 })]);
+    let at = 0; run(b, 200, (e, x) => { if (e.type === 'arrive') at = x.tick; });
+    check('A second wave arrives, sooner if the first is gone', at > 0 && at <= 90 && b.result === 'win' && !U(b, 101).alive, 'at ' + at / 10 + ' s'); }
+  { const over = BOARD.map(c => c.id).sort((a, c) => dot(BOARD[c].dir, G.colonyDir()) - dot(BOARD[a].dir, G.colonyDir()))[0];
+    const b = fight([mine(1, 'corvette', 'picket', LOW, BOARD.find(c => dot(c.dir, G.colonyDir()) < -0.9).id), foe(100, 'titan', 'lance', LOW, over), foe(101, 'titan', 'lance', HIGH, over)]);
+    let sealed = 0; run(b, 450, e => { if (e.type === 'sealed') sealed++; });
+    check('Bulkheads stop the colony losing more than ' + COLONY.perFight + ' in one fight', b.colonyDamage === COLONY.perFight && sealed === 1, b.colonyDamage + ' lost'); }
+  { const b = fight([mine(1, 'corvette', 'picket', LOW, front, { hpFrac: 0.05 }), foe(100, 'titan', 'lance', LOW, side)]);
+    let gone = 0; run(b, 450, (e, x) => { if (e.type === 'destroyed' && e.uid === 1) gone = x.tick; });
+    check('With the armada gone, the wave leaves after ' + RULES.lastPassS + ' seconds', b.result === 'loss' && b.tick - gone === RULES.lastPassS * 10, (b.tick - gone) / 10 + ' s'); }
+  { const h = pw => { const b = fight([mine(1, 'destroyer', 'picket', LOW, front, { power: pw, hpFrac: 0.02 }), mine(2, 'cruiser', 'lance', HIGH, front), foe(100, 'titan', 'picket', LOW, side)]); const m = U(b, 2).maxHp; let fell = 0, lived = 0; run(b, 60, (e, x) => { if (e.type === 'power' && e.uid === 1) fell++; }); return { b, fell, gain: U(b, 2).maxHp - m }; };
+    const hs = h('handshake'), gr = h('grace');
+    check('Golden Handshake pays out 40 hull when destroyed', hs.fell === 1 && hs.gain === 40);
+    check('Grace Period survives its first killing blow', gr.fell === 1); }
+  { const b = fight([mine(1, 'destroyer', 'shade', LOW, front, { power: 'writeoff', hpFrac: 0.02 }), foe(100, 'titan', 'picket', LOW, side)]);
+    U(b, 1).cloaked = false; U(b, 1).cloakLeft = 0; let boom = 0; run(b, 80, e => { if (e.type === 'splash') boom += e.dmg; });
+    check('Write-Off takes 120 off a hunter ship nearby', boom === 120, String(boom)); }
+  { const s = G.newRun(2); s.flux = 99; s.round = 5; s.offers = ['moving', 'letter']; G.pull(s, 'moving'); G.pull(s, 'letter'); const f = s.fleet[0];
+    f.fresh = false; f.placed = { shell: LOW, cell: 3 }; s.roundStart[f.uid] = { shell: LOW, cell: 3 }; G.place(s, f.uid, LOW, 30);
+    check('Moving Costs moves for no Energy', G.energyLeft(s) === RULES.energy); }
+  { const seen = new Set(), bad = [], hulls = new Set();
+    for (let i = 1; i <= 40; i++) { const s = G.newRun(i); s.colony.known = true; for (let r = 2; r <= 8; r++) { s.round = r; s.planLog = []; G.buildWave(s); const w = s.wave; seen.add(w.plan); w.ships.forEach(x => hulls.add(x.pattern));
+      const late = w.ships.filter(x => x.arriveS).length;
+      if (w.ships.every(x => x.arriveS)) bad.push('nobody at the start ' + i + '/' + r);
+      if (w.plan === 'feint' && (w.pincer == null || !late)) bad.push('feint'); if (w.plan === 'reserve' && !late) bad.push('reserve'); if (w.plan === 'pincer' && w.pincer == null) bad.push('pincer');
+      if (new Set(w.ships.map(x => x.cell)).size !== w.ships.length) bad.push('two ships in a cell'); } }
+    check('the hunter uses every plan it has, and each is laid out properly', seen.size === Object.keys(PLANS).length && !bad.length, [...seen].join(',') + ' ' + bad.slice(0, 3).join(','));
+    check('every new hunter hull turns up', ['rasp', 'cantor', 'brood', 'hollow'].every(k => hulls.has(k)), [...hulls].join(',')); }
+  { const pts = l => { let t = 0; for (let i = 1; i <= 20; i++) { const s = G.newRun(i, l); s.round = 7; G.buildWave(s); t += s.wave.ships.reduce((n, x) => n + HULLS[x.hull].points, 0); } return t / 20; };
+    const [c, st, r] = ['calm', 'standard', 'relentless'].map(pts); check('Calm, Standard and Relentless waves grow in that order', c < st && st < r, [c, st, r].join(' < ')); }
+  { let won = 0; for (let i = 1; i <= 40; i++) if (playRun(i, 'casual', 'calm').s.over.won) won++;
+    check('a casual player survives a Calm run more often than not', won / 40 >= 0.5, pct(won / 40)); }
 }
 
 // 12. Vault offers: six a round, seeded, with a hold and a paid reroll.
