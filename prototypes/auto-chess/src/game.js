@@ -308,10 +308,13 @@ export function scrapDefence(s, site) {
   s.flux += scrapRefund(d);
   return ok(DEFENCES[d.type].name + ' scrapped.');
 }
+// Each patch costs more than the one before it, so damage adds up over a run.
+export const patchCost = s => COLONY.repairCost + COLONY.repairRise * (s.patches || 0);
 export function repairColony(s) {
   if (s.phase !== 'prep' || s.colony.hp >= COLONY.hp) return fail('The colony is whole.');
-  if (s.flux < COLONY.repairCost) return fail('Not enough Flux.');
-  s.flux -= COLONY.repairCost;
+  if (s.flux < patchCost(s)) return fail('Not enough Flux.');
+  s.flux -= patchCost(s);
+  s.patches = (s.patches || 0) + 1;
   s.colony.hp = Math.min(COLONY.hp, s.colony.hp + COLONY.repairPer);
   s.colonyPatched = true;
   return ok('Colony patched.');

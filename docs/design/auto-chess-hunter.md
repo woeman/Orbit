@@ -4,7 +4,7 @@ Branch `claude/hunter-tournament`, built on `claude/swarm-test`. Nothing here is
 
 ## What a player notices
 
-- **Ranged cells.** Leave a ship in one cell for two fights and the hunter may have its range. The cell turns red. Fire there cannot be dodged and hits 25% harder. Moving one cell spoils it.
+- **Ranged cells.** Leave a ship in one cell for two fights and the hunter may have its range. The cell turns red. Fire there cannot be dodged and hits 40% harder. Moving one cell spoils it.
 - **Listeners.** A new plan. One ship sits on the side the fleet leaves empty, never moves, and adds Exposure until it is destroyed. This answers a fleet parked over the colony.
 - **A grudge.** If one ship does 35% or more of the damage over two fights, the hunter's guns look for it first, and the Hunter tab says so.
 - **Four ways of hunting.** Tide (many and fast), Hunger (after the colony), Patience (unseen), Weight (slow and heavy). It picks one each round from how the player fights and what has hurt them.

@@ -71,7 +71,7 @@ function look(s) {
   if (sectorOf(s)) p(`Sector: ${SECTORS[sectorOf(s)].name}. ${SECTORS[sectorOf(s)].rule} Stop the wave: ${prizeText(s, sectorOf(s))}`);
   p(`Hunter: ${s.wave.boss && !s.scanned ? 'Main fleet inbound. The bulkheads will be slow to close.' : s.wave.voice || s.wave.lines[0]}`);
   if (s.scanned) wave(s);
-  for (const f of s.fleet) if (G.isRanged(s, f)) p(`  RANGED: #${f.uid} ${f.name} stands in a cell the hunter has measured. Fire there cannot be dodged and hits 25% harder. Move it one cell to spoil that.`);
+  for (const f of s.fleet) if (G.isRanged(s, f)) p(`  RANGED: #${f.uid} ${f.name} stands in a cell the hunter has measured. Fire there cannot be dodged and hits 40% harder. Move it one cell to spoil that.`);
   const c = G.playerRoleCounts(s), t = G.doctrineTiers(s);
   p('Doctrine: ' + ROLE_ORDER.map(r => ROLES[r].name + ' ' + c[r] + (t[r].tier ? ' (' + DOCTRINE[r][t[r].tier] + ')' : '')).join(', '));
   p('Pack: ' + c.pack + ' Corvettes and Destroyers placed' + (packBonus(c.pack) ? ', each +' + Math.round(100 * packBonus(c.pack)) + '% hull and damage' : ' (bonus starts at 3)'));
@@ -146,7 +146,7 @@ for (const line of cmds) {
   else if (c === 'send') r = G.sendBack(s, +a);
   else if (c === 'place') r = G.place(s, +a, b === 'low' ? LOW : HIGH, +d);
   else if (c === 'bench') r = G.unplace(s, +a);
-  else if (c === 'form') { const q = formUp(s); r = { ok: true, msg: (q.aimed && q.aimed.length ? q.aimed[0].name + ' is still in a ranged cell. ' : '') + (q.idle ? q.idle.name + ' is bigger than ' + q.least.name + ' but waits in reserve. ' : '') + (q.placed.length ? q.placed.length + (q.placed.length === 1 ? ' ship' : ' ships') + ' in place' + (q.spent > 0 ? ' for ' + q.spent + ' Energy.' : '.') : 'Already in formation.') }; }
+  else if (c === 'form') { const q = formUp(s); r = { ok: true, msg: (q.aimed && q.aimed.length ? q.aimed[0].name + ' is still in a ranged cell. ' : '') + (q.idle ? q.idle.name + ' is not in this fight, because the fleet is full. Bench ' + q.least.name + ' to swap it in. ' : '') + (q.placed.length ? q.placed.length + (q.placed.length === 1 ? ' ship' : ' ships') + ' in place' + (q.spent > 0 ? ' for ' + q.spent + ' Energy.' : '.') : 'Already in formation.') }; }
   else if (c === 'refit') r = G.refit(s, +a, b, { free: s.parts.includes(b) });
   else if (c === 'repair') r = G.repair(s, +a);
   else if (c === 'patch') r = G.repairColony(s);

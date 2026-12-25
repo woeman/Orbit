@@ -754,7 +754,7 @@ export function step(b) {
   if (b.over) return;
   // With the armada gone the wave makes one pass at the colony, then leaves
   // before anything else can find it.
-  if (b.goneAt && b.tick >= b.goneAt + S(RULES.lastPassS)) end(b, 'loss', 'Your fleet is lost. The wave makes its pass and leaves');
+  if (b.goneAt && b.tick >= b.goneAt + S(RULES.lastPassS)) end(b, 'loss', b.colonyDamage > 0 ? 'Your fleet is lost. The wave makes its pass and leaves' : 'Your fleet is lost, but the colony was not touched');
   else if (b.tick >= b.capTicks) {
     // Time is up. The armada holds if it out-masses what is left of the wave two to one.
     const pts = s => alive[s].reduce((t, u) => t + HULLS[u.hull].points * (u.hp / u.maxHp), 0);

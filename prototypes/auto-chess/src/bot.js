@@ -103,7 +103,7 @@ export const faceDir = s => (s.scanned ? norm(add(BEARINGS[s.wave.approach].dir,
 // out of place, as far as Energy allows.
 export function formUp(s) {
   const dir = faceDir(s), had = G.energyLeft(s), before = JSON.stringify(s.fleet.map(f => f.placed));
-  const waiting = s.fleet.filter(f => !f.placed).sort((a, b) => (a.damaged - b.damaged) || HULLS[b.hull].points - HULLS[a.hull].points);
+  const waiting = s.fleet.filter(f => !f.placed).sort((a, b) => (a.damaged - b.damaged) || HULLS[b.hull].points - HULLS[a.hull].points || b.uid - a.uid);
   const open = G.cap(s) - G.deployed(s).length;
   const placed = [];
   if (waiting.length && open > 0) {
@@ -116,7 +116,7 @@ export function formUp(s) {
   const was = new Map(s.fleet.map(f => [f.uid, f.placed && { ...f.placed }]));
   autoPlace(s, dir, null, { keep: true });
   const size = f => HULLS[f.hull].points, least = G.deployed(s).sort((a, b) => size(a) - size(b))[0];
-  const idle = waiting.find(f => !f.damaged && least && size(f) > size(least));
+  const idle = waiting.find(f => !f.damaged && least && f.uid !== least.uid && (f.fresh || size(f) > size(least)));
   const moved = s.fleet.filter(f => f.placed && JSON.stringify(f.placed) !== JSON.stringify(was.get(f.uid)));
   return { placed: moved, moved: JSON.stringify(s.fleet.map(f => f.placed)) === before ? 0 : moved.length, spent: had - G.energyLeft(s),
     aimed: G.deployed(s).filter(f => G.isRanged(s, f)), idle, least };
@@ -135,7 +135,7 @@ export function smartPrep(s) {
   const veterans = s.fleet.filter(f => !f.fresh).length;
   if (!s.colony.known || veterans <= 1) act(G.scan(s), 'Spend ' + RULES.scanEnergy + ' Energy on a scan to see the approach and the wave.');
   else cap.push('No scan: the hunter knows where the colony is, so keep the Energy for moving ships.');
-  if (s.colony.hp <= COLONY.hp - COLONY.repairPer && s.flux >= COLONY.repairCost + 2) act(G.repairColony(s), 'Patch the colony (' + COLONY.repairCost + ' Flux).');
+  if (s.colony.hp <= COLONY.hp - COLONY.repairPer && s.flux >= G.patchCost(s) + 2) act(G.repairColony(s), 'Patch the colony.');
   // Grow the fleet up to the cap, best value first.
   const room = () => s.fleet.length < G.cap(s);
   let guard = 10;

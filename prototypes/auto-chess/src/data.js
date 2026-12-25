@@ -23,7 +23,7 @@ export const MOVE_ENERGY = { corvette: 1, destroyer: 1, cruiser: 2, battleship: 
 // Bulkheads stop the domes losing more than perFight hull in one fight, so one
 // bad round hurts without ending the run.
 // The last wave breaks the bulkheads: there the limit is the level's lastFight.
-export const COLONY = { hp: 600, repairPer: 150, repairCost: 2, exposurePerDamage: 16, perFight: 240 };
+export const COLONY = { hp: 600, repairPer: 150, repairCost: 2, repairRise: 1, exposurePerDamage: 16, perFight: 240 };
 export const DEFENCES = {
   flak:   { name: 'Flak battery',  cost: 3, hp: 90,  gun: { range: 1.5, dmg: 4,  everyS: 0.6 }, flak: true,
             blurb: 'Fast guns. Shreds Corvettes and Destroyers overhead.' },
@@ -306,7 +306,7 @@ export const RULES = {
   reserveMax: 3,
   damagedHp: 0.6,
   // Hunter wave size in hull points (Corvette 1, Destroyer 2, Cruiser 3, Battleship 5, Titan 8).
-  waveBudget: [3, 5, 8, 12, 15, 19, 23, 25],
+  waveBudget: [3, 5, 8, 12, 16, 19, 23, 25],
   boss: 8,
   // Shots from the far side: how many, how hard, and how long they stagger the target.
   ambush: { shots: 3, mul: 1.6, shadeMul: 2.2, staggerS: 0.6 },
