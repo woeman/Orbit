@@ -4,6 +4,7 @@
 import { BOARD, CELL_COUNT, LOW, HIGH, APPROACH, BEARINGS, dot, scale, norm, add, zoneOf } from './geo.js';
 import { HULLS, ROLES, ROLE_ORDER, REFITS, REFIT_ORDER, VAULT, DERELICTS, HUNTER_PATTERNS, RULES, VAULT_LEVEL_ROUND,
   MOVE_ENERGY, COLONY, DEFENCES, PLANS, LEVELS, patternPoints, fleetCapAt, repairCost, sendBackRefund } from './data.js';
+import { deskOf } from './ships.js';
 import { rng, hashStr, createBattle, roleCounts, tierOf, SURFACE_R } from './sim.js';
 import HUNTER_LINES from '../../../docs/lore/grok/auto-chess/hunter-lines.json' with { type: 'json' };
 
@@ -52,6 +53,9 @@ export function refreshOffers(s) {
     if (picked.some(v => v.roles.includes(role))) continue;
     take(bag.find(v => v.roles.includes(role)));
   }
+  // One ship from a desk already in the fleet, so a set can be finished.
+  const desks = new Set(s.fleet.map(deskOf));
+  take(bag.find(v => !picked.includes(v) && desks.has(deskOf(v)) && HULLS[v.hull].cost <= s.flux));
   const affordable = () => picked.filter(v => HULLS[v.hull].cost <= s.flux).length;
   for (const v of bag) {
     if (picked.length >= 6 && affordable() >= 2) break;

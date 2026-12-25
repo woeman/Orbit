@@ -2,6 +2,8 @@
 // 10 ticks a second. No DOM, no Math.random: same input, same fight.
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, lineOfSight, dist, dot, norm, add, scale } from './geo.js';
 import { HULLS, ROLES, RULES, DEFENCES, COLONY } from './data.js';
+import { signatureOf } from './ships.js';
+import * as SIG from './signatures.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -54,6 +56,8 @@ export function shipStats(spec, counts) {
   let dmg = main.gun.dmg * hull.dmgMul;
   if (fit('coil')) dmg *= 1.25;
   if (fit('spine')) dmg *= 1.15;
+  const sig = signatureOf(spec);
+  if (sig) dmg *= sig.mul;
   let moveS = hull.moveS / (main.speedMul || 1);
   if (second === 'harrier') moveS /= 1.2;
   if (fit('drive')) moveS /= 1.35;
@@ -62,14 +66,14 @@ export function shipStats(spec, counts) {
   if (second === 'shade') cloakS += 4;
   if (fit('veil')) cloakS += 5;
   if (has('shade') && cloakS > 0) cloakS += [0, 3, 6][t('shade')];
-  let evasion = hull.evasion + (fit('drive') ? 0.08 : 0);
+  let evasion = hull.evasion + (fit('drive') ? 0.12 : 0) + (fit('baffle') ? 0.06 : 0);
   return {
     hp: Math.round(hp), range: +range.toFixed(2), dmg: +dmg.toFixed(1), everyS: main.gun.everyS,
     moveS: +moveS.toFixed(2), cloakS, evasion: +evasion.toFixed(2),
     sight: 3.1 + (fit('mast') ? 0.6 : 0), reveal: fit('mast') ? 2.0 : 0,
     accuracy: 0.92 + (fit('mast') ? 0.08 : 0), flak: fit('flak'),
     ambush: RULES.ambush.shots + (fit('baffle') ? 2 : 0), pin: fit('grapnel') ? 1 : 0, veil: fit('veil'), aegis: fit('aegis') ? 80 : 0,
-    mend: fit('mend') ? 4 : 0, relay: fit('relay') ? 0.2 : 0,
+    mend: fit('mend') ? 4 : 0, relay: fit('relay') ? 0.25 : 0,
     taunt: has('picket') && t('picket') === 2,
     pierce: has('lance') && t('lance') === 2,
     shadeStrike: has('shade') && t('shade') === 2,
@@ -123,6 +127,7 @@ export function createBattle(specs, seed, opts = {}) {
   // Ships still to come (a second wave, or a Brood's young) wait outside the fight.
   for (const u of units) if (u.dormant) u.alive = false;
   b.colony = units.find(u => u.kind === 'colony') || null;
+  SIG.setup(b);
   applyOpeningPowers(b);
   for (const u of units) if (!u.fixed && u.alive) b.occ.set(key(u.shell, u.cell), u.uid);
   // The Underline: armada ships that start on the far side from the wave lie
@@ -140,7 +145,7 @@ export function createBattle(specs, seed, opts = {}) {
 
 const key = (shell, cell) => shell * 64 + cell;
 const neighbours = (cell) => BOARD[cell].neighbours;
-function adjacentCells(a, c) { return a === c || neighbours(a).includes(c); }
+export function adjacentCells(a, c) { return a === c || neighbours(a).includes(c); }
 function cellGap(a, c) {
   if (a === c) return 0;
   if (neighbours(a).includes(c)) return 1;
@@ -215,7 +220,7 @@ function applyOpeningPowers(b) {
       u.st = { ...u.st, moveS: +(u.st.moveS * 2).toFixed(2), everyS: +(u.st.everyS * 1.8).toFixed(2) };
       for (const o of b.units) {
         if (!o.alive || o.fixed || o.side !== 0 || o === u) continue;
-        o.maxHp += 80; o.hp += 80;
+        o.maxHp += 60; o.hp += 60;
       }
     }
     if (u.power === 'notice') u.st = { ...u.st, everyS: 0.8 };
@@ -224,11 +229,10 @@ function applyOpeningPowers(b) {
     if (u.power === 'ledger' && dot(BOARD[u.cell].dir, approach) < -0.35) {
       u.st = { ...u.st, cloakS: 99 }; u.cloakLeft = S(99); u.cloaked = true;
     }
-    if (u.power === 'minute') {
-      const nearShade = b.units.some(o => o !== u && o.alive && o.side === 0 && !o.fixed && o.roles.includes('shade') && o.shell === u.shell && adjacentCells(o.cell, u.cell));
-      if (nearShade) {
-        u.st = { ...u.st, cloakS: u.st.cloakS + 2, evasion: +(u.st.evasion + 0.08).toFixed(2) };
-        u.cloakLeft = S(u.st.cloakS); u.cloaked = true;
+    if (u.power === 'hush') {
+      for (const o of b.units) {
+        if (!o.alive || o.fixed || o.side !== 0 || o === u || o.shell !== u.shell || !adjacentCells(o.cell, u.cell)) continue;
+        o.cloakLeft = Math.max(o.cloakLeft, S(4)); o.cloaked = true;
       }
     }
     if (u.power === 'standing' && u.lastCell && u.lastCell.shell === u.shell && u.lastCell.cell === u.cell) {
@@ -320,16 +324,12 @@ function candidates(b, u) {
   const range = u.st.range;
   const extra = extraCells(u);
   const cellReach = extra ? gunCellReach(u) + extra : 0;
-  const throughMoon = u.power === 'bond' && b.tick >= S(10);
+  const throughMoon = u.power === 'bond';
   for (const e of b.units) {
     if (!e.alive || e.side === u.side || !b.seen[u.side].has(e.uid)) continue;
     if (u.side === 1 && e.power === 'paper' && !e.powerFired) continue;
-    if (e.power === 'bearer' && !e.powerFired) {
-      const crowded = b.units.some(o => o !== e && o.alive && o.side === e.side && !o.fixed && o.shell === e.shell && adjacentCells(o.cell, e.cell));
-      if (!crowded) continue;
-    }
     const d = dist(u.pos, e.pos);
-    const los = lineOfSight(u.pos, e.pos) || (throughMoon && e.shell === LOW);
+    const los = lineOfSight(u.pos, e.pos) || throughMoon;
     const inRange = d <= range || (extra && !e.fixed && cellGap(u.cell, e.cell) <= cellReach);
     if (inRange && los) out.push({ e, d });
   }
@@ -465,19 +465,14 @@ function stepMove(b, u) {
   if (k >= 1) {
     b.occ.delete(key(m.fromShell, m.fromCell));
     u.shell = m.toShell; u.cell = m.toCell; u.move = null;
-    if (u.power === 'petty') u.undodge = true;
   }
 }
 
-function fire(b, u, e) {
+export function fire(b, u, e) {
   if (u.power === 'session' && !u.powerFired) u.sessionArmed = true;
   const opener = u.power === 'sealed' && !u.powerFired;
   if (opener) u.undodge = true;
-  if (u.power === 'tally') {
-    const mate = b.units.find(o => o !== u && o.alive && o.side === u.side && o.roles.includes('harrier') && o.target);
-    const mateTarget = mate && b.units.find(o => o.uid === mate.target && o.alive);
-    if (mateTarget) e = mateTarget;
-  }
+  if (u.freeShot) u.undodge = true; // Tally Nine's ninth stroke
   const stamp = b.units.find(o => o.alive && o.power === 'stamp' && !o.stampUsed && o.side === e.side && o !== e && o.shell === e.shell);
   if (stamp && u.side !== e.side) {
     stamp.stampUsed = true;
@@ -505,13 +500,17 @@ function fire(b, u, e) {
   if (u.undodge) { evasion = 0; u.undodge = false; tags.push('undodge'); }
   if (u.power === 'amort' && u.shell === u.startShell && u.cell === u.startCell) { evasion = 0; tags.push('undodge'); }
   if (u.power === 'clause' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell)) evasion = 0;
+  evasion = SIG.dodge(b, u, e, evasion);
   if (st.flak && small) { dmg *= 1.5; evasion *= 0.5; }
   // Ambush: the target's side could not see the shooter a moment ago.
-  if (u.ambushShots > 0) { dmg *= u.roles[0] === 'shade' ? RULES.ambush.shadeMul : RULES.ambush.mul; u.ambushShots--; tags.push('ambush'); }
+  if (u.ambushShots > 0) { dmg *= u.roles[0] === 'shade' ? RULES.ambush.shadeMul : RULES.ambush.mul; if (!u.burst) u.ambushShots--; // a burst is one ambush shot
+    tags.push('ambush'); }
   else if (!u.fixed && !b.prevSeen[e.side].has(u.uid)) { dmg *= 1.25; tags.push('unseen'); }
   if (u.cloaked && st.shadeStrike && !u.firedFromCloak) { dmg *= 1.5; tags.push('cloak strike'); }
-  if (st.veil && u.cloaked && !(u.shots > 0)) { dmg *= 2; tags.push('cloak strike'); }
-  if (opener) dmg *= 3;
+  if (st.veil && u.cloaked && !(u.shots > 0)) { dmg *= 3; tags.push('cloak strike'); }
+  if (opener || u.freeShot) dmg *= 3;
+  if (u.power === 'bond' && b.tick >= S(10)) dmg *= 1.3;
+  dmg = SIG.before(b, u, e, dmg);
   if (u.power === 'moving' && (u.shots || 0) < 3) dmg *= 1.3;
   if (u.power === 'arrears') { u.streak = u.target === e.uid ? Math.min(5, (u.streak || 0) + 1) : 0; dmg *= 1 + 0.12 * u.streak; }
   if (u.siege && e.fixed) dmg *= 2;
@@ -519,16 +518,16 @@ function fire(b, u, e) {
   if (st.harrierStrike && e.shell === HIGH) dmg *= 1.25;
   if (u.cloaked) { u.firedFromCloak = true; }
   // Firing gives a cloaked ship away for 2.5 s.
-  if (u.cloakLeft > 0 && !(u.power === 'hush' && u.underline)) { u.cloaked = false; u.revealUntil = b.tick + S(2.5); }
+  if (u.cloakLeft > 0 && u.power !== 'hush') { u.cloaked = false; u.revealUntil = b.tick + S(2.5); }
   u.powerFired = true;
   if (u.power === 'sealed') u.hunterRoles = null;
   // A command relay beside it, and Compound Interest, shorten the wait between shots.
-  const haste = 1 + relayFor(b, u) + (u.power === 'compound' ? 0.05 * Math.min(20, u.shots) : 0);
-  u.cooldown = Math.max(1, S(st.everyS / haste));
+  const haste = 1 + Math.max(relayFor(b, u), u.st.relay ? 0.1 : 0) + (u.power === 'compound' ? 0.05 * Math.min(20, u.shots) : 0);
+  u.cooldown = SIG.reload(b, u, Math.max(1, S(st.everyS / haste)));
   u.lastCombat = b.tick; e.lastCombat = b.tick;
   u.target = e.uid;
   u.facing = e.pos.slice();
-  const hit = !slipped && !bidGuard && b.rand() < Math.max(0.15, st.accuracy - evasion);
+  const hit = !slipped && !bidGuard && !SIG.objection(b, u, e) && b.rand() < Math.max(0.15, st.accuracy - evasion);
   const ev = { type: 'fire', from: u.uid, to: e.uid, hit, dmg: 0, killed: false, tags, role: u.roles[0] };
   if (!hit && e.power === 'hands') {
     side(b, e, u, Math.max(1, Math.round(st.dmg)), 'reflect');
@@ -538,12 +537,12 @@ function fire(b, u, e) {
     applyDamage(b, u, e, dmg, ev);
     if (!e.fixed && e.alive) {
       if (st.pin) {
-        if (e.hull !== 'titan') e.rootedUntil = Math.max(e.rootedUntil, b.tick + S(st.pin));
+        SIG.hold(b, u, e, st.pin);
         e.cooldown += Math.round(S(st.everyS) * 0.2); // slow guns hold on longer
       }
       if (tags.includes('ambush')) e.cooldown += S(RULES.ambush.staggerS);
     }
-    if (u.power === 'letter' && tags.includes('ambush') && b.loot < 2) { b.loot++; power(b, u, e); }
+    if (u.power === 'letter' && tags.includes('ambush') && b.letters < 2) { b.letters++; b.loot++; power(b, u, e); }
     if (u.power === 'session' && u.sessionArmed) {
       u.sessionArmed = false;
       const near = b.units.find(o => o.alive && o.side === e.side && o !== e && !o.fixed && o.shell === e.shell && adjacentCells(o.cell, e.cell));
@@ -570,8 +569,8 @@ function fire(b, u, e) {
     }
   }
   b.events.push(ev);
+  if (hit) SIG.after(b, u, e, dmg);
   if (u.power === 'clause' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell)) e.rootedUntil = b.tick + S(2);
-  if (u.power === 'petty' && tags.includes('undodge') && !e.fixed) e.rootedUntil = b.tick + S(2);
   if (u.power === 'diligence' && u.shell === HIGH && !u.diligenceRoot && hit && !e.fixed) { e.rootedUntil = b.tick + S(3); u.diligenceRoot = true; }
   if (bidGuard) { e.bids = (e.bids || 0) + 1; u.rootedUntil = b.tick + S(3); }
 }
@@ -598,13 +597,14 @@ function wake(b, u, shell, cell, type) {
 }
 
 // Damage beyond the main shot. Recorded as an event so the page can show it.
-function side(b, u, e, dmg, type) {
+export function side(b, u, e, dmg, type) {
   const ev = { type, from: u.uid, to: e.uid, hit: true, dmg: 0, killed: false, tags: [] };
   applyDamage(b, u, e, dmg, ev);
   b.events.push(ev);
 }
 
-function applyDamage(b, u, e, dmg, ev) {
+export function applyDamage(b, u, e, dmg, ev) {
+  if (!e.fixed) dmg = SIG.soak(e, SIG.taken(b, u, e, dmg));
   if (e.kind === 'colony') {
     const guard = b.units.find(o => o.alive && o.power === 'under' && o.shell === LOW && dot(BOARD[o.cell].dir, colonyDirOf(b)) > 0.7);
     if (guard) dmg = Math.round(dmg * 0.85);
@@ -641,10 +641,11 @@ function applyDamage(b, u, e, dmg, ev) {
     if (e.move) b.occ.delete(key(e.move.toShell, e.move.toCell));
     if (e.kind === 'colony') b.colonyFell = true;
     b.events.push({ type: 'destroyed', uid: e.uid, by: u.uid });
+    SIG.fell(b, e);
     for (const o of b.units) if (o.dormant && o.hatchOf === e.uid) wake(b, o, e.shell === APPROACH ? HIGH : e.shell, e.cell, 'hatch');
     if (e.power === 'handshake') {
       power(b, e);
-      for (const o of b.units) if (o.alive && o.side === e.side && !o.fixed) { o.maxHp += 40; o.hp += 40; o.cooldown = 0; }
+      for (const o of b.units) if (o.alive && o.side === e.side && !o.fixed) { o.maxHp += 15; o.hp += 15; o.cooldown = 0; }
     }
     if (e.power === 'writeoff') {
       power(b, e);
@@ -693,6 +694,7 @@ export function step(b) {
   }
   for (const u of b.units) if (u.alive && u.move) stepMove(b, u);
   updateVisibility(b);
+  SIG.tick(b);
   for (const u of b.units) {
     if (!u.alive || u.power !== 'blind' || u.blindUsed) continue;
     const seer = b.units.find(o => o.alive && o.side === 1 && !o.fixed && b.seen[1].has(u.uid));
@@ -738,6 +740,7 @@ export function step(b) {
 
 function end(b, result, why) {
   b.over = true; b.result = result; b.why = why;
+  SIG.payday(b);
   b.survivors = b.units.filter(u => u.alive && u.side === 1);
   b.colonyHp = b.colony ? b.colony.hp : null;
   b.events.push({ type: 'end', result });

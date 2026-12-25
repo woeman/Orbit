@@ -21,6 +21,7 @@ function fight(seed, level, extra) {
   const cap = G.cap(s); s.round = 8; // room for the extra ship
   const dir = B.faceDir(s); B.autoPlace(s, dir); s.round = ROUND[level];
   const b = createBattle(G.battleSpecs(s), seed * 7919, { approachDir: G.approachDirOf(s), colonyKnown: true, focus: s.round >= 4 });
+  for (const d in b.desk) b.desk[d] = 0; // the ship alone: desk bonuses are measured in tools/desks.mjs
   runToEnd(b);
   const share = sd => { const u = b.units.filter(x => x.side === sd && !x.fixed && !(x.dormant && x.hatchOf)); return u.reduce((t, x) => t + (x.alive ? x.hp : 0), 0) / u.reduce((t, x) => t + x.maxHp, 0); };
   return { win: b.result === 'win' ? 1 : 0, margin: share(0) - share(1), col: b.colonyDamage };
@@ -29,13 +30,14 @@ const JOBS = {
   ...Object.fromEntries([...VAULT, ...DERELICTS].map(v => ['ship ' + v.id, { lv: v.level || 2, on: s => s.fleet.push(mk(v.id, 9)), off: s => s.fleet.push(mk(v.id, 9, { power: 'none' })), none: () => {}, info: v }])),
   ...Object.fromEntries(REFIT_ORDER.flatMap(k => ['margin:picket', 'opening:lance', 'audit:shade', 'moving:harrier'].map(x => { const [id, role] = x.split(':'); return ['refit ' + k + ' on ' + role, { lv: 2, on: s => s.fleet.push(mk(id, 9, { power: 'none', hull: 'cruiser', refits: [k] })), off: s => s.fleet.push(mk(id, 9, { power: 'none', hull: 'cruiser' })), none: () => {} }]; }))),
 };
+export { fight, JOBS };
 function measure(name, n) {
   const j = JOBS[name], r = { on: [0, 0, 0], off: [0, 0, 0], none: [0, 0, 0] };
   for (const k of ['on', 'off', 'none']) for (let i = 1; i <= n; i++) { const f = fight(i, j.lv, j[k]); r[k][0] += f.win / n; r[k][1] += f.margin / n; r[k][2] += f.col / n; }
   return { name, r };
 }
-if (!isMainThread) parentPort.postMessage(workerData.names.map(x => measure(x, workerData.n)));
-else {
+if (!isMainThread && workerData.names) parentPort.postMessage(workerData.names.map(x => measure(x, workerData.n)));
+else if (isMainThread && process.argv[1].endsWith('worth.mjs')) {
   const n = +process.argv[2] || 80, names = Object.keys(JOBS).filter(k => !process.argv[3] || k.includes(process.argv[3])), T = Math.max(1, os.availableParallelism() - 1);
   const out = (await Promise.all(Array.from({ length: T }, (_, t) => new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData: { n, names: names.filter((_, i) => i % T === t) } }).on('message', ok).on('error', no))))).flat();
   const pc = x => (100 * x).toFixed(0).padStart(4);
