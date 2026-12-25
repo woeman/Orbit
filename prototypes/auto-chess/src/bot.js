@@ -6,6 +6,7 @@ import { norm, add, scale } from './geo.js';
 import { SIGNATURES, deskOf, deskCounts } from './ships.js';
 import * as G from './game.js';
 import { rng, hashStr } from './sim.js';
+import { grade } from './fields/fields.js';
 
 const PREF = ['margin', 'escrow', 'ledger', 'bylaw', 'audit', 'amort', 'under', 'hush', 'clause', 'tally', 'hands', 'sovereign',
   'lien', 'stamp', 'diligence', 'opening', 'silent', 'copy', 'bid', 'petty',
@@ -45,11 +46,12 @@ function fleetFit(s, v) {
 }
 
 // Cells for a role, best first, around a guessed approach direction.
-export function formationCells(roleName, approachDir) {
+// field: the round's hazard. Bad cells go to the back; a good one wins among cells about as well placed.
+export function formationCells(roleName, approachDir, field, ship) {
   const want = { picket: [LOW, 0.95], lance: [HIGH, 0.7], shade: [LOW, -0.5], harrier: [HIGH, 0.2] }[roleName];
   const [shell, target] = want;
-  const cells = BOARD.map(c => c.id).sort((a, b) =>
-    Math.abs(dot(BOARD[a].dir, approachDir) - target) - Math.abs(dot(BOARD[b].dir, approachDir) - target));
+  const off = c => Math.abs(dot(BOARD[c].dir, approachDir) - target) - 0.3 * (field ? grade(field, shell, c, ship) : 0);
+  const cells = BOARD.map(c => c.id).sort((a, b) => off(a) - off(b));
   return { shell, cells };
 }
 
@@ -59,10 +61,11 @@ export function formationCells(roleName, approachDir) {
 export function autoPlace(s, approachDir, captions, { keep = false } = {}) {
   // Shades hide from the wave itself, so they take the true approach when it is known.
   // Underwriter's power only works over the colony.
-  const from = f => f.power === 'under' ? G.colonyDir() : (f.roles[0] === 'shade' && s.scanned ? BEARINGS[s.wave.approach].dir : approachDir);
-  const want = f => formationCells(f.roles[0], from(f));
+  const from = f => f.power === 'under' ? G.colonyDir() : (f.roles[0] === 'shade' && s.scanned ? G.approachDirOf(s) : approachDir);
+  const field = s.unwarned ? null : s.field; // tests set unwarned to see what planning is worth
+  const want = f => formationCells(f.roles[0], from(f), field, f);
   const target = f => ({ picket: 0.95, lance: 0.7, shade: -0.5, harrier: 0.2 }[f.roles[0]]);
-  const misfit = f => !f.placed ? 9 : Math.abs(dot(BOARD[f.placed.cell].dir, from(f)) - target(f)) + (f.placed.shell !== want(f).shell ? 0.5 : 0);
+  const misfit = f => !f.placed ? 9 : Math.abs(dot(BOARD[f.placed.cell].dir, from(f)) - target(f)) + (f.placed.shell !== want(f).shell ? 0.5 : 0) - 0.5 * Math.min(0, grade(field, f.placed.shell, f.placed.cell, f));
   // keep: leave the choice of who fights to the player, and only move those placed.
   const order = (keep ? s.fleet.filter(f => f.placed) : s.fleet.slice()).sort((a, b) => (a.damaged - b.damaged) || HULLS[b.hull].points - HULLS[a.hull].points);
   const chosen = order.slice(0, G.cap(s));
@@ -95,7 +98,7 @@ export function autoPlace(s, approachDir, captions, { keep = false } = {}) {
 }
 
 // Which way to face: the wave if it was scanned, leaning over the colony; else the colony.
-export const faceDir = s => (s.scanned ? norm(add(BEARINGS[s.wave.approach].dir, scale(G.colonyDir(), 0.6))) : G.colonyDir());
+export const faceDir = s => (s.duel ? G.approachDirOf(s) : s.scanned ? norm(add(G.approachDirOf(s), scale(G.colonyDir(), 0.6))) : G.colonyDir());
 
 // The Form up button. First press: fill the open slots from the reserve and
 // leave the rest alone. It never sends a placed ship to the reserve. With no
@@ -108,7 +111,7 @@ export function formUp(s) {
   const placed = [];
   if (waiting.length && open > 0) {
     for (const f of waiting.slice(0, open)) {
-      const { shell, cells } = formationCells(f.roles[0], f.power === 'under' ? G.colonyDir() : f.roles[0] === 'shade' && s.scanned ? BEARINGS[s.wave.approach].dir : dir);
+      const { shell, cells } = formationCells(f.roles[0], f.power === 'under' ? G.colonyDir() : f.roles[0] === 'shade' && s.scanned ? G.approachDirOf(s) : dir, s.field, f);
       for (const c of cells) if (!G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { placed.push(f); break; }
     }
     return { placed, moved: 0, spent: had - G.energyLeft(s) };

@@ -260,7 +260,8 @@ export const HUNTER_PATTERNS = {
 };
 // Patterns with a model of their own; the rest wear their class hull.
 export const HUNTER_MODELS = { rasp: 'rasp', cantor: 'cantor', voice: 'cantor', brood: 'brood', hollow: 'hollow' };
-export const modelKey = (spec, side) => (side ? `${HUNTER_MODELS[spec.pattern] || spec.hull}-hunter` : `${spec.hull}-armada`);
+// A rival's fleet is on the other side but flies armada hulls.
+export const modelKey = (spec, side) => (side && !spec.rival ? `${HUNTER_MODELS[spec.pattern] || spec.hull}-hunter` : `${spec.hull}-armada`);
 export const patternPoints = k => HUNTER_PATTERNS[k].points || HULLS[HUNTER_PATTERNS[k].hull].points;
 
 // How the hunter brings a wave in. It scores each plan by how much it hurt,
@@ -319,6 +320,10 @@ export const RULES = {
   tickHz: 10,
 };
 
+// Each stripe a ship earns in the campaign: more hull and damage.
+export const STRIPE = 0.08, STRIPES_MAX = 3;
+// The round a run ends on: eight, unless a campaign moon says otherwise.
+export const lastRound = s => (s.camp ? s.camp.rounds : RULES.rounds);
 export const repairCost = hull => Math.ceil(HULLS[hull].cost / 3);
 export const sendBackRefund = hull => Math.floor(HULLS[hull].cost / 2);
 export function fleetCapAt(round) {
