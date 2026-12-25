@@ -2,7 +2,8 @@
 #film{position:fixed;inset:0;z-index:45;display:none;cursor:pointer;overflow:hidden;-webkit-tap-highlight-color:transparent}
 #film.on{display:block}
 #film i{position:absolute;left:0;right:0;height:9vh;background:#040505}
-#film i:first-child{top:0}#film i:nth-child(2){bottom:0}
+#film b{position:absolute;inset:0;background:#fbe9c3;opacity:0}
+#film i:nth-child(2){top:0}#film i:nth-child(3){bottom:0}
 #film p{position:absolute;left:24px;right:24px;bottom:calc(9vh + 26px + var(--safeB));margin:0 auto;max-width:560px;text-align:center;font:400 clamp(17px,4.7vw,23px)/1.35 var(--sans);color:var(--paper);text-shadow:0 1px 3px #000,0 0 22px #000,0 0 40px #000;opacity:0;text-wrap:balance}
 #film p.on{opacity:1;animation:filmline .6s ease-out}
 @keyframes filmline{from{opacity:0;transform:translateY(6px)}}

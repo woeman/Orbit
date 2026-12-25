@@ -29,6 +29,7 @@ import * as Radio from './voice/radio.js';
 import { loadVoices } from './voice/speech.js';
 import * as War from './campaign/ui.js';
 import * as Intro from './intro/film.js';
+import { setMoon } from './campaign/view.js';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1133,14 +1134,15 @@ function launch() {
   }
   else {
     const wave = r.battle.units.filter(u => u.side === 1 && !u.arriveAt);
+    let hold = 0;
     const contact = cut => {
       view.arrive(false);
       // The wave falls out of transfer orbit, one hull after another.
       wave.forEach((u, i) => { if (!cut) view.enter(keyOf(u), 'drop', 0.25 + i * 0.09); });
-      banner(Replay.sectorName(s) || Fields.fieldName(s) || 'Round ' + s.round + ' of ' + lastRound(s), 'Contact: ' + BEARINGS[w.approach].name, '', 1700); sound.play('alarm'); buzz(30);
+      banner(Replay.sectorName(s) || Fields.fieldName(s) || 'Round ' + s.round + ' of ' + lastRound(s), 'Contact: ' + BEARINGS[w.approach].name, '', hold ? 1250 : 1700); sound.play('alarm'); buzz(30);
       sound.setMood('fight', s.exposure / 100);
     };
-    const hold = app.speed >= 4 ? 0 : Intro.openFight(s, r.battle, G.approachDirOf(s), s.round === 1, contact);
+    hold = app.speed >= 4 ? 0 : Intro.openFight(s, r.battle, G.approachDirOf(s), s.round === 1, contact);
     if (hold) { app.intro = hold / rate; wave.forEach(u => view.enter(keyOf(u), 'drop', 99)); } else contact();
   }
   const callouts = wait => scheduleOpeningPowers(r.battle, prePos, wait);
@@ -1819,7 +1821,7 @@ function loop(now) {
 // Debug and test hooks.
 window.orbit = {
   app, G, Bot, Rivals, view, startRun, launch, skipFight, refresh, step, openSheet,
-  triggerPowerFx, sound, Radio, Intro, frame, insets, guide, settings, debrief,
+  triggerPowerFx, sound, Radio, Intro, setMoon, frame, insets, guide, settings, debrief,
   // Tests stop the clock and draw only the frames they want.
   stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); syncView(); Intro.frame(dt / 1000, dt / 1000 * view.fxRate); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); Radio.frame(dt / 1000); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
   showCaption: caption,
@@ -1832,7 +1834,7 @@ Fields.connect({ app, view, showModal, closeModal, toast, banner, buzz, feed: pu
   posOf: u => { const p = view.posOf(keyOf(u)); return p ? [p.x, p.y, p.z] : u.pos; },
   hurt: (u, at, dmg, seen) => { if (dmg) { view.struck(keyOf(u), view.blastVec(at).normalize(), Math.min(1, dmg / 60)); view.interest(at, 0.7); if (seen) Juice.damage(u.uid, at, dmg, u.maxHp, { side: u.side, strong: true }); } } });
 Rivals.connect({ app, view, showModal, closeModal, toast, refresh, titleScreen, startDuel, endDuel, damageBars, thumb: hull => shipThumb(hull, 0), play: (n, o) => sound.play(n, o) });
-Radio.connectRadio({ app, settings, ear: earAt, modalOpen: () => $('modal').classList.contains('open') });
+Radio.connectRadio({ app, settings, ear: earAt, modalOpen: () => $('modal').classList.contains('open') || Intro.filming() });
 asset('voices').then(loadVoices);
 War.nameHazards(id => FIELDS[id] && FIELDS[id].name);
 War.connect({ app, view, showModal, closeModal, toast, startRun, titleScreen, takeRoute, scene, thumb: shipThumb, play: (n, o) => sound.play(n, o), sound: m => sound.setMood(m) });

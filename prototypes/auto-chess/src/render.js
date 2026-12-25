@@ -1104,7 +1104,7 @@ export class View {
     for (const shell of [LOW, HIGH]) {
       const shown = this.shellView === 'both' || (this.shellView === 'low' && shell === LOW) || (this.shellView === 'high' && shell === HIGH);
       const lines = this.gridLines[shell];
-      lines.visible = shown || !fight;
+      lines.visible = (shown || !fight) && !this.film;
       // Whisper-faint amber grid when idle; noticeably brighter during ship placement only.
       const baseOp = shell === LOW ? 0.11 : 0.075;
       lines.material.opacity = fight
@@ -1667,7 +1667,7 @@ export class View {
     this.placeBars(co.bars, at, Math.max(0, st.hp / st.maxHp), facing && st.bars !== false && st.alive && (phase === 'fight' || st.hp < st.maxHp), 0.36);
     for (const sitex of this.sites) {
       const d = sitex.state;
-      sitex.marker.visible = this.siteMarkers && phase !== 'fight' && !sitex.type;
+      sitex.marker.visible = !!this.siteMarkers && !this.film && phase !== 'fight' && !sitex.type;
       sitex.marker.material.opacity = (this.siteSelected === this.sites.indexOf(sitex) ? 0.9 : 0.35) + 0.12 * pulse;
       sitex.marker.material.color.setHex(this.siteSelected === this.sites.indexOf(sitex) ? C.cream : C.amber);
       if (sitex.obj && sitex.obj.userData.blink) sitex.obj.userData.blink.visible = Math.sin(this.time * 3 + 1) > -0.3;

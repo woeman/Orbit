@@ -20,10 +20,12 @@ const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x
 
 export function connectIntro(host) {
   h = host; const v = h.view;
+  // A phone that refuses a sound still gets the picture.
+  h.play = (n, o) => { try { h.sound.play(n, o); } catch (e) { console.warn('sound', n, e); } };
   // Made before the view warms up, so no shader is first built in the middle of a shot.
-  v.jump = new Jump(v, (n, o) => h.sound.play(n, o));
+  v.jump = new Jump(v, h.play);
   if (!ON) return;
-  h.galaxy = new Galaxy(v); h.scouts = new Scouts(v, (n, o) => h.sound.play(n, o));
+  h.galaxy = new Galaxy(v); h.scouts = new Scouts(v, h.play);
   v.sideScenes = [h.galaxy];
 }
 const wanted = () => ON && h.settings.intros !== false;
@@ -44,25 +46,23 @@ export function playOpening(s, first, then) {
   for (const k of ['galaxy', 'arrive', 'scouts']) if (len[k]) { shots.push({ k, at, len: len[k] }); at += len[k]; }
   film = { t: 0, len: at, shots, now: null, then, first, moon, words: filmWords(s, first, len), word: null };
   overlay(); el.className = 'on'; document.body.classList.add('filming');
-  h.view.film = view3d; bare(true); h.sound.play('filmStart', { len: at, full: first });
+  h.view.film = view3d; h.play('filmStart', { len: at, full: first });
   frame(0);
 }
 function overlay() {
   if (el) return;
   el = document.createElement('div'); el.id = 'film';
-  el.innerHTML = '<i></i><i></i><p aria-live="polite"></p><button type="button">Tap to skip</button>';
+  el.innerHTML = '<b></b><i></i><i></i><p aria-live="polite"></p><button type="button">Tap to skip</button>';
   document.body.appendChild(el);
   el.addEventListener('click', e => { e.stopPropagation(); if (film && film.t > 0.35) endFilm(); });
   window.addEventListener('keydown', e => { if (film && ['Escape', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); endFilm(); } }, true);
 }
-// The board's own marks have no place in a film.
-const bare = on => { for (const l of h.view.gridLines) l.visible = !on; };
 const partOf = k => (k === 'galaxy' ? h.galaxy : h.scouts);
 function endFilm() {
   if (!film) return;
   const f = film; film = null;
   if (f.now) partOf(f.now.k).end();
-  h.sound.play('filmEnd'); h.view.film = null; bare(false); el.className = ''; document.body.classList.remove('filming');
+  h.play('filmEnd'); h.view.film = null; el.className = ''; document.body.classList.remove('filming');
   f.then();
 }
 // What the view asks while a film is on. draw: a shot with a scene of its own.
@@ -86,6 +86,8 @@ function filmFrame(dt) {
     film.now = shot; partOf(shot.k).start({ shot: shot.k, len: shot.len, first: film.first, moon: film.moon });
   }
   partOf(shot.k).update(film.t - shot.at, dt);
+  // The galaxy ends in Saturn's own light, and the next shot opens out of it.
+  el.firstChild.style.opacity = shot.k === 'arrive' ? Math.max(0, 1 - (film.t - shot.at) / 0.45) ** 1.6 : 0;
   const w = film.words.filter(x => film.t >= x.at && film.t < x.at + x.life).pop() || null;
   if (w !== film.word) { film.word = w; const p = el.querySelector('p'); p.classList.remove('on'); if (w) { void p.offsetWidth; p.textContent = w.text; p.classList.add('on'); } }
 }
@@ -94,8 +96,8 @@ function filmFrame(dt) {
 // Your fleet goes dark, the scouts look the moon over and call it in, the wave
 // drops, and the fleet comes back round it. Times are in effect seconds.
 export const FIGHT = {
-  long: { scouts: 0.25, contact: 2.3, back: 3.1, len: 4.9 },
-  short: { scouts: 0.1, contact: 1.3, back: 2.0, len: 3.5 },
+  long: { scouts: 0.25, contact: 2.3, back: 3.4, len: 5.2 },
+  short: { scouts: 0.1, contact: 1.2, back: 2.2, len: 3.7 },
 };
 const HULL_RANK = { corvette: 0, destroyer: 1, cruiser: 2, battleship: 3, titan: 4 };
 // The fleet folds away now and comes back from `back` on, the largest last.

@@ -10,7 +10,7 @@ export function filmWords(s, first, len) {
     { at: 0.7, life: 2.7, text: 'Two hundred billion stars.' },
     { at: 3.7, life: 2.5, text: 'One of them has people. Eight billion, in 2126.' },
     { at: 6.5, life: 2.3, text: 'Nobody has told them what is coming.' },
-    { at: g + 0.4, life: len.arrive - 0.7, text: moon + '. The last thing between the gate and Earth.' },
+    { at: g + 0.4, life: len.arrive - 0.7, text: moon + (id === 'enceladus' ? '. If they get past here, they find Earth.' : '. The first moon in their way.') },
     { at: a + 0.3, life: 2.4, text: 'Scouts. They came through ahead of the rest.' },
     { at: a + 2.9, life: 2.4, text: 'One of them has found your colony.' },
   ];

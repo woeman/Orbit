@@ -20,7 +20,7 @@ await page.evaluate(async ({ what, K }) => {
   const o = orbit; o.app.manual = true;
   await new Promise(r => setTimeout(r, 300));
   if (what === 'full' || what === 'short') {
-    if (K.moon) { const s = o.G.newRun(7, 'calm', null); s.moon = K.moon; o.app.s = s; }
+    if (K.moon) { await o.setMoon(o.view, K.moon); const s = o.G.newRun(7, 'calm', null); s.moon = K.moon; o.app.s = s; }
     else o.startRun('play', 7, 'calm');
     document.getElementById('modal').classList.remove('open');
     o.Intro.playOpening(o.app.s, what === 'full', () => {}); return;
@@ -35,6 +35,7 @@ await page.evaluate(async ({ what, K }) => {
   if (K.speed) o.app.speed = +K.speed;
   o.launch(); o.insets();
 }, { what, K });
+await page.screenshot({ type: 'jpeg' }); // the first picture of a new page can come out blank
 let at = 0; const files = [];
 for (const t of times.split(',').map(Number)) {
   await page.evaluate(ms => orbit.stepTo(ms, 1000 / 30), Math.max(1, (t - at) * 1000)); at = t;
