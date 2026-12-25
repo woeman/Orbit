@@ -283,6 +283,11 @@ export const SIGNS = {
     'The second group came in late, on the same bearing. No signal passed between the two that I can find.',
     'The late arrivals took the same line as the early ones, exactly. I overlaid the tracks and could see only one.',
   ],
+  listen: [
+    'One contact went behind the moon and stayed there. It did not fire. I have eleven seconds of what it sent, and nothing I own can play it.',
+    'Something sat on the far side with its lamps out for the whole engagement. The ice under it is a degree warmer than it should be.',
+    'There was a carrier wave behind the moon. When I pointed a buoy at it, the wave changed to match the buoy.',
+  ],
   mass: [
     'They came in together, close enough to touch. Nothing in the formation was ever out of place, including the gaps.',
     'They broke orbit as one. I looked for the ship that gave the order. I am still looking.',

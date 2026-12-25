@@ -1,0 +1,1145 @@
+{
+ "about": {
+  "generations": 28,
+  "bred": 1029,
+  "games": 30976
+ },
+ "minds": [
+  {
+   "id": "tide",
+   "g": {
+    "hull": {
+     "seeker": 6,
+     "needle": 0.93,
+     "lamp": 0.61,
+     "spear": 6,
+     "warden": 2.75,
+     "veiled": 0.84,
+     "bulwark": 0.8,
+     "rasp": 0.88,
+     "cantor": 1.04,
+     "brood": 4.6,
+     "hollow": 1.53
+    },
+    "see": {
+     "dark": {
+      "lamp": 1.4,
+      "warden": -1.88,
+      "brood": -0.08,
+      "needle": -0.07,
+      "cantor": 0.62,
+      "seeker": -1.42,
+      "rasp": -0.16,
+      "spear": -0.6
+     },
+     "high": {
+      "seeker": 0.9,
+      "warden": -0.85,
+      "needle": 0.11,
+      "spear": -2.31,
+      "bulwark": 0.2,
+      "veiled": -0.05
+     },
+     "wall": {
+      "needle": 0.7,
+      "spear": 0.7,
+      "warden": 0.86,
+      "brood": -0.77,
+      "bulwark": -0.81,
+      "seeker": 0.24
+     },
+     "big": {
+      "needle": 0.5,
+      "spear": 0.5,
+      "warden": 0.07,
+      "cantor": 1.63,
+      "hollow": 0.79
+     },
+     "dive": {
+      "warden": 0.8,
+      "brood": 0,
+      "bulwark": -0.48,
+      "lamp": 0.77,
+      "hollow": -1.3,
+      "needle": 0.39,
+      "veiled": -1.05
+     },
+     "still": {
+      "bulwark": 0.22,
+      "brood": 2.3,
+      "seeker": -0.04,
+      "veiled": 0.26,
+      "warden": -0.46,
+      "spear": -0.12
+     },
+     "guns": {
+      "brood": 0.39,
+      "veiled": 0.93,
+      "spear": 0.01,
+      "lamp": 0.76,
+      "seeker": 0.38,
+      "bulwark": 0.32,
+      "needle": -0.52
+     },
+     "small": {
+      "lamp": -0.72,
+      "warden": 0.24,
+      "veiled": -0.48,
+      "bulwark": -0.49,
+      "cantor": -0.96,
+      "brood": 0.8,
+      "rasp": -0.3
+     },
+     "nest": {
+      "seeker": 0.01,
+      "rasp": 0.63,
+      "needle": -0.3,
+      "hollow": -0.43,
+      "lamp": 0.59
+     }
+    },
+    "plan": {
+     "siege": 0.16,
+     "reserve": 0,
+     "pincer": -0.1,
+     "feint": -0.07,
+     "listen": 0.2,
+     "mass": 0.2
+    },
+    "answer": {
+     "dark": {
+      "pincer": 0.28,
+      "feint": 0.1,
+      "reserve": -0.05,
+      "siege": 0.19
+     },
+     "nest": {
+      "listen": 0.43,
+      "feint": 0.14,
+      "reserve": -0.21,
+      "mass": 0.33,
+      "siege": -0.17
+     },
+     "still": {
+      "siege": 0.1,
+      "pincer": 0.4,
+      "mass": 0.06,
+      "reserve": 0.01
+     },
+     "wall": {
+      "mass": -0.22,
+      "pincer": 0.19
+     },
+     "high": {
+      "pincer": 0.03,
+      "reserve": -0.23,
+      "siege": -0.6,
+      "listen": 0.13
+     },
+     "guns": {
+      "reserve": 0.27,
+      "mass": 0.2,
+      "feint": 0.34
+     },
+     "big": {
+      "listen": 0.06,
+      "mass": 0.16,
+      "pincer": -0.32,
+      "reserve": 0.04
+     },
+     "small": {
+      "pincer": 0.43
+     },
+     "dive": {
+      "reserve": 0.2,
+      "feint": -0.24,
+      "listen": -0.27
+     }
+    },
+    "fit": {
+     "coil": 0.4,
+     "plate": 0.8,
+     "drive": 1.04,
+     "mast": 0.66,
+     "spine": 0.44,
+     "flak": 0.05
+    },
+    "fitSee": {
+     "dark": {
+      "mast": 1.5,
+      "coil": 0.16,
+      "plate": 0.69
+     },
+     "high": {
+      "drive": 1.26,
+      "coil": -1.78,
+      "mast": -1.67
+     },
+     "wall": {
+      "spine": 1.65,
+      "mast": -0.29,
+      "coil": 0.96,
+      "drive": 0.47
+     },
+     "big": {
+      "coil": 1.5,
+      "drive": -0.8,
+      "flak": -0.32
+     },
+     "small": {
+      "flak": 1.8,
+      "drive": -0.37,
+      "mast": 0.12,
+      "plate": 0.71
+     },
+     "dive": {
+      "plate": 1.5,
+      "drive": -1.1,
+      "spine": -0.45,
+      "flak": -0.73
+     },
+     "still": {
+      "mast": 0.41,
+      "plate": 0.84,
+      "coil": 0.49
+     },
+     "guns": {
+      "drive": -1.36,
+      "plate": 0.41
+     },
+     "nest": {
+      "mast": 0.56
+     }
+    },
+    "pull": 10,
+    "split": 0.35,
+    "waitS": 5.53,
+    "feintS": 5.72,
+    "focus": 0.34,
+    "trust": 1.4,
+    "noise": 0.38,
+    "size": 0.953
+   }
+  },
+  {
+   "id": "hunger",
+   "g": {
+    "hull": {
+     "seeker": 1.87,
+     "needle": 1.3,
+     "lamp": 4.45,
+     "spear": 4.65,
+     "warden": 1.82,
+     "veiled": 1.01,
+     "bulwark": 1.1,
+     "rasp": 2.89,
+     "cantor": 0.31,
+     "brood": 0.36,
+     "hollow": 0.28
+    },
+    "see": {
+     "dark": {
+      "lamp": 2.1,
+      "hollow": 0.26,
+      "spear": -1.18,
+      "needle": 0.89,
+      "seeker": -0.39,
+      "bulwark": 0.54,
+      "brood": 0.89
+     },
+     "high": {
+      "seeker": 0.9,
+      "cantor": 0.67,
+      "brood": 0.65,
+      "spear": -0.9,
+      "hollow": -0.22
+     },
+     "wall": {
+      "needle": -0.46,
+      "spear": 1.46,
+      "veiled": -0.02,
+      "lamp": -0.18,
+      "hollow": -0.89,
+      "brood": -2.32
+     },
+     "big": {
+      "needle": 0.5,
+      "spear": 0.5,
+      "cantor": 0.63,
+      "lamp": 0.99,
+      "warden": -0.81
+     },
+     "dive": {
+      "warden": -0.57,
+      "cantor": 0.09,
+      "rasp": 0.92,
+      "bulwark": 0.1,
+      "seeker": -0.81
+     },
+     "small": {
+      "cantor": -0.11,
+      "spear": 0.18,
+      "needle": -0.75,
+      "rasp": 0.1,
+      "hollow": -0.83,
+      "brood": 1.05,
+      "bulwark": 1.25
+     },
+     "still": {
+      "rasp": -0.25,
+      "lamp": -0.72
+     },
+     "guns": {
+      "veiled": -0.16,
+      "spear": 0.44,
+      "cantor": -0.1,
+      "rasp": -1.81,
+      "seeker": 0.28
+     },
+     "nest": {
+      "hollow": -0.95,
+      "brood": 0.52,
+      "lamp": -0.85,
+      "veiled": -0.71
+     }
+    },
+    "plan": {
+     "reserve": 0,
+     "listen": 0.2,
+     "siege": -0.1,
+     "pincer": 0.17,
+     "feint": -0.1,
+     "mass": 0.1
+    },
+    "answer": {
+     "dark": {
+      "pincer": 0.3,
+      "feint": 0.1,
+      "reserve": 0.1,
+      "siege": 0,
+      "mass": 0.33
+     },
+     "nest": {
+      "listen": 0.45,
+      "siege": 0.23,
+      "reserve": -0.25,
+      "mass": -0.04,
+      "pincer": -0.02
+     },
+     "still": {
+      "siege": -0.17,
+      "feint": -0.11,
+      "listen": 0.6,
+      "reserve": -0.14
+     },
+     "high": {
+      "pincer": 0.09,
+      "reserve": 0.26,
+      "mass": 0.02,
+      "feint": 0.25
+     },
+     "dive": {
+      "reserve": 0.04,
+      "mass": -0.1,
+      "siege": -0.15
+     },
+     "guns": {
+      "siege": 0.12,
+      "feint": -0.27,
+      "listen": -0.13,
+      "reserve": 0.05,
+      "mass": -0.02
+     },
+     "big": {
+      "siege": 0.11,
+      "feint": -0.31,
+      "pincer": 0.25
+     },
+     "wall": {
+      "reserve": 0.15,
+      "listen": -0.19
+     },
+     "small": {
+      "reserve": -0.02,
+      "listen": -0.31,
+      "pincer": 0.23
+     }
+    },
+    "fit": {
+     "coil": 3.17,
+     "plate": 4.33,
+     "drive": 1.19,
+     "mast": 0.78,
+     "spine": 0.19,
+     "flak": 0.96
+    },
+    "fitSee": {
+     "dark": {
+      "mast": 1.5,
+      "coil": -0.39,
+      "plate": -0.35
+     },
+     "high": {
+      "drive": 0.66,
+      "plate": 0.88,
+      "mast": 1.46,
+      "coil": -0.47,
+      "spine": -0.5
+     },
+     "wall": {
+      "spine": 1.5,
+      "drive": -0.64,
+      "plate": -0.34,
+      "coil": -0.34
+     },
+     "big": {
+      "coil": 1.5,
+      "drive": 1.49,
+      "spine": 0
+     },
+     "small": {
+      "flak": 1.8,
+      "drive": 0.77,
+      "plate": -1.18
+     },
+     "dive": {
+      "plate": 1.5,
+      "spine": 0.86
+     },
+     "guns": {
+      "mast": -1.7,
+      "plate": 0.44,
+      "spine": -0.47
+     },
+     "still": {
+      "coil": -0.18,
+      "plate": 0.03,
+      "mast": -0.8,
+      "spine": -0.4
+     },
+     "nest": {
+      "drive": -0.43,
+      "flak": -0.11,
+      "mast": -0.2
+     }
+    },
+    "pull": 10,
+    "split": 0.32,
+    "waitS": 9.21,
+    "feintS": 4.47,
+    "focus": 0.38,
+    "trust": 0.99,
+    "noise": 0.41,
+    "size": 0.937
+   }
+  },
+  {
+   "id": "patience",
+   "g": {
+    "hull": {
+     "seeker": 6,
+     "needle": 0.6,
+     "lamp": 2.21,
+     "spear": 0.28,
+     "warden": 1.2,
+     "veiled": 4.7,
+     "bulwark": 0.21,
+     "rasp": 0.39,
+     "cantor": 0.35,
+     "brood": 0.21,
+     "hollow": 5.81
+    },
+    "see": {
+     "dark": {
+      "lamp": 2.5,
+      "warden": 0.25,
+      "cantor": 0.05,
+      "veiled": -0.06,
+      "rasp": -0.56
+     },
+     "high": {
+      "seeker": 0.9,
+      "lamp": -0.91
+     },
+     "wall": {
+      "needle": 0.7,
+      "spear": 0.12,
+      "rasp": -1.22,
+      "seeker": -0.85,
+      "lamp": 1.02
+     },
+     "big": {
+      "needle": -0.8,
+      "spear": 0.5,
+      "lamp": 1.27,
+      "cantor": 0.29,
+      "rasp": 0.38,
+      "hollow": 0.27
+     },
+     "dive": {
+      "warden": -0.29,
+      "rasp": 1.28,
+      "bulwark": -0.76,
+      "brood": -0.8
+     },
+     "nest": {
+      "bulwark": -0.5,
+      "warden": 1.69,
+      "cantor": -0.16,
+      "veiled": 0.73,
+      "needle": 0.42,
+      "seeker": 0.33
+     },
+     "still": {
+      "seeker": 0.9,
+      "cantor": -0.32,
+      "needle": -0.95,
+      "hollow": 0.37,
+      "warden": -1.02
+     },
+     "guns": {
+      "cantor": -0.28,
+      "bulwark": 0.8,
+      "veiled": 0.19,
+      "seeker": 0.64,
+      "hollow": -0.25
+     },
+     "small": {
+      "veiled": 2.05,
+      "cantor": 0.75,
+      "brood": 0.53,
+      "spear": 0.7
+     }
+    },
+    "plan": {
+     "reserve": 0,
+     "pincer": 0.05,
+     "siege": 0.15,
+     "listen": 0.2,
+     "feint": -0.1,
+     "mass": -0.08
+    },
+    "answer": {
+     "dark": {
+      "pincer": 0.3,
+      "feint": 0.1,
+      "reserve": 0.1,
+      "listen": 0.01
+     },
+     "nest": {
+      "listen": 0.31,
+      "reserve": -0.14,
+      "mass": 0.15,
+      "siege": -0.13
+     },
+     "still": {
+      "siege": 0.6,
+      "feint": -0.17,
+      "listen": 0.49,
+      "mass": -0.17
+     },
+     "wall": {
+      "feint": -0.13,
+      "pincer": -0.31
+     },
+     "small": {
+      "mass": -0.03,
+      "pincer": -0.11,
+      "feint": 0.53,
+      "reserve": -0.17
+     },
+     "high": {
+      "siege": 0.51,
+      "mass": 0.13
+     },
+     "guns": {
+      "pincer": -0.42,
+      "mass": -0.41
+     },
+     "big": {
+      "pincer": 0.34,
+      "reserve": -0.15,
+      "feint": 0.01
+     },
+     "dive": {
+      "reserve": -0.21
+     }
+    },
+    "fit": {
+     "coil": 0.54,
+     "plate": 0.84,
+     "drive": 5,
+     "mast": 0.62,
+     "spine": 0.57,
+     "flak": 0.36
+    },
+    "fitSee": {
+     "dark": {
+      "mast": 1.45,
+      "plate": -0.87,
+      "drive": -0.08,
+      "spine": -0.69
+     },
+     "high": {
+      "drive": 2.5,
+      "coil": 2.37,
+      "spine": -0.61,
+      "plate": -0.65,
+      "flak": -0.01
+     },
+     "wall": {
+      "spine": 2.3,
+      "flak": -1.03,
+      "coil": 0.03
+     },
+     "big": {
+      "coil": 2.43,
+      "mast": -0.71
+     },
+     "small": {
+      "flak": 1.57,
+      "plate": 0.82,
+      "coil": -0.62,
+      "spine": -0.12
+     },
+     "dive": {
+      "plate": 1.5
+     },
+     "guns": {
+      "flak": -0.15,
+      "coil": 0.49
+     },
+     "nest": {
+      "mast": 2.15
+     },
+     "still": {
+      "plate": -1.41,
+      "drive": 1.46
+     }
+    },
+    "pull": 10,
+    "split": 0.36,
+    "waitS": 9.95,
+    "feintS": 3.13,
+    "focus": 0.1,
+    "trust": 1.12,
+    "noise": 0.4,
+    "size": 1
+   }
+  },
+  {
+   "id": "weight",
+   "g": {
+    "hull": {
+     "seeker": 6,
+     "needle": 0.26,
+     "lamp": 0.3,
+     "spear": 0.44,
+     "warden": 5.67,
+     "veiled": 0.33,
+     "bulwark": 6,
+     "rasp": 0.62,
+     "cantor": 6,
+     "brood": 0.54,
+     "hollow": 0.73
+    },
+    "see": {
+     "dark": {
+      "lamp": 1.4,
+      "rasp": -0.25,
+      "needle": -0.48,
+      "cantor": 0.41,
+      "veiled": -1.13,
+      "seeker": 0.12,
+      "warden": -0.21,
+      "brood": 0.35
+     },
+     "high": {
+      "seeker": 0.9,
+      "veiled": -1.33,
+      "lamp": -0.68
+     },
+     "wall": {
+      "needle": 0.78,
+      "spear": 0.82,
+      "seeker": 0,
+      "lamp": -0.48,
+      "hollow": -1.19
+     },
+     "big": {
+      "needle": 0.5,
+      "spear": 1.17,
+      "rasp": 1.15,
+      "warden": 0.18,
+      "hollow": 0.52
+     },
+     "dive": {
+      "warden": 0.8,
+      "rasp": 0.46,
+      "veiled": -1.27,
+      "needle": -1.73,
+      "seeker": 0.01
+     },
+     "small": {
+      "lamp": 0.25,
+      "needle": 0.51,
+      "warden": -1.81,
+      "bulwark": -0.61
+     },
+     "still": {
+      "brood": -0.16,
+      "warden": -1.86,
+      "veiled": 0.74
+     },
+     "guns": {
+      "needle": -0.19,
+      "brood": 0.41,
+      "warden": -0.87,
+      "rasp": 0.9,
+      "spear": 0.8,
+      "veiled": 0.16
+     },
+     "nest": {
+      "rasp": 0.23,
+      "hollow": -1,
+      "cantor": 2.5,
+      "lamp": 1.14
+     }
+    },
+    "plan": {
+     "mass": 0.2,
+     "reserve": 0,
+     "pincer": -0.1,
+     "feint": -0.1,
+     "listen": 0.2,
+     "siege": 0.06
+    },
+    "answer": {
+     "dark": {
+      "pincer": 0.3,
+      "feint": -0.15,
+      "reserve": 0.1,
+      "siege": -0.36,
+      "mass": 0.6
+     },
+     "nest": {
+      "listen": 0.3,
+      "siege": 0.12
+     },
+     "still": {
+      "siege": 0.1,
+      "mass": 0.12,
+      "feint": 0.27,
+      "listen": -0.17,
+      "pincer": -0.01
+     },
+     "wall": {
+      "reserve": 0.11,
+      "feint": -0.46,
+      "siege": 0.13,
+      "listen": 0.12,
+      "pincer": -0.2
+     },
+     "dive": {
+      "siege": 0.41,
+      "reserve": 0.12
+     },
+     "big": {
+      "pincer": 0.37,
+      "listen": -0.11,
+      "mass": -0.1,
+      "siege": 0.26
+     },
+     "guns": {
+      "reserve": 0.1
+     },
+     "small": {
+      "reserve": -0.1
+     },
+     "high": {
+      "reserve": -0.03,
+      "siege": -0.03,
+      "feint": -0.22
+     }
+    },
+    "fit": {
+     "coil": 1.93,
+     "plate": 0.44,
+     "drive": 1.09,
+     "mast": 0.2,
+     "spine": 0.32,
+     "flak": 0.23
+    },
+    "fitSee": {
+     "dark": {
+      "mast": 1.74,
+      "coil": -0.76
+     },
+     "high": {
+      "drive": 1.55,
+      "spine": -0.52
+     },
+     "wall": {
+      "spine": 1.68,
+      "drive": -1.01,
+      "mast": -0.92
+     },
+     "big": {
+      "coil": 1.5,
+      "drive": -1.87,
+      "flak": 0.54
+     },
+     "small": {
+      "flak": 1.8,
+      "drive": -0.09,
+      "plate": -1.56
+     },
+     "dive": {
+      "plate": 1.5,
+      "mast": -0.4
+     },
+     "still": {
+      "flak": 0.12,
+      "drive": -0.68
+     },
+     "guns": {
+      "coil": 0.28
+     },
+     "nest": {
+      "flak": 0.53
+     }
+    },
+    "pull": 10,
+    "split": 0.33,
+    "waitS": 10.64,
+    "feintS": 9.58,
+    "focus": 0.21,
+    "trust": 1.57,
+    "noise": 0.56,
+    "size": 0.881
+   }
+  }
+ ],
+ "cases": [
+  {
+   "who": "parker0",
+   "f": [
+    0.35,
+    0.65,
+    0.89,
+    0.04,
+    0.3,
+    0.08,
+    0.96,
+    0.67,
+    0.1
+   ],
+   "harm": [
+    0.207,
+    0.194,
+    0.175,
+    0.173
+   ]
+  },
+  {
+   "who": "parker1",
+   "f": [
+    0.34,
+    0.8,
+    0.76,
+    0.02,
+    0.3,
+    0.09,
+    0.98,
+    0.63,
+    0.1
+   ],
+   "harm": [
+    0.258,
+    0.226,
+    0.253,
+    0.216
+   ]
+  },
+  {
+   "who": "fortress0",
+   "f": [
+    0.35,
+    0.77,
+    0.75,
+    0.02,
+    0.31,
+    0.08,
+    0.97,
+    0.52,
+    0.11
+   ],
+   "harm": [
+    0.228,
+    0.254,
+    0.211,
+    0.225
+   ]
+  },
+  {
+   "who": "fortress1",
+   "f": [
+    0.36,
+    0.7,
+    0.73,
+    0.19,
+    0.32,
+    0.05,
+    0.85,
+    0.54,
+    0.1
+   ],
+   "harm": [
+    0.26,
+    0.234,
+    0.204,
+    0.189
+   ]
+  },
+  {
+   "who": "ghost0",
+   "f": [
+    0.94,
+    0.19,
+    0.26,
+    0.35,
+    0.2,
+    0.26,
+    0.29,
+    0.41,
+    0.22
+   ],
+   "harm": [
+    0.32,
+    0.407,
+    0.398,
+    0.375
+   ]
+  },
+  {
+   "who": "ghost1",
+   "f": [
+    0.95,
+    0.15,
+    0.19,
+    0.35,
+    0.16,
+    0.32,
+    0.25,
+    0.41,
+    0.36
+   ],
+   "harm": [
+    0.368,
+    0.375,
+    0.372,
+    0.341
+   ]
+  },
+  {
+   "who": "sniper0",
+   "f": [
+    0.27,
+    0.9,
+    0.38,
+    0.05,
+    0.24,
+    0.18,
+    0.5,
+    0.53,
+    0.09
+   ],
+   "harm": [
+    0.489,
+    0.486,
+    0.425,
+    0.482
+   ]
+  },
+  {
+   "who": "sniper1",
+   "f": [
+    0.22,
+    0.88,
+    0.47,
+    0.08,
+    0.29,
+    0.12,
+    0.4,
+    0.43,
+    0.07
+   ],
+   "harm": [
+    0.537,
+    0.439,
+    0.49,
+    0.466
+   ]
+  },
+  {
+   "who": "swarm0",
+   "f": [
+    0.48,
+    0.56,
+    0.29,
+    0.58,
+    0,
+    0.92,
+    0.34,
+    0.56,
+    0.18
+   ],
+   "harm": [
+    0.734,
+    0.697,
+    0.695,
+    0.724
+   ]
+  },
+  {
+   "who": "swarm1",
+   "f": [
+    0.43,
+    0.56,
+    0.15,
+    0.77,
+    0,
+    0.83,
+    0.18,
+    0.34,
+    0.25
+   ],
+   "harm": [
+    0.613,
+    0.578,
+    0.557,
+    0.624
+   ]
+  },
+  {
+   "who": "diver0",
+   "f": [
+    0.3,
+    0.67,
+    0.43,
+    0.73,
+    0.21,
+    0.24,
+    0.45,
+    0.49,
+    0.13
+   ],
+   "harm": [
+    0.43,
+    0.37,
+    0.365,
+    0.376
+   ]
+  },
+  {
+   "who": "diver1",
+   "f": [
+    0.21,
+    0.55,
+    0.66,
+    0.65,
+    0.22,
+    0.19,
+    0.09,
+    0.27,
+    0.16
+   ],
+   "harm": [
+    0.317,
+    0.246,
+    0.299,
+    0.297
+   ]
+  },
+  {
+   "who": "allround0",
+   "f": [
+    0.39,
+    0.62,
+    0.54,
+    0.29,
+    0.3,
+    0.08,
+    0.66,
+    0.4,
+    0.1
+   ],
+   "harm": [
+    0.406,
+    0.392,
+    0.338,
+    0.3
+   ]
+  },
+  {
+   "who": "allround1",
+   "f": [
+    0.49,
+    0.59,
+    0.73,
+    0.22,
+    0.31,
+    0.06,
+    0.71,
+    0.44,
+    0.1
+   ],
+   "harm": [
+    0.273,
+    0.222,
+    0.225,
+    0.229
+   ]
+  },
+  {
+   "who": "dancer0",
+   "f": [
+    0.29,
+    0.58,
+    0.62,
+    0.36,
+    0.25,
+    0.09,
+    0.48,
+    0.21,
+    0.09
+   ],
+   "harm": [
+    0.362,
+    0.308,
+    0.311,
+    0.344
+   ]
+  },
+  {
+   "who": "dancer1",
+   "f": [
+    0.23,
+    0.54,
+    0.64,
+    0.43,
+    0.27,
+    0.09,
+    0.29,
+    0.22,
+    0.09
+   ],
+   "harm": [
+    0.365,
+    0.345,
+    0.363,
+    0.355
+   ]
+  }
+ ]
+}

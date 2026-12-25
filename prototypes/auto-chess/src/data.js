@@ -246,10 +246,11 @@ export const HUNTER_PATTERNS = {
   veiled:  { name: 'Veiled',     hull: 'destroyer',  roles: ['shade'] },
   bulwark: { name: 'Bulwark',    hull: 'battleship', roles: ['picket', 'lance'] },
   bell:    { name: 'Grave Bell', hull: 'titan',      roles: ['lance', 'picket'] },
-  rasp:    { name: 'Rasp',       hull: 'destroyer',  roles: ['lance'], siege: true, note: 'Goes for the colony and its defences, and hits them twice as hard.' },
+  rasp:    { name: 'Rasp',       hull: 'destroyer',  roles: ['lance'], siege: true, points: 3, note: 'Goes for the colony and its defences, and hits them twice as hard.' },
   cantor:  { name: 'Cantor',     hull: 'cruiser',    roles: ['picket'], refits: ['relay'], note: 'Hunter ships beside it fire faster. Kill it first.' },
   brood:   { name: 'Brood',      hull: 'cruiser',    roles: ['harrier'], points: 4, hatch: 2, note: 'Splits into two Splinters when destroyed.' },
   hollow:  { name: 'Hollow',     hull: 'battleship', roles: ['shade', 'lance'], points: 6, note: 'A cloaked heavy hull. Sensor masts and spires find it early.' },
+  listener: { name: 'Listener',  hull: 'destroyer',  roles: ['picket'], listens: true, note: 'Holds still behind the moon and transmits. Exposure climbs until it is destroyed.' },
   splinter: { name: 'Splinter',  hull: 'corvette',   roles: ['harrier'] },
 };
 export const patternPoints = k => HUNTER_PATTERNS[k].points || HULLS[HUNTER_PATTERNS[k].hull].points;
@@ -262,13 +263,27 @@ export const PLANS = {
   pincer:  { name: 'Pincer',        from: 3, text: 'A third of it comes round the far side of the moon.' },
   feint:   { name: 'Feint',         from: 3, text: 'A few fast ships show themselves on one side. The rest arrive later on another.' },
   siege:   { name: 'Siege',         from: 3, text: 'Rasps and heavy guns come straight for the colony.' },
+  listen:  { name: 'Listening post', from: 3, text: 'A Listener sits on the side you leave empty and transmits. Exposure climbs until something destroys it.' },
 };
 
 // How hard the hunter pushes. Chosen on the title screen.
 export const LEVELS = {
   calm:       { name: 'Calm',       wave: 0.8,  flux: 2, mend: 90, lastFight: 300, blurb: 'Smaller waves, 2 more Flux and faster colony repairs. A good first run.' },
   standard:   { name: 'Standard',   wave: 1,    flux: 0, mend: 60, lastFight: 420, blurb: 'The hunter as designed.' },
-  relentless: { name: 'Relentless', wave: 1.1, flux: 0, mend: 30, lastFight: 480, blurb: 'Bigger waves, and the colony barely mends.' },
+  relentless: { name: 'Relentless', wave: 1.07, flux: 0, mend: 30, lastFight: 480, blurb: 'Bigger waves, and the colony barely mends.' },
+};
+
+// What the hunter may do with what it learns, by level. Its waves are the same
+// size whatever it knows; this is how sharply it answers.
+// learn: how far habits bend its choices. ranged: cells it can have the range of
+// at once. A Listener adds 1 Exposure every listenS seconds, up to listenMax.
+export const HUNTER = {
+  calm:       { learn: 0.6, rangeFrom: 4, ranged: 1, grudgeFrom: 5, focusFrom: 5, listenLate: 1, listenS: 4.5, listenMax: 4 },
+  standard:   { learn: 1,   rangeFrom: 3, ranged: 2, grudgeFrom: 4, focusFrom: 4, listenLate: 0, listenS: 3.5, listenMax: 7 },
+  relentless: { learn: 1.2, rangeFrom: 3, ranged: 3, grudgeFrom: 3, focusFrom: 3, listenLate: 0, listenS: 2.8, listenMax: 10 },
+  rangedMul: 1.25,   // hunter fire on a ship still standing in a ranged cell; it cannot be dodged either
+  grudgeShare: 0.35, // share of the fleet's damage that makes one ship its favourite
+  listenAfterS: 5,   // a Listener is quiet this long
 };
 
 export const RULES = {
@@ -284,7 +299,7 @@ export const RULES = {
   reserveMax: 3,
   damagedHp: 0.6,
   // Hunter wave size in hull points (Corvette 1, Destroyer 2, Cruiser 3, Battleship 5, Titan 8).
-  waveBudget: [3, 5, 8, 11, 14, 17, 22, 28],
+  waveBudget: [3, 5, 8, 12, 15, 19, 23, 26],
   boss: 8,
   // Shots from the far side: how many, how hard, and how long they stagger the target.
   ambush: { shots: 3, mul: 1.6, shadeMul: 2.2, staggerS: 0.6 },

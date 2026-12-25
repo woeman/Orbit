@@ -71,6 +71,7 @@ function look(s) {
   if (sectorOf(s)) p(`Sector: ${SECTORS[sectorOf(s)].name}. ${SECTORS[sectorOf(s)].rule} Stop the wave: ${prizeText(s, sectorOf(s))}`);
   p(`Hunter: ${s.wave.boss && !s.scanned ? 'Main fleet inbound. The bulkheads will not hold against it.' : s.wave.voice || s.wave.lines[0]}`);
   if (s.scanned) wave(s);
+  for (const f of s.fleet) if (G.isRanged(s, f)) p(`  RANGED: #${f.uid} ${f.name} stands in a cell the hunter has measured. Fire there cannot be dodged and hits 25% harder. Move it one cell to spoil that.`);
   const c = G.playerRoleCounts(s), t = G.doctrineTiers(s);
   p('Doctrine: ' + Object.keys(c).map(r => ROLES[r].name + ' ' + c[r] + (t[r].tier ? ' (' + DOCTRINE[r][t[r].tier] + ')' : '')).join(', '));
   p('Fleet:'); if (!s.fleet.length) p('  none');
@@ -104,7 +105,7 @@ function fight(s) {
     }
   }
   const { entry } = G.resolveFight(s, b);
-  p(`${entry.result === 'win' ? 'WAVE STOPPED' : 'WAVE GOT THROUGH'} after ${entry.seconds}s (${entry.why}). ${entry.kills}/${entry.waveSize} destroyed, colony -${entry.colonyDamage}, Exposure +${entry.exposureDelta} to ${entry.exposure}. Plan was ${PLANS[entry.plan].name}.`);
+  p(`${entry.result === 'win' ? 'WAVE STOPPED' : 'WAVE GOT THROUGH'} after ${entry.seconds}s (${entry.why}). ${entry.kills}/${entry.waveSize} destroyed, colony -${entry.colonyDamage}, ${entry.heard ? 'Listener signalled ' + entry.heard + ' times, ' : ''}Exposure +${entry.exposureDelta} to ${entry.exposure}. Plan was ${PLANS[entry.plan].name}.`);
   p('  Damage dealt: ' + entry.fleet.map(x => x.name + ' ' + x.dealt + (x.kills ? ' (' + x.kills + ' kills)' : '') + (x.alive ? '' : ' DAMAGED')).join(', '));
   if (entry.raiders.length) p('  Colony hit by: ' + entry.raiders.map(x => x.n + ' ' + x.name + ' ' + x.dmg).join(', '));
   if (entry.guns.length) p('  Defences dealt: ' + entry.guns.map(x => x.name + ' ' + x.dealt + (x.kills ? ' (' + x.kills + ' kills)' : '')).join(', '));

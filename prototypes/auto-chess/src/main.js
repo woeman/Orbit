@@ -12,6 +12,8 @@ import { sound } from './audio.js';
 import { settings, saveSettings, saveRun, loadRun, clearRun, records, recordRun, isTaught, teach } from './store.js';
 import { Guide } from './guide.js';
 import * as Story from './story.js';
+import { keepNotes } from './hunter.js';
+import { loadNotes, saveNotes, forget } from './dossier.js';
 import * as Juice from './juice.js';
 import { behindMoon } from './look.js';
 import * as Replay from './replay/ui.js';
@@ -155,9 +157,12 @@ const levelFromHash = () => (location.hash.match(/-(calm|standard|relentless)\b/
 // x: the replay extras to play with. Left out, a shared address decides, then Settings.
 function startRun(mode, seed, level, saved, x) {
   stopWatch();
+  const shared = seed == null ? /seed-\d/.test(location.hash) : !!app.s && app.s.seed === seed;
   if (x === undefined) x = seed == null ? Replay.extrasFromHash(location.hash) : undefined;
   if (x === undefined) x = Replay.freshExtras();
   app.s = saved || G.newRun(seed ?? seedFromHash(), level || levelFromHash() || settings.level, x);
+  // It remembers you, except in a shared or replayed run, which must play out the same.
+  if (!saved && mode === 'play' && !shared && settings.remember !== false) G.meetAgain(app.s, loadNotes());
   // The daily is the same for everyone, so it ignores what this phone has read.
   if (!saved && !(x && x.daily)) Story.storyOf(app.s).told = Replay.toldLately();
   app.mode = mode; setPaused(false); setSpeed(mode === 'watch' ? 2 : 1); app.battle = null; app.sel = null; app.placing = null; app.tab = 'vault'; app.feed = [];
@@ -312,8 +317,9 @@ function updateHint() {
 
 function shipCard(f) {
   const where = f.placed ? (f.placed.shell === LOW ? 'Low' : 'High') : 'Reserve';
-  const badgeCls = f.damaged ? 'bad' : f.placed ? (f.placed.shell === LOW ? 'low' : 'high') : '';
-  const badgeTxt = f.damaged ? 'Damaged · ' + where : where;
+  const ranged = G.isRanged(app.s, f);
+  const badgeCls = ranged || f.damaged ? 'bad' : f.placed ? (f.placed.shell === LOW ? 'low' : 'high') : '';
+  const badgeTxt = ranged ? (f.damaged ? 'Ranged · Damaged' : 'Ranged · ' + where) : f.damaged ? 'Damaged · ' + where : where;
   const pwr = shipPower(f) || ATTACKS[f.hull].name;
   return `<button class="card ${app.sel === 'f' + f.uid || app.placing === f.uid ? 'sel' : ''}" data-uid="${f.uid}">
     <div class="card-pic">
@@ -345,7 +351,7 @@ function vaultCard(v) {
   </button>`;
 }
 
-const GROUP_TAG = { pincer: () => 'Far side', feint: () => 'Decoy', reserve: () => 'Second wave', main: w => (w.arriveS ? 'Main force, later' : '') };
+const GROUP_TAG = { pincer: () => 'Far side', feint: () => 'Decoy', reserve: () => 'Second wave', listen: () => 'Listening', main: w => (w.arriveS ? 'Main force, later' : '') };
 const patternNote = w => (HUNTER_PATTERNS[w.pattern] || {}).note || '';
 function hunterCard(w, i) {
   const roles = w.roles.map(r => ROLES[r].name).join(' / ');
@@ -462,6 +468,7 @@ function openSheet(what, quiet) {
     if (s.phase === 'prep') {
       html += '<div class="row" style="margin:6px 0">';
       const mc = G.moveCost(f);
+      if (G.isRanged(s, f)) html += '</div><div class="note" style="color:var(--warn)">The hunter has the range of this cell. Its fire here cannot be dodged and hits a quarter harder.</div><div class="row">';
       html += `<button class="primary" id="shPlace"><b>${f.placed ? 'Move ship' : 'Place on sphere'} · ${mc ? mc + ' Energy' : 'Free'}</b><small>${lineOf(f.roles[0]) === 'low' ? 'Best in low orbit' : 'Best in high orbit'}${f.fresh ? ' · First placement is free' : ''}</small></button>`;
       if (f.placed) html += `<button id="shBench"><b>Pull to reserve</b><small>Sits this fight out</small></button>`;
       html += '</div>';
@@ -649,7 +656,9 @@ function helpScreen() {
     <li><b>Flux &amp; Energy.</b> Flux pulls ships, fits refits and builds defences. Energy (${RULES.energy}/round, never banked) pays for scans (${RULES.scanEnergy}) and moving veteran ships (1–3 Energy). A new ship's first placement is free.</li>
     <li><b>The colony.</b> ${COLONY.hp} hull across rounds. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure; if it falls, the run is lost. Its bulkheads seal after ${COLONY.perFight} damage in a fight, but not against the last wave. Patch it for ${COLONY.repairCost} Flux and build flak, rail towers, shields or sensor spires on the six perimeter sites.</li>
     <li><b>Orbits.</b> Low orbit is the front line and gets shot first. High orbit fires over it. A ship on the far side of the moon from the wave opens with ${RULES.ambush.shots} ambush shots that hit ${Math.round((RULES.ambush.mul - 1) * 100)}% harder and stagger the target. A Shade's ambush more than doubles.</li>
-    <li><b>The hunter &amp; Exposure.</b> It learns only from ships it saw, probes thin sides, and repeats the plans that hurt you: a second wave, a pincer, a feint or a siege. A scan names the plan. At 100 Exposure it has found Earth.</li>
+    <li><b>The hunter &amp; Exposure.</b> It learns only from ships it saw, probes thin sides, and repeats the plans that hurt you: a second wave, a pincer, a feint, a siege or a Listener. A scan names the plan. At 100 Exposure it has found Earth.</li>
+    <li><b>Ranged cells.</b> A ship that starts two fights in the same cell can be ranged: hunter fire there cannot be dodged and hits a quarter harder. The Hunter tab names the ship and its cell turns red. Move it one cell to spoil the aim.</li>
+    <li><b>Listeners.</b> A Listener sits on the side you leave empty and never moves. It adds Exposure until it is destroyed, so keep something fast on the far side.</li>
     <li><b>Doctrine.</b> Two or three ships that share a role give each other a bonus. Tap a role above the tabs to see it.</li>
     <li><b>Desks.</b> Every ship also answers to a desk, such as Collections or Records. Two or three ships from one desk give your whole fleet a bonus.</li>
     <li><b>Matched refits.</b> Each ship has its own attack, and one refit that makes it half as strong again.</li>
@@ -668,10 +677,11 @@ function settingsScreen() {
     ${row('shake', 'Screen shake', 'Heavy hits rock the view')}
     ${row('story', 'Messages between fights', 'Three choices a run, from Earth and the moon')}
     ${row('numbers', 'Damage numbers', 'Shown over ships as shots land')}
+    ${row('remember', 'The hunter remembers you', 'It keeps notes on how you play between runs. Its waves are never bigger for it')}
     ${Replay.settingsRows(row)}
     <div class="setrow"><span><b>Graphics</b><small>Auto lowers the detail if the phone struggles</small></span>
       <div class="levels small">${['auto', 'high', 'low'].map(q => `<button data-quality="${q}" class="${settings.quality === q ? 'on' : ''}">${q}</button>`).join('')}</div></div>
-    <div class="opts"><button id="sTips"><span class="opt-txt"><b>Show the tips again</b><small>From the start of your next run</small></span></button><button id="sBack" class="primary"><b>Done</b></button></div>`);
+    <div class="opts"><button id="sTips"><span class="opt-txt"><b>Show the tips again</b><small>From the start of your next run</small></span></button>${loadNotes() ? '<button id="sForget"><span class="opt-txt"><b>Make the hunter forget</b><small>Wipes its notes on you</small></span></button>' : ''}<button id="sBack" class="primary"><b>Done</b></button></div>`);
   for (const i of document.querySelectorAll('[data-set]')) i.oninput = () => {
     settings[i.dataset.set] = i.type === 'checkbox' ? i.checked : +i.value;
     applySettings(); saveSettings();
@@ -680,6 +690,7 @@ function settingsScreen() {
   };
   for (const b of document.querySelectorAll('[data-quality]')) b.onclick = () => { settings.quality = b.dataset.quality; applySettings(); saveSettings(); settingsScreen(); };
   $('sTips').onclick = () => { guide.replay(); toast('Tips are back on.'); };
+  if ($('sForget')) $('sForget').onclick = () => { forget(); toast('It has nothing on you now.'); settingsScreen(); };
   $('sBack').onclick = () => { if (app.s) menuScreen(); else titleScreen(); };
 }
 function applySettings() {
@@ -1145,6 +1156,11 @@ function handleEvents(b) {
       banner('Every ship is lost', `${RULES.lastPassS} seconds until the wave leaves`, 'loss', 2400);
     } else if (e.type === 'sealed') {
       pushFeed('Bulkheads sealed: the domes hold', '#eeb366');
+    } else if (e.type === 'listen') {
+      const u = by.get(e.uid);
+      view.blast.ring(view.blastVec(u.pos), 0xb08acb, 1.5, 1.4, 0.8);
+      pushFeed('Listener transmitting: Exposure +' + e.n, '#c9a0e0');
+      if (e.n === 1) { view.interest(u.pos, 1); sound.play('scan'); }
     } else if (e.type === 'colonyFound') {
       pushFeed('Colony sighted by hunter', '#fa9579');
     }
@@ -1240,7 +1256,7 @@ function showResult() {
   const res = G.resolveFight(s, b);
   app.battle = null;
   if (app.mode === 'play') {
-    if (s.phase === 'over') { clearRun(s.x && s.x.daily ? 'daily' : 'run'); app.rec = recordRun({ won: s.over.won, clean: s.over.won && b.result === 'win', round: s.round, exposure: s.exposure }); app.extras = Replay.settle(s, { clean: s.over.won && b.result === 'win' }); }
+    if (s.phase === 'over') { if (settings.remember !== false) saveNotes(keepNotes(s, loadNotes())); clearRun(s.x && s.x.daily ? 'daily' : 'run'); app.rec = recordRun({ won: s.over.won, clean: s.over.won && b.result === 'win', round: s.round, exposure: s.exposure }); app.extras = Replay.settle(s, { clean: s.over.won && b.result === 'win' }); }
     else saveRun(s);
   }
   if (s.phase === 'over') { stopWatch(); return endScreen(res.entry); }
@@ -1257,6 +1273,7 @@ function debrief(e) {
     ${!won ? `<div><span>Round lost</span><span>+${lossBase}</span></div>` : ''}
     ${e.survivorPts ? `<div><span>${won ? 'Escaped hunter hulls' : 'Surviving hunter hulls'} (${e.survivorPts} point${e.survivorPts === 1 ? '' : 's'})</span><span>+${e.survivorPts * (won ? RULES.exposure.escapePoint : RULES.exposure.perSurvivorPoint)}</span></div>` : ''}
     ${colonyLine}
+    ${e.heard ? `<div><span>The Listener’s signal</span><span>+${e.heard}</span></div>` : ''}
     <div class="tot"><span>Exposure</span><span>${e.exposure}/100</span></div>
   </div>`;
   let notes = e.lost.length ? `<p>Damaged: <b>${e.lost.map(esc).join(', ')}</b> (60% hull until repaired).</p>` : '<p>No allied hulls lost.</p>';
@@ -1292,7 +1309,7 @@ function debrief(e) {
   refresh();
 }
 
-const PLAN_PAST = { mass: 'It came all at once.', reserve: 'It held part of the wave back.', pincer: 'It came from both sides of the moon.', feint: 'It opened with decoys.', siege: 'It came for the colony.' };
+const PLAN_PAST = { mass: 'It came all at once.', reserve: 'It held part of the wave back.', pincer: 'It came from both sides of the moon.', feint: 'It opened with decoys.', siege: 'It came for the colony.', listen: 'It left something behind the moon to listen.' };
 
 function pickSalvage(i) {
   const s = app.s;
@@ -1449,6 +1466,8 @@ const guide = new Guide([
     text: 'The <b>colony</b> takes six defences. A flak battery and a shield dome go a long way.' },
   { id: 'hunter', when: () => inPrep() && app.s.round > 2 && noSheet(), at: () => document.querySelector('#tabs [data-tab=hunter]'), ok: 'Got it',
     text: 'The <b>hunter</b> learns from every ship it sees. This is what it thinks it knows about you.' },
+  { id: 'ranged', when: () => inPrep() && noSheet() && app.s.fleet.some(f => G.isRanged(app.s, f)), at: () => document.querySelector('#tabs [data-tab=fleet]'), ok: 'Got it',
+    text: 'The hunter has the range of a <b>red cell</b>, because a ship stood there for two fights. Move that ship one cell and the aim is wasted.' },
   { id: 'ambush', when: () => inPrep() && app.s.round > 1 && noSheet() && app.s.fleet.some(f => f.roles.includes('shade')), ok: 'Got it',
     text: 'You have a <b>Shade</b>. Scan, then hide it on the far side of the moon from the wave: its first shots there hit more than twice as hard.' },
 ], placeToast);
@@ -1633,7 +1652,8 @@ function syncView() {
     const occupied = new Set();
     for (const f of s.fleet) if (f.placed) occupied.add(f.placed.shell + ':' + f.placed.cell);
     const sel = app.sel && app.sel[0] === 'f' ? fleetShip(+app.sel.slice(1)) : null;
-    view.setHighlight({ place, occupied, zones: s.scanned ? BEARINGS[s.wave.approach].dir : null, selected: sel && sel.placed ? sel.placed.shell + ':' + sel.placed.cell : null });
+    const ranged = new Set(s.phase === 'prep' ? s.fleet.filter(f => G.isRanged(s, f)).map(f => f.placed.shell + ':' + f.placed.cell) : []);
+    view.setHighlight({ place, occupied, ranged, zones: s.scanned ? BEARINGS[s.wave.approach].dir : null, selected: sel && sel.placed ? sel.placed.shell + ':' + sel.placed.cell : null });
   }
   view.syncShips(list);
 }

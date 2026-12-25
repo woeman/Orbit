@@ -1227,6 +1227,8 @@ export class View {
             lineOp = Math.max(lineOp, 0.56);
             col = shell === LOW ? C.amber : 0xdfb97a;
           }
+          // A cell the hunter has the range of
+          if (h.ranged && h.ranged.has(key)) { fillOp = 0.12 + 0.07 * pulse; lineOp = 0.7 + 0.25 * pulse; col = C.crimson; }
           // Active placement targets: clearly illuminated while placing a ship
           if (h.place && h.place.has(key)) {
             fillOp = Math.max(fillOp, 0.10 + 0.05 * pulse);
