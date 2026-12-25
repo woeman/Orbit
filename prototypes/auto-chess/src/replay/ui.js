@@ -12,8 +12,9 @@ import { bossEvent, skyOf } from './boss-fx.js';
 import { SECTORS, STRAYS, chooseSector, sectorOf, prizeText } from './sectors.js';
 import { HUNTER_PATTERNS } from '../data.js';
 import { log, saveLog } from './log.js';
+import * as War from '../campaign/ui.js';
 
-export const SHIPPED = { daily: true, unlocks: true, bosses: true, sectors: true };
+export const SHIPPED = { daily: true, unlocks: true, bosses: true, sectors: true, fields: true };
 export const on = k => SHIPPED[k] && settings[k] !== false;
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -21,20 +22,20 @@ let host = null; // { showModal, closeModal, toast, play, refresh, startRun, tit
 export const connect = h => { host = h; };
 
 // ---------- which extras a run plays with ----------
-const tidy = x => (x.b || x.s || x.charter || x.daily ? x : null);
-const base = () => ({ ...(on('bosses') ? { b: 1 } : {}), ...(on('sectors') ? { s: 1 } : {}) });
+const tidy = x => (x.b || x.s || x.f || x.charter || x.daily ? x : null);
+const base = () => ({ ...(on('bosses') ? { b: 1 } : {}), ...(on('sectors') ? { s: 1 } : {}), ...(on('fields') ? { f: 1 } : {}) });
 const charterNow = () => (on('unlocks') && log.charters.includes(log.charter) ? log.charter : 'standard');
 export function freshExtras() {
   const c = charterNow();
   return tidy({ ...base(), ...(c !== 'standard' ? { charter: c } : {}) });
 }
 // A shared address carries its extras after a ~, so it replays the same run.
-export function hashTail(x) { return x ? '~' + (x.b ? 'b' : '') + (x.s ? 's' : '') + (x.charter ? '.' + x.charter : '') + (x.daily ? '.' + x.daily : '') : ''; }
+export function hashTail(x) { return x ? '~' + (x.b ? 'b' : '') + (x.s ? 's' : '') + (x.f ? 'f' : '') + (x.charter ? '.' + x.charter : '') + (x.daily ? '.' + x.daily : '') : ''; }
 export function extrasFromHash(hash) {
   if (!/seed-\d/.test(hash)) return undefined;
-  const m = hash.match(/~([bs]*)((?:\.[\w-]+)*)/);
+  const m = hash.match(/~([bsf]*)((?:\.[\w-]+)*)/);
   if (!m) return null;
-  const x = { ...(m[1].includes('b') ? { b: 1 } : {}), ...(m[1].includes('s') ? { s: 1 } : {}) };
+  const x = { ...(m[1].includes('b') ? { b: 1 } : {}), ...(m[1].includes('s') ? { s: 1 } : {}), ...(m[1].includes('f') ? { f: 1 } : {}) };
   for (const t of m[2].split('.').filter(Boolean)) { if (isDay(t)) x.daily = t; else if (CHARTERS.some(c => c.id === t && c.id !== 'standard')) x.charter = t; }
   return tidy(x);
 }
@@ -86,7 +87,7 @@ function logScreen() {
 // ---------- settings ----------
 export const settingsRows = row => {
   const r = [['daily', 'Daily challenge', 'One shared run a day, with a twist'], ['unlocks', 'Charters', 'New ways to start a run, earned by playing'],
-    ['bosses', 'Rare bosses', 'Sometimes something else leads the last wave. Off also stops the Grave Bell tolling'], ['sectors', 'Strange sectors', 'Before rounds 3, 5 and 7, choose the sky you fight under']].filter(x => SHIPPED[x[0]]);
+    ['bosses', 'Rare bosses', 'Sometimes something else leads the last wave. Off also stops the Grave Bell tolling'], ['sectors', 'Strange sectors', 'Before rounds 3, 5 and 7, choose the sky you fight under'], ['fields', 'Battlefields', 'In rounds 2, 4 and 6 the moon takes part: vents, storms, debris or a dying station']].filter(x => SHIPPED[x[0]]);
   return r.length ? `<div class="sect">Replay extras, from your next run</div>${r.map(x => row(...x)).join('')}` : '';
 };
 
@@ -103,7 +104,7 @@ export function between(s) {
   if ((s.wave.rare || bellTolls(s)) && !s.bossTold) {
     const t = bossText(bossOf(s), s.wave.copied);
     host.showModal(`<div class="eyebrow">${esc(t.eyebrow)}</div><h1 class="loss">${esc(t.title)}</h1><p class="story">${esc(t.warn)}</p>
-      <div class="rulebox"><b>What it does</b>${esc(t.rule)}</div><p>It leads the last wave${s.wave.rare ? ' in place of the Grave Bell' : ''}.</p>
+      <div class="rulebox"><b>What it does</b>${esc(t.rule)}</div><p>It leads the last wave${s.wave.rare && !s.camp ? ' in place of the Grave Bell' : ''}.</p>
       <div class="opts"><button class="primary" id="bGo"><b>Ready the fleet →</b></button></div>`);
     host.play('toll');
     $('bGo').onclick = () => { s.bossTold = true; host.closeModal(); host.refresh(); };
@@ -125,12 +126,13 @@ function sectorChoice(s) {
 }
 export const hunterNote = s => (s.wave.rare ? '<b>Hunter</b>' + esc(s.wave.voice) : null);
 export function strip(s) {
-  const id = sectorOf(s), out = [];
+  const id = sectorOf(s), out = [War.strip(s)];
   if (s.wave.rare || bellTolls(s)) out.push(`<button class="doc t2" data-strange="boss">${esc(bossText(bossOf(s)).title)}</button>`);
   if (id) out.push(`<button class="doc t2" data-strange="sector" style="border-color:${SECTORS[id].tint}"><i style="background:${SECTORS[id].tint}"></i>${esc(SECTORS[id].name)}</button>`);
   return out.join('');
 }
 export function strangeSheet(s, what) {
+  if (what === 'moon') return War.sheet(s);
   if (what === 'boss' && bossOf(s)) { const t = bossText(bossOf(s), s.wave.copied); return `<div class="eyebrow">${esc(t.eyebrow)}</div><h2 style="color:var(--warn)">${esc(t.title)}</h2><div class="roleline">${esc(t.warn)}</div><div class="rulebox"><b>What it does</b>${esc(t.rule)}</div>`; }
   const id = sectorOf(s); if (!id) return '';
   const c = SECTORS[id];
@@ -139,7 +141,7 @@ export function strangeSheet(s, what) {
 export const tintOf = s => { const id = s && sectorOf(s); return id ? SECTORS[id].tint : skyOf(s); };
 
 // ---------- the fight ----------
-export const sectorName = s => { const id = sectorOf(s); return id ? SECTORS[id].name : null; };
+export const sectorName = s => { const id = sectorOf(s); return id ? SECTORS[id].name : War.siteName(s); };
 // Shows what a sector or a boss just did. fx: { view, posOf, feed, sees }.
 export function fightEvent(e, by, fx) {
   const u = by.get(e.uid), t = e.to != null ? by.get(e.to) : null, at = x => fx.view.blastVec(fx.posOf(x)), blast = fx.view.blast;
@@ -150,6 +152,7 @@ export function fightEvent(e, by, fx) {
 
 // ---------- reports ----------
 export function reportNote(e) {
+  if (e.site) return War.reportNote(e);
   if (!e.sector) return '';
   const c = SECTORS[e.sector.id];
   return `<p style="color:var(--fog)">${esc(c.name)}: ${e.sector.prize ? 'paid ' + esc(e.sector.prize) + '.' : 'no pay, because the wave got through.'}</p>`;

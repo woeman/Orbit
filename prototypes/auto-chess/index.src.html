@@ -217,6 +217,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
   font:700 13.5px/1 var(--mono);color:var(--paper);white-space:nowrap;
 }
 #fightTop .finst:last-child{border-right:0}
+#fightTop .finst.hot span{color:var(--warn)}
 #fightTop .finst small{font:400 9.5px/1 var(--mono);letter-spacing:.08em;color:var(--dim);text-transform:uppercase}
 #fColony{color:var(--amber)}
 #fColony .sh{color:var(--cool);margin-left:3px;font-size:11px}
@@ -759,6 +760,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
     <div class="fgauges">
       <div class="finst"><small>Round</small><span id="fRound">1/8</span></div>
       <div class="finst"><small>Left</small><span id="clock">0:45</span></div>
+      <div class="finst"><small>Exposure</small><span id="fExp">0</span></div>
       <div class="finst" id="fColony"><small>Colony</small><span id="colonyPill">600</span></div>
       <div class="finst" id="fTug"><span id="tallyA">0</span><span class="tug"><i id="tugA"></i></span><span id="tallyH">0</span></div>
     </div>

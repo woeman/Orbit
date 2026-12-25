@@ -6,10 +6,11 @@
 // round it picks the one that did best against players who fight like this one,
 // then leans on whichever has really hurt this player.
 import { BOARD, HIGH, APPROACH, BEARINGS, dot, scale } from './geo.js';
-import { HULLS, HUNTER_PATTERNS, RULES, PLANS, LEVELS, HUNTER, patternPoints } from './data.js';
+import { HULLS, HUNTER_PATTERNS, RULES, PLANS, LEVELS, HUNTER, patternPoints, lastRound } from './data.js';
 import { rng, hashStr } from './sim.js';
-import { BOSSES, rareFor, dressBoss, bossText } from './replay/bosses.js';
+import { bossDef, rareFor, dressBoss, bossText } from './replay/bosses.js';
 import { pickVoice } from './hunter-voice.js';
+import * as Camp from './campaign/run.js';
 import BRED from './hunter-minds.json' with { type: 'json' };
 
 export const MINDS = BRED.minds;
@@ -58,7 +59,7 @@ export function bearingWeakness(memory) {
 export function rangedCells(s) {
   const rule = ruleOf(s), [a, b] = s.memory.slice(-2);
   if (!b || s.round < rule.rangeFrom || !a.cells || !b.cells) return [];
-  return b.cells.filter(c => a.cells.some(o => o.uid === c.uid && o.shell === c.shell && o.cell === c.cell))
+  return b.cells.filter(c => s.fleet.some(f => f.uid === c.uid) && a.cells.some(o => o.uid === c.uid && o.shell === c.shell && o.cell === c.cell))
     .sort((x, y) => y.pts - x.pts || x.uid - y.uid).slice(0, rule.ranged).map(({ uid, name, shell, cell }) => ({ uid, name, shell, cell }));
 }
 // The one ship it wants most: whatever did most of the killing lately.
@@ -66,7 +67,7 @@ export function grudgeOf(s) {
   const recent = s.memory.slice(-2);
   if (s.round < ruleOf(s).grudgeFrom || recent.length < 2) return null;
   const by = new Map(); let all = 0;
-  for (const m of recent) for (const d of m.dealers || []) { by.set(d.uid, { uid: d.uid, name: d.name, dealt: d.dealt + (by.get(d.uid) || { dealt: 0 }).dealt }); }
+  for (const m of recent) for (const d of m.dealers || []) if (s.fleet.some(f => f.uid === d.uid)) { by.set(d.uid, { uid: d.uid, name: d.name, dealt: d.dealt + (by.get(d.uid) || { dealt: 0 }).dealt }); }
   for (const d of by.values()) all += d.dealt;
   const top = [...by.values()].sort((x, y) => y.dealt - x.dealt || x.uid - y.uid)[0];
   return top && all && top.dealt / all >= HUNTER.grudgeShare ? { uid: top.uid, name: top.name } : null;
@@ -102,7 +103,7 @@ function pickPlan(s, g, f, r, learn) {
     if (s.round < p.from + (k === 'listen' ? ruleOf(s).listenLate : 0) || (k === 'siege' && !s.colony.known)) continue;
     if (k !== 'mass' && s.planLog[s.planLog.length - 1] === k) continue; // never the same trick twice running
     // A Listener needs an empty side, and it has to have seen two fights to know one.
-    if (k === 'listen' && (s.round === RULES.boss || s.memory.length < 2)) continue;
+    if (k === 'listen' && (s.round === lastRound(s) || s.memory.length < 2)) continue;
     const t = s.plans[k];
     let v = (t ? (t.score + 0.35) / (t.n + 1) : 0.35) * g.trust + roll * g.noise + (g.plan[k] || 0) + lean(g.answer, f, k, learn);
     // Never a rut: a plan it leans on too often costs more.
@@ -134,15 +135,15 @@ export function buildWave(s, colonyDir, force) {
   const r = rng(sub(s.seed, s.round, 'wave'));
   const h = habits(s.memory, s.dossier), f = features(h), rule = ruleOf(s), learn = rule.learn;
   const mind = force || pickMind(s, f, rng(sub(s.seed, s.round, 'mind'))), g = mind.g;
-  const boss = s.round === RULES.boss;
+  const boss = s.round === lastRound(s), sides = Camp.bearings(s); // a campaign site may say which half of the moon it comes from
   // Approach: the side it found thinnest, with a little noise.
   let approach;
-  if (!s.memory.length) approach = Math.floor(r() * BEARINGS.length);
+  if (!s.memory.length) approach = sides ? sides[Math.floor(r() * sides.length)] : Math.floor(r() * BEARINGS.length);
   else {
     const weak = bearingWeakness(s.memory);
     let best = 0, bs = Infinity;
     // Once it knows where the colony is, it comes in on that side of the moon.
-    weak.forEach((w, i) => { const sc = w + r() * 1.2 + (s.colony.known ? g.pull * (1 - dot(BEARINGS[i].dir, colonyDir)) : 0); if (sc < bs) { bs = sc; best = i; } });
+    weak.forEach((w, i) => { const sc = w + r() * 1.2 + (s.colony.known ? g.pull * (1 - dot(BEARINGS[i].dir, colonyDir)) : 0); if (sc < bs && (!sides || sides.includes(i))) { bs = sc; best = i; } });
     approach = best;
   }
   const plan = pickPlan(s, g, f, rng(sub(s.seed, s.round, 'plan')), learn);
@@ -153,9 +154,9 @@ export function buildWave(s, colonyDir, force) {
     weights[k] = g.hull[k] * Math.exp(lean(g.see, f, k, learn));
   }
   if (plan === 'siege' && weights.rasp) weights.rasp = Math.max(2.5, weights.rasp * 2);
-  let budget = Math.max(2, Math.round(RULES.waveBudget[s.round - 1] * levelOf(s).wave * (g.size || 1) * ((s.mods && s.mods.wave) || 1)));
+  let budget = Math.max(2, Math.round((s.camp ? Camp.waveSize(s) : RULES.waveBudget[s.round - 1]) * levelOf(s).wave * (g.size || 1) * ((s.mods && s.mods.wave) || 1)));
   const units = [], rare = boss ? rareFor(s) : null;
-  if (rare) { units.push(BOSSES[rare].pattern, ...BOSSES[rare].escort); budget -= BOSSES[rare].cost; }
+  if (rare) { units.push(bossDef(rare).pattern, ...bossDef(rare).escort); budget -= bossDef(rare).cost; }
   else if (boss) { units.push('bell'); budget -= HULLS.titan.points; }
   if (plan === 'listen') { units.push('listener'); budget -= patternPoints('listener'); }
   if (f.dark >= 0.5 && budget >= 2) { units.push('lamp'); budget -= 2; }
@@ -213,7 +214,7 @@ export function buildWave(s, colonyDir, force) {
   const apart = new Set(split);
   if (how === 'feint') for (const i of order) if (!apart.has(i)) ships[i].arriveS = Math.round(g.feintS);
   if (how === 'reserve') every.forEach(i => { ships[i].arriveS = Math.round(g.waitS); });
-  if (rare) for (let i = 0; i <= BOSSES[rare].escort.length; i++) { apart.delete(i); delete ships[i].arriveS; } // a rare boss leads its wave, and its Voices come with it
+  if (rare) for (let i = 0; i <= bossDef(rare).escort.length; i++) { apart.delete(i); delete ships[i].arriveS; } // a rare boss leads its wave, and its Voices come with it
   for (const i of order) {
     const dir = BEARINGS[apart.has(i) ? pincer : approach].dir;
     const skip = Math.floor(r() * 2);

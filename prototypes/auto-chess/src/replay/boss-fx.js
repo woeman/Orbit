@@ -5,14 +5,15 @@
 import { bossOf, bossDef, bossText } from './bosses.js';
 import { INK } from '../fx.js';
 import { sound } from '../audio.js';
+import { isLit, SOOT_DIR } from '../campaign/rules.js';
 
 const LONG = 3.6; // seconds an entrance takes at normal speed
 // sky: what the sky turns to. eye: how much of the thing behind the moon shows.
 const LOOK = {
   bell: { sky: '#7a3b20', eye: 0.9 }, choir: { sky: '#6a4a8c', eye: 0.6 }, door: { sky: '#6b5a2c', eye: 0.5 },
-  returned: { sky: '#1f5a58', eye: 0.5 }, quiet: { sky: '#000000', eye: 0 },
+  returned: { sky: '#1f5a58', eye: 0.5 }, quiet: { sky: '#000000', eye: 0 }, lamp: { sky: '#3d2c10', eye: 0.35 },
 };
-const LIGHT = [1, 0.8, 0.5], DARK = [0.02, 0.02, 0.03];
+const LAMP = [1, 0.86, 0.52], LIGHT = [1, 0.8, 0.5], DARK = [0.02, 0.02, 0.03];
 let now = null, bar = null, h = null; // h: { view, banner, feed, bars, buzz, slowMo, keyOf, left }
 export const connectBoss = host => { h = host; };
 export const skyOf = s => (s && s.phase === 'fight' && now && !now.fell ? LOOK[now.id].sky : null);
@@ -82,6 +83,16 @@ const ENTER = {
     later(1.25, () => { h.view.starMat.visible = false; h.buzz(200); });
     later(1.9, () => say(1700, null, 'boss hushed'));
     drop(2.2);
+  },
+  // Dark. Then one beam, coming round the moon towards you.
+  lamp({ later, say, boss, drop }) {
+    const src = skyPoint(0.55, 0.75, 5), n = 15;
+    sound.play('hollow', { vol: 0.6 }); h.view.starMat.visible = false; h.view.moon.material.color.setScalar(0.3);
+    later(0.5, () => { h.bars(true); h.view.blast.glow(src, LAMP, 0.9, 2.6, 0.95); h.view.blast.glow(src, INK.hot, 0.3, 2.6, 1); h.buzz(60); });
+    for (let i = 0; i < n; i++) later(0.7 + i * 0.1, () => { const x = -1.5 + 3 * i / (n - 1), to = skyPoint(x, 0.35 * x * x - (h.view.camera.aspect > 1 ? 2.8 : 3.8), -0.85); line(src, to, LAMP, 0.42, 0.1 + 0.05 * Math.sin(Math.PI * i / n)); if (i % 3 === 0) sound.play('tick', { step: i / 3 }); });
+    later(1.55, () => { say(2000); sound.play('knell', { vol: 0.8 }); h.view.kick(0.7); h.buzz([80, 40, 140]); h.view.epic.openGate(src, 3.4, 4, 0); });
+    later(2.2, () => { h.view.starMat.visible = true; h.view.moon.material.color.setScalar(1); h.view.blast.ring(boss(), LAMP, 2, 1.2, 0.9); });
+    drop(1.7);
   },
 };
 
@@ -157,10 +168,19 @@ export function bossEvent(e, u, t, fx) {
     if (seen) { blast.glow(at(u), LIGHT, 0.6, 0.7, 0.8); blast.ring(at(u), LIGHT, 0.8, 0.8, 0.7); }
     return true;
   }
+  if (e.kind === 'lamp') {
+    const lit = now ? now.b.units.filter(x => x.alive && isLit(now.b, x)) : [], soot = fx.view.blastVec(SOOT_DIR);
+    fx.feed(lit.length ? 'The lamp finds ' + lit.slice(0, 2).map(x => fx.esc(x.name)).join(' and ') + (lit.length > 2 ? ' and ' + (lit.length - 2) + ' more' : '') : 'The lamp sweeps the black half', '#f3c66b'); sound.play('scan', { vol: 0.8 }); if (lit.length) h.buzz(30);
+    const from = () => at(u), side = fx.view.blastVec([0, 1, 0]), across = side.clone().cross(soot);
+    if (seen) { blast.glow(from(), LAMP, 0.8, 1.2, 0.9); for (let i = 0; i < 9; i++) blast.later(i * 0.09, () => { const a = -0.9 + 1.8 * i / 8, to = soot.clone().multiplyScalar(Math.cos(a)).addScaledVector(across, Math.sin(a)).multiplyScalar(1.03); blast.beam(from(), () => to, { col: LAMP, life: 0.4, w: 0.06 }); }); }
+    for (const x of lit) blast.later(0.3, () => { if (!x.alive) return; if (seen) blast.beam(from(), () => at(x), { col: LAMP, life: 1.1, w: 0.03 }); blast.ring(at(x), LAMP, 0.6, 1.2, 0.95); blast.glow(at(x), LAMP, 0.45, 2.4, 0.7); });
+    return true;
+  }
   if (e.kind !== 'act' || !now) return false;
   sound.cue({ act: 2 }); h.buzz([50, 40, 90]); bar.classList.add('two');
   h.banner(now.text.title, now.text.act, 'boss short', 1500);
   if (now.id === 'quiet') { sound.play('hollow', { vol: 0.7 }); return true; }
+  if (now.id === 'lamp') { sound.play('hollow', { vol: 0.9 }); h.view.starMat.visible = false; h.view.moon.material.color.setScalar(0.42); if (seen) blast.ring(at(u), LAMP, 1.8, 1.4, 0.8); return true; }
   sound.play({ bell: 'knell', choir: 'shriek', door: 'knocks', returned: 'mimic' }[now.id], { vol: 0.8 });
   h.slowMo(0.4, 1); fx.view.kick(0.6);
   if (now.id === 'returned') { fx.view.enter(h.keyOf(u), 'gate', 0); fx.view.closeUp(u.pos, 2, 4.2); }
@@ -171,7 +191,7 @@ export function bossEvent(e, u, t, fx) {
 // Its hull has just come apart on screen.
 export function bossFell(u) {
   if (!now || now.fell || u !== now.u) return;
-  now.fell = true; h.view.starMat.visible = true; h.view.epic.lookAt = 0;
+  now.fell = true; h.view.starMat.visible = true; h.view.moon.material.color.setScalar(1); h.view.epic.lookAt = 0;
   bar.classList.add('dead'); h.setSky(null);
   if (now.id === 'quiet') h.view.epic.lookAt = 0.7; // now you can see what it was standing in front of
   const me = now;
@@ -180,6 +200,6 @@ export function bossFell(u) {
 }
 export function clearBoss() {
   if (bar) bar.className = '';
-  if (h && h.view.starMat) h.view.starMat.visible = true;
+  if (h && h.view.starMat) { h.view.starMat.visible = true; h.view.moon.material.color.setScalar(1); }
   now = null;
 }
