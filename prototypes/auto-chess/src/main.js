@@ -28,11 +28,14 @@ import { chooseSector } from './replay/sectors.js';
 import * as Radio from './voice/radio.js';
 import { loadVoices } from './voice/speech.js';
 import * as War from './campaign/ui.js';
+import * as Intro from './intro/film.js';
+import { setMoon } from './campaign/view.js';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const view = new View($('view'));
 view.buildColony(G.colonyDir(), G.DEFENCE_SITES);
+Intro.connectIntro({ get app() { return app; }, view, settings, sound, banner: (...a) => banner(...a), buzz: ms => buzz(ms), keyOf: u => keyOf(u) });
 
 const HULL_CODE = { corvette: 'COR', destroyer: 'DES', cruiser: 'CRU', battleship: 'BAT', titan: 'TIT' };
 const shipPower = s => { const t = s ? POWERS[s.power || s.id] || '' : ''; return app.s && app.s.duel ? Rivals.reword(t) : t; };
@@ -184,7 +187,7 @@ function startRun(mode, seed, level, saved, x) {
   // The art may still be on its way: the opening screen holds until it is here.
   if (!view.loaded) { closeModal(); view.ready.then(() => startRun(mode, seed, level, saved, x)); return; }
   if (!War.ready(saved ? saved.moon : x && x.moon, () => startRun(mode, seed, level, saved, x))) return;
-  stopWatch(); War.close();
+  stopWatch(); War.close(); Intro.stop();
   const shared = seed == null ? /seed-\d/.test(location.hash) : !!app.s && app.s.seed === seed;
   if (x === undefined) x = seed == null ? Replay.extrasFromHash(location.hash) : undefined;
   if (x === undefined) x = Replay.freshExtras();
@@ -218,7 +221,8 @@ function storyOpening(then) {
   showModal(`${scene('room')}<div class="eyebrow">${esc(o.eyebrow)}</div><h1>${esc(o.title)}</h1>
     ${o.text.map(p => `<p class="story">${esc(p)}</p>`).join('')}
     <div class="opts"><button class="primary" id="stGo"><b>${esc(o.button)}</b></button></div>`);
-  $('stGo').onclick = () => { teach('prologue'); sound.play('tap'); closeModal(); app.tab = 'vault'; refresh(); then(); };
+  // The words come first and the pictures answer them.
+  $('stGo').onclick = () => { const full = !isTaught('film'); teach('prologue'); sound.play('tap'); closeModal(); app.tab = 'vault'; refresh(); Intro.playOpening(s, full, () => { teach('film'); then(); }); };
 }
 // A message between fights. It waits for an answer.
 function storyMessage() {
@@ -728,6 +732,7 @@ function settingsScreen() {
     ${navigator.vibrate ? row('buzz', 'Vibration', 'A short buzz on big hits') : ''}
     ${row('director', 'Fight camera', 'Follows the action until you drag')}
     ${row('shake', 'Screen shake', 'Heavy hits rock the view')}
+    ${Intro.ON ? row('intros', 'Opening shots', 'The galaxy, the scouts and your fleet jumping in. A tap skips any of them') : ''}
     ${row('story', 'Messages between fights', 'Three choices a run, from Earth and the moon')}
     ${row('numbers', 'Damage numbers', 'Shown over ships as shots land')}
     ${row('remember', 'The hunter remembers you', 'It keeps notes on how you play between runs. Its waves are never bigger for it')}
@@ -771,7 +776,7 @@ function menuScreen() {
   $('mSet').onclick = settingsScreen;
   $('mHelp').onclick = helpScreen;
   if ($('mWatch')) $('mWatch').onclick = () => { back(); if (app.mode === 'watch') { stopWatch(); app.mode = 'play'; refresh(); Replay.between(app.s); } else { app.mode = 'watch'; runWatch(); } };
-  $('mNew').onclick = () => { stopWatch(); app.menuPaused = false; setPaused(false); app.battle = null; app.s = null; $('feed').innerHTML = ''; history.replaceState(null, '', location.pathname + location.search); titleScreen(); };
+  $('mNew').onclick = () => { stopWatch(); Intro.stop(); app.menuPaused = false; setPaused(false); app.battle = null; app.s = null; $('feed').innerHTML = ''; history.replaceState(null, '', location.pathname + location.search); titleScreen(); };
 }
 
 // ---------- combat power visuals & floating short-name tags ----------
@@ -867,7 +872,7 @@ function updatePowerTags(dt) {
   }
 }
 
-function scheduleOpeningPowers(b, prePos) {
+function scheduleOpeningPowers(b, prePos, wait = 0) {
   const queue = [];
   const colDir = b.colony ? b.colony.pos : [0, 1, 0];
   for (const u of b.units) {
@@ -931,7 +936,7 @@ function scheduleOpeningPowers(b, prePos) {
     const tid = setTimeout(() => {
       if (app.battle !== b || b.over || !item.u.alive) return;
       triggerPowerFx(item.u, item.opts);
-    }, 220 + idx * 420);
+    }, wait + 220 + idx * 420);
     app.powerTimers.push(tid);
   });
 }
@@ -1122,18 +1127,27 @@ function launch() {
   view.cam.tDist = 6.4;
   // At high speed the effects run faster too, so an entrance is over sooner.
   const rate = app.speed >= 4 ? 2.2 : app.speed >= 2 ? 1.45 : 1, entrance = w.boss ? Boss.enterBoss(s, r.battle, rate) : 0;
-  if (entrance) app.intro = entrance;
+  if (entrance) { app.intro = entrance; if (app.speed < 4) Intro.jumpOnly(r.battle, 2.3, 0.7); }
   else if (s.duel) {
+    Intro.jumpOnly(r.battle, 0.75, 0.6);
     view.arrive(false); banner('Duel', s.duel.name, '', 1700); sound.play('alarm'); buzz(30); sound.setMood('fight', 0.3 + 0.15 * s.duel.grudge);
   }
   else {
-    view.arrive(false);
-    // The wave falls out of transfer orbit, one hull after another.
-    r.battle.units.filter(u => u.side === 1 && !u.arriveAt).forEach((u, i) => view.enter(keyOf(u), 'drop', 0.25 + i * 0.09));
-    banner(Replay.sectorName(s) || Fields.fieldName(s) || 'Round ' + s.round + ' of ' + lastRound(s), 'Contact: ' + BEARINGS[w.approach].name, '', 1700); sound.play('alarm'); buzz(30);
-    sound.setMood('fight', s.exposure / 100);
+    const wave = r.battle.units.filter(u => u.side === 1 && !u.arriveAt);
+    let hold = 0;
+    const contact = cut => {
+      view.arrive(false);
+      // The wave falls out of transfer orbit, one hull after another.
+      wave.forEach((u, i) => { if (!cut) view.enter(keyOf(u), 'drop', 0.25 + i * 0.09); });
+      banner(Replay.sectorName(s) || Fields.fieldName(s) || 'Round ' + s.round + ' of ' + lastRound(s), 'Contact: ' + BEARINGS[w.approach].name, '', hold ? 1250 : 1700); sound.play('alarm'); buzz(30);
+      sound.setMood('fight', s.exposure / 100);
+    };
+    hold = app.speed >= 4 ? 0 : Intro.openFight(s, r.battle, G.approachDirOf(s), s.round === 1, contact);
+    if (hold) { app.intro = hold / rate; wave.forEach(u => view.enter(keyOf(u), 'drop', 99)); } else contact();
   }
-  scheduleOpeningPowers(r.battle, prePos);
+  const callouts = wait => scheduleOpeningPowers(r.battle, prePos, wait);
+  app.callouts = () => { clearPowerTags(); callouts(0); };
+  callouts(Math.max(0, app.intro - 1.6) * 1000);
   refresh();
 }
 
@@ -1313,6 +1327,7 @@ function setText(id, v) { v = String(v); const el = $(id); if (el.textContent !=
 function skipFight() {
   const b = app.battle;
   if (!b) return;
+  Intro.skipFightOpening();
   while (!b.over) step(b);
   sweepSky();
   for (const u of b.units) if (!u.alive) app.blown.add(u.uid);
@@ -1567,6 +1582,7 @@ function onTap(x, y) {
   const s = app.s;
   if (!s || app.mode === 'title') return;
   const fight = s.phase === 'fight';
+  if (fight && Intro.skipFightOpening()) { app.intro = 0.25; app.callouts(); return; }
   const shells = app.line === 'low' ? [LOW] : app.line === 'high' ? [HIGH] : [HIGH, LOW];
   const hit = view.pick(x, y, { shells, ships: !app.placing, surface: !app.placing });
   if (!hit) { if (app.placing) toast('Tap a cell on the sphere.'); return; }
@@ -1701,7 +1717,7 @@ function togglePause() { if (app.battle) setPaused(!app.paused); }
 // ---------- per-frame sync to the view ----------
 function syncView() {
   const s = app.s;
-  if (!s) { view.syncShips([]); view.setHighlight({}); return; }
+  if (!s || Intro.filming()) { view.syncShips([]); view.setHighlight({}); return; }
   const list = [];
   const b = app.battle;
   if (b) {
@@ -1763,6 +1779,7 @@ function insets() {
 function frame(dt) {
   if (app.s && app.s.phase === 'fight') fightTick(dt); else view.fxRate = 1;
   syncView();
+  Intro.frame(dt, dt * view.fxRate);
   view.frame(dt, app.s ? app.s.phase : 'title');
   updatePowerTags(dt * (view.fxRate || 0));
   mood(dt);
@@ -1791,7 +1808,7 @@ function loop(now) {
   if (!app.manual) requestAnimationFrame(loop);
   const real = now - app.lastFrame;
   const hidden = !view.loaded || (app.mode === 'title' && $('modal').classList.contains('title-mode'));
-  const idle = !hidden && app.s && app.s.phase !== 'fight' && now - app.touched > 2500 && !view.blast.busy;
+  const idle = !hidden && app.s && app.s.phase !== 'fight' && now - app.touched > 2500 && !view.blast.busy && !Intro.filming();
   skipOdd = !skipOdd;
   if (hidden) { app.lastFrame = now; sound.tick(); return; }
   if (idle && skipOdd && real < 30) return;
@@ -1804,9 +1821,9 @@ function loop(now) {
 // Debug and test hooks.
 window.orbit = {
   app, G, Bot, Rivals, view, startRun, launch, skipFight, refresh, step, openSheet,
-  triggerPowerFx, sound, Radio, frame, insets, guide, settings, debrief,
+  triggerPowerFx, sound, Radio, Intro, setMoon, frame, insets, guide, settings, debrief,
   // Tests stop the clock and draw only the frames they want.
-  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); syncView(); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); Radio.frame(dt / 1000); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
+  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); syncView(); Intro.frame(dt / 1000, dt / 1000 * view.fxRate); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); Radio.frame(dt / 1000); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
   showCaption: caption,
   showEndScreen: () => app.s && app.s.over && endScreen(app.s.history[app.s.history.length - 1]),
 };
@@ -1817,7 +1834,7 @@ Fields.connect({ app, view, showModal, closeModal, toast, banner, buzz, feed: pu
   posOf: u => { const p = view.posOf(keyOf(u)); return p ? [p.x, p.y, p.z] : u.pos; },
   hurt: (u, at, dmg, seen) => { if (dmg) { view.struck(keyOf(u), view.blastVec(at).normalize(), Math.min(1, dmg / 60)); view.interest(at, 0.7); if (seen) Juice.damage(u.uid, at, dmg, u.maxHp, { side: u.side, strong: true }); } } });
 Rivals.connect({ app, view, showModal, closeModal, toast, refresh, titleScreen, startDuel, endDuel, damageBars, thumb: hull => shipThumb(hull, 0), play: (n, o) => sound.play(n, o) });
-Radio.connectRadio({ app, settings, ear: earAt, modalOpen: () => $('modal').classList.contains('open') });
+Radio.connectRadio({ app, settings, ear: earAt, modalOpen: () => $('modal').classList.contains('open') || Intro.filming() });
 asset('voices').then(loadVoices);
 War.nameHazards(id => FIELDS[id] && FIELDS[id].name);
 War.connect({ app, view, showModal, closeModal, toast, startRun, titleScreen, takeRoute, scene, thumb: shipThumb, play: (n, o) => sound.play(n, o), sound: m => sound.setMood(m) });

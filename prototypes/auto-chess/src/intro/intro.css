@@ -1,0 +1,12 @@
+/* The opening shots: bars, one line of words, and a way out. */
+#film{position:fixed;inset:0;z-index:45;display:none;cursor:pointer;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#film.on{display:block}
+#film i{position:absolute;left:0;right:0;height:9vh;background:#040505}
+#film b{position:absolute;inset:0;background:#fbe9c3;opacity:0}
+#film i:nth-child(2){top:0}#film i:nth-child(3){bottom:0}
+#film p{position:absolute;left:24px;right:24px;bottom:calc(9vh + 26px + var(--safeB));margin:0 auto;max-width:560px;text-align:center;font:400 clamp(17px,4.7vw,23px)/1.35 var(--sans);color:var(--paper);text-shadow:0 1px 3px #000,0 0 22px #000,0 0 40px #000;opacity:0;text-wrap:balance}
+#film p.on{opacity:1;animation:filmline .6s ease-out}
+@keyframes filmline{from{opacity:0;transform:translateY(6px)}}
+#film button{position:absolute;right:calc(10px + env(safe-area-inset-right,0px));bottom:var(--safeB);height:9vh;min-height:44px;padding:0 10px;border:0;background:none;color:var(--fog);font:400 12px/1 var(--mono);letter-spacing:.08em}
+.filming .hud,.filming #tray,.filming #hint,.filming #coach,.filming #coachRing,.filming #toast,.filming #sheet,.filming #edge,.filming #feed,.filming #caption,.filming #banner,.filming #powerTags{visibility:hidden!important}
+@media (prefers-reduced-motion:reduce){#film p.on{animation:none}}

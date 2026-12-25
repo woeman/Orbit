@@ -4,9 +4,10 @@
 import { bossMusic } from './boss-music.js';
 import { moonScore } from './voice/score.js';
 import { voiceChain } from './voice/fx.js';
+import { introVoices } from './intro/sound.js';
 
 const LOUD = 2.1; // voices are written quiet; this brings them up to a phone speaker
-const GAP = { cannon: 0.07, flak: 0.09, laser: 0.08, hit: 0.05, hitHeavy: 0.08, crack: 0.06, missile: 0.1, boomSmall: 0.06, tap: 0.03 };
+const GAP = { cannon: 0.07, flak: 0.09, laser: 0.08, hit: 0.05, hitHeavy: 0.08, crack: 0.06, missile: 0.1, boomSmall: 0.06, tap: 0.03, fold: 0.012, jumpCorvette: 0.02, jumpDestroyer: 0.02 };
 
 export function makeSound(ctx, { sfx = 0.8, music = 0.55, voice = 0.9 } = {}) {
   const now = () => ctx.currentTime;
@@ -38,7 +39,7 @@ export function makeSound(ctx, { sfx = 0.8, music = 0.55, voice = 0.9 } = {}) {
   const duck = ctx.createGain(); duck.connect(aside);
   const musBus = ctx.createGain(); musBus.gain.value = music; musBus.connect(duck);
   let level = music;
-  const DUCK = { boom: 0.6, boomBig: 0.3, boomTitan: 0.12, beam: 0.55, toll: 0.4, knell: 0.25, hinge: 0.5, shriek: 0.4, hollow: 0.15, release: 0.3, lose: 0.4, win: 0.5 };
+  const DUCK = { boom: 0.6, boomBig: 0.3, boomTitan: 0.12, beam: 0.55, toll: 0.4, knell: 0.25, hinge: 0.5, shriek: 0.4, hollow: 0.15, release: 0.3, lose: 0.4, win: 0.5, jumpBattleship: 0.55, jumpTitan: 0.15, found: 0.12, gateFar: 0.6 };
   function dip(name, t) {
     const d = DUCK[name]; if (!d) return;
     duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(d, t, 0.03); duck.gain.setTargetAtTime(1, t + 0.35 + (1 - d) * 0.9, 0.5);
@@ -91,6 +92,7 @@ export function makeSound(ctx, { sfx = 0.8, music = 0.55, voice = 0.9 } = {}) {
   const moons = moonScore({ ctx, bus: moonBus, room: moonRoom, tone, hiss, bell, sing: themes.sing });
   const V = {
     ...themes.voices(place),
+    ...introVoices({ ctx, place, tone, hiss, bell, room, noise, sfxBus }),
     cannon(o, t) { const d = place(o); for (let i = 0; i < 3; i++) { hiss(d, 'bandpass', 1900, 700, 1.2, t + i * 0.06, 0.07, 0.3); tone(d, 'triangle', 240, 80, t + i * 0.06, 0.07, 0.26); } },
     flak(o, t) { const d = place(o); for (let i = 0; i < 4; i++) { hiss(d, 'bandpass', 1300, 420, 1, t + i * 0.055, 0.06, 0.32); tone(d, 'triangle', 170, 60, t + i * 0.055, 0.06, 0.25); } },
     laser(o, t) { const d = place(o); for (let i = 0; i < 3; i++) { tone(d, 'sawtooth', 1250 - i * 120, 210, t + i * 0.07, 0.11, 0.085); tone(d, 'sine', 820, 140, t + i * 0.07, 0.13, 0.2); } },

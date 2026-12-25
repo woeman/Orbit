@@ -17,7 +17,7 @@ const rows = await p.evaluate(async () => {
     let z = 0; for (let i = 1; i < n; i++) if (L[i] * L[i - 1] < 0) z++;
     return { peak: +pk.toFixed(3), rms: +Math.sqrt(e / n).toFixed(4), tail: +tail.toFixed(4), hz: Math.round(z / 2 / (n / 44100)) }; };
   const probe = new OfflineAudioContext(2, 100, 44100), names = A.makeSound(probe).names;
-  for (const n of names) { const c = new OfflineAudioContext(2, 44100 * 7, 44100); const s = A.makeSound(c, { sfx: 0.8, music: 0 }); s.at(n, 0.05); out.push({ name: n, ...measure(await c.startRendering()) }); }
+  for (const n of names) { if (n === 'filmEnd') continue; const c = new OfflineAudioContext(2, 44100 * 7, 44100); const s = A.makeSound(c, { sfx: 0.8, music: 0 }); s.at(n, 0.05); out.push({ name: n, ...measure(await c.startRendering()) }); }
   return out;
 });
 // A busy ten seconds: the score at full heat with a battle's worth of shots on top.

@@ -68,7 +68,7 @@ function anyone(b, not) { const l = ours(b).filter(u => u.uid !== not), f = l.fi
 function begin(b) {
   hushVoices(); hide(); waiting = null; clearTimeout(laterT);
   const s = h.app.s;
-  fight = { b, calls: 0, told: [], done: new Set(), last: null, size: ours(b).length, killer: null, colony: b.colony ? b.colony.hp : 0, known: s.colony.known, at: clock + (s.wave.boss ? 4.2 : 1.6), over: false };
+  fight = { b, calls: 0, told: [], done: new Set(), last: null, size: ours(b).length, killer: null, colony: b.colony ? b.colony.hp : 0, known: s.colony.known, at: clock + Math.max(s.wave.boss ? 4.2 : 1.6, h.app.intro - 0.6), over: false };
 }
 const once = k => !fight.done.has(k) && !!fight.done.add(k);
 // main.js passes on each event of the fight as it happens.
