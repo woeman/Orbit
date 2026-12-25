@@ -9,8 +9,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: orbit-app-${{ github.ref }}
-  cancel-in-progress: true
+  group: orbit-phones-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   android:
     runs-on: ubuntu-latest

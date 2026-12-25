@@ -14,7 +14,7 @@ def flat(size, moon):
 def save(im, p): os.makedirs(os.path.dirname(p), exist_ok=True); im.save(p)
 big = flat(1024, 0.29)
 save(big, '../store/icons/app-store-1024.png')
-save(big.resize((512, 512), Image.LANCZOS), '../store/icons/google-play-512.png')
+big.resize((512, 512), Image.LANCZOS).convert('RGBA').save('../store/icons/google-play-512.png')  # Google asks for 32-bit
 save(big, 'ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png')
 res = 'android/app/src/main/res/'
 adaptive = flat(864, 0.2)  # Android crops adaptive icons to the middle two thirds
