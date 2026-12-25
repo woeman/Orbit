@@ -48,7 +48,7 @@ function row(id) {
   const n = Ladder.rankOf(L, id), a = L.at[id], t = id === YOU ? '' : Ladder.terms(L, id);
   if (id === YOU) return `<div class="rv-row you"><b>${n}</b><i></i><span><strong>You</strong><small>${L.duels ? 'Best place: ' + place(L.best) : 'Not yet tested'}</small></span></div>`;
   const slim = t === 'far' || t === 'wait', note = slim ? PEOPLE[id].job : { call: 'Has called you out', climb: 'Within reach', practice: 'Practice' }[t];
-  return `<button class="rv-row ${t}" data-rival="${id}" style="--p:${PEOPLE[id].paint}"><b>${n}</b><i></i><span><strong>${esc(PEOPLE[id].name)}</strong>${slim ? '' : `<small>${esc(PEOPLE[id].job)}${a && a.won + a.lost ? ' · you ' + a.lost + ', it ' + a.won : ''}</small>`}</span><em>${pips(a ? a.grudge : 0)}${esc(note)}</em></button>`;
+  return `<button class="rv-row ${t}" data-rival="${id}" style="--p:${PEOPLE[id].paint}"><b>${n}</b><i></i><span><strong>${esc(PEOPLE[id].name)}</strong>${slim ? '' : `<small>${esc(PEOPLE[id].job)}${a && a.won + a.lost ? ' · <span style="white-space:nowrap">you ' + a.lost + ', it ' + a.won + '</span>' : ''}</small>`}</span><em>${pips(a ? a.grudge : 0)}${esc(note)}</em></button>`;
 }
 export function listScreen() {
   work();
@@ -101,7 +101,7 @@ export function dress(s) {
   const on = !!(s && s.duel);
   document.body.classList.toggle('dueling', on);
   host.view.showColony(!on);
-  if (!on) return;
+  if (!on) { document.querySelector('#tabs [data-tab=hunter]').textContent = 'Hunter'; return; }
   const prep = s.phase === 'prep', d = s.duel, tab = k => document.querySelector(`#tabs [data-tab=${k}]`);
   if (prep) { const f = fleetNow(s); if (f.length || L.fleet) { L.fleet = f.length ? f : null; save(); } }
   $('capV').textContent = s.fleet.filter(f => f.placed).length + '/' + SHIPS;
@@ -158,12 +158,12 @@ export function finish(s, b) {
     save();
     head = `<p class="planline">${esc(out.kind === 'call' ? (won ? 'The grudge is settled. You keep ' + place(out.now) + ' place.' : nameOf(d.id) + ' takes ' + place(out.now - 1) + ' place. You are now ' + place(out.now) + '.')
       : out.now < out.was ? 'You are now ' + place(out.now) + ' on the list.' : out.kind === 'practice' ? 'Practice. No places changed hands.' : 'You stay ' + place(out.now) + '.')}${out.even ? ' It considers the two of you even.' : ''}</p>
-      <p class="voice"><b>${esc(d.name)}</b>${esc(say(d.id, won ? 'lose' : 'win'))}</p>${out.studies ? `<div class="rulebox" id="rvStudy"><b>It is studying how you won ${pips(a.grudge)}</b><span>It has your fleet, ship by ship.</span><i class="rv-bar"><em></em></i></div>` : ''}`;
+      <p class="voice"><b>${esc(d.name)}</b>${esc(say(d.id, won ? 'lose' : 'win'))}</p>${out.studies ? `<div class="rulebox" id="rvStudy"><b>It is studying how you won ${pips(a.grudge)}</b><span>It has your fleet, ship by ship. Each loss to you fills a mark, up to three, and it studies harder with each one.</span><i class="rv-bar"><em></em></i></div>` : ''}`;
   }
   host.showModal(`<div class="rv-file" style="--p:${d.paint || 'var(--amber)'}"><div class="eyebrow">Duel · ${esc(d.name)}</div><h1 class="${won ? 'win' : 'loss'}">${won ? 'You win' : esc(d.name) + ' wins'}</h1><p>${esc(b.why)}.</p>${head}
     <div class="tally"><div><b class="cool">${down(theirs)}/${theirs.length}</b><small>Destroyed</small></div><div><b class="${down(ours) ? 'warn' : ''}">${down(ours)}/${ours.length}</b><small>Lost</small></div><div><b>${Math.round(b.tick / 10)}s</b><small>Duration</small></div></div>
     <div class="sect">Your fleet’s damage</div>${host.damageBars(ours)}<div class="sect">${esc(d.name)}</div>${host.damageBars(theirs)}
-    <div class="opts"><button class="primary" id="rvNext"><b>${out && out.top ? 'Read the list →' : d.id ? 'Back to the list →' : 'Done →'}</b></button><button id="rvAgain"><span class="opt-txt"><b>${won ? 'Fight it again' : 'Change the fleet and try again'}</b></span></button></div></div>`);
+    <div class="opts"><button class="primary" id="rvNext"><b>${out && out.top ? 'Read the list →' : d.id ? 'Back to the list →' : 'Done →'}</b></button><button id="rvAgain"><span class="opt-txt"><b>${(L.call && d.id && L.call !== d.id) || (d.id && ['far', 'wait'].includes(Ladder.terms(L, d.id))) ? 'Choose another duel' : won ? 'Fight it again' : 'Change the fleet and try again'}</b></span></button></div></div>`);
   work();
   $('rvNext').onclick = () => leave(out && out.top ? topScreen : d.id ? listScreen : () => friendScreen());
   $('rvAgain').onclick = () => { const f = L.call && d.id && L.call !== d.id; host.endDuel(); if (f || (d.id && ['far', 'wait'].includes(Ladder.terms(L, d.id)))) return listScreen(); if (d.id) prepare(d.id); else { L.duels++; save(); begin({ ...d, seen: d.theirs }); } };

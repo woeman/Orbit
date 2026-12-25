@@ -467,7 +467,7 @@ export function resolveFight(s, b) {
     approach: s.wave.approach, seconds: Math.round(b.tick / RULES.tickHz), colonyDamage: b.colonyDamage, colonyExp, heard: b.heard, burst: Math.round(b.burst),
     shielded: b.units.filter(u => u.kind === 'defence' && u.st.shield).reduce((t, u) => t + u.st.shield, 0) - b.shieldLeft, razed,
     colonyFound: !!b.colonySeenNow };
-  if (s.field) entry.field = { id: s.field.id, hurt: b.fieldHurt.map(Math.round), kills: b.fieldKills };
+  if (s.field) entry.field = { id: s.field.id, hurt: b.fieldHurt.map(Math.round), kills: b.fieldKills, ...(s.field.id === 'storm' ? { caught: b.fieldMet.map(x => x.size) } : {}) };
   const sector = settleSector(s, won);
   if (sector) entry.sector = sector;
   if (s.wave.rare) entry.boss = { id: s.wave.rare, down: b.units.some(u => u.pattern === bossDef(s.wave.rare).pattern && !u.alive) };

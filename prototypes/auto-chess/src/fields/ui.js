@@ -40,7 +40,8 @@ function look(f) {
 export function report(e) {
   const d = e.field && FIELDS[e.field.id]; if (!d) return '';
   const [us, them] = e.field.hurt;
-  if (!us && !them) return '';
+  if (e.field.id === 'storm') return `<p style="color:var(--fog)">${esc(d.name)}: guns inside it took three times as long to reload.${e.field.caught ? ' It passed over ' + e.field.caught[0] + ' of yours and ' + e.field.caught[1] + ' of the wave.' : ''}</p>`;
+  if (!us && !them) return `<p style="color:var(--fog)">${esc(d.name)}: nobody was caught in it.</p>`;
   return `<p style="color:var(--fog)">${esc(d.name)}: took ${them} hull from the wave and ${us} from your fleet.</p>`;
 }
 

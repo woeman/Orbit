@@ -153,11 +153,12 @@ export function fieldNotes(s, e) {
     voices = fleet.slice(0, 2).map(x => ({ name: x.name, text: line }));
   } else {
     const x = hurt && (!best || r() < 0.4) ? hurt : best;
-    if (x) voices = [{ name: x.name, text: voiceOf(x.id)[x.alive ? 2 : 1] }];
+    const say = y => ({ name: y.name, text: voiceOf(y.id)[y.alive ? 2 : 1] }), others = fleet.filter(y => y !== x && (!y.alive || y.kills > 0));
+    if (x) voices = [[x, ...others].map(say).find(v => fresh(v.text)) || say(x)]; // a line said before gives way to a new one
   }
   const pool = e.exposure >= UNEASY ? NEWS_UNEASY : NEWS;
   const news = one(pool.filter(fresh).length ? pool.filter(fresh) : pool, r);
-  st.said.push(...[sign, news, voices.length > 1 && voices[0].text].filter(Boolean));
+  st.said.push(...[sign, news, voices.length && voices[0].text].filter(Boolean));
   return (st.notes[e.round] = { sign, voices, news });
 }
 

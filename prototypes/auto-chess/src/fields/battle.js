@@ -14,7 +14,7 @@ const place = () => ({ uid: PLACE_UID, side: 2, name: 'The field', roles: [], al
 export function setup(b, field) {
   b.field = field || null;
   if (!field) return;
-  b.place = place(); b.fieldHurt = [0, 0]; b.fieldKills = [0, 0];
+  b.place = place(); b.fieldHurt = [0, 0]; b.fieldKills = [0, 0]; b.fieldMet = [new Set(), new Set()];
   for (const u of b.units) u.inField = inside(b, u);
 }
 const tell = (b, kind, more) => b.events.push({ type: 'field', kind, ...more });
@@ -75,7 +75,7 @@ export function tick(b) {
     }
     if (b.tick < S(n.blowS) && b.tick % Math.round(1 / n.haste) === 0) for (const u of b.units) if (u.alive && u.cooldown > 0 && inside(b, u)) u.cooldown--;
   }
-  if (f.id === 'storm' && b.tick % n.slow) for (const u of b.units) if (u.alive && u.cooldown > 0 && inside(b, u)) u.cooldown++;
+  if (f.id === 'storm' && b.tick % n.slow) for (const u of b.units) if (u.alive && u.cooldown > 0 && inside(b, u)) { u.cooldown++; if (!u.fixed) b.fieldMet[u.side].add(u.uid); }
   if (f.id === 'debris') for (const u of b.units) {
     if (!u.alive || u.fixed) continue;
     const now = inside(b, u);

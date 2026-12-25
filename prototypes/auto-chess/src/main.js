@@ -265,6 +265,7 @@ function refresh() {
 
   $('roundV').textContent = s.round + '/' + lastRound(s);
   $('fRound').textContent = s.round + '/' + lastRound(s);
+  $('fExp').textContent = s.exposure; $('fExp').parentNode.classList.toggle('hot', s.exposure >= 60); $('fExp').parentNode.style.display = s.duel ? 'none' : '';
   $('fluxV').textContent = s.flux;
   $('expV').textContent = s.exposure;
   $('expBar').style.width = s.exposure + '%';
@@ -1798,7 +1799,7 @@ window.orbit = {
   app, G, Bot, Rivals, view, startRun, launch, skipFight, refresh, step, openSheet,
   triggerPowerFx, sound, Radio, frame, insets, guide, settings, debrief,
   // Tests stop the clock and draw only the frames they want.
-  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); syncView(); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
+  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); syncView(); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); Radio.frame(dt / 1000); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
   showCaption: caption,
   showEndScreen: () => app.s && app.s.over && endScreen(app.s.history[app.s.history.length - 1]),
 };

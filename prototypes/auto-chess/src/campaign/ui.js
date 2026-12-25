@@ -36,7 +36,7 @@ export const nameHazards = fn => { hazardOf = fn; };
 // ---------- title ----------
 export function titleRow() {
   if (!SHIPPED) return '';
-  const r = war && loadRun('camp'), at = !war ? 'Five moons. What you lose stays lost'
+  const r = war && loadRun('camp'), at = !war ? 'Iapetus is open. What you lose stays lost'
     : war.pending ? MOONS[war.pending.moon].name + ' is decided' : r ? MOONS[r.moon].name + ', round ' + r.round + ' of ' + r.camp.rounds : war.over ? 'The last war is over' : war.now ? MOONS[war.now].name + ' is next' : 'Choose the next moon';
   return `<button id="tWar" class="war-row"><span class="opt-txt"><b>The war for Saturn</b><small>${esc(at)}</small></span><em>${war && !war.over ? 'Continue' : 'Campaign'} →</em></button>`;
 }
