@@ -31,7 +31,7 @@ await Promise.all(Array.from({ length: +process.env.JOBS || 4 }, async () => {
       await p.evaluate(() => Promise.all([document.fonts.ready, document.images[0].decode()]));
       const png = await p.screenshot({ type: 'png' }); await p.close();
       fs.mkdirSync(dir, { recursive: true });
-      await sharp(png).removeAlpha().png({ palette: true, quality: 95, effort: 4 }).toFile(path.join(dir, c.id + '.png'));
+      await sharp(png).flatten().jpeg({ quality: 95, chromaSubsampling: '4:4:4' }).toFile(path.join(dir, c.id + '.jpg'));
       console.log(store, c.id);
     } catch (e) { bad++; console.error(store, c.id, e.message.split('\n')[0]); }
   }
