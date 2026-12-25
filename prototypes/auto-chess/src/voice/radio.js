@@ -3,6 +3,7 @@
 // a silence after each, and the more important line wins. Set ON to false to
 // leave every voice and subtitle out of the game.
 import { CALLS, HUNTER_CALLS } from './lines.js';
+import { lastRound } from '../data.js';
 import { speak, hushVoices, speaking, canSpeak } from './speech.js';
 
 export const ON = true;
@@ -99,7 +100,7 @@ function watch() {
 export function over(b) {
   if (!ON || !fight || fight.over) return;
   fight.over = true; waiting = null;
-  const s = h.app.s, won = b.result === 'win', left = ours(b), last = s.round >= 8;
+  const s = h.app.s, won = b.result === 'win', left = ours(b), last = s.round >= lastRound(s);
   const wiped = won && !b.units.some(u => u.side === 1 && u.alive && !u.kind);
   if (b.colonyFell) return; // the end screen has its own last words
   if (!s.duel && (won ? wiped && !last && Math.random() < 0.4 : !last && (!left.length || Math.random() < 0.5))) hunter(won ? 'broken' : 'through');

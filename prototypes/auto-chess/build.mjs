@@ -18,6 +18,9 @@ const ENV_TEX = {
   plates: ['plates.jpg', 'image/jpeg'],
   entity: ['entity.jpg', 'image/jpeg'],
 };
+// The campaign's pictures (tools/gen_iapetus.py, tools/gen_war_map.py).
+const CAMPAIGN = { 'iapetus-color': 'env/iapetus-color.jpg', 'iapetus-normal': 'env/iapetus-normal.jpg', 'war-map': 'war/map.jpg', 'war-iapetus-stage': 'war/iapetus-stage.jpg',
+  ...Object.fromEntries(['phoebe', 'iapetus', 'titan', 'hyperion', 'rhea', 'dione', 'tethys', 'mimas', 'enceladus'].map(k => ['war-' + k, `war/${k}.webp`])) };
 
 // Paintings for the opening, the last wave and the two endings (art/ui/scenes).
 const SCENES = ['room', 'gate', 'hush', 'lisbon'];
@@ -29,7 +32,7 @@ async function heavyArt() {
   // Recorded lines come last of all. The game plays without them.
   const voices = fs.existsSync(`${here}art/voice/voices.bin`) ? [['voices', fs.readFileSync(`${here}art/voice/voices.bin`)]] : [];
   const scenes = SCENES.map(k => ['scene-' + k, fs.readFileSync(`${here}art/ui/scenes/${k}.jpg`)]);
-  return [...scenes, ...Object.keys(ENV_TEX).map(env), ...hulls, ...voices];
+  return [...scenes, ...Object.keys(ENV_TEX).map(env), ...hulls, ...Object.entries(CAMPAIGN).map(([k, f]) => [k, fs.readFileSync(`${here}art/${f}`)]), ...voices];
 }
 
 const artKeys = {
@@ -83,7 +86,7 @@ const fontsCss = buildFontCss();
 const art = (await heavyArt()).map(([k, buf]) => `<script type="text/plain" id="art-${k}">${buf.toString('base64')}</script><script>window.orbitAsset&&orbitAsset('${k}')</script>`).join('\n');
 const html = fs.readFileSync(here + 'index.src.html', 'utf8')
   .replace('/*FONTS*/', () => fontsCss)
-  .replace('</style>', () => fs.readFileSync(here + 'src/look.css', 'utf8') + fs.readFileSync(here + 'src/replay/replay.css', 'utf8') + fs.readFileSync(here + 'src/fields/fields.css', 'utf8') + fs.readFileSync(here + 'src/rivals/rivals.css', 'utf8') + fs.readFileSync(here + 'src/voice/voice.css', 'utf8') + '</style>')
+  .replace('</style>', () => fs.readFileSync(here + 'src/look.css', 'utf8') + fs.readFileSync(here + 'src/replay/replay.css', 'utf8') + fs.readFileSync(here + 'src/fields/fields.css', 'utf8') + fs.readFileSync(here + 'src/rivals/rivals.css', 'utf8') + fs.readFileSync(here + 'src/voice/voice.css', 'utf8') + fs.readFileSync(here + 'src/campaign/campaign.css', 'utf8') + '</style>')
   .replace('/*APP*/', () => js)
   .replace('<!--ART-->', () => art);
 const dest = here + '../orbit-auto-chess.html';

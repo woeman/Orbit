@@ -12,6 +12,7 @@ import { bossEvent, skyOf } from './boss-fx.js';
 import { SECTORS, STRAYS, chooseSector, sectorOf, prizeText } from './sectors.js';
 import { HUNTER_PATTERNS } from '../data.js';
 import { log, saveLog } from './log.js';
+import * as War from '../campaign/ui.js';
 
 export const SHIPPED = { daily: true, unlocks: true, bosses: true, sectors: true, fields: true };
 export const on = k => SHIPPED[k] && settings[k] !== false;
@@ -103,7 +104,7 @@ export function between(s) {
   if ((s.wave.rare || bellTolls(s)) && !s.bossTold) {
     const t = bossText(bossOf(s), s.wave.copied);
     host.showModal(`<div class="eyebrow">${esc(t.eyebrow)}</div><h1 class="loss">${esc(t.title)}</h1><p class="story">${esc(t.warn)}</p>
-      <div class="rulebox"><b>What it does</b>${esc(t.rule)}</div><p>It leads the last wave${s.wave.rare ? ' in place of the Grave Bell' : ''}.</p>
+      <div class="rulebox"><b>What it does</b>${esc(t.rule)}</div><p>It leads the last wave${s.wave.rare && !s.camp ? ' in place of the Grave Bell' : ''}.</p>
       <div class="opts"><button class="primary" id="bGo"><b>Ready the fleet →</b></button></div>`);
     host.play('toll');
     $('bGo').onclick = () => { s.bossTold = true; host.closeModal(); host.refresh(); };
@@ -125,12 +126,13 @@ function sectorChoice(s) {
 }
 export const hunterNote = s => (s.wave.rare ? '<b>Hunter</b>' + esc(s.wave.voice) : null);
 export function strip(s) {
-  const id = sectorOf(s), out = [];
+  const id = sectorOf(s), out = [War.strip(s)];
   if (s.wave.rare || bellTolls(s)) out.push(`<button class="doc t2" data-strange="boss">${esc(bossText(bossOf(s)).title)}</button>`);
   if (id) out.push(`<button class="doc t2" data-strange="sector" style="border-color:${SECTORS[id].tint}"><i style="background:${SECTORS[id].tint}"></i>${esc(SECTORS[id].name)}</button>`);
   return out.join('');
 }
 export function strangeSheet(s, what) {
+  if (what === 'moon') return War.sheet(s);
   if (what === 'boss' && bossOf(s)) { const t = bossText(bossOf(s), s.wave.copied); return `<div class="eyebrow">${esc(t.eyebrow)}</div><h2 style="color:var(--warn)">${esc(t.title)}</h2><div class="roleline">${esc(t.warn)}</div><div class="rulebox"><b>What it does</b>${esc(t.rule)}</div>`; }
   const id = sectorOf(s); if (!id) return '';
   const c = SECTORS[id];
@@ -139,7 +141,7 @@ export function strangeSheet(s, what) {
 export const tintOf = s => { const id = s && sectorOf(s); return id ? SECTORS[id].tint : skyOf(s); };
 
 // ---------- the fight ----------
-export const sectorName = s => { const id = sectorOf(s); return id ? SECTORS[id].name : null; };
+export const sectorName = s => { const id = sectorOf(s); return id ? SECTORS[id].name : War.siteName(s); };
 // Shows what a sector or a boss just did. fx: { view, posOf, feed, sees }.
 export function fightEvent(e, by, fx) {
   const u = by.get(e.uid), t = e.to != null ? by.get(e.to) : null, at = x => fx.view.blastVec(fx.posOf(x)), blast = fx.view.blast;
@@ -150,6 +152,7 @@ export function fightEvent(e, by, fx) {
 
 // ---------- reports ----------
 export function reportNote(e) {
+  if (e.site) return War.reportNote(e);
   if (!e.sector) return '';
   const c = SECTORS[e.sector.id];
   return `<p style="color:var(--fog)">${esc(c.name)}: ${e.sector.prize ? 'paid ' + esc(e.sector.prize) + '.' : 'no pay, because the wave got through.'}</p>`;
