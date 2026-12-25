@@ -14,6 +14,7 @@ import { offerSectors, settleSector, sectorOf } from './replay/sectors.js';
 import { DOOR, GUEST_UID } from './replay/battle.js';
 import { openField } from './fields/fields.js';
 import * as Hunter from './hunter.js';
+import * as Duel from './rivals/draft.js'; // only used when s.duel is set
 
 // The colony sits on a hex cell in the northern mid-latitudes, facing Saturn.
 export const COLONY_CELL = BOARD.filter(c => !c.pentagon && c.lat > 15 && c.lat < 45)
@@ -117,7 +118,7 @@ export function rerollOffers(s) {
 export const cap = s => fleetCapAt(s.round) + mod(s, 'cap');
 export const repairCostOf = f => repairCost(f.hull);
 export const deployed = s => s.fleet.filter(f => f.placed);
-export const fleetRoom = s => s.fleet.length < cap(s) + RULES.reserveMax;
+export const fleetRoom = s => (s.duel ? Duel.room(s) : s.fleet.length < cap(s) + RULES.reserveMax);
 export const levelRound = (s, level) => Math.max(1, VAULT_LEVEL_ROUND[level] - mod(s, 'early'));
 export const vaultOpen = (s, v) => s.round >= levelRound(s, v.level);
 export const occupant = (s, shell, cell) => s.fleet.find(f => f.placed && f.placed.shell === shell && f.placed.cell === cell);
@@ -199,6 +200,7 @@ export function place(s, uid, shell, cell) {
   if (!f) return fail('No such ship.');
   if (shell !== LOW && shell !== HIGH) return fail('The armada holds low or high orbit.');
   if (cell < 0 || cell >= CELL_COUNT) return fail('Off the board.');
+  if (s.duel && Duel.barred(cell)) return fail(Duel.barred(cell));
   const other = occupant(s, shell, cell);
   if (other === f) return ok();
   if (!f.placed && !other && deployed(s).length >= cap(s)) return fail('Fleet cap is ' + cap(s) + ' this round.');
@@ -254,6 +256,7 @@ export function repair(s, uid) {
 export function sendBack(s, uid) {
   const f = s.fleet.find(x => x.uid === uid);
   if (!f || s.phase !== 'prep') return fail('Not now.');
+  if (s.duel) { Duel.giveBack(s, f); return ok(f.name + ' goes back to the vault.'); }
   s.fleet = s.fleet.filter(x => x !== f);
   s.flux += sendBackRefund(f.hull);
   if (!f.derelict) {
@@ -370,7 +373,7 @@ export function battleSpecs(s) {
   return specs;
 }
 
-export const approachDirOf = s => BEARINGS[s.wave.approach].dir;
+export const approachDirOf = s => s.wave.dir || BEARINGS[s.wave.approach].dir;
 export function startFight(s) {
   if (s.phase !== 'prep') return fail('Not now.');
   if (!deployed(s).length && !stranded(s)) return fail('Place at least one ship.');

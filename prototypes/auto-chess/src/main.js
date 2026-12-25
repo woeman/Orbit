@@ -10,6 +10,7 @@ import * as Boss from './replay/boss-fx.js';
 import { DESK_CSS, lookOf, showSignature, showStatuses } from './sigfx.js';
 import * as G from './game.js';
 import * as Bot from './bot.js';
+import { isOurs } from './rivals/duel.js';
 import { step, shipStats, staticStats, paced, roleCounts, tierOf } from './sim.js';
 import { sound } from './audio.js';
 import { settings, saveSettings, saveRun, loadRun, clearRun, records, recordRun, isTaught, teach } from './store.js';
@@ -21,6 +22,7 @@ import * as Juice from './juice.js';
 import { behindMoon } from './look.js';
 import * as Replay from './replay/ui.js';
 import * as Fields from './fields/ui.js';
+import * as Rivals from './rivals/ui.js';
 import { chooseSector } from './replay/sectors.js';
 
 const $ = id => document.getElementById(id);
@@ -29,7 +31,7 @@ const view = new View($('view'));
 view.buildColony(G.colonyDir(), G.DEFENCE_SITES);
 
 const HULL_CODE = { corvette: 'COR', destroyer: 'DES', cruiser: 'CRU', battleship: 'BAT', titan: 'TIT' };
-const shipPower = s => (s ? POWERS[s.power || s.id] || '' : '');
+const shipPower = s => { const t = s ? POWERS[s.power || s.id] || '' : ''; return app.s && app.s.duel ? Rivals.reword(t) : t; };
 const shipThumb = (hull, side = 0, pattern = null) => UI_ASSETS.thumbs[modelKey({ hull, pattern }, side)] || '';
 
 // Short combat callouts & visual styles for every signature power (1970s muted instrument palette).
@@ -124,6 +126,19 @@ function toast(msg) {
   clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.display = 'none'; }, 2200);
 }
 function act(res, snd) { toast(res.msg); if (!res.ok) sound.play('deny'); else if (snd) sound.play(snd); refresh(); return res; }
+// A duel borrows the board: no colony, no saving, its own result.
+function startDuel(s) {
+  $('banner').classList.remove('show');
+  if (!view.loaded) { closeModal(); view.ready.then(() => startDuel(s)); return; }
+  stopWatch(); guide.stop();
+  app.s = s; app.mode = 'duel'; setPaused(false); setSpeed(1); app.battle = null; app.sel = null; app.placing = null; app.feed = [];
+  app.tab = s.fleet.length ? 'fleet' : 'vault'; app.line = 'both';
+  closeModal(); closeSheet();
+  sound.setMood('prep', 0.2);
+  view.lookAtDir(G.approachDirOf(s), 0.3, -0.6);
+  refresh();
+}
+function endDuel() { app.battle = null; app.s = null; app.mode = 'title'; app.menuPaused = false; setPaused(false); closeSheet(); clearPowerTags(); setGameChrome(false); Rivals.dress(null); sound.setMood('title'); $('feed').innerHTML = ''; }
 const fleetShip = uid => app.s.fleet.find(f => f.uid === uid);
 const lineOf = role => (role === 'lance' || role === 'harrier') ? 'high' : 'low';
 
@@ -279,7 +294,7 @@ function refresh() {
   colTab.style.color = hurt && s.colony.hp < COLONY.hp * 0.6 ? 'var(--warn)' : '';
 
   // Dedicated small New offer button beside the Vault ship cards.
-  const showReroll = app.tab === 'vault' && s.phase === 'prep';
+  const showReroll = !s.duel && app.tab === 'vault' && s.phase === 'prep';
   $('rerollWrap').style.display = showReroll ? 'flex' : 'none';
   $('rerollBtn').disabled = !showReroll || s.flux < 1;
 
@@ -293,8 +308,9 @@ function refresh() {
   $('formBtn').disabled = s.phase !== 'prep' || !s.fleet.length;
   $('formBtn').classList.toggle('on', s.phase === 'prep' && s.fleet.some(f => !f.placed) && G.deployed(s).length < G.cap(s));
   updateHint();
+  Rivals.dress(s);
   setSky(Replay.tintOf(s));
-  view.setApproach(s.scanned || fight ? BEARINGS[w.approach].dir : null, (s.scanned || fight) && w.pincer != null ? BEARINGS[w.pincer].dir : null);
+  view.setApproach(s.scanned || fight ? G.approachDirOf(s) : null, (s.scanned || fight) && w.pincer != null ? BEARINGS[w.pincer].dir : null);
   if (app.sheetFor) openSheet(app.sheetFor, true);
   placeToast(); // the hint and the intel line above it may have changed size
 }
@@ -385,6 +401,7 @@ function renderCards(offers) {
     html = s.fleet.length ? s.fleet.map(shipCard).join('') : '<div class="empty">No ships yet. Open the vault.</div>';
     if (s.parts.length) html += `<div class="card info-card" style="cursor:default"><div class="card-nm">Spare parts</div>${fitChips(s.parts)}<div class="hl">Fit from a ship's panel.</div></div>`;
   } else if (app.tab === 'vault') {
+    if (s.duel) offers = Rivals.vaultList(s, offers);
     html = offers.length ? offers.map(vaultCard).join('') : '<div class="empty">No ships on offer.</div>';
   } else if (app.tab === 'colony') {
     const c = s.colony;
@@ -401,6 +418,8 @@ function renderCards(offers) {
         ? `<button class="card info-card ${app.sel === 'd' + i ? 'sel' : ''}" data-site="${i}"><div class="card-nm">${esc(DEFENCES[d.type].name)}</div><div class="hl">Site ${i + 1}</div><div class="hl">${esc(DEFENCES[d.type].blurb || '')}</div></button>`
         : `<button class="card info-card ${app.sel === 'd' + i ? 'sel' : ''}" data-site="${i}"><div class="card-nm" style="color:var(--dim)">Empty site ${i + 1}</div><div class="hl">Colony perimeter</div><div class="tag">Tap to build</div></button>`;
     }).join('');
+  } else if (s.duel) {
+    html = Rivals.rivalTab(s);
   } else {
     html = '<div class="card intel-card"><div class="card-nm" style="color:var(--warn)">Hunter record</div>' +
       s.wave.lines.map(l => `<div class="hl">${esc(l)}</div>`).join('') + '</div>';
@@ -487,7 +506,7 @@ function openSheet(what, quiet) {
     }
     html += `${signatureBlock(f)}${rolesBlock(f.roles)}${statsGrid(st)}${said({ name: 'It says', text: Story.shipLine(f) })}<div class="note">${esc(f.note || '')}</div>${fileBlock(f.id)}`;
     if (s.phase === 'prep') {
-      if (f.refits.length) html += '<div class="sect">Fitted</div>' + fitChips(f.refits);
+      if (f.refits.length) html += '<div class="sect">Fitted</div>' + (s.duel ? '<div class="row">' + f.refits.map(k => `<button data-strip="${k}"><b>Take off ${esc(REFITS[k].name)} <span class="c">+${REFITS[k].cost} Flux</span></b><small>${esc(REFITS[k].blurb)}</small></button>`).join('') + '</div>' : fitChips(f.refits));
       if (f.refits.length < slots) {
         html += '<div class="sect">Refit</div><div class="row">';
         const own = (signatureOf(f) || {}).match;
@@ -500,8 +519,8 @@ function openSheet(what, quiet) {
         html += '</div>';
       }
       html += '<div class="sect">Yard</div><div class="row">';
-      if (f.power !== 'freight') html += `<button id="shRepair" ${!f.damaged || s.flux < repairCost(f.hull) ? 'disabled' : ''}><b>Repair <span class="c">${repairCost(f.hull)} Flux</span></b><small>${f.damaged ? 'Restore full hull' : 'Hull is whole'}</small></button>`;
-      html += `<button id="shSend"><b>${f.derelict ? 'Scuttle' : 'Return to vault'} <span class="c">+${sendBackRefund(f.hull)} Flux</span></b><small>${f.derelict ? 'Gone for good' : 'Keeps its refits'}</small></button></div>`;
+      if (f.power !== 'freight' && !s.duel) html += `<button id="shRepair" ${!f.damaged || s.flux < repairCost(f.hull) ? 'disabled' : ''}><b>Repair <span class="c">${repairCost(f.hull)} Flux</span></b><small>${f.damaged ? 'Restore full hull' : 'Hull is whole'}</small></button>`;
+      html += `<button id="shSend"><b>${f.derelict ? 'Scuttle' : 'Return to vault'} <span class="c">+${s.duel ? HULLS[f.hull].cost + f.refits.reduce((t, k) => t + REFITS[k].cost, 0) : sendBackRefund(f.hull)} Flux</span></b><small>${s.duel ? 'Everything it cost comes back' : f.derelict ? 'Gone for good' : 'Keeps its refits'}</small></button></div>`;
     }
   } else if (what.vault) {
     const v = s.vault.find(x => x.id === what.vault);
@@ -518,21 +537,21 @@ function openSheet(what, quiet) {
       ${powerPlate(v)}
       <div class="row" style="margin:6px 0">
         <button class="primary" id="shPull" ${!open || s.flux < HULLS[v.hull].cost || s.phase !== 'prep' ? 'disabled' : ''}><b>${open ? 'Pull · ' + HULLS[v.hull].cost + ' Flux →' : 'Opens round ' + G.levelRound(s, v.level)}</b><small>${G.fleetRoom(s) ? (G.deployed(s).length >= G.cap(s) ? 'Goes to reserve: ' + G.cap(s) + ' already placed' : 'Arrives before the fight') : 'Fleet is full: return a ship first'}</small></button>
-        <button id="shHold" class="${s.held === v.id ? 'on' : ''}" ${s.phase !== 'prep' ? 'disabled' : ''}><b>${s.held === v.id ? 'Held for next round' : 'Hold for next round'}</b><small>Keeps this ship on offer</small></button>
+        ${s.duel ? '' : `<button id="shHold" class="${s.held === v.id ? 'on' : ''}" ${s.phase !== 'prep' ? 'disabled' : ''}><b>${s.held === v.id ? 'Held for next round' : 'Hold for next round'}</b><small>Keeps this ship on offer</small></button>`}
       </div>
       ${signatureBlock(v)}${rolesBlock(v.roles)}${statsGrid(st)}${v.refits.length ? fitChips(v.refits) : ''}<div class="note">${esc(v.note)}</div>${fileBlock(v.id)}`;
   } else if (what.hunter != null) {
     const w = app.battle ? app.battle.units.find(u => u.uid === what.hunter) : s.wave.ships[what.hunter];
     if (!w) return closeSheet();
-    const st = shipStats(w, null);
+    const st = w.rival && w.st ? w.st : shipStats(w, null);
     html += `<div class="sh-top">
-        <img class="sh-thumb" src="${shipThumb(w.hull, 1, w.pattern)}" alt="Hunter ${esc(HULLS[w.hull].name)}">
+        <img class="sh-thumb" src="${shipThumb(w.hull, w.rival ? 0 : 1, w.pattern)}" alt="${w.rival ? '' : 'Hunter '}${esc(HULLS[w.hull].name)}">
         <div>
           <h2 style="color:var(--warn)">${esc(w.name)}</h2>
-          <div class="sub">Hunter ${HULLS[w.hull].name}</div>
+          <div class="sub">${w.rival ? esc(s.duel.name) + ' · ' : 'Hunter '}${HULLS[w.hull].name}</div>
         </div>
       </div>
-      ${patternNote(w) ? `<div class="power-box"><div class="ey">Watch for</div><p>${esc(patternNote(w))}</p></div>` : ''}${HUNTER.burstHulls.includes(w.hull) ? `<div class="roleline">Its shells burst: ships beside the one it hits take ${Math.round(HUNTER.burst * 100)}% as well.</div>` : ''}${attackLine(w.hull)}${rolesBlock(w.roles)}${statsGrid(st)}${fitChips(w.refits || [])}`;
+      ${patternNote(w) ? `<div class="power-box"><div class="ey">Watch for</div><p>${esc(patternNote(w))}</p></div>` : ''}${w.rival ? powerPlate(w) + signatureBlock(w) : HUNTER.burstHulls.includes(w.hull) ? `<div class="roleline">Its shells burst: ships beside the one it hits take ${Math.round(HUNTER.burst * 100)}% as well.</div>` : ''}${attackLine(w.hull)}${rolesBlock(w.roles)}${statsGrid(st)}${fitChips(w.refits || [])}`;
   } else if (what.colony) {
     const c = s.colony, cost = G.patchCost(s);
     html += `<div class="eyebrow">Surface installation</div>
@@ -561,7 +580,7 @@ function openSheet(what, quiet) {
     }
   } else if (what.gauge) {
     const inc = G.incomePreview(s);
-    const [name, now, text] = {
+    const [name, now, text] = s.duel ? (what.gauge === 'flux' ? ['Flux', String(s.flux), 'Everyone on the list gets the same Flux for ships and refits. Everything goes back for what it cost, so you can try things out.'] : ['Fleet', G.deployed(s).length + ' placed', 'Up to six ships. Ships in reserve do not fight.']) : {
       round: ['Round', s.round + ' of ' + RULES.rounds, `Survive ${RULES.rounds} waves. The last one is the hunter's main fleet. Bigger ships open in rounds ${VAULT_LEVEL_ROUND[2]} and ${VAULT_LEVEL_ROUND[3]}.`],
       flux: ['Flux', String(s.flux), `Pays for ships, refits, repairs and defences. You get ${inc.base} next round, ${RULES.winBonus} more after a win, and 1 for every ${RULES.interestPer} you save, up to ${RULES.interestMax}.`],
       energy: ['Energy', G.energyLeft(s) + ' of ' + G.energyMax(s), `Pays for scans and for moving ships that have already fought. It refills every round and cannot be saved. A new ship's first placement is free.`],
@@ -611,6 +630,7 @@ function openSheet(what, quiet) {
   on('shBurn', () => act(G.burnFlux(s), 'fit'));
   sure('shScrap', () => act(G.scrapDefence(s, what.site)));
   for (const b of el.querySelectorAll('[data-build]')) b.onclick = () => act(G.buildDefence(s, what.site, b.dataset.build), 'fit');
+  for (const b of el.querySelectorAll('[data-strip]')) b.onclick = () => act(Rivals.strip(s, what.uid, b.dataset.strip), 'fit');
   for (const b of el.querySelectorAll('[data-refit]')) b.onclick = () => act(G.refit(s, what.uid, b.dataset.refit, { free: b.dataset.free === '1' }), 'fit');
 }
 function closeSheet() { app.sheetFor = null; if (app.sel && app.sel[0] === 'd') app.sel = null; $('sheet').classList.remove('open'); }
@@ -646,7 +666,7 @@ function titleScreen() {
         <p class="lvl-blurb" id="lvlBlurb"></p>
         <div class="opts">
           ${saved ? `<button class="primary" id="tCont"><b>Continue · round ${saved.round} →</b></button><button class="outline" id="tPlay"><b>New run</b></button>` : '<button class="primary" id="tPlay"><b>Play →</b></button>'}
-          ${Replay.titleRow()}
+          ${Replay.titleRow()}${Rivals.titleRow()}
           <div class="trio"><button id="tWatch">Watch</button><button id="tHelp">How to play</button><button id="tSet">Settings</button></div>
         </div>
         <p class="keys">${rec.runs ? `${rec.survived} of ${rec.runs} runs survived${rec.lowExposure != null ? ' · lowest Exposure ' + rec.lowExposure : ' · furthest round ' + rec.bestRound}` : 'Eight waves. One secret. Best with sound.'}</p>
@@ -663,7 +683,7 @@ function titleScreen() {
   if (saved) $('tCont').onclick = () => startRun('play', saved.seed, saved.level, saved);
   $('tPlay').onclick = () => startRun('play', undefined, app.level);
   $('tWatch').onclick = () => startRun('watch', undefined, app.level);
-  Replay.bindTitle();
+  Replay.bindTitle(); Rivals.bindTitle();
   $('tHelp').onclick = helpScreen;
   $('tSet').onclick = settingsScreen;
 }
@@ -724,6 +744,7 @@ function applySettings() {
 function menuScreen() {
   if (app.battle && !app.paused) { app.menuPaused = true; setPaused(true); }
   const back = () => { closeModal(); if (app.menuPaused) { app.menuPaused = false; setPaused(false); } };
+  if (app.s.duel) return Rivals.menu(app.s, back);
   if (app.s.phase === 'salvage') return debrief(app.s.history[app.s.history.length - 1]);
   showModal(`<div class="eyebrow">${LEVELS[app.s.level].name} // seed ${app.s.seed}${Replay.runLabel(app.s)}</div><h1>Paused</h1>
     <p>Your run is saved at the start of each round${app.mode === 'watch' ? ' once you take over' : ''}. Share the page address to give someone this same run.</p>
@@ -842,7 +863,7 @@ function scheduleOpeningPowers(b, prePos) {
     const p = u.power;
     const giantRank = u.hull === 'titan' ? 0 : u.hull === 'battleship' ? 1 : 2;
     if (p === 'notice') {
-      const rooted = b.units.filter(o => o.alive && o.side === 1 && !o.fixed && o.rootedUntil > 0).map(o => o.pos.slice());
+      const rooted = b.units.filter(o => o.alive && o.side !== u.side && !o.fixed && o.rootedUntil > 0).map(o => o.pos.slice());
       queue.push({ prio: 0, u, opts: { fromPos: prePos.get(u.uid) || null, targets: rooted, force: true } });
     } else if (p === 'sovereign') {
       const allies = b.units.filter(o => o.alive && o.side === 0 && !o.fixed && o !== u).map(o => o.pos.slice());
@@ -916,23 +937,25 @@ function snapshotBattle(b) {
   return { tick: b.tick, colonyDamage: b.colonyDamage, shieldLeft: b.shieldLeft, units };
 }
 
+// The hunter's ships have no powers. A rival's do, and they show while it is in sight.
+const seesRival = (b, u) => b.duel && b.seen[0].has(u.uid);
 function detectStepPowers(b, snap) {
   const by = new Map(b.units.map(u => [u.uid, u]));
   const colDir = b.colony ? b.colony.pos : [0, 1, 0];
 
   // 1. State-transition powers (recloak, blind jam, lien clamp, slip, contingency, bond's 10 s unlock).
   for (const u of b.units) {
-    if (u.fixed || u.side !== 0 || !u.power) continue;
+    if (u.fixed || !u.power || (u.side && !seesRival(b, u))) continue;
     const pr = snap.units.get(u.uid);
     if (!pr) continue;
     const p = u.power;
     if (p === 'audit' && u.alive && u.cloaked && !pr.cloaked && b.tick >= 95) {
       triggerPowerFx(u, { force: true });
     } else if (p === 'blind' && u.blindUsed && !pr.blindUsed) {
-      const jammed = b.units.find(o => o.alive && o.side === 1 && !o.fixed && o.cooldown >= 28 && o.cooldown > (snap.units.get(o.uid)?.cooldown || 0) + 5);
+      const jammed = b.units.find(o => o.alive && o.side !== u.side && !o.fixed && o.cooldown >= 28 && o.cooldown > (snap.units.get(o.uid)?.cooldown || 0) + 5);
       triggerPowerFx(u, { targetPos: jammed ? jammed.pos.slice() : null, force: true });
     } else if (p === 'lien' && u.lienUsed && !pr.lienUsed) {
-      const clamped = b.units.find(o => o.alive && o.side === 1 && !o.fixed && o.rootedUntil > (snap.units.get(o.uid)?.rootedUntil || 0));
+      const clamped = b.units.find(o => o.alive && o.side !== u.side && !o.fixed && o.rootedUntil > (snap.units.get(o.uid)?.rootedUntil || 0));
       triggerPowerFx(u, { targetPos: clamped ? clamped.pos.slice() : null, force: true });
     } else if (p === 'silent' && u.alive && u.cell !== pr.cell && !u.move && !pr.move) {
       triggerPowerFx(u, { fromPos: pr.pos, force: true });
@@ -941,7 +964,7 @@ function detectStepPowers(b, snap) {
     } else if (p === 'bond' && u.alive && b.tick === 100) {
       triggerPowerFx(u, { label: 'MATURED +30%', style: 'shock', force: true });
     } else if (p === 'diligence' && u.diligenceRoot && !pr.diligenceRoot) {
-      const pinned = b.units.find(o => o.side === 1 && !o.fixed && o.rootedUntil > (snap.units.get(o.uid)?.rootedUntil || 0));
+      const pinned = b.units.find(o => o.side !== u.side && !o.fixed && o.rootedUntil > (snap.units.get(o.uid)?.rootedUntil || 0));
       triggerPowerFx(u, { targetPos: pinned ? pinned.pos.slice() : null, force: true });
     }
   }
@@ -953,7 +976,7 @@ function detectStepPowers(b, snap) {
   }
   const receiver = b.units.find(o => o.alive && o.power === 'receiver');
   if (receiver) {
-    const hurtAlly = b.units.find(o => o.side === 0 && !o.fixed && o !== receiver && o.shell === receiver.shell && adjCells(o.cell, receiver.cell) && o.hp < (snap.units.get(o.uid)?.hp ?? o.hp));
+    const hurtAlly = b.units.find(o => o.side === receiver.side && !o.fixed && o !== receiver && o.shell === receiver.shell && adjCells(o.cell, receiver.cell) && o.hp < (snap.units.get(o.uid)?.hp ?? o.hp));
     if (hurtAlly) triggerPowerFx(receiver, { label: 'WARD -15%', targetPos: hurtAlly.pos.slice(), cooldownMs: 4200 });
   }
 
@@ -985,21 +1008,21 @@ function detectStepPowers(b, snap) {
       if (!e.hit && t.power === 'ash' && t.side === 0) {
         triggerPowerFx(t, { label: 'EVADE', cooldownMs: 4200 });
       }
-      if (t.power === 'leader' && a.side === 1) triggerPowerFx(t, { cooldownMs: 5200 });
-      if (t.power === 'bylaw' && a.side === 1 && a.shell === LOW) {
+      if (t.power === 'leader' && a.side !== t.side) triggerPowerFx(t, { cooldownMs: 5200 });
+      if (t.power === 'bylaw' && a.side !== t.side && a.shell === LOW) {
         triggerPowerFx(t, { label: 'TAUNT', cooldownMs: 5200 });
       }
 
       // Attacker powers (armada ships):
-      if (a.side !== 0 || !a.power) continue;
+      if (!a.power || (a.side && !seesRival(b, a))) continue;
       const ap = a.power;
       if (ap === 'consol' && e.hit) {
         const extra = b.units
-          .filter(o => o.side === 1 && o !== t && !o.fixed && o.hp < (snap.units.get(o.uid)?.hp ?? o.hp))
+          .filter(o => o.side === t.side && o !== t && !o.fixed && o.hp < (snap.units.get(o.uid)?.hp ?? o.hp))
           .map(o => o.pos.slice());
         triggerPowerFx(a, { targetPos: t.pos.slice(), targets: extra, force: true });
       } else if (ap === 'session' && e.hit && prA && !prA.powerFired) {
-        const near = b.units.find(o => o.side === 1 && o !== t && !o.fixed && o.shell === t.shell && adjCells(o.cell, t.cell) && o.hp < (snap.units.get(o.uid)?.hp ?? o.hp));
+        const near = b.units.find(o => o.side === t.side && o !== t && !o.fixed && o.shell === t.shell && adjCells(o.cell, t.cell) && o.hp < (snap.units.get(o.uid)?.hp ?? o.hp));
         triggerPowerFx(a, { targetPos: t.pos.slice(), targets: near ? [near.pos.slice()] : null, force: true });
       } else if (ap === 'bond') {
         const pierced = !lineOfSight(a.pos, t.pos);
@@ -1015,7 +1038,7 @@ function detectStepPowers(b, snap) {
       } else if (ap === 'hush' && a.cloaked) {
         triggerPowerFx(a, { cooldownMs: 3600 });
       } else if (ap === 'escrow' && a.shell === HIGH) {
-        const picketLow = b.units.some(o => o.alive && o.side === 0 && o.roles.includes('picket') && o.shell === LOW);
+        const picketLow = b.units.some(o => o.alive && o.side === a.side && o.roles.includes('picket') && o.shell === LOW);
         if ((picketLow && t.shell === HIGH) || dist(a.pos, t.pos) > a.st.range - 0.05) {
           triggerPowerFx(a, { targetPos: t.pos.slice(), cooldownMs: 4000 });
         }
@@ -1072,7 +1095,7 @@ function launch() {
   const s = app.s;
   const prePos = new Map();
   for (const f of s.fleet) if (f.placed) prePos.set(f.uid, cellPos(f.placed.shell, f.placed.cell));
-  const r = G.startFight(s);
+  const r = s.duel ? Rivals.start(s) : G.startFight(s);
   if (!r.ok) { sound.play('deny'); return toast(r.msg); }
   app.pend.clear(); app.blown.clear(); app.toldArrive = app.toldHatch = false;
   clearPowerTags();
@@ -1082,11 +1105,14 @@ function launch() {
   setPaused(false);
   const w = s.wave;
   view.setDirector(settings.director);
-  view.lookAtDir(BEARINGS[w.approach].dir, 0.3, 0.5);
+  view.lookAtDir(G.approachDirOf(s), 0.3, 0.5);
   view.cam.tDist = 6.4;
   // At high speed the effects run faster too, so an entrance is over sooner.
   const rate = app.speed >= 4 ? 2.2 : app.speed >= 2 ? 1.45 : 1, entrance = w.boss ? Boss.enterBoss(s, r.battle, rate) : 0;
   if (entrance) app.intro = entrance;
+  else if (s.duel) {
+    view.arrive(false); banner('Duel', s.duel.name, '', 1700); sound.play('alarm'); buzz(30); sound.setMood('fight', 0.3 + 0.15 * s.duel.grudge);
+  }
   else {
     view.arrive(false);
     // The wave falls out of transfer orbit, one hull after another.
@@ -1154,7 +1180,7 @@ function handleEvents(b) {
       if (!killing.has(u.uid)) blowUp(u);
       if (u.kind === 'colony') pushFeed('Colony fallen', '#e06a5c');
       else if (u.kind === 'defence') pushFeed(esc(u.name) + ' destroyed', '#e06a5c');
-      else pushFeed(u.side ? esc(u.name) + ' down (' + esc(k.name) + ')' : esc(u.name) + ' lost', u.side ? '#95d0c3' : '#e06a5c');
+      else pushFeed(u.side ? (b.duel ? 'Their ' : '') + esc(u.name) + ' down (' + esc(k.name) + ')' : esc(u.name) + ' lost', u.side ? '#95d0c3' : '#e06a5c');
     } else if (e.type === 'spot') {
       const u = by.get(e.uid);
       if (u.firstSeenAt > 2) pushFeed('Contact: ' + esc(u.name), '#eeb366');
@@ -1167,7 +1193,8 @@ function handleEvents(b) {
       Replay.fightEvent(e, by, { view, feed: pushFeed, sees: u => u.side === 0 || b.seen[0].has(u.uid), posOf: u => { const p = view.posOf(keyOf(u)); return p ? [p.x, p.y, p.z] : u.pos; } });
     } else if (e.type === 'power') {
       const u = by.get(e.uid), t = e.to != null ? by.get(e.to) : null;
-      triggerPowerFx(u, { targetPos: t ? t.pos.slice() : null, targets: e.targets ? e.targets.map(id => by.get(id).pos.slice()) : u.power === 'handshake' ? b.units.filter(o => o.alive && o.side === 0 && !o.fixed).map(o => o.pos.slice()) : null, force: true });
+      if (u.side && !seesRival(b, u)) continue;
+      triggerPowerFx(u, { targetPos: t ? t.pos.slice() : null, targets: e.targets ? e.targets.map(id => by.get(id).pos.slice()) : u.power === 'handshake' ? b.units.filter(o => o.alive && o.side === u.side && !o.fixed).map(o => o.pos.slice()) : null, force: true });
     } else if (e.type === 'arrive') {
       const u = by.get(e.uid);
       view.enter(keyOf(u), 'drop', 0); view.interest(u.pos, 1.2);
@@ -1260,7 +1287,7 @@ function fightTick(dt) {
     if (!app.called && (app.skipped || !view.blast.busy || app.outro > 4)) {
       app.called = true; app.outro = app.skipped ? 1.1 : 0;
       const won = b.result === 'win';
-      banner(b.why, won ? 'Wave stopped' : b.colonyFell ? 'The colony is gone' : 'The wave got through', won ? 'win' : 'loss', 1900);
+      banner(b.why, app.s.duel ? (won ? 'You win' : app.s.duel.name + ' wins') : won ? 'Wave stopped' : b.colonyFell ? 'The colony is gone' : 'The wave got through', won ? 'win' : 'loss', 1900);
       sound.play(won ? 'win' : 'lose'); buzz(won ? [30, 50, 30] : 160);
     }
     if (app.called && app.outro > 1.7) { app.resultShown = true; app.called = false; showResult(); }
@@ -1283,6 +1310,7 @@ function showResult() {
   sound.setMood('prep', app.s.exposure / 100);
   clearPowerTags(); Juice.clearDamage(); Juice.bossOpening(false); Boss.clearBoss();
   const s = app.s, b = app.battle;
+  if (s.duel) return Rivals.finish(s, b);
   const res = G.resolveFight(s, b);
   app.battle = null;
   if (app.mode === 'play') {
@@ -1512,6 +1540,7 @@ function onTap(x, y) {
   const shells = app.line === 'low' ? [LOW] : app.line === 'high' ? [HIGH] : [HIGH, LOW];
   const hit = view.pick(x, y, { shells, ships: !app.placing, surface: !app.placing });
   if (!hit) { if (app.placing) toast('Tap a cell on the sphere.'); return; }
+  if ((hit.colony || hit.site != null) && s.duel) return;
   if (hit.colony) { app.tab = 'colony'; openSheet({ colony: true }); refresh(); return; }
   if (hit.site != null) { app.tab = 'colony'; openSheet({ site: hit.site }); refresh(); return; }
   if (hit.ship) {
@@ -1613,7 +1642,7 @@ function setupInput() {
     else if (c.dataset.site) { openSheet({ site: +c.dataset.site }); refresh(); }
   });
   $('doctrine').addEventListener('click', e => { const d = e.target.closest('.doc'); if (d) openSheet(d.dataset.pack ? { pack: 1 } : d.dataset.field ? { field: 1 } : d.dataset.strange ? { strange: d.dataset.strange } : d.dataset.desk ? { desk: d.dataset.desk } : { role: d.dataset.role }); });
-  $('scanBtn').onclick = () => { const r = act(G.scan(app.s)); if (r.ok) { sound.play('scan'); buzz(20); app.tab = 'hunter'; view.lookAtDir(BEARINGS[app.s.wave.approach].dir, 0.35); refresh(); } };
+  $('scanBtn').onclick = () => { if (app.s.duel) return Rivals.help(app.s); const r = act(G.scan(app.s)); if (r.ok) { sound.play('scan'); buzz(20); app.tab = 'hunter'; view.lookAtDir(BEARINGS[app.s.wave.approach].dir, 0.35); refresh(); } };
   $('fightBtn').onclick = launch;
   $('formBtn').onclick = () => {
     const s = app.s, r = Bot.formUp(s);
@@ -1672,6 +1701,7 @@ function syncView() {
         list.push({ key: 'h:' + (100 + i), spec: w, side: 1, pos: cellPos(APPROACH, w.cell), face: null, hp: st.hp, maxHp: st.hp, cloaked: false, visible: true, alive: true, selected: false });
       });
     }
+    if (s.duel) list.push(...Rivals.ghosts(s));
     view.setShellView(app.line);
     const shieldUp = s.defences.filter(d => d.type === 'shield').reduce((n, d) => n + Math.round(DEFENCES.shield.shield * (d.reinforced ? REINFORCE.shield : 1)), 0);
     view.setColony({ hp: s.colony.hp, maxHp: COLONY.hp, shield: shieldUp, alive: s.colony.hp > 0 });
@@ -1681,13 +1711,13 @@ function syncView() {
     if (app.placing && s.phase === 'prep') {
       // With the fleet full, a ship from reserve can only take another's place.
       const pf = fleetShip(app.placing), fullSwap = !!pf && !pf.placed && G.deployed(s).length >= G.cap(s);
-      for (const shell of [LOW, HIGH]) for (const c of BOARD) if (!!G.occupant(s, shell, c.id) === fullSwap) place.add(shell + ':' + c.id);
+      for (const shell of [LOW, HIGH]) for (const c of BOARD) if (!!G.occupant(s, shell, c.id) === fullSwap && !(s.duel && !isOurs(c.id))) place.add(shell + ':' + c.id);
     }
     const occupied = new Set();
     for (const f of s.fleet) if (f.placed) occupied.add(f.placed.shell + ':' + f.placed.cell);
     const sel = app.sel && app.sel[0] === 'f' ? fleetShip(+app.sel.slice(1)) : null;
     const ranged = new Set(s.phase === 'prep' ? s.fleet.filter(f => G.isRanged(s, f)).map(f => f.placed.shell + ':' + f.placed.cell) : []);
-    view.setHighlight({ place, occupied, ranged, zones: s.scanned ? BEARINGS[s.wave.approach].dir : null, selected: sel && sel.placed ? sel.placed.shell + ':' + sel.placed.cell : null });
+    view.setHighlight({ place, occupied, ranged, zones: s.scanned ? G.approachDirOf(s) : null, selected: sel && sel.placed ? sel.placed.shell + ':' + sel.placed.cell : null });
   }
   view.syncShips(list);
 }
@@ -1742,7 +1772,7 @@ function loop(now) {
 
 // Debug and test hooks.
 window.orbit = {
-  app, G, Bot, view, startRun, launch, skipFight, refresh, step, openSheet,
+  app, G, Bot, Rivals, view, startRun, launch, skipFight, refresh, step, openSheet,
   triggerPowerFx, sound, frame, insets, guide, settings, debrief,
   // Tests stop the clock and draw only the frames they want.
   stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); syncView(); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
@@ -1755,6 +1785,7 @@ Boss.connectBoss({ view, banner, buzz, slowMo, keyOf, setSky, bars: on => Juice.
 Fields.connect({ app, view, showModal, closeModal, banner, buzz, feed: pushFeed, play: (n, o) => sound.play(n, o), behind: p => behindMoon(view.camera.position, { x: p[0], y: p[1], z: p[2] }),
   posOf: u => { const p = view.posOf(keyOf(u)); return p ? [p.x, p.y, p.z] : u.pos; },
   hurt: (u, at, dmg, seen) => { if (dmg) { view.struck(keyOf(u), view.blastVec(at).normalize(), Math.min(1, dmg / 60)); view.interest(at, 0.7); if (seen) Juice.damage(u.uid, at, dmg, u.maxHp, { side: u.side, strong: true }); } } });
+Rivals.connect({ app, view, showModal, closeModal, toast, refresh, titleScreen, startDuel, endDuel, damageBars, thumb: hull => shipThumb(hull, 0), play: (n, o) => sound.play(n, o) });
 Replay.connect({ app, showModal, closeModal, toast, refresh, startRun, titleScreen, play: (n, o) => sound.play(n, o) });
 view.resize();
 setupInput();
@@ -1762,5 +1793,5 @@ applySettings();
 $('boot').classList.add('under'); // behind the title until the art is in
 view.ready.then(() => $('boot').remove());
 if (location.hash.includes('watch')) startRun('watch');
-else titleScreen();
+else { titleScreen(); Rivals.fromHash(location.hash); }
 requestAnimationFrame(loop);
