@@ -943,6 +943,7 @@ export class View {
       new THREE.SphereGeometry(220, 48, 32),
       new THREE.MeshBasicMaterial({ map: this.envTex.nebulaSky, side: THREE.BackSide, depthWrite: false }),
     );
+    this.strange = { on: false, k: 0, c: new THREE.Color() };
     this.skyMat = sky.material; skyTint(this.skyMat, 0);
     sky.renderOrder = -3;
     sc.add(sky);
@@ -1174,6 +1175,8 @@ export class View {
   // highlight: { place: Set, occupied: Set, zones: approachDir or null, selected: 'shell:cell' }
   setHighlight(h) { this.highlight = h; }
 
+  // The sky takes on a strange sector's colour. null puts it back.
+  setStrange(css) { this.strange.on = !!css; if (css) this.strange.c.set(css).multiplyScalar(4.2); }
   setApproach(dir, pincerDir) {
     const set = (g, d) => {
       if (!d) { g.visible = false; return; }
@@ -1975,7 +1978,9 @@ export class View {
     if (phase !== 'fight') this.aimT = 0;
     if (!showAim) this.approach.visible = this.pincer.visible = false;
     this.dreadNow += (this.dread - this.dreadNow) * (1 - Math.exp(-dt * 0.8));
-    this.moonLook.uDread.value = this.dreadNow; this.moonLook.uT.value = this.time; skyTint(this.skyMat, this.dreadNow);
+    this.moonLook.uDread.value = this.dreadNow; this.moonLook.uT.value = this.time;
+    this.strange.k += ((this.strange.on ? 0.8 : 0) - this.strange.k) * (1 - Math.exp(-dt * 1.6));
+    skyTint(this.skyMat, this.dreadNow, this.strange);
     const ft = dt * this.fxRate; // fight time: slows for big moments, stops on pause
     this.updateDirector(dt);
     this.updateCamera(dt);

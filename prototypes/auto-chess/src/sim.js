@@ -4,6 +4,7 @@ import { BOARD, SHELL_R, LOW, HIGH, APPROACH, lineOfSight, dist, dot, norm, add,
 import { HULLS, ROLES, RULES, DEFENCES, COLONY, REINFORCE } from './data.js';
 import { signatureOf } from './ships.js';
 import * as SIG from './signatures.js';
+import * as STR from './replay/battle.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -114,7 +115,7 @@ export function createBattle(specs, seed, opts = {}) {
       cloakLeft: S(st.cloakS), cloaked: st.cloakS > 0, revealUntil: 0, firedFromCloak: false,
       facing: null, target: null, kills: 0, dealt: 0, firstSeenAt: -1, lastCombat: 0,
       startShell: spec.shell, startCell: spec.cell, powerFired: false, stampUsed: false, lienUsed: false,
-      blindUsed: false, aegisLeft: st.aegis, dormant: !!(spec.hatchOf || spec.arriveS), arriveAt: spec.arriveS ? S(spec.arriveS) : 0, rootedUntil: 0, undodge: false, seenBy: new Set(),
+      blindUsed: false, aegisLeft: st.aegis, dormant: !!(spec.hatchOf || spec.arriveS || spec.guestOf), arriveAt: spec.arriveS ? S(spec.arriveS) : 0, rootedUntil: 0, undodge: false, seenBy: new Set(),
     };
   });
   units.sort((a, b) => a.uid - b.uid);
@@ -130,6 +131,7 @@ export function createBattle(specs, seed, opts = {}) {
   b.colony = units.find(u => u.kind === 'colony') || null;
   SIG.setup(b);
   applyOpeningPowers(b);
+  STR.setup(b, opts.sector);
   for (const u of units) if (!u.fixed && u.alive) b.occ.set(key(u.shell, u.cell), u.uid);
   // The Underline: armada ships that start on the far side from the wave lie
   // in ambush. Their first three shots hit harder (Shades twice as hard).
@@ -262,7 +264,7 @@ function visibleTo(b, side, e, ignoreCloak = false) {
     );
     if (d > u.st.sight && !powerReveal) continue;
     if (cloakSight && !(u.st.reveal && d <= u.st.reveal) && !powerReveal) continue;
-    if (lineOfSight(u.pos, e.pos) || powerReveal) return true;
+    if (b.glass || lineOfSight(u.pos, e.pos) || powerReveal) return true;
   }
   return false;
 }
@@ -330,7 +332,7 @@ function candidates(b, u) {
     if (!e.alive || e.side === u.side || !b.seen[u.side].has(e.uid)) continue;
     if (u.side === 1 && e.power === 'paper' && !e.powerFired) continue;
     const d = dist(u.pos, e.pos);
-    const los = lineOfSight(u.pos, e.pos) || throughMoon;
+    const los = b.glass || lineOfSight(u.pos, e.pos) || throughMoon;
     const inRange = d <= range || (extra && !e.fixed && cellGap(u.cell, e.cell) <= cellReach);
     if (inRange && los) out.push({ e, d });
   }
@@ -429,7 +431,7 @@ function cellScore(b, u, shell, cell, goalObj) {
   if (goalObj.direct) return d + (shell === APPROACH ? 0.6 : 0);
   const want = role === 'lance' ? u.st.range * 0.85 : role === 'shade' ? u.st.range * 0.6 : u.st.range * 0.7;
   let s = Math.abs(d - want);
-  if (d > u.st.range || !lineOfSight(p, goal)) s += 1.2;
+  if (d > u.st.range || !(b.glass || lineOfSight(p, goal))) s += 1.2;
   if (role === 'picket' && shell === HIGH) s += 0.4;
   if (role === 'lance' && shell === LOW) s += 0.4;
   if (shell === APPROACH) s += 0.6; // the hunter wants to close in
@@ -552,7 +554,7 @@ export function fire(b, u, e) {
     if (u.power === 'consol') {
       for (const o of b.units) {
         if (!o.alive || o.side === u.side || o === e) continue;
-        if (b.seen[u.side].has(o.uid) && lineOfSight(u.pos, o.pos)) side(b, u, o, Math.round(dmg), 'volley');
+        if (b.seen[u.side].has(o.uid) && (b.glass || lineOfSight(u.pos, o.pos))) side(b, u, o, Math.round(dmg), 'volley');
       }
     }
     if (st.pierce) {
@@ -586,12 +588,12 @@ function relayFor(b, u) {
 // Tells the page that a signature power went off.
 function power(b, u, target) { b.events.push({ type: 'power', uid: u.uid, to: target ? target.uid : null }); }
 // A waiting ship joins the fight at the nearest free cell to where it should be.
-function wake(b, u, shell, cell, type) {
+export function wake(b, u, shell, cell, type) {
   const near = [cell, ...neighbours(cell), ...neighbours(cell).flatMap(neighbours)];
   const free = near.find(c => !b.occ.has(key(shell, c)));
   if (free == null) return false;
   u.dormant = false; u.alive = true; u.shell = shell; u.cell = free; u.pos = scale(BOARD[free].dir, SHELL_R[shell]);
-  u.cooldown = S(0.6);
+  u.cooldown = u.unarmed ? Infinity : S(0.6);
   b.occ.set(key(shell, free), u.uid);
   b.events.push({ type, uid: u.uid });
   return true;
@@ -605,7 +607,7 @@ export function side(b, u, e, dmg, type) {
 }
 
 export function applyDamage(b, u, e, dmg, ev) {
-  if (!e.fixed) dmg = SIG.soak(e, SIG.taken(b, u, e, dmg));
+  if (!e.fixed) dmg = SIG.soak(e, SIG.taken(b, u, e, STR.taken(b, u, e, dmg)));
   if (e.kind === 'colony') {
     const guard = b.units.find(o => o.alive && o.power === 'under' && o.shell === LOW && dot(BOARD[o.cell].dir, colonyDirOf(b)) > 0.7);
     if (guard) dmg = Math.round(dmg * 0.85);
@@ -636,7 +638,7 @@ export function applyDamage(b, u, e, dmg, ev) {
   const real = Math.min(e.hp, dmg);
   if (e.kind === 'colony') { b.colonyDamage += real; u.onColony = (u.onColony || 0) + real; }
   e.hp -= real; ev.dmg = real; u.dealt += real;
-  if (e.hp <= 0) {
+  if (e.hp <= 0 && !STR.spared(b, e)) {
     e.alive = false; e.hp = 0; ev.killed = true; u.kills++;
     if (!e.fixed) b.occ.delete(key(e.shell, e.cell));
     if (e.move) b.occ.delete(key(e.move.toShell, e.move.toCell));
@@ -694,6 +696,7 @@ export function step(b) {
     if (u.alive && u.st.mend && b.tick % 10 === 0 && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + u.st.mend);
   }
   for (const u of b.units) if (u.alive && u.move) stepMove(b, u);
+  STR.tick(b);
   updateVisibility(b);
   SIG.tick(b);
   for (const u of b.units) {
