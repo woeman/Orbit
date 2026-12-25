@@ -7,6 +7,7 @@ import { STATION_R } from './view.js';
 import { RULES } from '../data.js';
 import { BOARD, SHELL_R, LOW, dot, scale } from '../geo.js';
 import { INK } from '../fx.js';
+import { isTaught, teach } from '../store.js';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -25,7 +26,9 @@ export const caption = s => { const d = of(s); return d ? d.name + '. ' + d.rule
 function warnOnce(s) {
   if (h.app.mode !== 'play' || s.phase !== 'prep' || s.fieldTold === s.round || $('modal').classList.contains('open') || (s.sector && !s.sector.pick)) return;
   s.fieldTold = s.round;
-  const d = of(s);
+  const d = of(s), id = 'field-' + s.field.id;
+  if (isTaught(id)) { h.toast(d.name + ' this round. Tap its tag to read it.'); h.play('scan'); return; } // the full card once, then a word
+  teach(id);
   h.showModal(`<div class="eyebrow">Round ${s.round} / the battlefield</div><h1 style="color:${d.tint}">${esc(d.name)}</h1><p class="story">${esc(d.text)}</p>${facts(d)}
     <div class="opts"><button class="primary" id="fGo"><b>Show me →</b></button></div>`);
   h.play('scan');

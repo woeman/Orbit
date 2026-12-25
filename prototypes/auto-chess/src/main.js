@@ -142,7 +142,9 @@ function startDuel(s) {
   view.lookAtDir(G.approachDirOf(s), 0.3, -0.6);
   refresh();
 }
-function endDuel() { app.battle = null; app.s = null; app.mode = 'title'; app.menuPaused = false; setPaused(false); closeSheet(); clearPowerTags(); setGameChrome(false); Rivals.dress(null); sound.setMood('title'); $('feed').innerHTML = ''; }
+// Nothing from one fight may hang over the next game.
+function sweepSky() { app.pend.clear(); view.blast.clear(); clearPowerTags(); Juice.clearDamage(); }
+function endDuel() { app.battle = null; app.s = null; app.mode = 'title'; app.menuPaused = false; setPaused(false); closeSheet(); sweepSky(); setGameChrome(false); Rivals.dress(null); sound.setMood('title'); $('feed').innerHTML = ''; }
 const fleetShip = uid => app.s.fleet.find(f => f.uid === uid);
 const lineOf = role => (role === 'lance' || role === 'harrier') ? 'high' : 'low';
 
@@ -354,7 +356,7 @@ function shipCard(f) {
   const where = f.placed ? (f.placed.shell === LOW ? 'Low' : 'High') : 'Reserve';
   const ranged = G.isRanged(app.s, f);
   const badgeCls = ranged || f.damaged ? 'bad' : f.placed ? (f.placed.shell === LOW ? 'low' : 'high') : '';
-  const badgeTxt = ranged ? (f.damaged ? 'Ranged · Damaged' : 'Ranged · ' + where) : f.damaged ? 'Damaged · ' + where : where;
+  const badgeTxt = ranged ? (f.damaged ? 'Ranged, hurt' : 'Ranged · ' + where) : f.damaged ? 'Damaged · ' + where : where;
   const pwr = shipPower(f) || ATTACKS[f.hull].name;
   return `<button class="card ${app.sel === 'f' + f.uid || app.placing === f.uid ? 'sel' : ''}" data-uid="${f.uid}">
     <div class="card-pic">
@@ -514,6 +516,8 @@ function openSheet(what, quiet) {
     }
     html += `${signatureBlock(f)}${rolesBlock(f.roles)}${statsGrid(st)}${said({ name: 'It says', text: Story.shipLine(f) })}<div class="note">${esc(f.note || '')}</div>${fileBlock(f.id)}`;
     if (s.phase === 'prep') {
+      const repair = `<button id="shRepair" ${!f.damaged || s.flux < repairCost(f.hull) ? 'disabled' : ''}><b>Repair <span class="c">${repairCost(f.hull)} Flux</span></b><small>${f.damaged ? 'Restore full hull' : 'Hull is whole'}</small></button>`;
+      if (f.power !== 'freight' && !s.duel && f.damaged) html += '<div class="row">' + repair + '</div>'; // what it needs most comes first
       if (f.refits.length) html += '<div class="sect">Fitted</div>' + (s.duel ? '<div class="row">' + f.refits.map(k => `<button data-strip="${k}"><b>Take off ${esc(REFITS[k].name)} <span class="c">+${REFITS[k].cost} Flux</span></b><small>${esc(REFITS[k].blurb)}</small></button>`).join('') + '</div>' : fitChips(f.refits));
       if (f.refits.length < slots) {
         html += '<div class="sect">Refit</div><div class="row">';
@@ -527,7 +531,7 @@ function openSheet(what, quiet) {
         html += '</div>';
       }
       html += '<div class="sect">Yard</div><div class="row">';
-      if (f.power !== 'freight' && !s.duel) html += `<button id="shRepair" ${!f.damaged || s.flux < repairCost(f.hull) ? 'disabled' : ''}><b>Repair <span class="c">${repairCost(f.hull)} Flux</span></b><small>${f.damaged ? 'Restore full hull' : 'Hull is whole'}</small></button>`;
+      if (f.power !== 'freight' && !s.duel && !f.damaged) html += repair;
       html += `<button id="shSend"><b>${f.derelict ? 'Scuttle' : 'Return to vault'} <span class="c">+${s.duel ? HULLS[f.hull].cost + f.refits.reduce((t, k) => t + REFITS[k].cost, 0) : sendBackRefund(f.hull)} Flux</span></b><small>${s.duel ? 'Everything it cost comes back' : f.derelict ? 'Gone for good' : 'Keeps its refits'}</small></button></div>`;
     }
   } else if (what.vault) {
@@ -657,7 +661,7 @@ function closeModal() {
 }
 
 function titleScreen() {
-  app.mode = 'title'; Radio.stopVoices();
+  app.mode = 'title'; Radio.stopVoices(); sweepSky();
   clearPowerTags();
   setGameChrome(false); Boss.clearBoss(); setSky(null); War.close();
   closeSheet(); guide.stop();
@@ -1189,7 +1193,7 @@ function handleEvents(b) {
       if (!killing.has(u.uid)) blowUp(u);
       if (u.kind === 'colony') pushFeed('Colony fallen', '#e06a5c');
       else if (u.kind === 'defence') pushFeed(esc(u.name) + ' destroyed', '#e06a5c');
-      else pushFeed(u.side ? (b.duel ? 'Their ' : '') + esc(u.name) + ' down (' + esc(k.name) + ')' : esc(u.name) + ' lost', u.side ? '#95d0c3' : '#e06a5c');
+      else pushFeed(u.side ? (b.duel ? 'Their ' : '') + esc(u.name) + ' down (' + esc(k.name) + ')' : esc(u.name) + ' out of the fight', u.side ? '#95d0c3' : '#e06a5c');
     } else if (e.type === 'spot') {
       const u = by.get(e.uid);
       if (u.firstSeenAt > 2) pushFeed('Contact: ' + esc(u.name), '#eeb366');
@@ -1308,7 +1312,7 @@ function skipFight() {
   const b = app.battle;
   if (!b) return;
   while (!b.over) step(b);
-  app.pend.clear(); view.blast.clear(); clearPowerTags(); Juice.clearDamage();
+  sweepSky();
   for (const u of b.units) if (!u.alive) app.blown.add(u.uid);
   app.intro = 0; app.slow = null; app.skipped = true; setPaused(false);
 }
@@ -1344,7 +1348,8 @@ function debrief(e) {
     ${e.heard ? `<div><span>The Listener’s signal</span><span>+${e.heard}</span></div>` : ''}
     <div class="tot"><span>Exposure</span><span>${e.exposure}/100</span></div>
   </div>`;
-  let notes = e.lost.length ? `<p>Damaged: <b>${e.lost.map(esc).join(', ')}</b> (60% hull until repaired).</p>` : '<p>No allied hulls lost.</p>';
+  const back = e.lost.filter(n => !(e.gone || []).includes(n));
+  let notes = back.length ? `<p>Damaged: <b>${back.map(esc).join(', ')}</b> (60% hull until repaired).</p>` : e.lost.length ? '' : '<p>No allied hulls lost.</p>';
   if (e.razed.length) notes += `<p style="color:var(--warn)">Surface batteries lost: ${e.razed.map(esc).join(', ')}.</p>`;
   if (e.colonyDamage && e.raiders && e.raiders.length) notes += `<p style="color:var(--warn)">The colony lost ${e.colonyDamage} hull to ${e.raiders.slice(0, 2).map(r => (r.n > 1 ? r.n + ' ' : 'a ') + esc(r.name) + (r.n > 1 ? 's' : '')).join(' and ')}${e.raiders.length > 2 ? ' and others' : ''}.</p>`;
   if (e.burst >= 60) notes += `<p style="color:var(--warn)">Bursting shells did ${e.burst} damage to ships standing side by side.</p>`;
@@ -1806,7 +1811,7 @@ window.orbit = {
 
 Boss.connectBoss({ view, banner, buzz, slowMo, keyOf, setSky, bars: on => Juice.bossOpening(on), left: u => u.hp + (app.pend.get(u.uid) || 0),
   posOf: u => { const p = view.posOf(keyOf(u)); return p ? [p.x, p.y, p.z] : u.pos; } });
-Fields.connect({ app, view, showModal, closeModal, banner, buzz, feed: pushFeed, play: (n, o) => sound.play(n, o), behind: p => behindMoon(view.camera.position, { x: p[0], y: p[1], z: p[2] }),
+Fields.connect({ app, view, showModal, closeModal, toast, banner, buzz, feed: pushFeed, play: (n, o) => sound.play(n, o), behind: p => behindMoon(view.camera.position, { x: p[0], y: p[1], z: p[2] }),
   posOf: u => { const p = view.posOf(keyOf(u)); return p ? [p.x, p.y, p.z] : u.pos; },
   hurt: (u, at, dmg, seen) => { if (dmg) { view.struck(keyOf(u), view.blastVec(at).normalize(), Math.min(1, dmg / 60)); view.interest(at, 0.7); if (seen) Juice.damage(u.uid, at, dmg, u.maxHp, { side: u.side, strong: true }); } } });
 Rivals.connect({ app, view, showModal, closeModal, toast, refresh, titleScreen, startDuel, endDuel, damageBars, thumb: hull => shipThumb(hull, 0), play: (n, o) => sound.play(n, o) });

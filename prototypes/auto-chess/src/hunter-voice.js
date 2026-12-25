@@ -53,7 +53,7 @@ export function pickVoice(s, h, colonyDir) {
   if (last && last.nest >= 0.7 && last.seen >= 2 && h.fights >= 2) add('nest', NEW.nest.filter(l => !/left something there/.test(l) || s.planLog.includes('listen')));
   if (s.colony.known) {
     const hit = s.history.some(x => x.colonyDamage > 0);
-    add('colony', GROK.colony.filter(l => !DROP.test(l) && (/bearing now|did not know where/.test(l) ? !!(e && e.colonyFound) : /scar|page I keep/.test(l) ? hit : /patched/.test(l) ? !!s.colonyPatched : true)));
+    add('colony', GROK.colony.filter(l => !DROP.test(l) && (/bearing now|did not know where/.test(l) ? !!(e && e.colonyFound) && (s.defences.length > 0 || !/Your defence/.test(l)) : /scar|page I keep/.test(l) ? hit : /patched/.test(l) ? !!s.colonyPatched : true)));
   }
   if (has('shade') && h.shade >= 1) add('shade', GROK.shade);
   else if (last && last.ambushed && h.hidden >= 0.34) add('shade', GROK.shade.filter(l => !NAMES_SHADE.test(l)));

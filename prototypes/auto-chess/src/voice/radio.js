@@ -11,6 +11,7 @@ export const WEIGHT = { hurt: 1, first: 2, down: 2, contact: 3, second: 4, liste
 export const MAX_CALLS = 6, GAP = 4.5, STALE = 3.5; // calls a fight; seconds between them; seconds one will wait its turn
 const BIG = new Set(['bell', 'choir', 'door', 'lamp']); // bosses the calls make sense for
 
+let offAt = Infinity; // when the subtitle goes, on the game's own clock
 let h = null, el = null; // h: { app, settings, ear, modalOpen }
 let fight = null, clock = 0, quietAt = 0, waiting = null, greeted = '', greet = 0, busy = false, laterT = 0;
 const used = new Set();
@@ -26,7 +27,7 @@ function show(who, text, secs) {
   if (!el) { el = document.createElement('div'); el.id = 'radio'; el.setAttribute('aria-live', 'polite'); el.innerHTML = '<b></b><span></span>'; document.body.appendChild(el); }
   el.className = who === 'Hunter' ? 'hunter' : ''; el.firstChild.textContent = who; el.lastChild.textContent = text;
   void el.offsetWidth; el.classList.add('on');
-  clearTimeout(show.t); show.t = setTimeout(() => el.classList.remove('on'), Math.max(1.6 + text.length * 0.045, secs + 0.5) * 1000);
+  offAt = clock + Math.max(1.6 + text.length * 0.045, secs + 0.5);
 }
 const hide = () => { if (el) el.classList.remove('on'); };
 
@@ -132,6 +133,7 @@ export function lastWords(line) { if (ON && line) later(2600, () => say('hunter'
 export function frame(dt) {
   if (!ON || !h) return;
   clock += dt;
+  if (clock > offAt) { offAt = Infinity; hide(); }
   const { app } = h, s = app.s;
   if (!s) { if (fight) fight = null; greet = 0; return; }
   if (s.phase === 'fight' && app.battle) { greet = 0; watch(); }

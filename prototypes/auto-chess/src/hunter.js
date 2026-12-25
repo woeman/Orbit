@@ -59,7 +59,7 @@ export function bearingWeakness(memory) {
 export function rangedCells(s) {
   const rule = ruleOf(s), [a, b] = s.memory.slice(-2);
   if (!b || s.round < rule.rangeFrom || !a.cells || !b.cells) return [];
-  return b.cells.filter(c => a.cells.some(o => o.uid === c.uid && o.shell === c.shell && o.cell === c.cell))
+  return b.cells.filter(c => s.fleet.some(f => f.uid === c.uid) && a.cells.some(o => o.uid === c.uid && o.shell === c.shell && o.cell === c.cell))
     .sort((x, y) => y.pts - x.pts || x.uid - y.uid).slice(0, rule.ranged).map(({ uid, name, shell, cell }) => ({ uid, name, shell, cell }));
 }
 // The one ship it wants most: whatever did most of the killing lately.
@@ -67,7 +67,7 @@ export function grudgeOf(s) {
   const recent = s.memory.slice(-2);
   if (s.round < ruleOf(s).grudgeFrom || recent.length < 2) return null;
   const by = new Map(); let all = 0;
-  for (const m of recent) for (const d of m.dealers || []) { by.set(d.uid, { uid: d.uid, name: d.name, dealt: d.dealt + (by.get(d.uid) || { dealt: 0 }).dealt }); }
+  for (const m of recent) for (const d of m.dealers || []) if (s.fleet.some(f => f.uid === d.uid)) { by.set(d.uid, { uid: d.uid, name: d.name, dealt: d.dealt + (by.get(d.uid) || { dealt: 0 }).dealt }); }
   for (const d of by.values()) all += d.dealt;
   const top = [...by.values()].sort((x, y) => y.dealt - x.dealt || x.uid - y.uid)[0];
   return top && all && top.dealt / all >= HUNTER.grudgeShare ? { uid: top.uid, name: top.name } : null;

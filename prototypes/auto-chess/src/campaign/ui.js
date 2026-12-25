@@ -137,7 +137,7 @@ export function route(s) {
   const last = s.history.at(-1), pay = last && last.site && last.site.id === here && last.site.paid && last.site.prize ? last.site : null;
   frame('route', pic(s.moon + '-stage').replace('<img', '<img class="war-bg"') + `<span class="half l">Black half<small>Dodge +15%</small></span><span class="half r">White half<small>Fires 15% faster</small></span>` + lines(paths)
     + all.map(([id, x]) => `<button class="site ${id === here ? 'here' : s.camp.path.includes(id) ? 'past' : go.includes(id) ? 'can' : live.has(id) ? 'far' : 'cut'}${x.last ? ' last' : ''}" data-site="${id}" style="left:${x.x}%;top:${rowY(x.row)}%"><i>${glyph(x)}</i><span>${esc(x.name)}</span></button>`).join(''),
-  '', `<button id="wBack" aria-label="Back to the title">←</button><div><b>${esc(MOONS[s.moon].name)}</b><small>Round ${s.round} of ${s.camp.rounds} · Exposure ${s.exposure} · Colony ${s.colony.hp}</small></div>`);
+  '', `<button id="wBack" aria-label="Back to the title">←</button><div><b>${esc(MOONS[s.moon].name)}</b><small>${s.round} of ${s.camp.rounds} rounds done · Exposure ${s.exposure} · Colony ${s.colony.hp}</small></div>`);
   $('wBack').onclick = () => { host.play('tap'); close(); host.app.s = null; host.titleScreen(); };
   const show = id => { for (const b of el.querySelectorAll('.site')) b.classList.toggle('sel', b.dataset.site === id); panelTo(sitePanel(s, id, go.includes(id), pay)); if ($('wEnter')) $('wEnter').onclick = () => { host.play('gate'); host.takeRoute(id); }; };
   for (const b of el.querySelectorAll('.site')) b.onclick = () => { host.play('tab'); show(b.dataset.site); };
