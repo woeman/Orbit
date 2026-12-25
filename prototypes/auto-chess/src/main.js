@@ -150,7 +150,7 @@ function startRun(mode, seed, level, saved) {
   refresh();
   if (mode === 'watch') { guide.stop(); runWatch(); }
   else if (app.s.phase === 'salvage') debrief(app.s.history[app.s.history.length - 1]);
-  else storyOpening(() => { guide.start(); storyMessage(); });
+  else storyOpening(() => { storyMessage(); guide.start(); });
 }
 
 // ---------- story ----------
