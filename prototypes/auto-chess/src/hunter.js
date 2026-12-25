@@ -8,6 +8,7 @@
 import { BOARD, HIGH, APPROACH, BEARINGS, dot, scale } from './geo.js';
 import { HULLS, HUNTER_PATTERNS, RULES, PLANS, LEVELS, HUNTER, patternPoints } from './data.js';
 import { rng, hashStr } from './sim.js';
+import { BOSSES, rareFor, dressBoss, bossText } from './replay/bosses.js';
 import { pickVoice } from './hunter-voice.js';
 import BRED from './hunter-minds.json' with { type: 'json' };
 
@@ -99,11 +100,12 @@ function pickPlan(s, g, f, r, learn) {
   for (const [k, p] of Object.entries(PLANS)) {
     const roll = r();
     if (s.round < p.from + (k === 'listen' ? ruleOf(s).listenLate : 0) || (k === 'siege' && !s.colony.known)) continue;
+    if (k !== 'mass' && s.planLog[s.planLog.length - 1] === k) continue; // never the same trick twice running
     if (k === 'listen' && s.round === RULES.boss) continue;
     const t = s.plans[k];
     let v = (t ? (t.score + 0.35) / (t.n + 1) : 0.35) * g.trust + roll * g.noise + (g.plan[k] || 0) + lean(g.answer, f, k, learn);
-    // Never a rut: the plan it just used, and any it leans on too often, cost more.
-    v -= 0.2 * s.planLog.slice(-1).filter(x => x === k).length + 0.12 * s.planLog.filter(x => x === k).length;
+    // Never a rut: a plan it leans on too often costs more.
+    v -= 0.15 * s.planLog.filter(x => x === k).length + (k === 'mass' && s.planLog.at(-1) === k ? 0.2 : 0);
     if (v > bs) { bs = v; best = k; }
   }
   return best;
@@ -123,6 +125,9 @@ function quietSide(s, approach) {
   return best;
 }
 
+// No wave is a trick with one hull. The first tournament bred nothing but
+// Seekers and Rasps, which won and was dull to fight, so copies are limited.
+const most = (k, round, plan) => k === 'seeker' ? 1 + Math.ceil(round / 3) : k === 'rasp' ? (plan === 'siege' ? 2 : 1) + (round >= 6 ? 1 : 0) : round >= 6 ? 3 : 2;
 const FROM = { bulwark: 4, rasp: 3, cantor: 3, brood: 4, hollow: 5 };
 export function buildWave(s, colonyDir, force) {
   const r = rng(sub(s.seed, s.round, 'wave'));
@@ -147,17 +152,20 @@ export function buildWave(s, colonyDir, force) {
     weights[k] = g.hull[k] * Math.exp(lean(g.see, f, k, learn));
   }
   if (plan === 'siege' && weights.rasp) weights.rasp = Math.max(2.5, weights.rasp * 2);
-  let budget = Math.max(2, Math.round(RULES.waveBudget[s.round - 1] * levelOf(s).wave));
-  const units = [];
-  if (boss) { units.push('bell'); budget -= HULLS.titan.points; }
+  let budget = Math.max(2, Math.round(RULES.waveBudget[s.round - 1] * levelOf(s).wave * (g.size || 1) * ((s.mods && s.mods.wave) || 1)));
+  const units = [], rare = boss ? rareFor(s) : null;
+  if (rare) { units.push(BOSSES[rare].pattern, ...BOSSES[rare].escort); budget -= BOSSES[rare].cost; }
+  else if (boss) { units.push('bell'); budget -= HULLS.titan.points; }
   if (plan === 'listen') { units.push('listener'); budget -= patternPoints('listener'); }
   if (f.dark >= 0.5 && budget >= 2) { units.push('lamp'); budget -= 2; }
   let guard = 50;
   while (budget > 0 && guard-- > 0) {
     // Early waves are several small ships rather than one big one.
     const maxPts = s.round <= 2 ? 2 : budget;
-    // Each copy makes the next one less likely, so no wave is all one hull.
-    const opts = Object.entries(weights).filter(([k]) => patternPoints(k) <= Math.min(budget, maxPts))
+    // Each copy also makes the next one less likely.
+    const can = Object.entries(weights).filter(([k]) => patternPoints(k) <= Math.min(budget, maxPts));
+    const few = can.filter(([k]) => units.filter(x => x === k).length < most(k, s.round, plan));
+    const opts = (few.length ? few : can)
       .map(([k, w]) => [k, w * 0.7 ** units.filter(x => x === k).length]);
     if (!opts.length) break;
     const tot = opts.reduce((t, [, w]) => t + w, 0);
@@ -170,6 +178,7 @@ export function buildWave(s, colonyDir, force) {
     const p = HUNTER_PATTERNS[k];
     return { pattern: k, name: p.name, hull: p.hull, roles: p.roles.slice(), refits: (p.refits || []).slice(), ...(p.siege ? { siege: true } : {}), ...(p.hatch ? { hatch: p.hatch } : {}), ...(p.listens ? { listens: true } : {}) };
   });
+  const copied = rare ? dressBoss(s, rare, ships[0]) : null;
   // Refits: more as the run goes on, aimed at what it learned.
   const refitCount = Math.floor((s.round - 1) / 2) + (boss ? 2 : 0);
   const fw = FITS.map(k => (g.fit[k] || 0.2) * Math.exp(lean(g.fitSee, f, k, learn))), ft = fw.reduce((a, b) => a + b, 0);
@@ -203,6 +212,7 @@ export function buildWave(s, colonyDir, force) {
   const apart = new Set(split);
   if (how === 'feint') for (const i of order) if (!apart.has(i)) ships[i].arriveS = Math.round(g.feintS);
   if (how === 'reserve') every.forEach(i => { ships[i].arriveS = Math.round(g.waitS); });
+  if (rare) { apart.delete(0); delete ships[0].arriveS; } // a rare boss leads its wave
   for (const i of order) {
     const dir = BEARINGS[apart.has(i) ? pincer : approach].dir;
     const skip = Math.floor(r() * 2);
@@ -214,7 +224,8 @@ export function buildWave(s, colonyDir, force) {
   const ranged = rangedCells(s), grudge = grudgeOf(s);
   s.wave = { approach, pincer, ships, lines: [], voice: null, boss, plan: how, mind: mind.id, ranged, grudge, focus: s.round >= rule.focusFrom ? g.focus : 0 };
   s.wave.lines = learnedLines(s.memory, s);
-  s.wave.voice = pickVoice(s, h);
+  if (rare) { s.wave.rare = rare; s.wave.copied = copied; }
+  s.wave.voice = rare ? bossText(rare, copied).hunterLine : pickVoice(s, h);
   s.scanned = false;
 }
 

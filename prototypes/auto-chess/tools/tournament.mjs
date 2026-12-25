@@ -1,9 +1,12 @@
 // The hunter tournament. Hundreds of hunter strategies hunt the same players;
 // the best breed, while the players they hunt are bred to survive them.
 //   node tools/tournament.mjs [generations] [out.json]
+// Four ways of hunting are bred side by side, each marked partly on staying true
+// to its own hulls, so the hunter ends up with different characters to switch
+// between instead of four copies of one trick.
 // Writes the winners to src/hunter-minds.json (or out.json) with a casebook:
 // how each winner did against each kind of player, which is what lets the
-// hunter pick its approach in a real run.
+// hunter pick its approach in a real run. Then run tools/even-minds.mjs.
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,20 +14,26 @@ import * as G from '../src/game.js';
 import * as B from '../src/bot.js';
 import * as H from '../src/hunter.js';
 import { runToEnd, rng } from '../src/sim.js';
-import { PLANS } from '../src/data.js';
+import { PLANS, patternPoints } from '../src/data.js';
 import { STYLES, STYLE_IDS, mutate, playStyle } from './players.mjs';
 
 const know = s => { const f = H.features(H.habits(s.memory)); return H.FEATURES.map(k => f[k]); };
+export const WAYS = {
+  tide:     ['seeker', 'needle', 'brood'],            // many, fast, from all sides
+  hunger:   ['rasp', 'spear', 'lamp'],                // wants the colony
+  patience: ['veiled', 'hollow', 'listener'],         // unseen, and late
+  weight:   ['warden', 'bulwark', 'cantor'],          // slow and heavy
+};
 const spread = c => { const v = Object.values(c), n = v.reduce((a, b) => a + b, 0); return -v.reduce((t, x) => t + x / n * Math.log(x / n), 0) / Math.log(11); };
 
 if (!isMainThread) {
   parentPort.on('message', ({ id, jobs }) => parentPort.postMessage({ id, out: jobs.map(j => {
     const x = playStyle({ G, B, runToEnd }, j.seed, j.player, 'standard', j.mind, H.buildWave, j.know ? know : null);
-    return { h: j.h, p: j.p, harm: x.harm, won: x.won, spread: spread(x.hulls), feats: x.feats };
+    return { h: j.h, p: j.p, harm: x.harm, won: x.won, spread: spread(x.hulls), hulls: x.hulls, feats: x.feats };
   }) }));
 } else {
   const GENS = +process.argv[2] || 40, OUT = process.argv[3] || new URL('../src/hunter-minds.json', import.meta.url).pathname;
-  const POP = 40, r = rng(20261225), T = os.availableParallelism();
+  const ISLE = 14, r = rng(20261225), T = os.availableParallelism();
   const pool = Array.from({ length: T }, () => new Worker(new URL(import.meta.url)));
   // Small batches, handed out as workers come free.
   const play = jobs => new Promise((ok, no) => {
@@ -57,14 +66,18 @@ if (!isMainThread) {
   } return g; };
 
   let nid = 0;
-  const born = (g, gen) => ({ id: 'm' + nid++, g, gen, n: 0, by: Object.fromEntries(STYLE_IDS.map(k => [k, 0])), spread: 0 });
+  const IDS = Object.keys(WAYS);
+  // How much of what it sent, by size, was its own kind of hull.
+  const own = (way, hulls) => { let a = 0, b = 0; for (const [k, n] of Object.entries(hulls)) { if (k === 'bell') continue; const p = patternPoints(k) * n; b += p; if (WAYS[way].includes(k)) a += p; } return a / (b || 1); };
+  const born = (g, gen, way) => ({ id: 'm' + nid++, g, gen, way, own: 0, n: 0, by: Object.fromEntries(STYLE_IDS.map(k => [k, 0])), spread: 0 });
   const first = JSON.parse(fs.readFileSync(new URL('./hunter-ancestor.json', import.meta.url)));
-  let pop = [born(first, 0), ...Array.from({ length: POP - 1 }, (_, i) => born(vary(first, i % 2 ? 1 : 0.5), 0))];
+  const seed = way => { const g = structuredClone(first); for (const k of WAYS[way]) if (g.hull[k]) g.hull[k] = round(Math.min(6, g.hull[k] * 3)); return g; };
+  let pop = IDS.flatMap(way => Array.from({ length: ISLE }, (_, i) => born(i ? vary(seed(way), i % 2 ? 1 : 0.5) : seed(way), 0, way)));
   // Each kind of player keeps its original and the best survivor bred from it.
   const players = Object.fromEntries(STYLE_IDS.map(k => [k, [STYLES[k], STYLES[k]]]));
   const mean = h => STYLE_IDS.reduce((t, k) => t + h.by[k], 0) / STYLE_IDS.length;
   // Harm first; a little credit for sending a mixed wave, so it stays interesting to fight.
-  const fit = h => mean(h) + 0.08 * h.spread;
+  const fit = h => mean(h) + 0.08 * h.spread + 0.25 * Math.min(1, h.own / 0.5);
   const t0 = Date.now(); let games = 0;
 
   for (let gen = 1; gen <= GENS; gen++) {
@@ -75,44 +88,39 @@ if (!isMainThread) {
     pop.forEach((h, hi) => {
       const mine = res.filter(x => x.h === hi), a = h.n ? Math.max(0.3, 1 / (h.n + 1)) : 1;
       for (const k of STYLE_IDS) { const m = mine.filter(x => x.p === k); h.by[k] += a * (m.reduce((t, x) => t + x.harm, 0) / m.length - h.by[k]); }
-      h.spread += a * (mine.reduce((t, x) => t + x.spread, 0) / mine.length - h.spread); h.n++;
+      h.spread += a * (mine.reduce((t, x) => t + x.spread, 0) / mine.length - h.spread); h.own += a * (mine.reduce((t, x) => t + own(h.way, x.hulls), 0) / mine.length - h.own); h.n++;
     });
-    const ranked = pop.slice().sort((a, b) => fit(b) - fit(a));
-    const keep = new Set(ranked.slice(0, 7));
-    for (const k of STYLE_IDS) keep.add(pop.slice().sort((a, b) => b.by[k] - a.by[k])[0]); // the best at hunting each kind of player
+    const isle = Object.fromEntries(IDS.map(w => [w, pop.filter(h => h.way === w).sort((a, b) => fit(b) - fit(a))]));
+    const kept = Object.fromEntries(IDS.map(w => [w, isle[w].slice(0, 5)]));
     // Every third generation the players adapt to the current best hunters.
     if (gen % 3 === 0) {
-      const best = ranked.filter(h => h.n >= 2).slice(0, 3), pj = [], cand = {};
+      const best = IDS.map(w => isle[w].find(h => h.n >= 2) || isle[w][0]), pj = [], cand = {};
       for (const k of STYLE_IDS) { cand[k] = [players[k][1], ...Array.from({ length: 5 }, () => mutate(players[k][Math.floor(r() * 2)], r))];
-        cand[k].forEach((pl, i) => { for (const h of best) for (let q = 0; q < 2; q++) pj.push({ h: i, p: k, player: pl, mind: h, seed: 500000 + gen * 50 + q }); }); }
+        cand[k].forEach((pl, i) => { for (const h of best) for (let q = 0; q < 1; q++) pj.push({ h: i, p: k, player: pl, mind: h, seed: 500000 + gen * 50 + q }); }); }
       const pr = await play(pj); games += pj.length;
       for (const k of STYLE_IDS) { const sc = cand[k].map((_, i) => pr.filter(x => x.p === k && x.h === i).reduce((t, x) => t + x.harm, 0)); players[k][1] = cand[k][sc.indexOf(Math.min(...sc))]; }
     }
-    if (gen % 5 === 0 || gen === 1) console.log('generation', gen, 'best', fit(ranked[0]).toFixed(3), 'middle', fit(ranked[POP >> 1]).toFixed(3), 'bred', nid, 'games', games, Math.round((Date.now() - t0) / 1000) + 's');
-    if (gen === GENS) { pop = [...keep]; break; }
-    const parents = [...keep]; pop = parents.slice();
-    while (pop.length < POP) { const a = parents[Math.floor(r() * parents.length)], b = parents[Math.floor(r() * parents.length)]; pop.push(born(vary(r() < 0.6 ? cross(a.g, b.g) : a.g, r() < 0.3 ? 0.9 : 0.4), gen)); }
+    if (gen % 4 === 0 || gen === 1) console.log('generation', gen, IDS.map(w => w + ' ' + mean(isle[w][0]).toFixed(3) + ' (own ' + Math.round(100 * isle[w][0].own) + '%)').join('  '), 'bred', nid, 'games', games, Math.round((Date.now() - t0) / 1000) + 's');
+    pop = IDS.flatMap(w => kept[w]);
+    if (gen === GENS) break;
+    for (const w of IDS) for (let i = kept[w].length; i < ISLE; i++) { const p = () => kept[w][Math.floor(r() * kept[w].length)], a = p(), b = p(); pop.push(born(vary(r() < 0.6 ? cross(a.g, b.g) : a.g, r() < 0.3 ? 0.9 : 0.4), gen, w)); }
   }
 
   // ---------- the final: fresh seeds, every finalist against every player ----------
-  if (!pop.some(h => h.id === 'm0')) pop.push(born(first, 0));
-  const N = 24, fj = [];
+  pop = IDS.flatMap(w => pop.filter(h => h.way === w).sort((a, b) => fit(b) - fit(a)).slice(0, 3)); pop.push(born(first, 0, 'tide'));
+  const N = 20, fj = [];
   pop.forEach((h, hi) => STYLE_IDS.forEach(k => players[k].forEach((pl, v) => { for (let q = 0; q < N; q++) fj.push({ h: hi, p: k + v, player: pl, mind: h, seed: 900000 + q, know: true }); })));
   const fr = await play(fj); games += fj.length;
   const KINDS = STYLE_IDS.flatMap(k => [k + 0, k + 1]), avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   const table = pop.map((_, hi) => Object.fromEntries(KINDS.map(k => [k, avg(fr.filter(x => x.h === hi && x.p === k).map(x => x.harm))])));
-  // The team that covers the most kinds of player between them, added one at a time.
-  const team = [];
-  while (team.length < 4) {
-    const cover = t => avg(KINDS.map(k => Math.max(...t.map(i => table[i][k])))) + 0.02 * avg(t.map(i => avg(fr.filter(x => x.h === i).map(x => x.spread))));
-    team.push(pop.map((_, i) => i).filter(i => !team.includes(i)).sort((a, b) => cover([...team, b]) - cover([...team, a]))[0]);
-  }
-  const NAMES = ['tide', 'needle', 'patience', 'hunger'];
+  // One winner for each way of hunting.
+  const true_ = i => fr.filter(x => x.h === i), last = i => avg(KINDS.map(k => table[i][k])) + 0.08 * avg(true_(i).map(x => x.spread)) + 0.25 * Math.min(1, avg(true_(i).map(x => own(pop[i].way, x.hulls))) / 0.5);
+  const NAMES = IDS, team = IDS.map(w => pop.map((_, i) => i).filter(i => pop[i].way === w && i < pop.length - 1).sort((a, b) => last(b) - last(a))[0]);
   const minds = team.map((i, j) => ({ id: NAMES[j], g: pop[i].g }));
   const cases = KINDS.map(k => { const fs_ = fr.filter(x => x.p === k).flatMap(x => x.feats); return { who: k, f: H.FEATURES.map((_, j) => round(avg(fs_.map(f => f[j])))), harm: team.map(i => +table[i][k].toFixed(3)) }; });
   fs.writeFileSync(OUT, JSON.stringify({ about: { generations: GENS, bred: nid, games }, minds, cases }, null, 1) + '\n');
-  fs.writeFileSync('/tmp/players-bred.json', JSON.stringify(players));
-  const old = pop.findIndex(h => h.g === first || h.id === 'm0');
+  fs.writeFileSync(new URL('./players-bred.json', import.meta.url), JSON.stringify(players) + '\n');
+  const old = pop.length - 1;
   console.log('\nharm by kind of player'.padEnd(24), 'ancestor', ...NAMES);
   for (const k of KINDS) console.log(k.padEnd(24), table[old][k].toFixed(3).padEnd(8), team.map(i => table[i][k].toFixed(3)).join('  '));
   console.log('all'.padEnd(24), avg(KINDS.map(k => table[old][k])).toFixed(3).padEnd(8), team.map(i => avg(KINDS.map(k => table[i][k])).toFixed(3)).join('  '), ' best of team', avg(KINDS.map(k => Math.max(...team.map(i => table[i][k])))).toFixed(3));

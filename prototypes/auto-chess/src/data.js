@@ -244,7 +244,7 @@ export const HUNTER_PATTERNS = {
   veiled:  { name: 'Veiled',     hull: 'destroyer',  roles: ['shade'] },
   bulwark: { name: 'Bulwark',    hull: 'battleship', roles: ['picket', 'lance'] },
   bell:    { name: 'Grave Bell', hull: 'titan',      roles: ['lance', 'picket'] },
-  rasp:    { name: 'Rasp',       hull: 'destroyer',  roles: ['lance'], siege: true, note: 'Goes for the colony and its defences, and hits them twice as hard.' },
+  rasp:    { name: 'Rasp',       hull: 'destroyer',  roles: ['lance'], siege: true, points: 3, note: 'Goes for the colony and its defences, and hits them twice as hard.' },
   cantor:  { name: 'Cantor',     hull: 'cruiser',    roles: ['picket'], refits: ['relay'], note: 'Hunter ships beside it fire faster. Kill it first.' },
   brood:   { name: 'Brood',      hull: 'cruiser',    roles: ['harrier'], points: 4, hatch: 2, note: 'Splits into two Splinters when destroyed.' },
   hollow:  { name: 'Hollow',     hull: 'battleship', roles: ['shade', 'lance'], points: 6, note: 'A cloaked heavy hull. Sensor masts and spires find it early.' },

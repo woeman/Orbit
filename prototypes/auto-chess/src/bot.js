@@ -72,17 +72,19 @@ export function autoPlace(s, approachDir, captions) {
   const movers = [];
   for (const f of chosen) {
     if (f.fresh) { movers.push(f); continue; }
-    if (f.placed && misfit(f) < 0.45) continue;
+    if (f.placed && misfit(f) < 0.45 && !G.isRanged(s, f)) continue;
     const c = G.moveQuote(s, f, -1, -1);
     if (!f.placed || c <= budget) { if (f.placed) budget -= c; movers.push(f); }
   }
+  // A ship the hunter has the range of must not land back in the same cell.
+  const barred = new Set(((s.wave && s.wave.ranged) || []).map(c => c.shell + ':' + c.cell));
   for (const f of movers) if (f.placed) G.unplace(s, f.uid);
   let n = G.deployed(s).length;
   for (const f of movers) {
     if (n >= G.cap(s)) break;
     const { shell, cells } = want(f);
     for (const c of cells) {
-      if (!G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { n++; break; }
+      if (!barred.has(shell + ':' + c) && !G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { n++; break; }
     }
   }
   if (captions) captions.push('Pickets go low and in front, Lances high behind them, Shades low on the far side, Harriers high on the flank.');
