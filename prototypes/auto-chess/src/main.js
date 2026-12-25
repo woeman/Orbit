@@ -1257,7 +1257,7 @@ function pickSalvage(i) {
   const r = G.pickSalvage(s, i);
   if (!r.ok) return toast(r.msg);
   sound.play('fit');
-  closeModal();
+  closeModal(); $('banner').classList.remove('show');
   if (app.mode === 'play') app.tab = s.fleet.length < G.cap(s) + 1 ? 'vault' : 'fleet';
   const mended = s.colony.hp - hpWas;
   toast(`Round ${s.round}: +${inc.base + inc.win + inc.interest} Flux${mended > 0 ? ', domes mend ' + mended : ''}`);
