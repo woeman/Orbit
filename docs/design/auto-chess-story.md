@@ -21,7 +21,7 @@ Bot survival on Standard over 200 seeds: 82% without messages, 84% always taking
 
 A separate checker read everything against the bible and tested the signs over 600 bot runs. It found lines that broke human ignorance, and signs that claimed things the fight had not shown. Those were rewritten or limited to fights where they hold. Seven of Grok's ship files had small edits.
 
-One older conflict is left for Will: the hunter speaks in the first person on the prep screen ("I have brought longer guns"). The bible says never to show a message claiming to know the hive's thoughts. That holds only if the hunter counts as part of the hive.
+Will ruled on 25 Dec 2026 that the hunter is separate from the hive, so its first-person lines on the prep screen stand. Three lines that described its ships like the hive's parasites were rewritten. Still open: when the hunter finds Earth, the endings show people falling into unison, which is what the hive does.
 
 ## New lore for Will to veto
 

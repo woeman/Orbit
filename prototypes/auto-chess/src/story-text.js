@@ -1,8 +1,10 @@
 // Every line of story in the auto-chess game. Words only: src/story.js decides
-// what is shown and when. docs/LORE_BIBLE.md is the source of truth. Three
+// what is shown and when. docs/LORE_BIBLE.md is the source of truth. Four
 // rules are easy to break here:
 //   - nothing may claim to know what the hunter or the hive thinks. Report what
 //     was seen, and leave more than one explanation standing;
+//   - the hunter is not part of the hive (Will, 25 Dec 2026). Its ships are built,
+//     not grown: keep the parasites' black limbs and violet joints off them;
 //   - the armada and the moon are machines only. Nobody is aboard;
 //   - a victory proves that a signal stopped, never that nobody heard it.
 
@@ -95,12 +97,12 @@ export const DISPATCHES = [
         after: 'A permit is found to be missing a page. He buys a football team instead, and is happier.' },
     ] },
   { id: 'husk', from: 'Low orbit · salvage drone', title: 'Still warm',
-    body: 'One wreck has not cooled. It is black glass and thin limbs, with a faint violet light at the joints. Lodged in its side is a tool made for a hand with seven fingers.',
+    body: 'One wreck has not cooled. Its reactor is gone, and one lamp on its bow is still lit. Lodged in its side is a tool made for a hand with seven fingers.',
     options: [
       { label: 'Bring it inside', part: 'coil', colony: -60,
         after: 'The coil at its heart still works. So does something else. Dome four is sealed after the tapping starts, and the tapping stops when the last door is shut.' },
       { label: 'Drop it into Saturn',
-        after: 'It takes nine hours to fall out of sight. The violet light does not go out. It only gets further away.' },
+        after: 'It takes nine hours to fall out of sight. The lamp does not go out. It only gets further away.' },
     ] },
   { id: 'dome', from: 'Enceladus · dome six', title: 'Twenty-one degrees',
     body: 'Dome six is holding itself at twenty-one degrees, with air a person could breathe. No person has ever been on Enceladus. The dome has been doing it since the first night.',
@@ -326,8 +328,8 @@ export const SIGNS = {
     'It was over quickly. They had brought very little. I would like to know why.',
   ],
   any: [
-    'One of the wrecks carries a scale pattern from no world I have on file. Under it is another pattern, older, from a world I do.',
-    'A limb recovered from the debris had been repaired, a long time ago, with great care, by something with hands.',
+    'One of the wrecks is plated in metal from no yard I have on file. Under it is another layer, older, from a yard I do.',
+    'A gun mount recovered from the debris had been repaired, a long time ago, with great care, by something with hands.',
     'Their hulls carry no numbers. I looked for a name and found a row of marks, like a height chart on a door frame.',
   ],
 };
