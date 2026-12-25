@@ -27,7 +27,7 @@ export function playMoon(w, id, style = 'smart', route) {
   return s;
 }
 const pc = (x, y) => (y ? Math.round(100 * x / y) + '%' : '-');
-if (process.argv[1] && process.argv[1].endsWith('campaign.mjs')) {
+if (process.argv[1] && process.argv[1].endsWith('/campaign.mjs')) {
   const N = +process.argv[2] || 200, moon = process.argv[3] || 'iapetus', styles = (process.argv[4] || 'smart,casual,varied,random').split(','), levels = (process.argv[5] || 'calm,standard,relentless').split(',');
   for (const level of levels) {
     const sites = {};

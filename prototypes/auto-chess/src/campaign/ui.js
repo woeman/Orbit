@@ -129,7 +129,7 @@ const FACE = { soot: 'From the black half', snow: 'From the white half', any: 'S
 const SIZE = s => (s.rest ? 'No fight' : s.last ? 'The last wave' : (s.wave || 1) > 1.12 ? 'Heavy wave' : (s.wave || 1) > 1 ? 'Larger wave' : 'Ordinary wave');
 const GLYPH = { flux: '<path d="M13 3 6 13h5l-1 8 8-11h-5z"/>', part: '<path d="M4 9h5V4h6v5h5v6h-5v5H9v-5H4z"/>', ship: '<path d="M12 3l5 9-2 8H9l-2-8z"/>', stripe: '<path d="M4 14l8-6 8 6M4 19l8-6 8 6" fill="none" stroke-width="2.6"/>', energy: '<circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4" fill="none" stroke-width="2.4"/>', mend: '<path d="M4 18a8 8 0 0 1 16 0z"/>', rest: '<path d="M8 5v14M16 5v14" fill="none" stroke-width="4"/>', last: '<circle cx="12" cy="12" r="7" fill="none" stroke-width="2.4"/><circle cx="12" cy="12" r="2.6"/>' };
 const glyph = s => { const p = s.prize || {}; return `<svg viewBox="0 0 24 24" aria-hidden="true">${GLYPH[s.last ? 'last' : s.rest ? 'rest' : p.flux ? 'flux' : p.part ? 'part' : p.derelict || p.cruiser ? 'ship' : p.stripe ? 'stripe' : p.energy ? 'energy' : 'mend']}</svg>`; };
-const rowY = r => 19 + (r - 1) * 14;
+const rowY = r => 18 + (r - 1) * 13.4;
 export function route(s) {
   const m = Camp.moonOf(s), here = s.camp.site, go = Camp.nextSites(s).map(x => x.id), all = Object.entries(m.sites), P = id => ({ x: m.sites[id].x, y: rowY(m.sites[id].row) });
   const live = new Set(), walk = id => { if (live.has(id)) return; live.add(id); m.sites[id].next.forEach(walk); }; walk(here);
@@ -137,7 +137,7 @@ export function route(s) {
   const last = s.history.at(-1), pay = last && last.site && last.site.id === here && last.site.paid && last.site.prize ? last.site : null;
   frame('route', pic(s.moon + '-stage').replace('<img', '<img class="war-bg"') + `<span class="half l">Black half<small>Dodge +15%</small></span><span class="half r">White half<small>Fires 15% faster</small></span>` + lines(paths)
     + all.map(([id, x]) => `<button class="site ${id === here ? 'here' : s.camp.path.includes(id) ? 'past' : go.includes(id) ? 'can' : live.has(id) ? 'far' : 'cut'}${x.last ? ' last' : ''}" data-site="${id}" style="left:${x.x}%;top:${rowY(x.row)}%"><i>${glyph(x)}</i><span>${esc(x.name)}</span></button>`).join(''),
-  '', `<button id="wBack" aria-label="Back to the title">←</button><div><b>${esc(MOONS[s.moon].name)}</b><small>Round ${s.round} of ${s.camp.rounds} done · Exposure ${s.exposure} · Colony ${s.colony.hp}</small></div>`);
+  '', `<button id="wBack" aria-label="Back to the title">←</button><div><b>${esc(MOONS[s.moon].name)}</b><small>Round ${s.round} of ${s.camp.rounds} · Exposure ${s.exposure} · Colony ${s.colony.hp}</small></div>`);
   $('wBack').onclick = () => { host.play('tap'); close(); host.app.s = null; host.titleScreen(); };
   const show = id => { for (const b of el.querySelectorAll('.site')) b.classList.toggle('sel', b.dataset.site === id); panelTo(sitePanel(s, id, go.includes(id), pay)); if ($('wEnter')) $('wEnter').onclick = () => { host.play('gate'); host.takeRoute(id); }; };
   for (const b of el.querySelectorAll('.site')) b.onclick = () => { host.play('tab'); show(b.dataset.site); };

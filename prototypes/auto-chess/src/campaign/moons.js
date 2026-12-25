@@ -30,7 +30,7 @@ export const MOONS = {
     held: { name: 'Lost cargo', text: 'You start each moon after this with a salvaged derelict.', mods: { gift: 'derelict' } },
     left: { name: 'Wreckage on the wind', text: 'The holes empty. Every telescope on Earth can see the glitter. +6 Exposure at the start of each moon after this.', mods: { exposure: 6 } } },
 
-  rhea: { name: 'Rhea', place: 'The broken ring', step: 3, fork: 'dione', hazard: 'Lightning',
+  rhea: { name: 'Rhea', place: 'The broken ring', step: 3, fork: 'dione', hazard: 'A dying station',
     text: 'Rhea may once have had a ring of its own. You have been paying to keep that question open.',
     rule: { name: 'The ring', text: 'A band of rubble circles the equator. No shot can cross it. Ships can, and take damage on the way through.' },
     boss: 'The Toll Keeper',
@@ -49,7 +49,7 @@ export const MOONS = {
     boss: 'The Long Cut',
     held: { name: 'A fleet in the canyon', text: 'You can place one more ship in every round at Enceladus.', mods: { cap: 1 } },
     left: { name: 'It came by the canyon', text: 'The hunter knows where Enceladus keeps its colony from the first round.', mods: { known: true } } },
-  mimas: { name: 'Mimas', place: 'The great crater', step: 4, fork: 'tethys', hazard: 'A drifting mountain',
+  mimas: { name: 'Mimas', place: 'The great crater', step: 4, fork: 'tethys', hazard: 'Debris ring',
     text: 'One crater covers a third of Mimas. Whatever made it nearly finished the job. You have three theories and no wish to test them.',
     rule: { name: 'The lens', text: 'A ship over the great crater fires half as hard again. There is room for one ship in each orbit, and the hunter wants it too.' },
     boss: 'The Second Blow',
