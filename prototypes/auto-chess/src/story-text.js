@@ -349,8 +349,9 @@ export const NEWS_UNEASY = [
   'A stadium crowd finishes the anthem early, together. The band catches up.',
   'Lost-property offices are empty. People say they knew where to look.',
 ];
-// Said by every bulletin at once when the run is lost.
-export const NEWS_UNISON = 'Then everybody stops, and looks at the same empty patch of sky.';
+// Cuts into every bulletin when the run is lost. The hive makes people agree;
+// the hunter is something else, so here nobody can.
+export const NEWS_CUT = 'Then the signal drops. When it comes back, nobody can agree on what is in the sky.';
 
 // ---------- the endings ----------
 // Picked by how the run ended. {fleet} is the ship that did the most work.
@@ -375,8 +376,8 @@ export const ENDINGS = {
     'The domes go dark one at a time, in the order they were built. It looks very much as though something is reading the numbers on the doors.',
   ],
   found: [
-    'There is no fleet over Earth and no fire. The lights stay on. The trains run. Eight billion people take the same breath.',
-    'It is early evening in Lisbon. Nobody screams. In every city the arguments stop, a little before the end.',
+    'One ship comes. It stops above Lisbon at dusk and puts its lamps out. By morning there is one above every city that ever built a telescope.',
+    'It passes Earth without slowing. It stops over the far side of the Moon, above a vault that is on no map, and waits for you to say something.',
   ],
 };
 // A last word on Inês Valadares, if the player met her.
@@ -386,10 +387,16 @@ export const LISBON_END = {
     left: 'In Lisbon Inês Valadares takes another plate of Saturn. It is a very good one. There is nothing on it. She looks at it for a long time.',
   },
   lost: {
-    bought: 'In Lisbon the manager of an espresso bar goes out to the street and looks up with all the others. She is the only one who knows where Saturn is.',
-    left: 'In Lisbon Inês Valadares sees it first. For four minutes she is the only person on Earth who knows. Then nobody is the only person.',
+    bought: 'In Lisbon the manager of an espresso bar goes out to the street and points. She is the only one who knows which light is Saturn, and which one is not.',
+    left: 'In Lisbon Inês Valadares gets it on the first plate. It is not a scratch. For four minutes she is the only person on Earth who knows.',
   },
 };
+// The hunter's last words when it wins. It has learned the player, not the plan.
+export const LAST_WORDS = [
+  'You hid them well. You hid them the same way every time.',
+  'I know where they are now. I have known how you think for some time.',
+  'You may stop moving the ships.',
+];
 export const VERDICT = {
   won: 'You can prove that the signal stopped. You cannot prove that nobody heard it.',
   lost: 'You will remember this one. It is 2126 again, and the warning light is blinking.',
