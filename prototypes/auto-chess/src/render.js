@@ -13,6 +13,7 @@ import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, MOON_R, dot } from './ge
 import { HULLS, ROLES, modelKey } from './data.js';
 import { Fx } from './fx.js';
 import { Epic } from './epic.js';
+import { FieldView } from './fields/view.js';
 
 const C = {
   void: 0x0e0d10, teal: 0x2f7274, tealLight: 0x6cb8b4, ochre: 0xcf743a, cream: 0xeae0c8,
@@ -760,6 +761,7 @@ export class View {
     this.blast.onKick = (k, dir) => this.kick(k, dir);
     this.epic = new Epic(this, SUN_DIR);
     this.epic.adopt(this.blast);
+    this.fields = new FieldView(this, SUN_DIR); // battlefield hazards
     // Shaders for the big moments are made ready now, not in the middle of one.
     this.loaded = false; this.toWarm = [];
     this.ready = Promise.all([preloadHulls(), env.ready]).then(() => this.warmUp()).catch(e => console.error(e)).then(() => { this.loaded = true; });
@@ -1897,6 +1899,7 @@ export class View {
     this.shieldHit *= Math.exp(-dt * 5);
     this.updateColony(phase);
     this.updateFx(ft);
+    if (this.fields.onFrame) this.fields.onFrame(dt, ft, phase);
     this.blast.update(ft);
     this.epic.update(dt, ft, this.dreadNow, phase);
     if (this.renderless) return;

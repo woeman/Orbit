@@ -12,6 +12,7 @@ import { charterOf } from './replay/charters.js';
 import { BOSSES, bellTolls } from './replay/bosses.js';
 import { offerSectors, settleSector, sectorOf } from './replay/sectors.js';
 import { DOOR, GUEST_UID } from './replay/battle.js';
+import { openField } from './fields/fields.js';
 import * as Hunter from './hunter.js';
 
 // The colony sits on a hex cell in the northern mid-latitudes, facing Saturn.
@@ -25,7 +26,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const sub = (seed, ...tags) => hashStr(seed + ':' + tags.join(':'));
 
 // x: which replay extras this run plays with, or null for a plain run.
-// { b: rare bosses, s: strange sectors, charter: id, daily: 'YYYY-MM-DD' }
+// { b: rare bosses, s: strange sectors, f: battlefield hazards, fields: { round: hazard } to set them by hand, charter: id, daily: 'YYYY-MM-DD' }
 export function newRun(seed, level = 'standard', x = null) {
   const s = {
     seed: seed >>> 0, round: 1, phase: 'prep', level: LEVELS[level] ? level : 'standard', plans: {}, planLog: [], flux: RULES.startFlux + LEVELS[LEVELS[level] ? level : 'standard'].flux, exposure: 0, lastWon: false,
@@ -39,6 +40,7 @@ export function newRun(seed, level = 'standard', x = null) {
   if (x) applyExtras(s, x);
   refreshOffers(s);
   buildWave(s);
+  openField(s, colonyDir());
   return s;
 }
 function applyExtras(s, x) {
@@ -373,7 +375,7 @@ export function startFight(s) {
   if (s.phase !== 'prep') return fail('Not now.');
   if (!deployed(s).length && !stranded(s)) return fail('Place at least one ship.');
   s.phase = 'fight';
-  const battle = createBattle(battleSpecs(s), sub(s.seed, s.round, 'fight'), { approachDir: BEARINGS[s.wave.approach].dir, colonyKnown: s.colony.known, perFight: s.wave.boss ? LEVELS[s.level || 'standard'].lastFight : COLONY.perFight, focus: s.wave.focus ?? (s.round >= 4 ? 0.3 : 0), grudge: s.wave.grudge ? s.wave.grudge.uid : null, listen: HUNTER[s.level || 'standard'], sector: sectorOf(s), bell: bellTolls(s) });
+  const battle = createBattle(battleSpecs(s), sub(s.seed, s.round, 'fight'), { approachDir: BEARINGS[s.wave.approach].dir, colonyKnown: s.colony.known, perFight: s.wave.boss ? LEVELS[s.level || 'standard'].lastFight : COLONY.perFight, focus: s.wave.focus ?? (s.round >= 4 ? 0.3 : 0), grudge: s.wave.grudge ? s.wave.grudge.uid : null, listen: HUNTER[s.level || 'standard'], sector: sectorOf(s), field: s.field || null, bell: bellTolls(s) });
   return { ok: true, battle };
 }
 
@@ -457,6 +459,7 @@ export function resolveFight(s, b) {
     approach: s.wave.approach, seconds: Math.round(b.tick / RULES.tickHz), colonyDamage: b.colonyDamage, colonyExp, heard: b.heard, burst: Math.round(b.burst),
     shielded: b.units.filter(u => u.kind === 'defence' && u.st.shield).reduce((t, u) => t + u.st.shield, 0) - b.shieldLeft, razed,
     colonyFound: !!b.colonySeenNow };
+  if (s.field) entry.field = { id: s.field.id, hurt: b.fieldHurt.map(Math.round), kills: b.fieldKills };
   const sector = settleSector(s, won);
   if (sector) entry.sector = sector;
   if (s.wave.rare) entry.boss = { id: s.wave.rare, down: b.units.some(u => u.pattern === BOSSES[s.wave.rare].pattern && !u.alive) };
@@ -537,6 +540,7 @@ function nextRound(s) {
   refreshOffers(s);
   buildWave(s);
   offerSectors(s);
+  openField(s, colonyDir());
 }
 
 export function snapshot(s) { return JSON.stringify(s); }

@@ -5,6 +5,7 @@ import { HULLS, ROLES, RULES, DEFENCES, COLONY, REINFORCE, POWER_PACE, HUNTER, P
 import { signatureOf } from './ships.js';
 import * as SIG from './signatures.js';
 import * as STR from './replay/battle.js';
+import * as FIELD from './fields/battle.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -143,6 +144,7 @@ export function createBattle(specs, seed, opts = {}) {
   applyOpeningPowers(b);
   b.bell = !!opts.bell;
   STR.setup(b, opts.sector);
+  FIELD.setup(b, opts.field);
   for (const u of units) if (!u.fixed && u.alive) b.occ.set(key(u.shell, u.cell), u.uid);
   // The Underline: armada ships that start on the far side from the wave lie
   // in ambush. Their first three shots hit harder (Shades twice as hard).
@@ -441,9 +443,10 @@ function cellScore(b, u, shell, cell, goalObj) {
   const p = scale(BOARD[cell].dir, SHELL_R[shell]);
   const d = dist(p, goal);
   const role = u.roles[0];
-  if (goalObj.direct) return d + (shell === APPROACH ? 0.6 : 0);
+  const wary = FIELD.wary(b, u, shell, cell);
+  if (goalObj.direct) return d + wary + (shell === APPROACH ? 0.6 : 0);
   const want = role === 'lance' ? u.st.range * 0.85 : role === 'shade' ? u.st.range * 0.6 : u.st.range * 0.7;
-  let s = Math.abs(d - want);
+  let s = Math.abs(d - want) + wary;
   if (d > u.st.range || !(b.glass || lineOfSight(p, goal))) s += 1.2;
   if (role === 'picket' && shell === HIGH) s += 0.4;
   if (role === 'lance' && shell === LOW) s += 0.4;
@@ -517,7 +520,7 @@ export function fire(b, u, e) {
   if (u.undodge) { evasion = 0; u.undodge = false; tags.push('undodge'); }
   if (u.power === 'amort' && u.shell === u.startShell && u.cell === u.startCell) { evasion = 0; tags.push('undodge'); }
   if (u.power === 'clause' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell)) evasion = 0;
-  evasion = SIG.dodge(b, u, e, evasion);
+  evasion = SIG.dodge(b, u, e, FIELD.dodge(b, e, evasion));
   // It has the range of a ship that has stood in one cell for two fights.
   if (u.side === 1 && holdsRanged(e)) { evasion = 0; dmg *= HUNTER.rangedMul; tags.push('ranged'); }
   if (st.flak && small) { dmg *= 1.5; evasion *= 0.5; }
@@ -717,6 +720,7 @@ export function step(b) {
   }
   for (const u of b.units) if (u.alive && u.move) stepMove(b, u);
   STR.tick(b);
+  FIELD.tick(b);
   updateVisibility(b);
   SIG.tick(b);
   const lr = b.listen, ear = b.units.find(u => u.alive && u.listens);
