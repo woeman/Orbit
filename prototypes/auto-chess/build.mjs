@@ -26,8 +26,10 @@ const SCENES = ['room', 'gate', 'hush', 'lisbon'];
 async function heavyArt() {
   const env = k => [k, fs.readFileSync(`${here}art/env/${ENV_TEX[k][0]}`)];
   const hulls = await Promise.all([...SHIP_KEYS.map(k => [k, `hulls/${k}`]), ['refits', 'refits/refits']].map(async ([k, f]) => [k, await shrinkGlb(fs.readFileSync(`${here}art/${f}.glb`))]));
+  // Recorded lines come last of all. The game plays without them.
+  const voices = fs.existsSync(`${here}art/voice/voices.bin`) ? [['voices', fs.readFileSync(`${here}art/voice/voices.bin`)]] : [];
   const scenes = SCENES.map(k => ['scene-' + k, fs.readFileSync(`${here}art/ui/scenes/${k}.jpg`)]);
-  return [...scenes, ...Object.keys(ENV_TEX).map(env), ...hulls];
+  return [...scenes, ...Object.keys(ENV_TEX).map(env), ...hulls, ...voices];
 }
 
 const artKeys = {
@@ -81,7 +83,7 @@ const fontsCss = buildFontCss();
 const art = (await heavyArt()).map(([k, buf]) => `<script type="text/plain" id="art-${k}">${buf.toString('base64')}</script><script>window.orbitAsset&&orbitAsset('${k}')</script>`).join('\n');
 const html = fs.readFileSync(here + 'index.src.html', 'utf8')
   .replace('/*FONTS*/', () => fontsCss)
-  .replace('</style>', () => fs.readFileSync(here + 'src/look.css', 'utf8') + fs.readFileSync(here + 'src/replay/replay.css', 'utf8') + fs.readFileSync(here + 'src/fields/fields.css', 'utf8') + fs.readFileSync(here + 'src/rivals/rivals.css', 'utf8') + '</style>')
+  .replace('</style>', () => fs.readFileSync(here + 'src/look.css', 'utf8') + fs.readFileSync(here + 'src/replay/replay.css', 'utf8') + fs.readFileSync(here + 'src/fields/fields.css', 'utf8') + fs.readFileSync(here + 'src/rivals/rivals.css', 'utf8') + fs.readFileSync(here + 'src/voice/voice.css', 'utf8') + '</style>')
   .replace('/*APP*/', () => js)
   .replace('<!--ART-->', () => art);
 const dest = here + '../orbit-auto-chess.html';
