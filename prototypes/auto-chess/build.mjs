@@ -64,7 +64,7 @@ const inlineUiAssets = {
       const titleBuf = fs.readFileSync(`${here}art/ui/title-painted.jpg`);
       const titleBg = `data:image/jpeg;base64,${titleBuf.toString('base64')}`;
       // The paintings for the opening, the last wave and the two endings.
-      const scenes = Object.fromEntries(['room', 'gate', 'hush', 'eye'].map(k => [k, `data:image/jpeg;base64,${fs.readFileSync(`${here}art/ui/scenes/${k}.jpg`).toString('base64')}`]));
+      const scenes = Object.fromEntries(['room', 'gate', 'hush', 'lisbon'].map(k => [k, `data:image/jpeg;base64,${fs.readFileSync(`${here}art/ui/scenes/${k}.jpg`).toString('base64')}`]));
       return { contents: `export const UI_ASSETS = ${JSON.stringify({ thumbs, titleBg, scenes })};`, loader: 'js' };
     });
   },
