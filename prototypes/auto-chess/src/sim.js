@@ -1,10 +1,11 @@
 // Deterministic battle sim for one auto-chess fight on the hex sphere.
 // 10 ticks a second. No DOM, no Math.random: same input, same fight.
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, lineOfSight, dist, dot, norm, add, scale } from './geo.js';
-import { HULLS, ROLES, RULES, DEFENCES, COLONY, REINFORCE, POWER_PACE, HUNTER, PACK, packBonus } from './data.js';
+import { HULLS, ROLES, RULES, DEFENCES, COLONY, REINFORCE, POWER_PACE, HUNTER, PACK, packBonus, STRIPE } from './data.js';
 import { signatureOf } from './ships.js';
 import * as SIG from './signatures.js';
 import * as STR from './replay/battle.js';
+import * as MOON from './campaign/rules.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -52,12 +53,13 @@ export function shipStats(spec, counts) {
   if (fit('plate')) hp *= 1.3;
   if (has('picket')) hp *= [1, 1.15, 1.3][t('picket')];
   const pack = counts && counts.pack && PACK.hulls.includes(spec.hull) ? 1 + packBonus(counts.pack) : 1;
-  hp *= pack;
+  const stripes = 1 + STRIPE * (spec.rank || 0); // earned in the campaign, kept for the war
+  hp *= pack * stripes;
   let range = main.gun.range;
   if (second === 'lance') range += 0.3;
   if (fit('spine')) range += 0.5;
   if (has('lance')) range *= [1, 1.15, 1.15][t('lance')];
-  let dmg = main.gun.dmg * hull.dmgMul * pack;
+  let dmg = main.gun.dmg * hull.dmgMul * pack * stripes;
   if (fit('coil')) dmg *= 1.25;
   if (fit('spine')) dmg *= 1.15;
   if (fit('grapnel')) dmg *= 1.1;
@@ -143,6 +145,7 @@ export function createBattle(specs, seed, opts = {}) {
   applyOpeningPowers(b);
   b.bell = !!opts.bell;
   STR.setup(b, opts.sector);
+  MOON.setup(b, opts.moon);
   for (const u of units) if (!u.fixed && u.alive) b.occ.set(key(u.shell, u.cell), u.uid);
   // The Underline: armada ships that start on the far side from the wave lie
   // in ambush. Their first three shots hit harder (Shades twice as hard).
@@ -512,7 +515,7 @@ export function fire(b, u, e) {
   let dmg = st.dmg;
   const tags = [];
   const small = e.hull === 'corvette' || e.hull === 'destroyer';
-  let evasion = e.st.evasion;
+  let evasion = MOON.dodge(b, e, e.st.evasion);
   if (e.power === 'amort' && e.shell === e.startShell && e.cell === e.startCell) evasion = +(evasion + 0.08).toFixed(2);
   if (u.undodge) { evasion = 0; u.undodge = false; tags.push('undodge'); }
   if (u.power === 'amort' && u.shell === u.startShell && u.cell === u.startCell) { evasion = 0; tags.push('undodge'); }
@@ -542,7 +545,7 @@ export function fire(b, u, e) {
   if (u.power === 'sealed') u.hunterRoles = null;
   // A command relay beside it, and Compound Interest, shorten the wait between shots.
   const haste = 1 + Math.max(relayFor(b, u), u.st.relay ? 0.1 : 0) + (u.power === 'compound' ? 0.05 * Math.min(20, u.shots) : 0);
-  u.cooldown = SIG.reload(b, u, Math.max(1, S(st.everyS / haste)));
+  u.cooldown = SIG.reload(b, u, Math.max(1, S(st.everyS / (haste * MOON.haste(b, u)))));
   u.lastCombat = b.tick; e.lastCombat = b.tick;
   u.target = e.uid;
   u.facing = e.pos.slice();
@@ -717,6 +720,7 @@ export function step(b) {
   }
   for (const u of b.units) if (u.alive && u.move) stepMove(b, u);
   STR.tick(b);
+  MOON.tick(b);
   updateVisibility(b);
   SIG.tick(b);
   const lr = b.listen, ear = b.units.find(u => u.alive && u.listens);

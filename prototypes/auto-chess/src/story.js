@@ -139,7 +139,7 @@ export function fieldNotes(s, e) {
   let sign = null;
   for (const g of signGroups(s, e)) { const left = SIGNS[g].filter(fresh); if (left.length) { sign = one(left, r); break; } }
   // One ship speaks: usually the one that did the most, sometimes one that was hurt.
-  const fleet = (e.fleet || []).map(x => ({ ...x, id: (s.fleet.find(f => f.uid === x.uid) || {}).id }));
+  const fleet = (e.fleet || []).map(x => ({ ...x, id: (s.fleet.find(f => f.uid === x.uid) || (s.camp && s.camp.gone.find(g => g.uid === x.uid)) || {}).id }));
   const best = fleet.find(x => x.alive && x.kills > 0), hurt = fleet.find(x => !x.alive);
   let voices = [];
   if (e.exposure >= IN_UNISON && fleet.length >= 2) {

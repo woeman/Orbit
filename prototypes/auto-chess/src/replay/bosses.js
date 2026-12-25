@@ -3,6 +3,8 @@
 // new problem to solve and never a trick. battle.js holds what each one does.
 import { HUNTER_PATTERNS, HULLS } from '../data.js';
 import { rng, hashStr } from '../sim.js';
+import { MOONS } from '../campaign/moons.js';
+import { MOON_BOSSES } from '../campaign/bosses.js';
 
 export const RARE_CHANCE = 0.34;
 export const BOSSES = {
@@ -51,6 +53,7 @@ export function hardestHitter(s) {
 }
 // Which rare boss this run ends on, or null for the Grave Bell.
 export function rareFor(s) {
+  if (s.camp) return MOONS[s.moon].play.boss || null;
   if (!s.x || !s.x.b) return null;
   if (BOSSES[s.x.boss]) return s.x.boss; // forced, for tests and links
   const r = rng(hashStr(s.seed + ':rare'));
@@ -75,7 +78,7 @@ export const GRAVE_BELL = { pattern: 'bell',
   act: 'Faster now', fall: 'The Bell is broken', hunterLine: '', end: '' };
 export const bossOf = s => (s.wave.rare || (s.wave.boss ? 'bell' : null));
 export const bellTolls = s => !!(s.x && s.x.b && s.wave.boss && !s.wave.rare);
-export const bossDef = id => BOSSES[id] || GRAVE_BELL;
+export const bossDef = id => BOSSES[id] || MOON_BOSSES[id] || GRAVE_BELL;
 // The words for a boss, with the copied ship's name in place.
 export function bossText(id, ship) {
   const fill = t => t.replaceAll('{ship}', ship || 'one of your ships'), b = bossDef(id);
