@@ -10,6 +10,7 @@ import { ENV_TEXTURES } from 'virtual:env-textures';
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, MOON_R, dot } from './geo.js';
 import { HULLS, ROLES } from './data.js';
 import { Fx } from './fx.js';
+import { Epic } from './epic.js';
 
 const C = {
   void: 0x0e0d10, teal: 0x2f7274, tealLight: 0x6cb8b4, ochre: 0xcf743a, cream: 0xeae0c8,
@@ -37,13 +38,13 @@ function loadEnvTextures(maxAniso = 4) {
   const aniso = Math.min(8, Math.max(1, maxAniso));
   const map = {};
   const specs = [
-    ['enceladusColor',  true,  THREE.RepeatWrapping, THREE.ClampToEdgeWrapping],
-    ['enceladusBump',   false, THREE.RepeatWrapping, THREE.ClampToEdgeWrapping],
-    ['enceladusNormal', false, THREE.RepeatWrapping, THREE.ClampToEdgeWrapping],
-    ['enceladusRough',  false, THREE.RepeatWrapping, THREE.ClampToEdgeWrapping],
-    ['saturnColor',     true,  THREE.RepeatWrapping, THREE.ClampToEdgeWrapping],
-    ['saturnRing',      true,  THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping],
-    ['nebulaSky',       true,  THREE.RepeatWrapping, THREE.ClampToEdgeWrapping],
+    ['moonColor',  true,  THREE.RepeatWrapping, THREE.ClampToEdgeWrapping],
+    ['moonNormal', false, THREE.RepeatWrapping, THREE.ClampToEdgeWrapping],
+    ['saturn',     true,  THREE.RepeatWrapping, THREE.ClampToEdgeWrapping],
+    ['rings',      true,  THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping],
+    ['sky',        true,  THREE.RepeatWrapping, THREE.ClampToEdgeWrapping],
+    ['plates',     true,  THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping],
+    ['entity',     true,  THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping],
   ];
   const promises = specs.map(([key, isColor, wrapS, wrapT]) => new Promise(resolve => {
     const img = new Image();
@@ -135,44 +136,6 @@ function ringSpriteTexture() {
   return new THREE.CanvasTexture(cv);
 }
 
-// Faint feathery cryo-plume texture for Enceladus south-pole ice mist (NormalBlending, never bright white).
-function plumeTexture() {
-  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256;
-  const g = cv.getContext('2d');
-  const r = rand(29);
-  for (let i = 0; i < 22; i++) {
-    const x0 = 64 + (r() - 0.5) * 10;
-    const spread = (r() - 0.5) * 92;
-    const w0 = 2.0 + r() * 3.5;
-    const w1 = 14 + r() * 24;
-    const warm = r() > 0.30;
-    const grad = g.createLinearGradient(x0, 250, x0 + spread, 14);
-    if (warm) {
-      grad.addColorStop(0.0, 'rgba(218,202,174,0.0)');
-      grad.addColorStop(0.07, 'rgba(218,202,174,0.16)');
-      grad.addColorStop(0.32, 'rgba(196,188,174,0.09)');
-      grad.addColorStop(0.68, 'rgba(156,174,180,0.035)');
-      grad.addColorStop(1.0, 'rgba(136,158,166,0.0)');
-    } else {
-      grad.addColorStop(0.0, 'rgba(176,198,204,0.0)');
-      grad.addColorStop(0.09, 'rgba(176,198,204,0.13)');
-      grad.addColorStop(0.45, 'rgba(150,176,186,0.065)');
-      grad.addColorStop(1.0, 'rgba(130,158,168,0.0)');
-    }
-    g.fillStyle = grad;
-    g.beginPath();
-    g.moveTo(x0 - w0, 254);
-    g.lineTo(x0 + w0, 254);
-    g.lineTo(x0 + spread + w1, 10);
-    g.lineTo(x0 + spread - w1, 10);
-    g.closePath();
-    g.fill();
-  }
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
 // Badges repeat across a run, so each is drawn once and kept.
 const badges = new Map(); // one per side and set of roles
 function badgeFor(ship, side) {
@@ -207,8 +170,8 @@ export function preloadHulls() {
           if (o.isMesh && o.material) {
             const ms = Array.isArray(o.material) ? o.material : [o.material];
             for (const mt of ms) {
-              if (mt.emissiveMap) mt.emissiveIntensity = 1.75;
-              if ('envMapIntensity' in mt) mt.envMapIntensity = 2.1;
+              if (mt.emissiveMap) mt.emissiveIntensity = 2.4;
+              if ('envMapIntensity' in mt) mt.envMapIntensity = 2.7;
             }
           }
         });
@@ -252,21 +215,8 @@ export const RAD = { corvette: 0.12, destroyer: 0.15, cruiser: 0.15, battleship:
 // Actual midship waist radii of the sculpted GLBs so armour collars & struts hug the hull tightly.
 const WAIST_R = { corvette: 0.088, destroyer: 0.175, cruiser: 0.178, battleship: 0.295, titan: 0.245 };
 
-let engineGlowTex = null;
-function enginePlume(side, size) {
-  if (!engineGlowTex) engineGlowTex = dotTexture('#f2e6cf', true);
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: engineGlowTex,
-    color: side ? 0xe84848 : 0xf0ad58,
-    transparent: true,
-    opacity: 0.72,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  }));
-  sp.scale.setScalar(size);
-  sp.userData.isPlume = true;
-  return sp;
-}
+// Marks where fire comes out. epic.js draws every flame on the board at once.
+function jet(r) { const o = new THREE.Object3D(); o.userData.jet = r; return o; }
 
 // Parent each refit directly to its named hp_* empty inside the loaded GLB hull.
 function attachRefit(kind, hull, m, side, hullRoot) {
@@ -332,9 +282,7 @@ function attachRefit(kind, hull, m, side, hullRoot) {
       pylon.rotation.z = Math.PI / 2;
       g.add(pylon);
       g.add(mesh(cyl(0.048, 0.084, 0.16, 8), m.dark, 0, 0, 0));
-      const plume = enginePlume(side, 0.22);
-      plume.position.set(0, 0, -0.09);
-      g.add(plume);
+      const j = jet(0.05); j.position.z = -0.08; g.add(j);
       mount(hpName, g);
     }
   } else if (kind === 'baffle') {
@@ -396,7 +344,7 @@ function attachRefit(kind, hull, m, side, hullRoot) {
 // One look for every hull part: a rim light so dark hulls read against dark
 // space, a flash when hit, a shimmer when cloaked and a burn-away when lost.
 // All parts of a ship share one set of uniforms, and all ships one program.
-const RIM = [new THREE.Color(0.34, 0.52, 0.50), new THREE.Color(0.52, 0.13, 0.12)];
+const RIM = [new THREE.Color(0.42, 0.60, 0.58), new THREE.Color(0.66, 0.16, 0.14)];
 function dressShip(root, side) {
   const u = { uHit: { value: 0 }, uBurn: { value: 0 }, uGhost: { value: 0 }, uWorn: { value: 0 }, uT: { value: 0 }, uRim: { value: RIM[side ? 1 : 0] } };
   const list = [];
@@ -429,6 +377,7 @@ function dressShip(root, side) {
             outgoingLight = outgoingLight * (1.0 - 0.75 * min(1.0, uBurn * 2.0)) + vec3(1.0, 0.36, 0.09) * 1.7 * smoothstep(uBurn + 0.13, uBurn, n);
           }
           outgoingLight = mix(outgoingLight, vec3(1.0, 0.80, 0.56) * 1.2, uHit * 0.55);
+          outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.30, 0.30, 0.42) + vec3(0.34, 0.26, 0.52) * rimK, uGhost);
           diffuseColor.a *= mix(1.0, 0.13 + 0.62 * rimK + 0.09 * sin(vObjP.z * 46.0 - uT * 5.0), uGhost);
           #include <opaque_fragment>`);
       };
@@ -445,6 +394,7 @@ export function buildShip(spec, side) {
   const key = `${spec.hull}-${side ? 'hunter' : 'armada'}`;
   const tpl = hullTemplates.get(key);
   let muzzle = null;
+  const jets = [];
   if (tpl) {
     const hullRoot = tpl.clone(true);
     hullRoot.traverse(o => {
@@ -454,28 +404,26 @@ export function buildShip(spec, side) {
     });
     const engHp = hullRoot.getObjectByName('hp_engine');
     if (engHp) {
-      const plume = enginePlume(side, WAIST_R[spec.hull] * 1.65);
-      plume.position.set(0, 0, 0.05);
-      engHp.add(plume);
+      engHp.add(jet(WAIST_R[spec.hull] * ((spec.refits || []).includes('baffle') ? 0.22 : 0.48)));
     }
     for (const r of spec.refits || []) attachRefit(r, spec.hull, m, side, hullRoot);
     muzzle = hullRoot.getObjectByName('hp_muzzle') || null;
+    hullRoot.updateMatrixWorld(true);
+    hullRoot.traverse(o => { if (o.userData.jet) { const p = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld); jets.push({ x: p.x, y: p.y, z: p.z, r: o.userData.jet }); } });
     model.add(hullRoot);
   }
   const s = HULLS[spec.hull].size * SHIP_SCALE / LEN[spec.hull];
   model.scale.setScalar(s);
   root.add(model);
   const look = dressShip(model, side);
-  const plumes = [];
-  model.traverse(o => { if (o.userData.isPlume) plumes.push({ o, size: o.scale.x }); });
-  root.userData = { model, side, muzzle, look, plumes, scale: s, used: [m.body, m.trim, m.dark, m.glow, m.veil, m.core] };
+  root.userData = { model, side, muzzle, look, jets, scale: s, span: HULLS[spec.hull].size * SHIP_SCALE, used: [m.body, m.trim, m.dark, m.glow, m.veil, m.core] };
   return root;
 }
 
 // ---------- custom shaders for space, Enceladus rim, Saturn rings & colony shield ----------
 function buildStarfield(pixelRatio) {
   const r = rand(19);
-  const n = 2600;
+  const n = 4200, bn = new THREE.Vector3(0.34, 0.80, 0.50).normalize(); // the Milky Way in sky.jpg
   const pos = new Float32Array(n * 3);
   const col = new Float32Array(n * 3);
   const sizes = new Float32Array(n);
@@ -490,20 +438,20 @@ function buildStarfield(pixelRatio) {
     [0.87, 0.77, 0.78], // muted dusty rose
   ];
   for (let i = 0; i < n; i++) {
-    const u = r() * 2 - 1;
-    const t = r() * Math.PI * 2;
-    const s = Math.sqrt(1 - u * u);
+    let u, t, s;
+    do { u = r() * 2 - 1; t = r() * Math.PI * 2; s = Math.sqrt(1 - u * u); }
+    while (r() > 0.34 + Math.exp(-(((s * Math.cos(t) * bn.x + u * bn.y + s * Math.sin(t) * bn.z) / 0.24) ** 2)));
     const R = 175 + r() * 24;
     pos.set([s * Math.cos(t) * R, u * R, s * Math.sin(t) * R], i * 3);
     const tint = tints[Math.floor(r() * tints.length)];
     col.set(tint, i * 3);
     // Power-law distribution: overwhelmingly small & faint, with a few crisp medium stars
     const tier = r();
-    if (tier < 0.76) {
-      sizes[i] = 1.6 + r() * 1.4;
-      alphas[i] = 0.14 + r() * 0.28;
-    } else if (tier < 0.955) {
-      sizes[i] = 2.8 + r() * 1.7;
+    if (tier < 0.86) {
+      sizes[i] = 1.2 + r() * 1.0;
+      alphas[i] = 0.16 + r() * 0.34;
+    } else if (tier < 0.985) {
+      sizes[i] = 2.0 + r() * 1.3;
       alphas[i] = 0.36 + r() * 0.30;
     } else {
       sizes[i] = 4.3 + r() * 2.1;
@@ -641,6 +589,28 @@ function buildSaturnRimShell(radius) {
   );
 }
 
+// Saturn: soft terminator, the shadow of the rings across the cloud tops, haze at the limb.
+function buildSaturnMaterial(map, rings, pos, R) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uMap: { value: map }, uRings: { value: rings }, uSun: { value: SUN_DIR.clone() }, uPos: { value: pos.clone() }, uRingN: { value: new THREE.Vector3(0, 1, 0) } },
+    vertexShader: 'varying vec2 vUv; varying vec3 vN, vW; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `
+      varying vec2 vUv; varying vec3 vN, vW; uniform sampler2D uMap, uRings; uniform vec3 uSun, uPos, uRingN;
+      void main() {
+        vec3 n = normalize(vN), v = normalize(cameraPosition - vW);
+        float s = dot(n, uSun), day = smoothstep(-0.10, 0.75, s), ndv = max(0.0, dot(n, v));
+        vec3 c = texture2D(uMap, vUv).rgb;
+        float dn = dot(uSun, uRingN), t = -dot(vW - uPos, uRingN) / (abs(dn) < 1e-3 ? 1e-3 : dn), shade = 1.0;
+        if (t > 0.0) { float r = (length(vW - uPos + uSun * t) - 24.5) / 21.5; if (r > 0.0 && r < 1.0) shade = 1.0 - 0.78 * texture2D(uRings, vec2(r, 0.5)).a; }
+        c *= day * shade * (0.22 + 0.78 * pow(ndv, 0.7));
+        c = mix(c, c * vec3(1.15, 0.72, 0.48), smoothstep(0.45, 0.0, s) * 0.8);
+        c += vec3(0.95, 0.74, 0.46) * pow(1.0 - ndv, 4.0) * day * 0.22 + vec3(0.010, 0.008, 0.012);
+        gl_FragColor = vec4(c * 0.95, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
+}
+
 function buildSaturnRingMaterial(ringTex, satPos, satRadius) {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -669,6 +639,9 @@ function buildSaturnRingMaterial(ringTex, satPos, satRadius) {
       void main() {
         vec4 tex = texture2D(uMap, vUv);
         if (tex.a < 0.01) discard;
+        // Fine grooves the texture is too small to hold.
+        float gr = sin(vUv.x * 610.0) * 0.5 + sin(vUv.x * 983.0 + 1.7) * 0.5;
+        tex.rgb = pow(tex.rgb, vec3(0.4545)) * (0.94 + 0.035 * gr); tex.a *= 0.96 + 0.04 * gr;
         // Analytical ray-sphere shadow cast by Saturn across the rear arc of its rings
         vec3 toSat = uSatPos - vPosW;
         float proj = dot(toSat, uSunDir);
@@ -688,47 +661,6 @@ function buildSaturnRingMaterial(ringTex, satPos, satRadius) {
     side: THREE.DoubleSide,
     depthWrite: false,
   });
-}
-
-// Delicate, faint fanning cryo-plumes erupting from Enceladus's south-pole fractures (ice-shadow.png).
-function buildSouthPlumes() {
-  const g = new THREE.Group();
-  const tex = plumeTexture();
-  // 4 separated, subtly angled warm-misty jets fanning softly outward (NormalBlending -> zero white spike)
-  const vents = [
-    { x: -0.09, z:  0.04, tiltX:  0.14, tiltZ: -0.34, h: 0.56, w: 0.26, op: 0.52 },
-    { x:  0.06, z:  0.08, tiltX:  0.24, tiltZ: -0.14, h: 0.46, w: 0.22, op: 0.42 },
-    { x: -0.02, z: -0.10, tiltX: -0.26, tiltZ: -0.22, h: 0.48, w: 0.22, op: 0.40 },
-    { x:  0.13, z: -0.04, tiltX: -0.10, tiltZ:  0.22, h: 0.38, w: 0.18, op: 0.34 },
-  ];
-  const planes = [];
-  for (const v of vents) {
-    const holder = new THREE.Group();
-    const rootY = -Math.sqrt(Math.max(0.01, MOON_R * MOON_R - v.x * v.x - v.z * v.z)) + 0.012;
-    holder.position.set(v.x, rootY, v.z);
-    holder.rotation.set(v.tiltX, 0, v.tiltZ);
-    const geo = new THREE.PlaneGeometry(v.w, v.h);
-    geo.rotateZ(Math.PI);
-    geo.translate(0, -v.h * 0.5, 0);
-    for (let k = 0; k < 2; k++) {
-      const mat = new THREE.MeshBasicMaterial({
-        map: tex,
-        transparent: true,
-        opacity: v.op,
-        blending: THREE.NormalBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      });
-      const m = new THREE.Mesh(geo, mat);
-      m.rotation.y = k * Math.PI * 0.5 + v.x * 6.0;
-      m.renderOrder = 3;
-      holder.add(m);
-      planes.push({ m, baseOp: v.op, phase: v.x * 23 + v.z * 19 + k });
-    }
-    g.add(holder);
-  }
-  g.userData.planes = planes;
-  return g;
 }
 
 // Fine tactical crimson targeting reticle (replaces red cone & blocky dashed line).
@@ -922,7 +854,10 @@ export class View {
     this.time = 0;
     this.blast = new Fx(this.scene);
     this.blast.onKick = (k, dir) => this.kick(k, dir);
-    this.ready = Promise.all([preloadHulls(), env.ready]);
+    this.epic = new Epic(this, SUN_DIR);
+    this.epic.adopt(this.blast);
+    // Shaders for the big moments are made ready now, not in the middle of one.
+    this.ready = Promise.all([preloadHulls(), env.ready]).then(() => { this.renderer.compile(this.scene, this.camera); });
   }
 
   buildWorld() {
@@ -930,7 +865,7 @@ export class View {
     // Dramatic single-side lighting: crisp pale-ivory key sun + cool blue-slate shadow fill
     // matching ice-shadow.png (pale cream-white lit ice, deep cool blue-slate shadow).
     sc.add(new THREE.HemisphereLight(0x7ca4b8, 0x162530, 0.22));
-    const sun = new THREE.DirectionalLight(0xf8f3ea, 3.25);
+    const sun = new THREE.DirectionalLight(0xfff0d8, 3.1);
     sun.position.copy(SUN_DIR).multiplyScalar(14);
     sc.add(sun);
     // Subtle cool icy shadow-side rim fill (replaces warm brown graze so Enceladus shadows stay cool!)
@@ -941,7 +876,7 @@ export class View {
     // Dusty sepia & bruised violet nebula sky sphere (matches ice-shadow.png & saturn-gate.png)
     const sky = new THREE.Mesh(
       new THREE.SphereGeometry(220, 48, 32),
-      new THREE.MeshBasicMaterial({ map: this.envTex.nebulaSky, side: THREE.BackSide, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: this.envTex.sky, side: THREE.BackSide, depthWrite: false }),
     );
     this.strange = { on: false, k: 0, c: new THREE.Color() };
     this.skyMat = sky.material; skyTint(this.skyMat, 0);
@@ -959,45 +894,44 @@ export class View {
     const satR = 20;
     const planet = new THREE.Mesh(
       new THREE.SphereGeometry(satR, 64, 42),
-      new THREE.MeshStandardMaterial({ map: this.envTex.saturnColor, roughness: 0.94, metalness: 0, envMapIntensity: 0 }),
+      buildSaturnMaterial(this.envTex.saturn, this.envTex.rings, satPos, satR),
     );
+    planet.rotation.x = 0.16; // its bands follow the rings
     sat.add(planet);
     sat.add(buildSaturnRimShell(satR * 1.006));
-    const ringG = new THREE.RingGeometry(24.5, 46, 128, 1);
+    const ringG = new THREE.RingGeometry(24.5, 46, 160, 1);
     const uv = ringG.attributes.uv, p = ringG.attributes.position;
     for (let i = 0; i < uv.count; i++) {
       const d = Math.hypot(p.getX(i), p.getY(i));
       uv.setXY(i, (d - 24.5) / 21.5, 0.5);
     }
-    const ringMat = buildSaturnRingMaterial(this.envTex.saturnRing, satPos, satR);
+    const ringMat = buildSaturnRingMaterial(this.envTex.rings, satPos, satR);
     const ring = new THREE.Mesh(ringG, ringMat);
     ring.rotation.x = -Math.PI / 2 + 0.16;
     sat.add(ring);
+    ring.updateMatrix();
     sat.position.copy(satPos);
     sat.rotation.z = 0.36;
     sc.add(sat);
     this.saturn = sat;
+    sat.updateMatrixWorld(true);
+    planet.material.uniforms.uRingN.value.set(0, 0, 1).transformDirection(ring.matrixWorld);
 
     // Enceladus: pale cream-white ice, teal cracks, fine surface relief & cool shadows (ice-shadow.png)
     this.moon = new THREE.Mesh(
       new THREE.SphereGeometry(MOON_R, 96, 64),
       new THREE.MeshStandardMaterial({
-        map: this.envTex.enceladusColor,
-        normalMap: this.envTex.enceladusNormal,
-        normalScale: new THREE.Vector2(0.70, 0.70),
-        bumpMap: this.envTex.enceladusBump,
-        bumpScale: 0.004,
-        roughnessMap: this.envTex.enceladusRough,
-        roughness: 1.0,
+        map: this.envTex.moonColor,
+        normalMap: this.envTex.moonNormal,
+        normalScale: new THREE.Vector2(0.95, 0.95),
+        roughness: 0.92,
         metalness: 0,
         envMapIntensity: 0,
       }),
     );
-    this.moonLook = dressMoon(this.moon.material, SUN_DIR);
+    this.moonLook = dressMoon(this.moon.material, SUN_DIR, satPos.clone().normalize());
     sc.add(this.moon);
     sc.add(buildMoonRimShell(MOON_R * 1.006));
-    this.plumes = buildSouthPlumes();
-    sc.add(this.plumes);
 
     this.tex = {
       dot: dotTexture('#f2e6d0', true),
@@ -1071,6 +1005,7 @@ export class View {
     this.renderer.setPixelRatio(this.pr);
     if (this.starMat) this.starMat.uniforms.uPixelRatio.value = this.pr;
     this.renderer.setSize(w, h, false);
+    this.epic.resize(w, h);
     this.camera.aspect = w / h;
     // Keep the high shell on screen in portrait.
     this.baseFov = w < h ? 40 + Math.min(18, (h / w - 1) * 22) : 44;
@@ -1093,10 +1028,11 @@ export class View {
     this.pr = top;
     this.pace = q === 'auto' ? new Pace(steps, steps.length - 1, i => { this.pr = steps[i]; this.resize(); }) : null;
     this.blast.budget = q === 'low' ? 0.55 : 1;
+    this.epic.setBloom(q !== 'low');
     this.resize();
   }
   watchSpeed(ms) {
-    if (this.pace && this.pace.frame(ms) === 'floor') this.blast.budget = 0.5;
+    if (this.pace && this.pace.frame(ms) === 'floor') { this.blast.budget = 0.5; this.epic.setBloom(false); }
   }
 
   // ---------- camera ----------
@@ -1176,7 +1112,7 @@ export class View {
   setHighlight(h) { this.highlight = h; }
 
   // The sky takes on a strange sector's colour. null puts it back.
-  setStrange(css) { this.strange.on = !!css; if (css) this.strange.c.set(css).multiplyScalar(4.2); }
+  setStrange(css) { this.strange.on = !!css; if (css) this.strange.c.set(css).multiplyScalar(2.3); }
   setApproach(dir, pincerDir) {
     const set = (g, d) => {
       if (!d) { g.visible = false; return; }
@@ -1300,7 +1236,6 @@ export class View {
     const d = obj.userData;
     if (!d || !d.look) return;
     for (const m of new Set([...d.look.list, ...d.used])) m.dispose();
-    for (const p of d.plumes) p.o.material.dispose();
   }
   posOf(key) { const e = this.ships.get(key); return e ? e.pos : null; }
   // A ship comes in: 'gate' folds it out of the wormhole, 'drop' falls from transfer orbit.
@@ -1319,7 +1254,6 @@ export class View {
     const out = e.pos.clone().normalize();
     this.wrecks.push({ obj: e.obj, t: -big, life: 1.1 + HULLS[spec.hull].size * 3.4, vel: e.kick.clone().multiplyScalar(1.4).addScaledVector(out, 0.03),
       ax: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), spin: 0.5 + Math.random() * 0.9, side });
-    for (const p of e.obj.userData.plumes) p.o.visible = false;
     e.obj = new THREE.Group(); this.scene.add(e.obj);
   }
   updateWrecks(dt) {
@@ -1380,7 +1314,6 @@ export class View {
       } else e.kick.multiplyScalar(Math.exp(-dt * 7));
       e.obj.visible = show;
       e.obj.position.copy(e.pos).add(e.kick);
-      const speed = s.heading ? 1 : 0;
       const up = e.pos.clone().normalize();
       let fwd;
       if (s.heading) fwd = new THREE.Vector3(...s.heading).sub(e.pos);
@@ -1412,11 +1345,6 @@ export class View {
         e.hitT *= Math.exp(-dt * 11);
         L.u.uHit.value = Math.min(1, e.hitT); L.u.uGhost.value = e.ghost; L.u.uT.value = this.time;
         L.u.uWorn.value = s.damaged ? 0.8 : Math.max(0, Math.min(1, (0.6 - hpk) * 2.4));
-        for (const p of D.plumes) {
-          const w = p.size * (0.85 + 0.75 * speed + 0.08 * Math.sin(this.time * 23 + e.pos.x * 9));
-          p.o.scale.setScalar(p.o.scale.x + (w - p.o.scale.x) * (1 - Math.exp(-dt * 8)));
-          p.o.material.opacity = 0.72 * (1 - e.ghost * 0.75);
-        }
         // Holed hulls trail smoke and embers.
         if (show && s.fight && hpk < 0.45 && hpk > 0 && e.ghost < 0.5) {
           e.smokeT -= dt * (1.6 - hpk * 2);
@@ -1792,7 +1720,22 @@ export class View {
     this.fx.push({ obj: s, t: 0, life, kind: 'flash', size: Math.min(size, 0.62), base });
     return s;
   }
-  explode(p, side, size, opts) { this.blast.explode(new THREE.Vector3(...p), side, size, opts); }
+  // The hunter's gate opens behind the moon, where the camera is about to look.
+  // Against the main fleet, something larger shows itself behind the gate.
+  arrive(boss) {
+    const { tYaw, tPitch } = this.cam, cp = Math.cos(tPitch);
+    const back = new THREE.Vector3(-Math.sin(tYaw) * cp, -Math.sin(tPitch), -Math.cos(tYaw) * cp);
+    const right = new THREE.Vector3(Math.cos(tYaw), 0, -Math.sin(tYaw)), up = right.clone().cross(back);
+    this.epic.openGate(back.clone().multiplyScalar(6).addScaledVector(up, this.camera.aspect > 1 ? 2.7 : 3.7).addScaledVector(right, boss ? 0.3 : 1.2), boss ? 4.4 : 2.7, boss ? 6.5 : 3.6, boss ? 1 : 0.15);
+    if (boss) { this.epic.lookAt = 0.9; }
+  }
+  explode(p, side, size, opts = {}) {
+    const q = new THREE.Vector3(...p), big = { battleship: 1.5, titan: 3.1 }[opts.hull];
+    this.blast.explode(q, side, size, opts);
+    // The great ones light up the moon. Timed to the reactor in fx.js.
+    if (big) this.blast.later(opts.hull === 'titan' ? 1.29 : 0.62, () => this.epic.nova(q, big, opts.hull === 'titan' ? 2.8 : 1.6, side));
+    if (opts.surface) this.epic.scar(q, opts.hull === 'battleship' ? 1.3 : 0.8);
+  }
   gateFlash(p) { this.blast.gate(new THREE.Vector3(...p)); }
   // Project a 3D world point to canvas CSS pixel coordinates for crisp HUD power tags.
   projectPos(pos) {
@@ -1815,12 +1758,12 @@ export class View {
 
     const spawnRing = (center, maxR, life, { col = color, op = 0.68, shrink = false, tangent = true, thin = false, hex = false } = {}) => {
       const geo = hex
-        ? cached('pring_hex', () => new THREE.RingGeometry(0.82, 1.0, 6))
+        ? cached('pring_hex', () => new THREE.RingGeometry(0.94, 1.0, 6))
         : thin
-          ? cached('pring_thin', () => new THREE.RingGeometry(0.93, 1.0, 40))
-          : cached('pring_med', () => new THREE.RingGeometry(0.84, 1.0, 40));
+          ? cached('pring_thin', () => new THREE.RingGeometry(0.975, 1.0, 64))
+          : cached('pring_med', () => new THREE.RingGeometry(0.955, 1.0, 64));
       const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-        color: col, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false,
+        color: col, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
       }));
       m.position.copy(center);
       if (tangent) m.quaternion.copy(qUp); else m.lookAt(this.camera.position);
@@ -1968,11 +1911,6 @@ export class View {
   frame(dt, phase) {
     this.time += dt;
     if (this.starMat) this.starMat.uniforms.uTime.value = this.time;
-    if (this.plumes && this.plumes.userData.planes) {
-      for (const p of this.plumes.userData.planes) {
-        p.m.material.opacity = p.baseOp * (0.86 + 0.14 * Math.sin(this.time * 0.9 + p.phase));
-      }
-    }
     if (this.approach.visible && this.approach.userData.spin) this.approach.userData.spin.rotation.z = this.time * 0.18;
     if (this.pincer.visible && this.pincer.userData.spin) this.pincer.userData.spin.rotation.z = -this.time * 0.18;
     // The arrow has done its job once the wave is here.
@@ -1993,7 +1931,9 @@ export class View {
     this.updateColony(phase);
     this.updateFx(ft);
     this.blast.update(ft);
-    this.moon.rotation.y = 0;
-    if (!this.renderless) this.renderer.render(this.scene, this.camera);
+    this.epic.update(dt, ft, this.dreadNow, phase);
+    if (this.renderless) return;
+    this.epic.render(this.renderer, this.camera);
+    this.renderer.render(this.scene, this.camera);
   }
 }
