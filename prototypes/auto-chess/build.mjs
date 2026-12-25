@@ -6,6 +6,9 @@ const here = new URL('.', import.meta.url).pathname;
 
 const HULLS = ['corvette', 'destroyer', 'cruiser', 'battleship', 'titan'];
 const SIDES = ['armada', 'hunter'];
+// Hunter ships with a hull of their own (see HUNTER_MODELS in src/data.js).
+const SPECIALS = ['rasp', 'cantor', 'brood', 'hollow'].map(k => `${k}-hunter`);
+const SHIP_KEYS = [...HULLS.flatMap(h => SIDES.map(s => `${h}-${s}`)), ...SPECIALS];
 const ENV_TEX = {
   moonColor: ['moon-color.jpg', 'image/jpeg'],
   moonNormal: ['moon-normal.jpg', 'image/jpeg'],
@@ -21,7 +24,7 @@ const SCENES = { room: 'control-room', hush: 'end-hush', eye: 'end-eye-opens' };
 // The heavy art, in the order it should arrive. src/assets.js picks it up.
 async function heavyArt() {
   const env = k => [k, fs.readFileSync(`${here}art/env/${ENV_TEX[k][0]}`)];
-  const hulls = await Promise.all(SIDES.flatMap(s => HULLS.map(async h => [`${h}-${s}`, await shrinkGlb(fs.readFileSync(`${here}art/hulls/${h}-${s}.glb`))])));
+  const hulls = await Promise.all([...SHIP_KEYS.map(k => [k, `hulls/${k}`]), ['refits', 'refits/refits']].map(async ([k, f]) => [k, await shrinkGlb(fs.readFileSync(`${here}art/${f}.glb`))]));
   const scenes = Object.entries(SCENES).map(([k, f]) => ['scene-' + k, fs.readFileSync(`${here}../art/${f}.jpg`)]);
   return [...scenes, ...Object.keys(ENV_TEX).map(env), ...hulls];
 }
@@ -31,7 +34,7 @@ const artKeys = {
   setup(b) {
     b.onResolve({ filter: /^virtual:art-keys$/ }, () => ({ path: 'virtual:art-keys', namespace: 'art-keys' }));
     b.onLoad({ filter: /.*/, namespace: 'art-keys' }, () => ({ loader: 'js', contents:
-      `export const SCENE_KEYS = ${JSON.stringify(Object.keys(SCENES))};\nexport const HULL_KEYS = ${JSON.stringify(SIDES.flatMap(s => HULLS.map(h => `${h}-${s}`)))};\nexport const ENV_MIME = ${JSON.stringify(Object.fromEntries(Object.entries(ENV_TEX).map(([k, v]) => [k, v[1]])))};` }));
+      `export const SCENE_KEYS = ${JSON.stringify(Object.keys(SCENES))};\nexport const HULL_KEYS = ${JSON.stringify(SHIP_KEYS)};\nexport const ENV_MIME = ${JSON.stringify(Object.fromEntries(Object.entries(ENV_TEX).map(([k, v]) => [k, v[1]])))};` }));
   },
 };
 
@@ -41,13 +44,7 @@ const inlineUiAssets = {
     b.onResolve({ filter: /^virtual:ui-assets$/ }, () => ({ path: 'virtual:ui-assets', namespace: 'ui-assets' }));
     b.onLoad({ filter: /.*/, namespace: 'ui-assets' }, () => {
       const thumbs = {};
-      for (const h of HULLS) {
-        for (const s of SIDES) {
-          const key = `${h}-${s}`;
-          const buf = fs.readFileSync(`${here}art/ui/thumbs/${key}.jpg`);
-          thumbs[key] = `data:image/jpeg;base64,${buf.toString('base64')}`;
-        }
-      }
+      for (const key of SHIP_KEYS) thumbs[key] = `data:image/jpeg;base64,${fs.readFileSync(`${here}art/ui/thumbs/${key}.jpg`).toString('base64')}`;
       const titleBuf = fs.readFileSync(`${here}art/ui/title-epic.jpg`);
       const titleBg = `data:image/jpeg;base64,${titleBuf.toString('base64')}`;
       return { contents: `export const UI_ASSETS = ${JSON.stringify({ thumbs, titleBg, scenes: {} })};`, loader: 'js' };

@@ -41,7 +41,7 @@ export function prep(G, s, p) {
   const have = role => s.fleet.filter(f => f.roles[0] === role).length;
   const worth = v => { const i = ROLE_ORDER.indexOf(v.roles[0]); return p.role[i] / (1 + 0.6 * have(v.roles[0])) * 4 + p.size * HULLS[v.hull].points + (hashStr(s.seed + v.id) % 10) / 10; };
   for (const f of s.fleet) if (f.damaged && s.flux >= G.repairCostOf(f)) G.repair(s, f.uid);
-  if (s.colony.hp <= COLONY.hp - COLONY.repairPer && s.flux >= COLONY.repairCost + 2) G.repairColony(s);
+  if (s.colony.hp <= COLONY.hp - COLONY.repairPer && s.flux >= G.patchCost(s) + 2) G.repairColony(s);
   if (r() < p.scan) G.scan(s);
   let guard = 12;
   while (s.fleet.length < G.cap(s) && guard-- > 0) {

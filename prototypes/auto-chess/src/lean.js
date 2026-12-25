@@ -12,13 +12,13 @@ export function skipDarkLights() {
 
 // Joins the still parts under a group into one mesh per material. Parts in
 // `keep`, and anything see-through or already joined, stay as they are.
-// `cache` (a Map) and `key` let ships that look the same share the result.
-export function joinParts(group, { keep = [], only = null, cache = null, key = '' } = {}) {
+// `cache` (a Map) and `key` let things that look the same share the result.
+export function joinParts(group, { keep = [], cache = null, key = '' } = {}) {
   group.updateMatrixWorld(true);
   const back = new THREE.Matrix4().copy(group.matrixWorld).invert(), sets = new Map();
   group.traverse(o => {
     if (!o.isMesh || o === group || keep.includes(o) || o.children.length || Array.isArray(o.material) || o.material.transparent) return;
-    if (only && !only.includes(o.material)) return;
+    if (o.matrixWorld.determinant() < 0) return; // mirrored parts would turn inside out
     if (!sets.has(o.material)) sets.set(o.material, []);
     sets.get(o.material).push(o);
   });

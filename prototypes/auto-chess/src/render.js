@@ -10,7 +10,7 @@ import { HULL_KEYS, ENV_MIME } from 'virtual:art-keys';
 import { asset } from './assets.js';
 import { skipDarkLights, joinParts } from './lean.js';
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, MOON_R, dot } from './geo.js';
-import { HULLS, ROLES } from './data.js';
+import { HULLS, ROLES, modelKey } from './data.js';
 import { Fx } from './fx.js';
 import { Epic } from './epic.js';
 
@@ -69,7 +69,7 @@ function loadEnvTextures(maxAniso = 4) {
 
 // Subtle cosmic IBL for metallic ships and weathered colony domes so they remain
 // readable on Enceladus's deep shadow side without washing out the moon's shadow.
-function buildSpaceEnvMap(renderer) {
+export function buildSpaceEnvMap(renderer) {
   const cv = document.createElement('canvas');
   cv.width = 128; cv.height = 64;
   const g = cv.getContext('2d');
@@ -153,6 +153,7 @@ const geoCache = new Map();
 function cached(key, make) { if (!geoCache.has(key)) geoCache.set(key, make()); return geoCache.get(key); }
 
 const hullTemplates = new Map();
+const refitParts = new Map(); // the twelve parts in art/refits/refits.glb, by refit id
 let hullsLoaded = false;
 let hullLoadPromise = null;
 
@@ -181,173 +182,70 @@ export function preloadHulls() {
         hullTemplates.set(key, gltf.scene);
         resolve();
       }, reject);
-    }); }),
+    }); }).concat(asset('refits').then(b64 => b64 && new Promise((resolve, reject) => {
+      loader.parse(base64ToArrayBuffer(b64), '', gltf => {
+        gltf.scene.traverse(o => { if (o.isMesh) { o.material.emissiveIntensity = 1.6; o.material.envMapIntensity = 1.5; o.material.side = THREE.DoubleSide; refitParts.set(o.name, o); } });
+        resolve();
+      }, reject);
+    }))),
   ).then(() => { hullsLoaded = true; });
   return hullLoadPromise;
 }
 
-function mats(side) {
-  if (side === 0) return {
-    body: new THREE.MeshStandardMaterial({ color: C.teal, roughness: 0.72, metalness: 0.28, envMapIntensity: 1.25 }),
-    trim: new THREE.MeshStandardMaterial({ color: C.cream, roughness: 0.76, metalness: 0.14, envMapIntensity: 1.25 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x3a3640, roughness: 0.65, metalness: 0.42, envMapIntensity: 1.25 }),
-    glow: new THREE.MeshBasicMaterial({ color: C.ochre }),
-    veil: new THREE.MeshStandardMaterial({ color: 0x3b2f52, roughness: 0.4, metalness: 0.2, emissive: C.violet, emissiveIntensity: 0.35, envMapIntensity: 1.1 }),
-    core: new THREE.MeshBasicMaterial({ color: 0xeeb366 }),
-  };
-  return {
-    body: new THREE.MeshStandardMaterial({ color: 0x5b4a54, roughness: 0.5, metalness: 0.4, envMapIntensity: 1.25 }),
-    trim: new THREE.MeshStandardMaterial({ color: 0xb8a990, roughness: 0.65, metalness: 0.15, envMapIntensity: 1.25 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x18141c, roughness: 0.5, metalness: 0.5, envMapIntensity: 1.25 }),
-    glow: new THREE.MeshBasicMaterial({ color: C.crimson }),
-    veil: new THREE.MeshStandardMaterial({ color: 0x251a2c, roughness: 0.4, metalness: 0.2, emissive: C.magenta, emissiveIntensity: 0.4, envMapIntensity: 1.1 }),
-    core: new THREE.MeshBasicMaterial({ color: 0xe64545 }),
-  };
+function ball(r) { return cached('ball' + r, () => new THREE.SphereGeometry(r, 10, 8)); }
+
+// Refit parts share one material per ship. On hunter ships the cream goes to cold steel and the lamps to crimson.
+function refitMaterial(side) {
+  const m = refitParts.get('coil').material.clone();
+  if (side) { m.color.setRGB(0.42, 0.50, 0.72); m.emissive.setRGB(0.75, 0.05, 0.12); m.metalness = 0.5; m.roughness = 0.48; }
+  return m;
 }
 
 // Ships point along +Z, with +Y away from the moon.
-function cyl(r1, r2, l, seg = 10) { return cached('cyl' + r1 + r2 + l + seg, () => new THREE.CylinderGeometry(r1, r2, l, seg).rotateX(Math.PI / 2)); }
-function ball(r) { return cached('ball' + r, () => new THREE.SphereGeometry(r, 10, 8)); }
-function torus(r, t) { return cached('tor' + r + t, () => new THREE.TorusGeometry(r, t, 6, 18)); }
-
-function mesh(g, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; }
-
 // Hull model lengths & radii (in model units before scaling, matching art/hulls GLBs).
 export const LEN = { corvette: 0.9, destroyer: 1.3, cruiser: 1.4, battleship: 1.75, titan: 2.4 };
 export const RAD = { corvette: 0.12, destroyer: 0.15, cruiser: 0.15, battleship: 0.3, titan: 0.34 };
-// Actual midship waist radii of the sculpted GLBs so armour collars & struts hug the hull tightly.
-const WAIST_R = { corvette: 0.088, destroyer: 0.175, cruiser: 0.178, battleship: 0.295, titan: 0.245 };
+// Half width and half height amidships, so collars and hoops hug each hull.
+const WAIST = {
+  'corvette-armada': [0.088, 0.088], 'destroyer-armada': [0.175, 0.175], 'cruiser-armada': [0.178, 0.178], 'battleship-armada': [0.295, 0.295], 'titan-armada': [0.245, 0.245],
+  'corvette-hunter': [0.085, 0.080], 'destroyer-hunter': [0.135, 0.135], 'cruiser-hunter': [0.155, 0.150], 'battleship-hunter': [0.385, 0.200], 'titan-hunter': [0.300, 0.250],
+  'rasp-hunter': [0.200, 0.170], 'cantor-hunter': [0.170, 0.140], 'brood-hunter': [0.420, 0.190], 'hollow-hunter': [0.380, 0.290],
+};
 
 // Marks where fire comes out. epic.js draws every flame on the board at once.
 function jet(r) { const o = new THREE.Object3D(); o.userData.jet = r; return o; }
 
-// Parent each refit directly to its named hp_* empty inside the loaded GLB hull.
-function attachRefit(kind, hull, m, side, hullRoot) {
-  const L = LEN[hull], R = WAIST_R[hull];
-  const mount = (name, obj) => {
-    const hp = hullRoot.getObjectByName(name);
-    (hp || hullRoot).add(obj);
-    return hp;
+// Hang a refit part on its named hp_* mounting point inside the hull.
+function attachRefit(kind, key, hull, mat, hullRoot) {
+  const L = LEN[hull], [rx, ry] = WAIST[key], R = (rx + ry) / 2;
+  const hang = (at, sx, sy = sx, sz = sx) => {
+    const o = new THREE.Mesh(refitParts.get(kind).geometry, mat);
+    o.scale.set(sx, sy, sz);
+    ((typeof at === 'string' && hullRoot.getObjectByName(at)) || hullRoot).add(o);
+    if (Array.isArray(at)) o.position.set(...at);
+    return o;
   };
-  if (kind === 'coil') {
-    const g = new THREE.Group();
-    g.add(mesh(cyl(0.065, 0.078, 0.06), m.dark, 0, 0, 0)).rotation.x = Math.PI / 2;
-    g.add(mesh(cyl(0.028, 0.036, 0.08, 6), m.dark, 0, -0.04, 0)).rotation.x = Math.PI / 2;
-    for (const s of [-1, 1]) g.add(mesh(cyl(0.014, 0.014, 0.28, 6), m.trim, s * 0.034, 0.025, 0.14));
-    mount('hp_coil', g);
-  } else if (kind === 'spine') {
-    const g = new THREE.Group();
-    g.add(mesh(cyl(0.026, 0.036, L * 0.86, 8), m.dark, 0, 0, -L * 0.43));
-    g.add(mesh(cyl(0.044, 0.044, 0.055), m.trim, 0, 0, 0));
-    mount('hp_spine', g);
-  } else if (kind === 'flak') {
-    const g = new THREE.Group();
-    const fr = R + 0.045;
-    g.add(mesh(torus(fr, 0.015), m.trim, 0, 0, 0));
-    for (let k = 0; k < 8; k++) {
-      const a = k * Math.PI / 4;
-      g.add(mesh(cyl(0.011, 0.011, 0.11, 5), m.dark, Math.cos(a) * fr, Math.sin(a) * fr, 0.055));
-    }
-    mount('hp_flak', g);
-  } else if (kind === 'veil') {
-    for (const [s, hpName] of [[1, 'hp_veil_R'], [-1, 'hp_veil_L']]) {
-      const g = new THREE.Group();
-      const strut = mesh(cyl(0.016, 0.018, 0.14, 6), m.dark, -s * 0.06, 0, 0);
-      strut.rotation.z = Math.PI / 2;
-      g.add(strut);
-      const vane = new THREE.Mesh(cached('vaneplane' + hull, () => {
-        const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(L * 0.48, 0.02); sh.lineTo(L * 0.30, R * 0.95); sh.lineTo(0, R * 0.62); sh.closePath();
-        return new THREE.ShapeGeometry(sh);
-      }), m.veil);
-      vane.material.side = THREE.DoubleSide;
-      vane.rotation.set(0, -Math.PI / 2, s * 0.85);
-      g.add(vane);
-      mount(hpName, g);
-    }
-  } else if (kind === 'mast') {
-    const g = new THREE.Group();
-    const pole = mesh(cyl(0.012, 0.016, 0.28, 6), m.dark, 0, -0.02, 0);
-    pole.rotation.x = Math.PI / 2;
-    g.add(pole);
-    const dish = mesh(cached('dish', () => new THREE.SphereGeometry(0.095, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.6)), m.trim, 0, 0.11, 0);
-    dish.rotation.x = -0.6;
-    g.add(dish);
-    mount('hp_mast', g);
-  } else if (kind === 'plate') {
-    const g = new THREE.Group();
-    g.add(mesh(cyl(R * 1.12, R * 1.12, L * 0.20, 12), m.trim, 0, 0, 0));
-    g.add(mesh(cyl(R * 1.08, R * 1.08, L * 0.14, 12), m.trim, 0, 0, -L * 0.28));
-    mount('hp_plate', g);
-  } else if (kind === 'drive') {
-    for (const [s, hpName] of [[1, 'hp_drive_R'], [-1, 'hp_drive_L']]) {
-      const g = new THREE.Group();
-      const pylon = mesh(cyl(0.022, 0.028, 0.18, 6), m.dark, -s * 0.08, 0.01, 0.02);
-      pylon.rotation.z = Math.PI / 2;
-      g.add(pylon);
-      g.add(mesh(cyl(0.048, 0.084, 0.16, 8), m.dark, 0, 0, 0));
-      const j = jet(0.05); j.position.z = -0.08; g.add(j);
-      mount(hpName, g);
-    }
-  } else if (kind === 'baffle') {
-    // A long open sleeve with fins that hides the engine glow.
-    const g = new THREE.Group(), r0 = R * 0.62;
-    const sleeve = new THREE.Mesh(cached('sleeve' + hull, () => new THREE.CylinderGeometry(r0 * 1.12, r0 * 1.42, L * 0.17, 14, 1, true).rotateX(Math.PI / 2)), m.dark);
-    sleeve.material.side = THREE.DoubleSide;
-    g.add(sleeve);
-    g.add(mesh(torus(r0 * 1.42, 0.012), m.trim, 0, 0, -L * 0.085));
-    for (let k = 0; k < 6; k++) {
-      const a = k * Math.PI / 3 + 0.5, rod = mesh(cyl(0.009, 0.014, L * 0.22, 5), m.trim, Math.cos(a) * r0 * 1.36, Math.sin(a) * r0 * 1.36, 0);
-      g.add(rod);
-    }
-    mount('hp_engine', g);
-  } else if (kind === 'grapnel') {
-    // A cable drum under the bow with three hooked prongs.
-    const g = new THREE.Group();
-    const drum = mesh(cyl(0.04, 0.04, 0.09, 10), m.dark, 0, 0, 0); drum.rotation.y = Math.PI / 2; g.add(drum);
-    g.add(mesh(cyl(0.011, 0.011, 0.2, 5), m.trim, 0, 0, 0.12));
-    for (let k = 0; k < 3; k++) {
-      const hook = mesh(cached('hook', () => new THREE.TorusGeometry(0.05, 0.010, 5, 10, Math.PI * 0.8)), m.trim, 0, 0, 0.22);
-      hook.rotation.set(0, Math.PI / 2, 0); hook.rotateX(k * Math.PI * 2 / 3); hook.translateY(0.05);
-      g.add(hook);
-    }
-    g.position.set(0, -R * 1.05, L * 0.24);
-    hullRoot.add(g);
-  } else if (kind === 'aegis') {
-    // Two field hoops standing clear of the hull, with amber emitters.
-    const g = new THREE.Group(), r0 = R * 1.2 + 0.12;
-    for (const z of [L * 0.09, -L * 0.07]) g.add(mesh(torus(r0, 0.011), m.trim, 0, 0, z));
-    for (let k = 0; k < 4; k++) {
-      const a = Math.PI / 4 + k * Math.PI / 2, x = Math.cos(a) * r0, y = Math.sin(a) * r0;
-      g.add(mesh(cyl(0.012, 0.012, L * 0.17, 5), m.dark, x, y, L * 0.01));
-      g.add(mesh(ball(0.026), m.core, x, y, L * 0.01));
-    }
-    hullRoot.add(g);
-  } else if (kind === 'mend') {
-    // Three small tenders keeping station round the hull.
-    for (let k = 0; k < 3; k++) {
-      const a = 0.6 + k * 2.1, g = new THREE.Group();
-      g.add(mesh(ball(0.03), m.trim));
-      g.add(mesh(torus(0.045, 0.007), m.dark));
-      g.add(mesh(ball(0.012), m.core, 0, 0, 0.03));
-      g.scale.setScalar(1.4);
-      g.position.set(Math.cos(a) * (R * 1.3 + 0.16), Math.sin(a) * (R * 1.3 + 0.16), L * (0.22 - k * 0.2));
-      hullRoot.add(g);
-    }
-  } else if (kind === 'relay') {
-    // A stacked-disc aerial, set back from the sensor mast.
-    const g = new THREE.Group();
-    const pole = mesh(cyl(0.010, 0.016, 0.34, 6), m.dark, 0, 0.12, 0); pole.rotation.x = Math.PI / 2; g.add(pole);
-    [0.075, 0.055, 0.036].forEach((r, i) => { const d = mesh(cyl(r, r, 0.012, 14), m.trim, 0, 0.09 + i * 0.075, 0); d.rotation.x = Math.PI / 2; g.add(d); });
-    g.add(mesh(ball(0.017), m.core, 0, 0.30, 0));
-    g.position.z = -0.14;
-    mount('hp_mast', g);
-  }
+  // Small parts grow a little with the hull so they still read on the big ones.
+  const k = { corvette: 0.8, destroyer: 1.1, cruiser: 1.2, battleship: 1.5, titan: 1.7 }[hull];
+  if (kind === 'coil') hang('hp_coil', k * 1.25);
+  else if (kind === 'spine') hang('hp_spine', L * 0.9);
+  else if (kind === 'flak') hang('hp_flak', rx + 0.07, ry + 0.07, R * 0.6 + 0.12);
+  else if (kind === 'veil') { hang('hp_veil_R', k * 1.2); hang('hp_veil_L', -k * 1.2, k * 1.2, k * 1.2); }
+  else if (kind === 'mast' || kind === 'relay') hang('hp_mast', k);
+  else if (kind === 'plate') hang('hp_plate', rx * 1.02, ry * 1.02, L * 0.21);
+  else if (kind === 'drive') for (const [side, at] of [[1, 'hp_drive_R'], [-1, 'hp_drive_L']]) {
+    const o = hang(at, side * k * 1.6, k * 1.6, k * 1.6), j = jet(0.062 * k); j.position.z = -0.12; o.add(j);
+  } else if (kind === 'baffle') hang('hp_engine', R * 0.8, R * 0.8, L * 0.115).position.z = L * 0.03;
+  else if (kind === 'grapnel') hang([0, -ry * 1.08, L * 0.24], k * 1.1);
+  else if (kind === 'aegis') hang([0, 0, L * 0.01], rx * 1.2 + 0.13, ry * 1.2 + 0.13, L * 0.36);
+  // Three small tenders keeping station round the hull.
+  else if (kind === 'mend') for (let i = 0; i < 3; i++) { const a = 0.6 + i * 2.1; hang([Math.cos(a) * (rx * 1.3 + 0.14), Math.sin(a) * (ry * 1.3 + 0.14), L * (0.22 - i * 0.2)], k * 2.1); }
 }
 
 // One look for every hull part: a rim light so dark hulls read against dark
 // space, a flash when hit, a shimmer when cloaked and a burn-away when lost.
 // All parts of a ship share one set of uniforms, and all ships one program.
-const RIM = [new THREE.Color(0.42, 0.60, 0.58), new THREE.Color(0.66, 0.16, 0.14)];
+const RIM = [new THREE.Color(0.42, 0.60, 0.58), new THREE.Color(0.40, 0.36, 0.48)];
 function dressShip(root, side) {
   const u = { uHit: { value: 0 }, uBurn: { value: 0 }, uGhost: { value: 0 }, uWorn: { value: 0 }, uT: { value: 0 }, uRim: { value: RIM[side ? 1 : 0] } };
   const list = [];
@@ -372,7 +270,7 @@ function dressShip(root, side) {
           if (uWorn > 0.0) {
             float w = sNoise(vObjP * 11.0);
             outgoingLight *= 1.0 - 0.55 * uWorn * smoothstep(0.45, 0.7, w);
-            outgoingLight += vec3(0.85, 0.28, 0.07) * uWorn * smoothstep(0.70, 0.80, w) * (0.55 + 0.45 * sin(uT * 7.0 + w * 40.0));
+            outgoingLight += vec3(0.85, 0.28, 0.07) * uWorn * smoothstep(0.70, 0.80, w) * (0.55 + 0.45 * sin(uT * 7.0 + w * 8.0));
           }
           if (uBurn > 0.0) {
             float n = sNoise(vObjP * 9.0) * 0.7 + sNoise(vObjP * 23.0) * 0.3;
@@ -391,10 +289,9 @@ function dressShip(root, side) {
 }
 
 export function buildShip(spec, side) {
-  const m = mats(side);
   const root = new THREE.Group();
   const model = new THREE.Group();
-  const key = `${spec.hull}-${side ? 'hunter' : 'armada'}`;
+  const key = modelKey(spec, side), refits = spec.refits || [];
   const tpl = hullTemplates.get(key);
   let muzzle = null;
   const jets = [];
@@ -405,12 +302,13 @@ export function buildShip(spec, side) {
         o.material = Array.isArray(o.material) ? o.material.map(mt => mt.clone()) : o.material.clone();
       }
     });
-    const engHp = hullRoot.getObjectByName('hp_engine');
-    if (engHp) {
-      engHp.add(jet(WAIST_R[spec.hull] * ((spec.refits || []).includes('baffle') ? 0.22 : 0.48)));
-    }
-    for (const r of spec.refits || []) attachRefit(r, spec.hull, m, side, hullRoot);
-    if ((spec.refits || []).length) joinParts(hullRoot, { only: Object.values(m), cache: geoCache, key: 'refits|' + key + '|' + spec.refits.join() });
+    // Hunter hulls mark each engine with a jet_<n>_<radius in thousandths> point; the others burn from hp_engine.
+    const muffle = refits.includes('baffle') ? 0.46 : 1, own = [];
+    hullRoot.traverse(o => { const j = /^jet_\d+_(\d+)$/.exec(o.name); if (j) own.push([o, j[1] / 1000]); });
+    if (!own.length) { const e = hullRoot.getObjectByName('hp_engine'); if (e) own.push([e, WAIST[key][0] * 0.48]); }
+    for (const [o, r] of own) o.add(jet(r * muffle));
+    const mat = refits.length ? refitMaterial(side) : null;
+    for (const r of refits) attachRefit(r, key, spec.hull, mat, hullRoot);
     muzzle = hullRoot.getObjectByName('hp_muzzle') || null;
     hullRoot.updateMatrixWorld(true);
     hullRoot.traverse(o => { if (o.userData.jet) { const p = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld); jets.push({ x: p.x, y: p.y, z: p.z, r: o.userData.jet }); } });
@@ -420,7 +318,7 @@ export function buildShip(spec, side) {
   model.scale.setScalar(s);
   root.add(model);
   const look = dressShip(model, side);
-  root.userData = { model, side, muzzle, look, jets, scale: s, span: HULLS[spec.hull].size * SHIP_SCALE, used: [m.body, m.trim, m.dark, m.glow, m.veil, m.core] };
+  root.userData = { model, side, muzzle, look, jets, scale: s, span: HULLS[spec.hull].size * SHIP_SCALE, used: [] };
   return root;
 }
 
@@ -874,6 +772,7 @@ export class View {
     for (const t of Object.values(this.envTex)) await send(t);
     const maps = [];
     for (const tpl of hullTemplates.values()) tpl.traverse(o => { if (o.isMesh) for (const mt of [].concat(o.material)) maps.push(mt.map, mt.emissiveMap); });
+    for (const o of refitParts.values()) maps.push(o.material.map, o.material.emissiveMap);
     for (const t of maps) await send(t);
     // One solid and one cloaked ship a side with every kind of refit part, then
     // marks, bars and flashes. They are kept so that their shaders are too.
@@ -885,7 +784,7 @@ export class View {
     }
     const also = { transparent: true, depthWrite: false }, bright = { ...also, blending: THREE.AdditiveBlending };
     for (const m of [{}, { map: this.tex.dot }, { map: this.tex.dot, ...bright }]) samples.push(new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, ...m })));
-    for (const m of [{ ...bright, side: THREE.DoubleSide }, { ...also, side: THREE.DoubleSide }, also]) samples.push(mesh(ball(0.02), new THREE.MeshBasicMaterial(m)));
+    for (const m of [{ ...bright, side: THREE.DoubleSide }, { ...also, side: THREE.DoubleSide }, also]) samples.push(new THREE.Mesh(ball(0.02), new THREE.MeshBasicMaterial(m)));
     samples.push(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 1, 0)]), new THREE.LineBasicMaterial(also)));
     for (const s of samples) { s.traverse(o => { o.frustumCulled = false; }); this.scene.add(s); }
     const done = this.renderer.compileAsync ? this.renderer.compileAsync(this.scene, this.camera) : this.renderer.compile(this.scene, this.camera);
@@ -1257,7 +1156,7 @@ export class View {
     for (const s of list) {
       keep.add(s.key);
       let e = this.ships.get(s.key);
-      const sig = s.spec.hull + '|' + (s.spec.refits || []).join(',') + '|' + s.side + '|' + (hullsLoaded ? 1 : 0);
+      const sig = modelKey(s.spec, s.side) + '|' + (s.spec.refits || []).join(',') + '|' + s.side + '|' + (hullsLoaded ? 1 : 0);
       if (!e || e.sig !== sig) {
         if (e) this.removeShip(s.key);
         e = this.makeShipEntry(s, sig);

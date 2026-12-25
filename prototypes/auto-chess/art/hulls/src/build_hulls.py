@@ -1871,7 +1871,8 @@ def main():
     print("-" * 82)
     for idx, hull in enumerate(["corvette", "destroyer", "cruiser", "battleship", "titan"]):
         spec = HULL_SPECS[hull]
-        for sidx, side in enumerate(["armada", "hunter"]):
+        # The hunter side is retired: build_hunter.py makes those hulls now.
+        for sidx, side in enumerate(["armada"]):
             builder = BUILDERS[hull](side)
             tex = make_atlas(side, spec["tex_size"], seed_base + idx * 31 + sidx * 7)
             out_path = OUT_DIR / f"{hull}-{side}.glb"
@@ -1899,7 +1900,7 @@ def main():
         raise SystemExit(1)
     # Write lightweight stats JSON for compose_sheet.py so the reference sheet displays exact live numbers
     Path("/tmp/orbit_hull_manifest.json").write_text(json.dumps(manifest, indent=2))
-    print("\nAll 10 hull GLB models built and verified within budgets.")
+    print("\nAll 5 armada hull GLB models built and verified within budgets.")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
-# Auto-chess speed pass (claude/phone-speed)
+# Auto-chess speed pass (claude/phone-speed-next)
 
-25 Dec 2026. Built on main 9630e0f. Not merged, not live. No rules changed, and the picture is meant to look the same.
+25 Dec 2026. Built on main 9630e0f, then joined with claude/next-test f3a7446 (the hunter's rebuilt ships and the fleet balance). Not merged, not live. No rules changed, and the picture is meant to look the same.
 
 ## Results
 
@@ -19,7 +19,20 @@ Measured in headless Chrome with software graphics on a 4-core server, 390 x 844
 
 The one figure that is worse is tapping Play at once. The game now prepares its graphics before the board opens. Before, the board opened sooner and then froze. A player who reads the title for a few seconds never sees the wait.
 
-Same fight, same moment, before and after: average difference 0.1 out of 255 a pixel, and 0.02% of pixels differ by more than 8. The visible one is a cloaked ship, whose see-through refit parts now overlap in a different order.
+Same fight, same moment, before and after: average difference 0.1 out of 255 a pixel, and 0.02% of pixels differ by more than 8. The visible one is a cloaked ship, whose old see-through refit parts overlapped in a different order.
+
+### With the hunter's new ships
+
+The table above is the speed work alone, against main. Joined with next-test f3a7446, against next-test without it:
+
+| | Before | After |
+|---|---|---|
+| Page on disk | 12.3 MB | 11.1 MB |
+| Download, gzipped | 7.8 MB | 7.1 MB |
+| Draw calls: prep, round 6 fight, last fight | 147, 172, 178 | 79, 104, 112 |
+| Drawing one frame | 192, 271, 318 ms | 174, 244, 289 ms |
+
+The new ships add about 1.8 MB to the download. The picture matches here too: no pixel is off by more than 12 out of 255.
 
 ## What changed
 
@@ -27,7 +40,7 @@ Same fight, same moment, before and after: average difference 0.1 out of 255 a p
 |---|---|
 | `build.mjs`, `src/assets.js` | The game and title come first in the page. Ships, textures and story paintings follow as separate tags. A run waits behind the opening screen until they are in |
 | `tools/shrink-glb.mjs` | Hull textures become WebP and normals use smaller numbers, at build time. `art/hulls/` is untouched, so new hulls get this for free |
-| `src/lean.js` | Refit, colony and defence parts are joined into one mesh per material. Lights that cannot reach a pixel are skipped |
+| `src/lean.js` | Colony and defence parts are joined into one mesh per material. Lights that cannot reach a pixel are skipped |
 | `src/look.js` | The sky's soft light on the moon is worked out by formula, not looked up |
 | `src/render.js` | The sky is painted last, only where it shows. Shaders are readied before they are needed (`warmUp`, `warmOne`) |
 | `src/pace.js`, `src/store.js` | The phone remembers the sharpness it settled on, and starts one step above it next time |
