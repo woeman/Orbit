@@ -1,9 +1,12 @@
 // Plays one whole run with a bot. Shared by the sweep and the tests.
 import * as G from '../src/game.js';
 import * as B from '../src/bot.js';
-import { runToEnd } from '../src/sim.js';
-export function playRun(seed, style, level) {
-  const s = G.newRun(seed, level);
+import { runToEnd, step } from '../src/sim.js';
+import { advise, give } from '../src/orders.js';
+// Fight to the end, with the planner giving orders if the run has them.
+export function fightOut(b) { while (!b.over) { const id = advise(b); if (id) give(b, id); step(b); } return b; }
+export function playRun(seed, style, level, x = process.env.ORDERS ? { o: 1 } : null) {
+  const s = G.newRun(seed, level, x);
   const rounds = [];
   while (s.phase !== 'over') {
     if (style === 'smart') B.smartPrep(s);
@@ -14,7 +17,7 @@ export function playRun(seed, style, level) {
     else if (style === 'idle') { if (s.round === 1) B.repeatPrep(s, 0); }
     const f = G.startFight(s);
     if (!f.ok) { s.phase = 'over'; s.over = { won: false, why: f.msg }; break; }
-    runToEnd(f.battle);
+    if (G.ordersOn(s)) fightOut(f.battle); else runToEnd(f.battle);
     G.resolveFight(s, f.battle);
     rounds.push(f.battle.result);
     if (s.phase === 'salvage') B.smartSalvage(s);

@@ -14,6 +14,7 @@ import { offerSectors, settleSector, sectorOf } from './replay/sectors.js';
 import { DOOR, GUEST_UID } from './replay/battle.js';
 import { openField } from './fields/fields.js';
 import * as Hunter from './hunter.js';
+import { ORDER } from './orders.js';
 import * as Duel from './rivals/draft.js'; // only used when s.duel is set
 import * as Camp from './campaign/run.js';
 
@@ -48,6 +49,7 @@ export function newRun(seed, level = 'standard', x = null) {
 function applyExtras(s, x) {
   s.x = { ...x };
   const m = s.mods = addMods(x.charter && charterOf(x.charter).mods, x.daily && dailyFor(x.daily).twist.mods, ...(x.moon ? Camp.startMods(x) : []));
+  if (x.o) m.wave = (m.wave || 1) * ORDER.wave; // a fleet that can be commanded meets a bigger wave
   s.flux += m.flux || 0;
   s.exposure += m.exposure || 0;
   s.colony.hp += m.colony || 0;
@@ -376,11 +378,14 @@ export function battleSpecs(s) {
 }
 
 export const approachDirOf = s => s.wave.dir || BEARINGS[s.wave.approach].dir;
+// Fleet orders run on the Energy left at launch. See orders.js.
+export const ordersOn = s => !!(s.x && s.x.o);
 export function startFight(s) {
   if (s.phase !== 'prep') return fail('Not now.');
   if (!deployed(s).length && !stranded(s)) return fail('Place at least one ship.');
+  const saved = Math.max(0, energyLeft(s));
   s.phase = 'fight';
-  const battle = createBattle(battleSpecs(s), sub(s.seed, s.round, 'fight'), { approachDir: BEARINGS[s.wave.approach].dir, colonyKnown: s.colony.known, perFight: s.wave.boss ? LEVELS[s.level || 'standard'].lastFight : COLONY.perFight, focus: s.wave.focus ?? (s.round >= 4 ? 0.3 : 0), grudge: s.wave.grudge ? s.wave.grudge.uid : null, listen: HUNTER[s.level || 'standard'], sector: sectorOf(s), field: s.field || null, bell: bellTolls(s), moon: s.moon });
+  const battle = createBattle(battleSpecs(s), sub(s.seed, s.round, 'fight'), { approachDir: BEARINGS[s.wave.approach].dir, colonyKnown: s.colony.known, perFight: s.wave.boss ? LEVELS[s.level || 'standard'].lastFight : COLONY.perFight, focus: s.wave.focus ?? (s.round >= 4 ? 0.3 : 0), grudge: s.wave.grudge ? s.wave.grudge.uid : null, listen: HUNTER[s.level || 'standard'], sector: sectorOf(s), field: s.field || null, bell: bellTolls(s), moon: s.moon, orders: ordersOn(s) ? saved : null });
   return { ok: true, battle };
 }
 
@@ -517,7 +522,7 @@ function salvageOffers(s) {
     } else if (k === 'derelict') {
       const id = s.derelictsLeft[Math.floor(r() * s.derelictsLeft.length)];
       const d = DERELICTS.find(x => x.id === id);
-      offers.push({ kind: 'derelict', id, title: d.name, text: 'A damaged ' + HULLS[d.hull].name + ' (' + d.roles.map(x => ROLES[x].name).join(', ') + ') drifting in the debris. ' + (d.power === 'freight' ? 'Free and ready to fight.' : 'Free, but it needs repair.') });
+      offers.push({ kind: 'derelict', id, title: d.name, text: (d.power === 'freight' ? 'A ' : 'A damaged ') + HULLS[d.hull].name + ' (' + d.roles.map(x => ROLES[x].name).join(', ') + ') drifting in the debris. ' + (d.power === 'freight' ? 'Free and ready to fight.' : 'Free, but it needs repair.') });
     } else {
       offers.push({ kind: 'repair', title: 'Repair drones', text: 'Repairs every damaged ship.' });
     }

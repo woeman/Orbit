@@ -8,9 +8,11 @@ import { formUp } from '../src/bot.js';
 import { BOARD, LOW, HIGH, BEARINGS, SHELL_NAMES, dot, zoneOf } from '../src/geo.js';
 import { HULLS, ROLES, ROLE_ORDER, packBonus, DOCTRINE, REFITS, REFIT_ORDER, POWERS, RULES, DEFENCES, DEFENCE_ORDER, COLONY, REINFORCE, PLANS, LEVELS, HUNTER_PATTERNS, VAULT_LEVEL_ROUND, sendBackRefund } from '../src/data.js';
 import { shipStats, step } from '../src/sim.js';
+import { FIELDS } from '../src/fields/fields.js';
+import { ORDERS, ORDER, ORDER_LIST, give } from '../src/orders.js';
 import { dispatchFor, answerDispatch } from '../src/story.js';
 import { SECTORS, STRAYS, chooseSector, sectorOf, prizeText } from '../src/replay/sectors.js';
-import { bossText, bossEnding } from '../src/replay/bosses.js';
+import { bossText, bossEnding, bossOf, bellTolls } from '../src/replay/bosses.js';
 import { dailyFor, isDay } from '../src/replay/daily.js';
 import { charterOf } from '../src/replay/charters.js';
 import { modText } from '../src/replay/mods.js';
@@ -31,7 +33,9 @@ const HELP = `Commands (separate several with ;):
   reinforce <site>       ${REINFORCE.cost} Flux: double hull, stronger gun, shield or sensor
   burn                   ${RULES.burnFlux} Flux for 1 more Energy this round, up to ${RULES.burnMax} times
   scan                   3 Energy: the wave, its side and its plan
-  launch                 fight the round            salvage <1-3>     after a fight
+  launch [orders]        fight the round. Orders are paid with leftover Energy, ${ORDER.cost} each, once a fight, at a second you
+                         choose: launch guns@6 brace@12 dark@15. ${ORDER_LIST.map(k => k + ' = ' + ORDERS[k].text).join(' ')}
+            salvage <1-3>     after a fight
   answer <1-3>           reply to a message         sector <name|none>  cross a strange sector, or don't`;
 
 function shipLine(f, counts) {
@@ -58,9 +62,9 @@ function waiting(s) {
     p('  sector none: ordinary space, no extra ship, no pay');
     return 'Choose a sector first.';
   }
-  if (s.wave.rare && !s.bossTold) {
-    const t = bossText(s.wave.rare, s.wave.copied); s.bossTold = true;
-    p(`${t.eyebrow.toUpperCase()}: ${t.title}. ${t.warn} ${t.rule} It leads the last wave in place of the Grave Bell.`);
+  if ((s.wave.rare || bellTolls(s)) && !s.bossTold) {
+    const t = bossText(bossOf(s), s.wave.copied); s.bossTold = true;
+    p(`${t.eyebrow.toUpperCase()}: ${t.title}. ${t.warn} ${t.rule} It leads the last wave.`);
   }
   return null;
 }
@@ -69,6 +73,7 @@ function look(s) {
   p(`== Round ${s.round}/${RULES.rounds} (${LEVELS[s.level].name}) | Flux ${s.flux} | ${s.phase === 'prep' ? 'Energy ' + G.energyLeft(s) + '/' + G.energyMax(s) + ' | ' : ''} Exposure ${s.exposure}/100 | Colony ${s.colony.hp}/${COLONY.hp}, mends ${LEVELS[s.level].mend} a round${s.colony.known ? ' (known to hunter)' : ''} | Fleet ${G.deployed(s).length}/${G.cap(s)} placed`);
   if (s.phase === 'salvage') { s.salvage.forEach((o, i) => p(`  Salvage ${i + 1}: ${o.title}. ${o.text} ${o.kind === 'derelict' ? POWERS[o.id] || '' : ''}`)); return; }
   if (sectorOf(s)) p(`Sector: ${SECTORS[sectorOf(s)].name}. ${SECTORS[sectorOf(s)].rule} Stop the wave: ${prizeText(s, sectorOf(s))}`);
+  if (s.field) p(`Battlefield: ${FIELDS[s.field.id].name}. ${FIELDS[s.field.id].rule} ${FIELDS[s.field.id].plan} Cells: ${(s.field.cells || []).join(', ')}`);
   p(`Hunter: ${s.wave.boss && !s.scanned ? 'Main fleet inbound. The bulkheads will be slow to close.' : s.wave.voice || s.wave.lines[0]}`);
   if (s.scanned) wave(s);
   for (const f of s.fleet) if (G.isRanged(s, f)) p(`  RANGED: #${f.uid} ${f.name} stands in a cell the hunter has measured. Fire there cannot be dodged and hits 40% harder. Move it one cell to spoil that.`);
@@ -86,11 +91,13 @@ function wave(s) {
   p(`SCAN: ${PLANS[w.plan].name}. ${PLANS[w.plan].text} ${w.ships.length} ships, mainly from ${BEARINGS[w.approach].name}${w.pincer != null ? ', others from ' + BEARINGS[w.pincer].name : ''}`);
   for (const x of w.ships) p(`  ${x.name}: ${HULLS[x.hull].name} ${x.roles.map(r => ROLES[r].name).join('+')}${x.group !== 'main' ? ' [' + x.group + ']' : ''}${x.refits.length ? ' {' + x.refits.map(r => REFITS[r].name).join(', ') + '}' : ''} ${(HUNTER_PATTERNS[x.pattern] || {}).note || ''}`);
 }
-function fight(s) {
+function fight(s, orders = []) {
+  const plan = orders.map(x => x.split('@')).map(([id, at]) => ({ id, at: +at || 0 }));
   const r = G.startFight(s); if (!r.ok) return r;
   const b = r.battle, by = new Map(b.units.map(u => [u.uid, u])), fired = new Map();
   p(`-- Fight, round ${s.round}: contact from ${BEARINGS[s.wave.approach].name}`);
   while (!b.over) {
+    for (const o of plan) if (!o.done && b.tick >= o.at * RULES.tickHz) { o.done = true; const r = give(b, o.id); p('  ' + o.at + 's order ' + (r.ok ? ORDERS[o.id].name : 'REFUSED: ' + r.msg) + '. In sight then: ' + b.units.filter(u => u.side === 1 && u.alive && b.seen[0].has(u.uid)).length + ' hunter ships, fleet hull ' + Math.round(b.units.filter(u => u.side === 0 && !u.fixed).reduce((n, u) => n + u.hp, 0))); }
     step(b);
     const at = (b.tick / RULES.tickHz).toFixed(0) + 's ';
     for (const e of b.events) {
@@ -120,7 +127,7 @@ function fight(s) {
 // The page starts runs with rare bosses and strange sectors on.
 function start(seed = 1, level = 'standard', extra = '') {
   if (extra === 'plain') return G.newRun(+seed, level);
-  const x = { b: 1, s: 1 };
+  const x = { b: 1, s: 1, f: 1, o: 1 };
   if (isDay(extra)) { const d = dailyFor(extra); p(`Daily challenge: ${d.twist.name}. ${d.twist.note} ${modText(d.twist.mods).join(', ')}`); return G.newRun(d.seed, d.level, { ...x, daily: extra }); }
   if (extra) { const c = charterOf(extra); x.charter = c.id; p(`Charter: ${c.name}. ${c.note} ${modText(c.mods).join(', ')}`); }
   return G.newRun(+seed, level, x);
@@ -155,7 +162,7 @@ for (const line of cmds) {
   else if (c === 'burn') r = G.burnFlux(s);
   else if (c === 'reinforce') r = G.reinforceDefence(s, +a);
   else if (c === 'scan') { r = G.scan(s); if (r.ok) wave(s); }
-  else if (c === 'launch') { r = fight(s); if (r.ok) look(s); }
+  else if (c === 'launch') { r = fight(s, line.split(/\s+/).slice(1)); if (r.ok) look(s); }
   else if (c === 'salvage') { r = G.pickSalvage(s, +a - 1); if (r.ok && !waiting(s)) look(s); }
   else p('Unknown command: ' + c + '. Try help.');
   if (r) p(`> ${line}: ${r.ok ? r.msg || 'done' : 'REFUSED. ' + r.msg}`);

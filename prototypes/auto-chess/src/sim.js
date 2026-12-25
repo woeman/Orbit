@@ -7,6 +7,7 @@ import * as SIG from './signatures.js';
 import * as STR from './replay/battle.js';
 import * as FIELD from './fields/battle.js';
 import * as MOON from './campaign/rules.js';
+import * as ORD from './orders.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -150,6 +151,7 @@ export function createBattle(specs, seed, opts = {}) {
   STR.setup(b, opts.sector);
   FIELD.setup(b, opts.field);
   MOON.setup(b, opts.moon);
+  ORD.setup(b, opts.orders);
   for (const u of units) if (!u.fixed && u.alive) b.occ.set(key(u.shell, u.cell), u.uid);
   // The Underline: armada ships that start on the far side from the wave lie
   // in ambush. Their first three shots hit harder (Shades twice as hard).
@@ -524,6 +526,7 @@ export function fire(b, u, e) {
   const small = e.hull === 'corvette' || e.hull === 'destroyer';
   let evasion = MOON.dodge(b, e, e.st.evasion);
   if (e.power === 'amort' && e.shell === e.startShell && e.cell === e.startCell) evasion = +(evasion + 0.08).toFixed(2);
+  if (u.volley) { u.volley = false; evasion = 0; dmg *= ORD.ORDER.gunsMul; tags.push('order'); }
   if (u.undodge) { evasion = 0; u.undodge = false; tags.push('undodge'); }
   if (u.power === 'amort' && u.shell === u.startShell && u.cell === u.startCell) { evasion = 0; tags.push('undodge'); }
   if (u.power === 'clause' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell)) evasion = 0;
@@ -637,6 +640,7 @@ export function side(b, u, e, dmg, type) {
 }
 
 export function applyDamage(b, u, e, dmg, ev) {
+  dmg = ORD.taken(b, e, dmg);
   if (!e.fixed) dmg = SIG.soak(e, SIG.taken(b, u, e, STR.taken(b, u, e, dmg)));
   if (e.kind === 'colony') {
     const guard = b.units.find(o => o.alive && o.power === 'under' && o.shell === LOW && dot(BOARD[o.cell].dir, colonyDirOf(b)) > 0.7);
@@ -708,6 +712,7 @@ export function step(b) {
   if (b.over) return;
   b.events = [];
   b.tick++;
+  ORD.tick(b);
   for (const u of b.units) {
     if (!u.alive) continue;
     if (u.power === 'audit' && b.tick === S(10) && !u.cloaked) { u.cloakLeft = Math.max(u.cloakLeft, S(4)); u.cloaked = true; }
