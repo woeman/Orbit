@@ -7,3 +7,4 @@
 #radio.hunter b{color:var(--warn)}
 #modal.open~#radio{opacity:0}
 @media (prefers-reduced-motion:reduce){#radio,#radio.on{transition:none;transform:translate(-50%,0)}}
+#coach.open~#radio{bottom:calc(200px + var(--safeB))}

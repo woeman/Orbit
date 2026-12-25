@@ -24,7 +24,9 @@ import * as Replay from './replay/ui.js';
 import * as Fields from './fields/ui.js';
 import { FIELDS } from './fields/fields.js';
 import * as Rivals from './rivals/ui.js';
-import { chooseSector } from './replay/sectors.js';
+import { chooseSector, sectorOf } from './replay/sectors.js';
+import * as Orders from './orders-ui.js';
+import { ORDER, ORDERS, ORDER_LIST } from './orders.js';
 import * as Radio from './voice/radio.js';
 import { loadVoices } from './voice/speech.js';
 import * as War from './campaign/ui.js';
@@ -393,7 +395,11 @@ function vaultCard(v) {
 }
 
 const GROUP_TAG = { pincer: () => 'Far side', feint: () => 'Decoy', reserve: () => 'Second wave', listen: () => 'Listening', main: w => (w.arriveS ? 'Main force, later' : '') };
-const patternNote = w => (HUNTER_PATTERNS[w.pattern] || {}).note || '';
+const patternNote = w => {
+  const n = (HUNTER_PATTERNS[w.pattern] || {}).note || '';
+  return loudSky() && /cloak/i.test(n) ? 'It usually hides in a cloak. Nothing can cloak under this sky.' : n;
+};
+const loudSky = () => !!app.s && sectorOf(app.s) === 'loud';
 function hunterCard(w, i) {
   const roles = w.roles.map(r => ROLES[r].name).join(' / ');
   return `<button class="card hunter-card" data-hunter="${i}">
@@ -456,7 +462,7 @@ function signatureBlock(ship) {
   if (!g) return attackLine(ship.hull);
   const D = DESKS[g.desk], n = deskCounts(G.deployed(app.s).filter(f => f.id !== ship.id))[g.desk] + 1;
   return `<div class="roleline"><b style="color:var(--amber)">${esc(g.name)}.</b> ${esc(attackText(ship))}</div>
-    <div class="roleline"><b style="color:var(--amber)">Matched refit: ${esc(REFITS[g.match].name)}.</b> ${isMatched(ship) ? 'Fitted, and counted above.' : esc(attackText({ ...ship, refits: [g.match] }))}</div>
+    <div class="roleline"><b style="color:var(--amber)">Matched refit: ${esc(REFITS[g.match].name)}.</b> ${isMatched(ship) ? 'Fitted, and counted above.' : esc(REFITS[g.match].blurb) + ' On this ship it also lifts the attack: ' + esc(attackText({ ...ship, refits: [g.match] }))}</div>
     <div class="roleline"><b style="color:${DESK_CSS[g.desk]}">${D.name} desk</b>, ${Math.min(n, 3)} of 3 with this ship.<br><span class="${n === 2 ? 'lit' : ''}">Two: ${esc(D.tiers[1])}.</span><br><span class="${n >= 3 ? 'lit' : ''}">Three: ${esc(D.tiers[2])}.</span></div>`;
 }
 function statsGrid(st) {
@@ -467,7 +473,7 @@ function statsGrid(st) {
     <div><span>Fires</span><b>${st.everyS}s</b></div>
     <div><span>Move</span><b>${st.moveS}s</b></div>
     <div><span>Dodge</span><b>${Math.round(st.evasion * 100)}%</b></div>
-    ${st.cloakS ? `<div><span>Cloak</span><b>${st.cloakS}s</b></div>` : ''}
+    ${st.cloakS ? `<div><span>Cloak</span><b>${loudSky() ? 'None here' : st.cloakS + 's'}</b></div>` : ''}
     ${st.reveal ? `<div><span>Sees cloaks</span><b>${st.reveal}</b></div>` : ''}
   </div>`;
 }
@@ -599,7 +605,7 @@ function openSheet(what, quiet) {
     const [name, now, text] = s.duel ? (what.gauge === 'flux' ? ['Flux', String(s.flux), 'Everyone on the list gets the same Flux for ships and refits. Everything goes back for what it cost, so you can try things out.'] : ['Fleet', G.deployed(s).length + ' placed', 'Up to six ships. Ships in reserve do not fight.']) : {
       round: ['Round', s.round + ' of ' + lastRound(s), `Survive ${lastRound(s)} waves. The last one is the hunter's main fleet. Bigger ships open in rounds ${G.levelRound(s, 2)} and ${G.levelRound(s, 3)}.`],
       flux: ['Flux', String(s.flux), `Pays for ships, refits, repairs and defences. You get ${inc.base} next round, ${RULES.winBonus} more after a win, and 1 for every ${RULES.interestPer} you save, up to ${RULES.interestMax}.`],
-      energy: ['Energy', G.energyLeft(s) + ' of ' + G.energyMax(s), `Pays for scans and for moving ships that have already fought. It refills every round and cannot be saved. A new ship's first placement is free.`],
+      energy: ['Energy', G.energyLeft(s) + ' of ' + G.energyMax(s), `Pays for scans and for moving ships that have already fought. It refills every round and cannot be banked. A new ship's first placement is free.${G.ordersOn(s) ? ' ' + Orders.note : ''}`],
       exposure: ['Exposure', s.exposure + ' of 100', `How close the hunter is to finding Earth. At 100 the run is lost. A wave that gets through adds ${G.lossBase(s, false)}, or ${G.lossBase(s, true)} for the last one. Hunter ships that get away and damage to the colony add more.`],
       colony: ['Colony', s.colony.hp + ' of ' + COLONY.hp + ' hull', `If the domes fall, ${s.camp ? 'the moon' : 'the run'} is lost. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure. Patch it and build defences in the Colony tab.`],
       fleet: ['Fleet', G.deployed(s).length + ' of ' + G.cap(s) + ' placed', `How many ships can fight this round. The limit grows as the ${s.camp ? 'moon' : 'run'} goes on. You can keep ${RULES.reserveMax} more in reserve.`],
@@ -716,6 +722,7 @@ function helpScreen() {
     <li><b>Listeners.</b> A Listener sits on the side you leave empty and never moves. It adds Exposure until it is destroyed, so keep something fast on the far side.</li>
     <li><b>Bursting shells.</b> Shots from hunter Cruisers, Battleships and Titans burst. Ships in the same orbit, in the cells beside the one they hit, take ${Math.round(HUNTER.burst * 100)}% of the damage too, so leave gaps.</li>
     <li><b>The pack.</b> From the third Corvette or Destroyer you place, each one adds another ${Math.round(PACK.step * 100)}% hull and damage to every Corvette and Destroyer you have placed. Small ships are cheap, and a full pack can match a fleet of giants.</li>
+    ${Replay.on('orders') ? `<li><b>Fleet orders.</b> Energy you do not spend before a launch is still there in the fight. Each order costs ${ORDER.cost} and can be given once a fight, even while paused. ${ORDER_LIST.map(k => ORDERS[k].name + ': ' + ORDERS[k].text).join(' ')}</li>` : ''}
     <li><b>Doctrine.</b> Two or three ships that share a role give each other a bonus. Tap a role above the tabs to see it.</li>
     <li><b>Desks.</b> Every ship also answers to a desk, such as Collections or Records. Two or three ships from one desk give your whole fleet a bonus.</li>
     <li><b>Matched refits.</b> Each ship has its own attack, and one refit that makes it half as strong again.</li>
@@ -1172,6 +1179,7 @@ function handleEvents(b) {
   const killing = new Set();
   for (const e of b.events) {
     Radio.heard(e, by);
+    if (e.type === 'order') { Orders.show(e, b); continue; }
     if (e.type === 'fire' || e.type === 'pierce' || e.type === 'splash' || e.type === 'volley' || e.type === 'reflect' || e.type === 'leak') {
       const a = by.get(e.from), t = by.get(e.to);
       const seenA = a.side === 0 || b.seen[0].has(a.uid);
@@ -1242,8 +1250,8 @@ function handleEvents(b) {
     } else if (e.type === 'listen') {
       const u = by.get(e.uid);
       view.blast.ring(view.blastVec(u.pos), 0xb08acb, 1.5, 1.4, 0.8);
-      app.leak = (app.leak || 0) + e.n; $('fExp').textContent = app.s.exposure + ' +' + app.leak;
-      pushFeed('Listener transmitting: Exposure +' + e.n, '#c9a0e0');
+      app.leak = e.n; $('fExp').textContent = app.s.exposure + ' +' + app.leak;
+      pushFeed('Listener transmitting: Exposure +1', '#c9a0e0');
       if (e.n === 1) { view.interest(u.pos, 1); sound.play('scan'); }
     } else if (e.type === 'colonyFound') {
       pushFeed('Colony sighted by hunter', '#fa9579');
@@ -1288,6 +1296,7 @@ function fightTick(dt) {
     let n = 0;
     while (app.acc >= T && !b.over && n < 40) {
       const snap = snapshotBattle(b);
+      Orders.planner(b);
       step(b);
       detectStepPowers(b, snap);
       handleEvents(b);
@@ -1366,14 +1375,17 @@ function debrief(e) {
     <div class="tot"><span>Exposure</span><span>${e.exposure}/100</span></div>
   </div>`;
   const back = e.lost.filter(n => !(e.gone || []).includes(n));
-  let notes = back.length ? `<p>Damaged: <b>${back.map(esc).join(', ')}</b> (60% hull until repaired).</p>` : e.lost.length ? '' : '<p>No allied hulls lost.</p>';
+  // Unclaimed Freight is whole again by the next fight, so it is never on the repair list.
+  const whole = s.fleet.filter(f => f.power === 'freight').map(f => f.name), hurt = back.filter(n => !whole.includes(n)), same = back.filter(n => whole.includes(n));
+  let notes = hurt.length ? `<p>Damaged: <b>${hurt.map(esc).join(', ')}</b> (60% hull until repaired).</p>` : e.lost.length ? '' : '<p>No allied hulls lost.</p>';
+  if (same.length) notes += `<p><b>${same.map(esc).join(', ')}</b> was knocked out, and will be whole again next fight.</p>`;
   if (e.razed.length) notes += `<p style="color:var(--warn)">Surface batteries lost: ${e.razed.map(esc).join(', ')}.</p>`;
   if (e.colonyDamage && e.raiders && e.raiders.length) notes += `<p style="color:var(--warn)">The colony lost ${e.colonyDamage} hull to ${e.raiders.slice(0, 2).map(r => (r.n > 1 ? r.n + ' ' : 'a ') + esc(r.name) + (r.n > 1 ? 's' : '')).join(' and ')}${e.raiders.length > 2 ? ' and others' : ''}.</p>`;
   if (e.burst >= 60) notes += `<p style="color:var(--warn)">Bursting shells did ${e.burst} damage to ships standing side by side.</p>`;
   if (e.colonyFound) notes += `<p style="color:var(--amber)">The hunter sighted the colony. Later waves will target it.</p>`;
 
   if (e.loot) notes += `<p style="color:var(--fog)">Your ships brought home ${e.loot} Flux.</p>`;
-  notes += Replay.reportNote(e) + Fields.report(e);
+  notes += Replay.reportNote(e) + Fields.report(e) + Orders.report(e);
   const n = Story.fieldNotes(s, e);
   if (app.mode === 'play') saveRun(s);
   showModal(`${e.round === lastRound(s) - 1 ? scene('gate') : ''}<div class="eyebrow">Debrief / round ${e.round} of ${lastRound(s)}</div>
@@ -1549,7 +1561,7 @@ const noSheet = () => !$('sheet').classList.contains('open');
 const guide = new Guide([
   { id: 'vault', when: () => inPrep() && noSheet(), at: () => { if (app.tab !== 'vault') { app.tab = 'vault'; refresh(); } return document.querySelector('#cards .card'); },
     done: () => app.s && (app.s.fleet.length > 0 || !noSheet()), text: '<b>The vault.</b> Every ship is one of a kind. Tap one to see what it does.' },
-  { id: 'pull', when: () => inPrep() && !app.s.fleet.length && !!$('shPull'), at: () => $('shPull'),
+  { id: 'pull', when: () => inPrep() && !app.s.fleet.length && !noSheet() && !!$('shPull'), at: () => $('shPull'),
     done: () => app.s && app.s.fleet.length > 0, text: 'Flux is your money. <b>Pull</b> brings this ship through the gate.' },
   { id: 'place', when: () => inPrep() && app.s.fleet.length > 0 && noSheet(), done: () => app.s && G.deployed(app.s).length > 0,
     text: 'Drag to turn the moon, then <b>tap a lit cell</b> to station your ship. The amber glow is the colony you are guarding.' },
@@ -1558,9 +1570,11 @@ const guide = new Guide([
   { id: 'scan', when: () => inPrep() && G.deployed(app.s).length > 0 && noSheet(), at: () => $('scanBtn'), done: () => app.s && (app.s.scanned || app.s.round > 1), ok: 'Not now',
     text: 'A <b>scan</b> spends Energy to show which side the wave comes from, and how. Energy refills every round.' },
   { id: 'launch', when: () => inPrep() && G.deployed(app.s).length > 0 && noSheet(), at: () => $('fightBtn'), done: () => app.s && (app.s.phase !== 'prep' || app.s.round > 1),
-    text: 'When you are happy, <b>launch</b>. Your ships fight by themselves.' },
+    get text() { return 'When you are happy, <b>launch</b>. Your ships fight by themselves' + (app.s && G.ordersOn(app.s) ? ', and Energy you have left pays for orders during the fight.' : '.'); } },
   { id: 'fight', when: () => app.mode === 'play' && app.battle && app.intro <= 0 && !app.battle.over, at: () => document.querySelector('#fightBar .spd'), ok: 'Got it', done: () => app.s && app.s.round > 1,
     text: 'Drag and pinch to look around. Speed it up here, or tap a ship to see how it is doing.' },
+  { id: 'orders', when: () => app.mode === 'play' && app.battle && app.battle.orders && app.battle.orders.energy >= ORDER.cost && app.intro <= 0 && !app.battle.over, at: () => document.querySelector('[data-order=guns]'), ok: 'Got it', done: () => app.battle && app.battle.orders && app.battle.orders.used.length > 0,
+    text: 'Energy you saved pays for <b>orders</b>. Give one when it counts, or pause first and think.' },
   { id: 'salvage', when: () => app.s && app.mode === 'play' && app.s.phase === 'salvage' && !!document.querySelector('[data-salv]'), at: () => document.querySelector('[data-salv]'), done: () => app.s && app.s.round > 1,
     text: 'After each fight, <b>take one</b> piece of salvage. Spare parts fit any ship with a free slot.' },
   { id: 'exposure', when: () => inPrep() && app.s.round > 1 && noSheet(), at: () => $('instExp'), ok: 'Got it',
@@ -1771,13 +1785,14 @@ function syncView() {
 function insets() {
   const s = app.s; if (!s || app.mode === 'title') return view.setInset(0, 0);
   const wide = window.innerWidth >= 900 && window.innerWidth > window.innerHeight * 4 / 3;
-  if (s.phase === 'fight') return view.setInset(50, 58);
+  if (s.phase === 'fight') return view.setInset(50, 58 + Orders.height());
   if (wide) return view.setInset(0, 0);
   const sheet = $('sheet'), open = sheet.classList.contains('open');
   view.setInset($('topHud').offsetHeight, open ? Math.max(sheet.offsetHeight, $('tray').offsetHeight) : $('tray').offsetHeight);
 }
 function frame(dt) {
   if (app.s && app.s.phase === 'fight') fightTick(dt); else view.fxRate = 1;
+  Orders.frame();
   syncView();
   Intro.frame(dt, dt * view.fxRate);
   view.frame(dt, app.s ? app.s.phase : 'title');
@@ -1823,7 +1838,7 @@ window.orbit = {
   app, G, Bot, Rivals, view, startRun, launch, skipFight, refresh, step, openSheet,
   triggerPowerFx, sound, Radio, Intro, setMoon, frame, insets, guide, settings, debrief,
   // Tests stop the clock and draw only the frames they want.
-  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); syncView(); Intro.frame(dt / 1000, dt / 1000 * view.fxRate); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); Radio.frame(dt / 1000); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
+  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); Orders.frame(); syncView(); Intro.frame(dt / 1000, dt / 1000 * view.fxRate); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); Radio.frame(dt / 1000); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
   showCaption: caption,
   showEndScreen: () => app.s && app.s.over && endScreen(app.s.history[app.s.history.length - 1]),
 };
@@ -1838,6 +1853,7 @@ Radio.connectRadio({ app, settings, ear: earAt, modalOpen: () => $('modal').clas
 asset('voices').then(loadVoices);
 War.nameHazards(id => FIELDS[id] && FIELDS[id].name);
 War.connect({ app, view, showModal, closeModal, toast, startRun, titleScreen, takeRoute, scene, thumb: shipThumb, play: (n, o) => sound.play(n, o), sound: m => sound.setMood(m) });
+Orders.connect({ app, view, toast, feed: pushFeed, buzz, play: (n, o) => sound.play(n, o) });
 Replay.connect({ app, showModal, closeModal, toast, refresh, startRun, titleScreen, play: (n, o) => sound.play(n, o) });
 view.resize();
 setupInput();
