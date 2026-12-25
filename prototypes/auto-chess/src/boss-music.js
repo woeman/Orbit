@@ -82,13 +82,24 @@ export function bossMusic({ ctx, bus, room, noise, tone, hiss, bell }) {
       if (two && i % 8 === 2) for (const f of [587.3, 622.3, 880]) tone(room, 'sine', f, f, t, 1.6, 0.075 + 0.04 * k, { a: 0.9 });
       return two ? 0.3 : 0.42;
     },
+    // A lighthouse. One figure goes round and round, passing you every eighth
+    // beat. When the lamp goes out the figure stays and the light does not.
+    lamp(n, t, k) {
+      const i = n % 16, two = S.act > 1, turn = [12, 7, 8, 7, 3, 7, 8, 10][i % 8] + (Math.floor(n / 32) % 2 ? -2 : 0), near = 0.5 + 0.5 * Math.cos((i % 8) / 8 * Math.PI * 2);
+      tone(bus, 'triangle', st(turn + 12), st(turn + 12), t, 0.22, (0.04 + 0.1 * near) * (two ? 0.6 : 1), { a: 0.006 }); tone(room, 'sine', st(turn + 12), st(turn + 12), t, 0.5, 0.05 + 0.05 * near, { a: 0.006 });
+      if (i % 8 === 0) { if (!two) { bell(bus, st(19), t, 1.8, 0.09); hiss(room, 'bandpass', 700, 3200, 1.6, t, 0.2, 0.22, { a: 0.7 }); } else tone(room, 'sine', st(0), st(-1), t, 1.8, 0.22, { a: 0.3 }); }
+      if (i % 8 === 0 || i % 8 === 3 || (two && i % 8 === 5)) drum(t, k * (i % 8 ? 0.6 : 1));
+      if (two && i % 4 === 2) sing(bus, st([13, 12, 8, 7][Math.floor(n / 4) % 4]), t, 0.9, 0.16 + 0.06 * k, { a: 0.05 });
+      return two ? 0.21 : 0.27;
+    },
   };
   // What the slow chord underneath does: null leaves it alone.
   const CHORDS = {
     choir: [[146.8, 146.8, 146.8]], quiet: [[146.8, 155.6, 293.1]],
     door: [[146.8, 207.7, 293.1], [155.6, 220.2, 311.1]], returned: [[196, 293.7, 392], [196, 277.2, 392]],
+    lamp: [[146.8, 220, 349.2], [130.8, 196, 311.1]],
   };
-  const LEVEL = { bell: [1, 1], choir: [0.6, 0.25], door: [0.8, 0.8], returned: [0.8, 0.9], quiet: [0.35, 0.2] };
+  const LEVEL = { bell: [1, 1], choir: [0.6, 0.25], door: [0.8, 0.8], returned: [0.8, 0.9], quiet: [0.35, 0.2], lamp: [0.7, 0.45] };
 
   function hinge(dst, t, dur, vol) { // a very heavy hinge
     const o = ctx.createOscillator(), b = ctx.createBiquadFilter(), g = ctx.createGain(), w = ctx.createOscillator(), wg = ctx.createGain();

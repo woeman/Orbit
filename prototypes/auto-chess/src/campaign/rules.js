@@ -21,7 +21,7 @@ export function setup(b, moon) {
   b.litUntil = 0; b.dark = false;
 }
 const overSoot = (b, u) => b.dark || isSoot(BOARD[u.cell].dir);
-export const isLit = (b, u) => b.moon === 'iapetus' && !b.dark && u.side === 0 && b.tick < b.litUntil && overSoot(b, u);
+export const isLit = (b, u) => b.moon === 'iapetus' && !u.fixed && !b.dark && u.side === 0 && b.tick < b.litUntil && overSoot(b, u);
 
 // The target's dodge, before anything that makes a shot undodgeable.
 export function dodge(b, e, evasion) {

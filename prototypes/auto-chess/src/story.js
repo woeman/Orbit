@@ -6,6 +6,7 @@ import { rng, hashStr } from './sim.js';
 import { REFITS, COLONY, RULES } from './data.js';
 import { PROLOGUE, OPENINGS, DISPATCHES, VOICES, VOICE_SPARE, UNISON, SIGNS, NEWS_UNEASY, NEWS_CUT, ENDINGS, LISBON_END, VERDICT, LAST_WORDS } from './story-text.js';
 import { bossEnding } from './replay/bosses.js';
+import { MOON_OPENING, MOON_DISPATCHES } from './campaign/text.js';
 import NEWS from '../../../docs/lore/grok/auto-chess/vault-news.json' with { type: 'json' };
 import FILES from '../../../docs/lore/grok/auto-chess/ship-files.json' with { type: 'json' };
 
@@ -24,6 +25,7 @@ export function storyOf(s) {
 
 // ---------- the opening ----------
 export function opening(s, first) {
+  if (s.camp) return MOON_OPENING[s.moon];
   if (first) return PROLOGUE;
   const [eyebrow, text] = one(OPENINGS, roll(s, 'opening'));
   return { eyebrow, title: 'You remember another one', text: [text, 'It is 2126 again. The vault is open, and Enceladus is yours to hold.'], button: 'Open the vault →' };
@@ -38,9 +40,12 @@ function meets(s, need) {
   if (need === 'pair') return pairOf(s).length === 2;
   return !!st.flags[need];
 }
+// A campaign moon has messages of its own.
+const findDispatch = id => DISPATCHES.find(x => x.id === id) || Object.values(MOON_DISPATCHES).flat().find(x => x.id === id);
+const moonDispatch = s => (MOON_DISPATCHES[s.moon] || []).filter(d => d.when === s.round);
 // The message for this round, or null. The same one comes back until answered.
 export function dispatchFor(s) {
-  const st = storyOf(s), slot = DISPATCH_ROUNDS[s.round];
+  const st = storyOf(s), slot = s.camp ? moonDispatch(s).length : DISPATCH_ROUNDS[s.round];
   if (s.phase !== 'prep' || !slot) return null;
   if (st.asked < s.round) {
     st.asked = s.round;
@@ -54,6 +59,7 @@ export function dispatchFor(s) {
     let pick = null;
     if (slot === 'first' && r() < 0.5) pick = open.find(d => d.slot === 'first');
     else if (slot === 'answer' && reply) pick = reply;
+    if (s.camp) pick = one(moonDispatch(s), r);
     if (!pick) pick = one(open.filter(d => !d.slot || (d.slot === 'late' && s.round >= 6)), r);
     if (pick) {
       st.used.push(pick.id);
@@ -62,7 +68,7 @@ export function dispatchFor(s) {
     }
   }
   if (!st.dispatch) return null;
-  const d = DISPATCHES.find(x => x.id === st.dispatch.id);
+  const d = findDispatch(st.dispatch.id);
   if (!d) { st.dispatch = null; return null; }
   const fill = t => t.replace('{a}', st.dispatch.a).replace('{b}', st.dispatch.b);
   return { id: d.id, from: d.from, title: d.title, body: fill(d.body),
@@ -91,7 +97,7 @@ function whyNot(s, o) {
   return 'Not possible now';
 }
 export function answerDispatch(s, i) {
-  const st = storyOf(s), d = st.dispatch && DISPATCHES.find(x => x.id === st.dispatch.id), o = d && d.options[i];
+  const st = storyOf(s), d = st.dispatch && findDispatch(st.dispatch.id), o = d && d.options[i];
   if (!o || s.phase !== 'prep' || !canAnswer(s, o)) return { ok: false, msg: 'You cannot do that now.' };
   s.flux += o.flux || 0;
   s.exposure += o.exposure || 0;

@@ -17,7 +17,7 @@ export const IAPETUS = {
   start: 'slope',
   colony: 'Long Ear',
   sites: {
-    slope: { row: 1, x: 64, name: 'The Long Slope', face: 'snow', prize: { flux: 2 }, next: ['plain', 'depot'],
+    slope: { row: 1, x: 55, name: 'The Long Slope', face: 'snow', prize: { flux: 2 }, next: ['plain', 'depot'],
       text: 'The first of them come down over the snow, in good order, as though they had an appointment.' },
 
     plain: { row: 2, x: 27, name: 'The Soot Plain', face: 'soot', prize: { part: 'veil' }, next: ['wreck', 'berth'],

@@ -80,4 +80,3 @@ dx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) / 2 * (W / (2 * math.pi)) 
 dy = np.gradient(height, axis=0) * (H / math.pi)
 n = np.stack([-dx, dy, np.ones_like(dx)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
 Image.fromarray(((n * .5 + .5) * 255).astype(np.uint8)).save(f'{OUT}/iapetus-normal.jpg', quality=82)
-np.save('/tmp/work/iap_h.npy', height.astype(np.float32)) if os.path.isdir('/tmp/work') else None
