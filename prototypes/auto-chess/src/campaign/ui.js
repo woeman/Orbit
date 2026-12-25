@@ -81,7 +81,7 @@ function map(focus) {
     + Object.keys(MOONS).map(id => { const [x, y, s] = AT[id], k = st(id), can = open.includes(id) || w.now === id;
       return `<button class="moon ${k}${can ? ' can' : ''}${id === cur ? ' sel' : ''}" data-moon="${id}" style="left:${x}%;top:${y}%;--s:${s}%"><i>${pic(id)}</i><span>${MOONS[id].name}${STATE[k] || can ? `<small>${can && !w.now ? 'Within reach' : STATE[k]}</small>` : ''}</span></button>`; }).join(''),
   '', `<button id="wBack" aria-label="Back to the title">←</button><div><b>The war for Saturn</b><small>${ships ? '' : LEVELS[w.level].name + ' · '}${held} held${ships ? ' · ' + ships + ' ship' + (ships === 1 ? '' : 's') : ''}${w.exposure ? ' · Exposure ' + w.exposure : ''}</small></div><button id="wNew">New war</button>`);
-  host.app.mode = 'title'; host.sound('title');
+  host.app.mode = 'title'; host.sound('map');
   const show = id => { for (const b of el.querySelectorAll('.moon')) b.classList.toggle('sel', b.dataset.moon === id); panelTo(moonPanel(id)); bindPanel(id); };
   for (const b of el.querySelectorAll('.moon')) b.onclick = () => { host.play('tab'); show(b.dataset.moon); };
   $('wBack').onclick = () => { host.play('tap'); close(); host.titleScreen(); };
@@ -186,7 +186,7 @@ function moonEnd(s) {
   const how = outcome(s), T = MOON_ENDINGS[s.moon][how], M = MOONS[s.moon], mark = M[how], last = s.history.at(-1), wins = s.history.filter(h => h.result === 'win').length;
   const boss = last && last.boss && last.boss.down ? bossText(last.boss.id).end : '', good = how === 'held' || how === 'scarred', flags = Object.keys((s.story && s.story.flags) || {}).map(f => FLAG_ENDS[f]).filter(Boolean);
   const list = War.survivors(s), pick = new Set(list.filter(f => !f.damaged).slice(0, War.CARRY).map(f => f.uid)); for (const f of list) if (pick.size < War.CARRY) pick.add(f.uid);
-  host.app.mode = 'title'; host.sound('title'); close();
+  host.app.mode = 'title'; host.sound('map'); close();
   host.showModal(`${host.scene(T.scene)}<div class="eyebrow">${esc(M.name)} · ${STATE[how] || 'Lost'}</div><h1 class="${good ? 'win' : 'loss'}">${esc(T.title)}</h1>
     <p class="story">${esc(T.text)}</p>${boss ? `<p class="story">${esc(boss)}</p>` : ''}
     <div class="tally"><div><b class="${good ? 'cool' : 'warn'}">${wins}/${s.history.length}</b><small>Waves stopped</small></div><div><b class="gold">${s.colony.hp}</b><small>Colony</small></div><div><b class="${s.exposure >= 70 ? 'warn' : ''}">${s.exposure}</b><small>Exposure</small></div></div>
