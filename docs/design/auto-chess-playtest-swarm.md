@@ -46,6 +46,10 @@ Five AI players then tried a pack, a parked giant, Lances, Shades, Calm and the 
 | Sniper (Lances) | 40% | 48% |
 | Dancer (always moving) | 58% | 45% |
 
+## The combined test version (branch `claude/next-test`)
+
+Holds this balance work, the rebuilt hunter ships and refits, the boss fights and music, the phone speed work, the paintings from main and the hunter's own losing ending. Three more AI players checked it. Their main find is also in the live game: a ship destroyed in a fight came back without its hull, showing only its marker. That is fixed. The last-wave boss now has a red ring, and its bar says when it is out of sight.
+
 ## Balance now (scripted players, 200 runs each)
 
 | | Survive |
