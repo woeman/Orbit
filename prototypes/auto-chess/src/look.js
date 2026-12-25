@@ -1,0 +1,56 @@
+// Light and mood for the 3D view: the moon's night side, its fractures and the
+// sky. Costs no extra draw calls. dread runs 0 to 1 and follows Exposure.
+import * as THREE from 'three';
+
+const TEAL = new THREE.Color(0.10, 0.36, 0.36), BLOOD = new THREE.Color(0.62, 0.07, 0.06);
+
+export function dressMoon(material, sunDir) {
+  const u = { uSun: { value: sunDir }, uDread: { value: 0 }, uT: { value: 0 }, uTeal: { value: TEAL }, uBlood: { value: BLOOD } };
+  material.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDir;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDir = normalize(position);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDir; uniform vec3 uSun, uTeal, uBlood; uniform float uDread, uT;')
+      .replace('#include <opaque_fragment>', `
+        float day = smoothstep(-0.12, 0.42, dot(vDir, uSun));
+        // Night falls to cold slate, so lit ships and shots stand out against it.
+        outgoingLight *= mix(vec3(0.50, 0.62, 0.76), vec3(1.0), day);
+        // The fractures hold a light of their own, and it changes with Exposure.
+        float crack = smoothstep(0.02, 0.24, diffuseColor.b - diffuseColor.r); crack *= crack;
+        float beat = 0.72 + 0.28 * sin(uT * (0.7 + uDread * 1.5) + vDir.y * 5.0 + vDir.x * 3.0);
+        outgoingLight += mix(uTeal, uBlood, smoothstep(0.35, 0.85, uDread)) * crack * beat * (0.55 + 0.6 * uDread) * mix(1.0, 0.12, day);
+        #include <opaque_fragment>`);
+  };
+  material.customProgramCacheKey = () => 'orbit-moon';
+  return u;
+}
+
+// The sky warms from violet dusk to a bruise as Exposure climbs.
+const CALM = new THREE.Color(2.3, 2.15, 2.5), DIRE = new THREE.Color(3.0, 1.35, 1.35);
+export function skyTint(material, dread) { material.color.copy(CALM).lerp(DIRE, dread * dread); }
+
+// Ship tags: a disc for your ships, a diamond for the hunter's, in role colours
+// with a role letter big enough to read at arm's length.
+export function tagTexture(roles, side) {
+  const S = 96, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const g = cv.getContext('2d'), c = S / 2, r = side ? 43 : 38;
+  const shape = k => { g.beginPath(); if (side) { g.moveTo(c, c - k); g.lineTo(c + k, c); g.lineTo(c, c + k); g.lineTo(c - k, c); g.closePath(); } else g.arc(c, c, k, 0, Math.PI * 2); };
+  shape(r + 4); g.fillStyle = 'rgba(12,14,15,.95)'; g.fill();
+  shape(r); g.fillStyle = side ? '#e06a5c' : '#eadec6'; g.fill();
+  g.save(); shape(r - 5); g.clip();
+  g.fillStyle = roles[0].colour; g.fillRect(0, 0, S, S);
+  if (roles[1]) { g.fillStyle = roles[1].colour; g.beginPath(); g.moveTo(S, 0); g.lineTo(S, S); g.lineTo(0, S); g.fill(); }
+  g.restore();
+  g.fillStyle = '#14110f'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 46px system-ui, sans-serif';
+  g.fillText(roles[0].name[0], c, c + 3);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// Is the moon between the camera and a point?
+export function behindMoon(cam, p, R = 0.985) {
+  const dx = p.x - cam.x, dy = p.y - cam.y, dz = p.z - cam.z, L2 = dx * dx + dy * dy + dz * dz;
+  const t = -(cam.x * dx + cam.y * dy + cam.z * dz) / L2;
+  if (t <= 0 || t >= 1) return false;
+  const x = cam.x + dx * t, y = cam.y + dy * t, z = cam.z + dz * t;
+  return x * x + y * y + z * z < R * R;
+}

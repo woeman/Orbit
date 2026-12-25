@@ -2,6 +2,8 @@
 // with their refits on the hull, and fight effects. Reads game and battle
 // state; never changes it.
 import * as THREE from 'three';
+import { dressMoon, skyTint, tagTexture, behindMoon } from './look.js';
+import { Pace } from './pace.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HULL_GLBS } from 'virtual:hull-glbs';
 import { ENV_TEXTURES } from 'virtual:env-textures';
@@ -171,29 +173,11 @@ function plumeTexture() {
   return t;
 }
 
-function badgeTexture(ship, side) {
-  const cv = document.createElement('canvas'); cv.width = 112; cv.height = 34;
-  const g = cv.getContext('2d');
-  const label = HULLS[ship.hull].name[0] + (ship.hull === 'cruiser' ? 'r' : '');
-  g.fillStyle = side ? 'rgba(56,18,22,0.88)' : 'rgba(22,18,27,0.88)';
-  g.beginPath(); g.roundRect(3, 3, 106, 28, 7); g.fill();
-  g.strokeStyle = side ? '#d45252' : '#63b4ae'; g.lineWidth = 2; g.stroke();
-  g.font = '700 18px system-ui, sans-serif'; g.fillStyle = '#eadec6'; g.textBaseline = 'middle';
-  g.fillText(label, 10, 18);
-  ship.roles.forEach((r, i) => {
-    g.fillStyle = ROLES[r].colour;
-    g.beginPath(); g.arc(52 + i * 22, 17, 7.5, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#16121b'; g.font = '700 10.5px system-ui, sans-serif';
-    g.fillText(ROLES[r].name[0], 48.5 + i * 22, 17.5);
-  });
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-
 // Badges repeat across a run, so each is drawn once and kept.
-const badges = new Map();
+const badges = new Map(); // one per side and set of roles
 function badgeFor(ship, side) {
-  const k = [ship.hull, side, ...ship.roles].join('|');
-  if (!badges.has(k)) badges.set(k, badgeTexture(ship, side));
+  const k = [side, ...ship.roles].join('|');
+  if (!badges.has(k)) badges.set(k, tagTexture(ship.roles.map(r => ROLES[r]), side));
   return badges.get(k);
 }
 
@@ -224,7 +208,7 @@ export function preloadHulls() {
             const ms = Array.isArray(o.material) ? o.material : [o.material];
             for (const mt of ms) {
               if (mt.emissiveMap) mt.emissiveIntensity = 1.75;
-              if ('envMapIntensity' in mt) mt.envMapIntensity = 1.65;
+              if ('envMapIntensity' in mt) mt.envMapIntensity = 2.1;
             }
           }
         });
@@ -412,7 +396,7 @@ function attachRefit(kind, hull, m, side, hullRoot) {
 // One look for every hull part: a rim light so dark hulls read against dark
 // space, a flash when hit, a shimmer when cloaked and a burn-away when lost.
 // All parts of a ship share one set of uniforms, and all ships one program.
-const RIM = [new THREE.Color(0.20, 0.36, 0.36), new THREE.Color(0.52, 0.13, 0.12)];
+const RIM = [new THREE.Color(0.34, 0.52, 0.50), new THREE.Color(0.52, 0.13, 0.12)];
 function dressShip(root, side) {
   const u = { uHit: { value: 0 }, uBurn: { value: 0 }, uGhost: { value: 0 }, uWorn: { value: 0 }, uT: { value: 0 }, uRim: { value: RIM[side ? 1 : 0] } };
   const list = [];
@@ -926,7 +910,8 @@ export class View {
     this.dir = { on: false, hold: 0, focus: new THREE.Vector3(), heat: 0, cine: null, drift: 0 };
     this.inset = { top: 0, bottom: 0, y: 0 };
     this.fxRate = 1; this.shieldHit = 0;
-    this.quality = 'auto'; this.pr = Math.min(window.devicePixelRatio || 1, 2); this.slow = 0; this.ema = 16;
+    this.dread = 0; this.dreadNow = 0; // 0 to 1, follows Exposure
+    this.quality = 'auto'; this.pr = Math.min(window.devicePixelRatio || 1, 2);
     this.shellView = 'both';
     this.highlight = { cells: null, zone: null };
     const env = loadEnvTextures(this.renderer.capabilities.getMaxAnisotropy());
@@ -958,6 +943,7 @@ export class View {
       new THREE.SphereGeometry(220, 48, 32),
       new THREE.MeshBasicMaterial({ map: this.envTex.nebulaSky, side: THREE.BackSide, depthWrite: false }),
     );
+    this.skyMat = sky.material; skyTint(this.skyMat, 0);
     sky.renderOrder = -3;
     sc.add(sky);
 
@@ -1006,6 +992,7 @@ export class View {
         envMapIntensity: 0,
       }),
     );
+    this.moonLook = dressMoon(this.moon.material, SUN_DIR);
     sc.add(this.moon);
     sc.add(buildMoonRimShell(MOON_R * 1.006));
     this.plumes = buildSouthPlumes();
@@ -1097,21 +1084,18 @@ export class View {
     this.camera.updateProjectionMatrix();
     this.blast.setScale(h * this.pr / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))));
   }
-  // 'auto' starts sharp and steps down only if the phone cannot keep up.
+  // 'auto' settles on the sharpest picture the phone can hold (pace.js).
   setQuality(q) {
-    this.quality = q; this.slow = 0; this.ema = 16;
-    this.pr = Math.min(window.devicePixelRatio || 1, q === 'low' ? 1.2 : 2);
+    this.quality = q;
+    const top = Math.min(window.devicePixelRatio || 1, q === 'low' ? 1.2 : 2);
+    const steps = [1, 1.25, 1.5, 1.75, 2].filter(x => x < top).concat(top);
+    this.pr = top;
+    this.pace = q === 'auto' ? new Pace(steps, steps.length - 1, i => { this.pr = steps[i]; this.resize(); }) : null;
     this.blast.budget = q === 'low' ? 0.55 : 1;
     this.resize();
   }
   watchSpeed(ms) {
-    if (this.quality !== 'auto' || ms > 250) return;
-    this.ema += (ms - this.ema) * 0.05;
-    this.slow = this.ema > 24 ? this.slow + ms : 0;
-    if (this.slow < 1400) return;
-    this.slow = 0; this.ema = 18;
-    if (this.pr > 1.05) { this.pr = Math.max(1, this.pr - 0.35); this.resize(); }
-    else this.blast.budget = 0.5;
+    if (this.pace && this.pace.frame(ms) === 'floor') this.blast.budget = 0.5;
   }
 
   // ---------- camera ----------
@@ -1441,20 +1425,20 @@ export class View {
       }
 
       const shipSpan = HULLS[s.spec.hull].size * SHIP_SCALE;
-      const bw = 0.27 * scaleK, bh = 0.036 * scaleK;
-      const badgeW = 0.25 * scaleK, badgeH = 0.074 * scaleK;
-      const at = e.pos.clone().addScaledVector(camUp, shipSpan * 0.56 + 0.085 * scaleK);
-      const left = camRight.clone().multiplyScalar(-bw / 2);
+      // One row above the ship: role tag, then hull bar. Behind the moon only a faint tag stays.
+      const bw = 0.23 * scaleK, bh = 0.046 * scaleK, badgeW = 0.135 * scaleK, wide = bw + badgeW * 0.8;
+      const at = e.pos.clone().addScaledVector(camUp, shipSpan * 0.56 + 0.1 * scaleK);
+      const left = camRight.clone().multiplyScalar(badgeW * 0.8 - wide / 2);
+      const hid = behindMoon(this.camera.position, e.pos);
       e.bg.position.copy(at).add(left); e.bg.scale.set(bw, bh, 1);
       e.fill.position.copy(at).add(left);
       const frac = Math.max(0, s.hp / s.maxHp);
       e.fill.scale.set(Math.max(0.001, bw * frac), bh * 0.72, 1);
       e.fill.material.color.setHex(s.side ? C.crimson : frac < 0.35 ? C.ochre : C.tealLight);
-      const badgePos = at.clone().addScaledVector(camUp, 0.068 * scaleK);
-      e.badge.position.copy(badgePos);
-      e.badge.scale.set(badgeW, badgeH, 1);
+      e.badge.position.copy(at).addScaledVector(camRight, (badgeW - wide) / 2 - badgeW * 0.02);
+      e.badge.scale.set(badgeW, badgeW, 1);
       const showBars = show && s.bars !== false;
-      e.bg.visible = e.fill.visible = showBars && s.showHp !== false;
+      e.bg.visible = e.fill.visible = showBars && s.showHp !== false && !hid;
       e.badge.visible = showBars;
       e.sel.visible = show && !!s.selected;
       e.sel.position.copy(e.pos); e.sel.scale.setScalar(shipSpan + 0.26);
@@ -1470,15 +1454,15 @@ export class View {
         const hH = tanHalf * dShip, hW = hH * aspect;
         shipBoxes.push({ e, x: sp.x, y: sp.y, rx: (shipSpan * 0.56) / hW, ry: (shipSpan * 0.48) / hH });
         if (showBars) {
-          const mid = at.clone().addScaledVector(camUp, 0.036 * scaleK);
+          const mid = at;
           const dTag = Math.max(0.5, this.camera.position.distanceTo(mid));
           const tp = mid.project(this.camera);
           const thH = tanHalf * dTag, thW = thH * aspect;
           tagList.push({
-            e, selected: !!s.selected, side: s.side, z: tp.z,
+            e, hid, selected: !!s.selected, side: s.side, z: tp.z,
             x: tp.x, y: tp.y,
-            rx: (Math.max(bw, badgeW) * 0.56) / thW,
-            ry: ((bh + badgeH + 0.035 * scaleK) * 0.54) / thH,
+            rx: (wide * 0.5) / thW,
+            ry: (badgeW * 0.5) / thH,
           });
         }
       }
@@ -1490,11 +1474,12 @@ export class View {
     const fadeK = dt > 0 ? 1 - Math.exp(-dt * 12) : 1;
     for (const t of tagList) {
       let targetOp = 1;
-      if (!t.selected) {
+      if (t.hid) targetOp = 0.3;
+      else if (!t.selected) {
         const coversShip = shipBoxes.some(sb => sb.e !== t.e && hits(t, sb));
         const hitsTag = placed.some(p => hits(t, p));
-        if (coversShip) targetOp = 0.14;
-        else if (hitsTag) targetOp = 0.24;
+        if (coversShip) targetOp = 0.3;
+        else if (hitsTag) targetOp = 0.35;
       }
       if (targetOp > 0.5) placed.push(t);
       t.e.tagOp = (t.e.tagOp ?? 1) + (targetOp - (t.e.tagOp ?? 1)) * fadeK;
@@ -1503,7 +1488,7 @@ export class View {
       t.e.badge.material.opacity = op;
       t.e.bg.material.opacity = 0.8 * op;
       t.e.fill.material.opacity = op;
-      t.e.badge.renderOrder = t.e.bg.renderOrder = t.e.fill.renderOrder = ro;
+      t.e.bg.renderOrder = t.e.fill.renderOrder = ro; t.e.badge.renderOrder = ro + 0.5;
     }
   }
 
@@ -1764,7 +1749,7 @@ export class View {
       co.dome.userData.ringMat.opacity = 0.22 + 0.06 * pulse;
     }
     const at = co.up.clone().multiplyScalar(MOON_R + 0.42);
-    this.placeBars(co.bars, at, Math.max(0, st.hp / st.maxHp), facing && st.bars !== false && st.alive, 0.5);
+    this.placeBars(co.bars, at, Math.max(0, st.hp / st.maxHp), facing && st.bars !== false && st.alive && (phase === 'fight' || st.hp < st.maxHp), 0.36);
     for (const sitex of this.sites) {
       const d = sitex.state;
       sitex.marker.visible = this.siteMarkers && phase !== 'fight' && !sitex.type;
@@ -1985,6 +1970,12 @@ export class View {
     }
     if (this.approach.visible && this.approach.userData.spin) this.approach.userData.spin.rotation.z = this.time * 0.18;
     if (this.pincer.visible && this.pincer.userData.spin) this.pincer.userData.spin.rotation.z = -this.time * 0.18;
+    // The arrow has done its job once the wave is here.
+    const showAim = phase !== 'fight' || (this.aimT = (this.aimT || 0) + dt) < 2.2;
+    if (phase !== 'fight') this.aimT = 0;
+    if (!showAim) this.approach.visible = this.pincer.visible = false;
+    this.dreadNow += (this.dread - this.dreadNow) * (1 - Math.exp(-dt * 0.8));
+    this.moonLook.uDread.value = this.dreadNow; this.moonLook.uT.value = this.time; skyTint(this.skyMat, this.dreadNow);
     const ft = dt * this.fxRate; // fight time: slows for big moments, stops on pause
     this.updateDirector(dt);
     this.updateCamera(dt);

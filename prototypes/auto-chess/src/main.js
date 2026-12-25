@@ -12,6 +12,8 @@ import { sound } from './audio.js';
 import { settings, saveSettings, saveRun, loadRun, clearRun, records, recordRun, isTaught, teach } from './store.js';
 import { Guide } from './guide.js';
 import * as Story from './story.js';
+import * as Juice from './juice.js';
+import { behindMoon } from './look.js';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -369,6 +371,8 @@ function renderCards(offers) {
     html += s.scanned ? s.wave.ships.map(hunterCard).join('') : '<div class="empty">Scan to reveal wave contacts.</div>';
   }
   if (el.dataset.sig !== html) { const x = el.scrollLeft; el.innerHTML = html; el.dataset.sig = html; el.scrollLeft = x; }
+  Juice.dressCards(el, { flux: s.flux, counts: G.playerRoleCounts(s),
+    find: c => (c.dataset.vault ? s.vault.find(v => v.id === c.dataset.vault) : c.dataset.uid ? fleetShip(+c.dataset.uid) : c.dataset.hunter ? s.wave.ships[+c.dataset.hunter] : null) });
 }
 
 // ---------- detail sheet ----------
@@ -570,7 +574,7 @@ function titleScreen() {
   closeSheet(); guide.stop();
   sound.setMood('title');
   const saved = loadRun(), rec = records();
-  showModal(`<div class="title-stage" style="background-image:url('${UI_ASSETS.titleBg}')">
+  showModal(`<div class="title-stage"><div class="title-art" style="background-image:url('${UI_ASSETS.titleBg}')"></div>
       <div class="title-top"><span><i class="dot"></i>SATURN SECTOR // ENCELADUS</span><span>DIRECTIVE 01</span></div>
       <div class="title-center">
         <div class="title-word">ORBIT</div>
@@ -626,6 +630,7 @@ function settingsScreen() {
     ${row('director', 'Fight camera', 'Follows the action until you drag')}
     ${row('shake', 'Screen shake', 'Heavy hits rock the view')}
     ${row('story', 'Messages between fights', 'Three choices a run, from Earth and the moon')}
+    ${row('numbers', 'Damage numbers', 'Shown over ships as shots land')}
     <div class="setrow"><span><b>Graphics</b><small>Auto lowers the detail if the phone struggles</small></span>
       <div class="levels small">${['auto', 'high', 'low'].map(q => `<button data-quality="${q}" class="${settings.quality === q ? 'on' : ''}">${q}</button>`).join('')}</div></div>
     <div class="opts"><button id="sTips"><span class="opt-txt"><b>Show the tips again</b><small>From the start of your next run</small></span></button><button id="sBack" class="primary"><b>Done</b></button></div>`);
@@ -979,8 +984,8 @@ function earAt(p) {
   const q = Array.isArray(p) ? p : [p.x, p.y, p.z], c = view.camera.position;
   return { pan: (view.projectPos(q).x / (window.innerWidth || 390)) * 1.4 - 0.7, far: !lineOfSight([c.x, c.y, c.z], q) };
 }
-view.blast.onSound = (name, p) => {
-  sound.play(name, earAt(p));
+view.blast.onSound = (name, p, side) => {
+  sound.play(name, { ...earAt(p), foe: !!side });
   if (name === 'boomTitan') buzz([60, 40, 120]); else if (name === 'boomBig' || name === 'beam') buzz(55);
 };
 function banner(eyebrow, title, cls = '', life = 1700) {
@@ -1011,7 +1016,7 @@ function launch() {
   view.cam.tDist = 6.4;
   // The wave falls out of transfer orbit, one hull after another.
   r.battle.units.filter(u => u.side === 1 && !u.arriveAt).forEach((u, i) => view.enter(keyOf(u), 'drop', 0.25 + i * 0.09));
-  if (w.boss) { banner('Round ' + s.round + ' · main fleet', 'The Grave Bell', 'boss', 2300); sound.play('toll'); app.intro += 0.5; buzz([40, 60, 90]); }
+  if (w.boss) { Juice.bossOpening(true); banner('Round ' + s.round + ' · main fleet', 'The Grave Bell', 'boss', 2300); sound.play('toll'); app.intro += 0.5; buzz([40, 60, 90]); }
   else { banner('Round ' + s.round + ' of ' + RULES.rounds, 'Contact: ' + BEARINGS[w.approach].name, '', 1700); sound.play('alarm'); buzz(30); }
   sound.setMood(w.boss ? 'boss' : 'fight', s.exposure / 100);
   scheduleOpeningPowers(r.battle, prePos);
@@ -1050,6 +1055,7 @@ function handleEvents(b) {
         if (e.shielded) { if (t.kind) view.pulseShield(t.pos); else view.struck(keyOf(t), dir, 0.25); sound.play('shield', earAt(t.pos)); }
         if (dmg && !t.kind) view.struck(keyOf(t), dir, Math.min(1, dmg / Math.max(60, t.maxHp) * 2.5));
         if (dmg) view.interest(t.pos, Math.min(1.2, 0.15 + dmg / 90) * (t.kind === 'colony' ? 1.6 : 1));
+        if (dmg && (t.side === 0 || b.seen[0].has(t.uid))) Juice.damage(t.uid, at(), dmg, t.maxHp, { side: t.side, strong: !!e.tags && e.tags.includes('ambush') });
         if (e.killed) blowUp(t);
       };
       if (e.type !== 'fire') {
@@ -1178,7 +1184,7 @@ function skipFight() {
   const b = app.battle;
   if (!b) return;
   while (!b.over) step(b);
-  app.pend.clear(); view.blast.clear(); clearPowerTags();
+  app.pend.clear(); view.blast.clear(); clearPowerTags(); Juice.clearDamage();
   for (const u of b.units) if (!u.alive) app.blown.add(u.uid);
   app.intro = 0; app.slow = null; app.skipped = true; setPaused(false);
 }
@@ -1187,7 +1193,7 @@ function showResult() {
   closeSheet(); app.sel = null; $('toast').style.display = 'none';
   view.setDirector(false); view.fxRate = 1; view.cam.tDist = 6.6;
   sound.setMood('prep', app.s.exposure / 100);
-  clearPowerTags();
+  clearPowerTags(); Juice.clearDamage(); Juice.bossOpening(false);
   const s = app.s, b = app.battle;
   const res = G.resolveFight(s, b);
   app.battle = null;
@@ -1238,6 +1244,7 @@ function debrief(e) {
     <div class="sect">Damage dealt</div>${damageBars([...(e.fleet || []), ...(e.guns || [])])}
     <div class="sect">Exposure</div>${ledger}
     <div class="sect">Tonight on Earth</div><p class="news">${esc(n.news)}</p>`);
+  Juice.dressReport($('modalBox'), { salvage: s.salvage, thumb: shipThumb, onTick: i => sound.play('tick', { step: i }) });
   for (const btn of document.querySelectorAll('[data-salv]')) btn.onclick = () => pickSalvage(+btn.dataset.salv);
   refresh();
 }
@@ -1255,8 +1262,10 @@ function pickSalvage(i) {
   const mended = s.colony.hp - hpWas;
   toast(`Round ${s.round}: +${inc.base + inc.win + inc.interest} Flux${mended > 0 ? ', domes mend ' + mended : ''}`);
   const opened = Object.entries(VAULT_LEVEL_ROUND).find(([lv, r2]) => r2 === s.round && +lv > 1);
-  if (opened) setTimeout(() => toast('Bigger ships are coming up in the vault.'), 2300);
-  if (G.cap(s) > G.cap({ ...s, round: s.round - 1 })) setTimeout(() => toast('Fleet cap is now ' + G.cap(s) + '.'), 4500);
+  // Later notes wait their turn, and are dropped if the player has already launched.
+  const later = (ms, msg) => setTimeout(() => { if (app.s === s && s.phase === 'prep') toast(msg); }, ms);
+  if (opened) later(2300, 'Bigger ships are coming up in the vault.');
+  if (G.cap(s) > G.cap({ ...s, round: s.round - 1 })) later(4500, 'Fleet cap is now ' + G.cap(s) + '.');
   refresh();
   storyMessage();
 }
@@ -1297,6 +1306,7 @@ function endScreen(e) {
       <button id="eWatch"><b>Watch planner play this seed</b></button>
       <button id="eTitle"><b>Return to title</b></button>
     </div>`);
+  Juice.dressReport($('modalBox'), { thumb: shipThumb, onTick: i => sound.play('tick', { step: i }) });
   $('eTitle').onclick = () => { app.s = null; history.replaceState(null, '', location.pathname + location.search); titleScreen(); };
   $('eAgain').onclick = () => startRun('play', Date.now() % 100000, s.level);
   if (s.level === 'calm' && won || s.level !== 'calm' && !won) {
@@ -1485,7 +1495,7 @@ function setupInput() {
   });
 
   for (const b of document.querySelectorAll('#lines button')) b.onclick = () => setLine(b.dataset.line);
-  for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => { app.tab = b.dataset.tab; closeSheet(); refresh(); };
+  for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => { app.tab = b.dataset.tab; sound.play('tab'); closeSheet(); refresh(); };
   $('rerollBtn').onclick = () => act(G.rerollOffers(app.s), 'buy');
   $('cards').addEventListener('click', e => {
     const c = e.target.closest('.card'); if (!c) return;
@@ -1511,7 +1521,7 @@ function setupInput() {
     app.tab = 'fleet'; refresh();
   };
   for (const g of document.querySelectorAll('[data-gauge]')) g.onclick = () => { if (app.s && app.s.phase === 'prep') { sound.play('tap'); openSheet({ gauge: g.dataset.gauge }); } };
-  document.addEventListener('click', e => { if (e.target.closest('button, .doc') && !e.target.closest('#fightBtn, #formBtn, #scanBtn, [data-refit], [data-build], #shPull')) sound.play('tap'); }, true);
+  document.addEventListener('click', e => { if (e.target.closest('button, .doc') && !e.target.closest('#fightBtn, #formBtn, #scanBtn, [data-refit], [data-build], #shPull, #tabs button')) sound.play('tap'); }, true);
   $('hunterLine').onclick = () => { app.tab = 'hunter'; refresh(); };
   const openMenu = () => { if (app.s) menuScreen(); else titleScreen(); };
   $('menuBtn').onclick = openMenu;
@@ -1590,7 +1600,17 @@ function frame(dt) {
   syncView();
   view.frame(dt, app.s ? app.s.phase : 'title');
   updatePowerTags(dt * (view.fxRate || 0));
+  mood(dt);
   sound.tick();
+}
+// The sky, the edge of the screen and the score all follow the danger.
+function mood(dt) {
+  const s = app.s, b = app.battle;
+  view.dread = s ? s.exposure / 100 : 0;
+  const hp = !s ? 1 : (b && b.colony ? Math.max(0, b.colony.hp) : s.colony.hp) / COLONY.hp;
+  Juice.warn(!s || app.mode === 'title' ? 0 : hp < 0.25 || s.exposure >= 80 ? 2 : hp < 0.45 || s.exposure >= 60 ? 1 : 0);
+  sound.danger(!s ? 0 : Math.max(0, Math.min(1, Math.max((0.5 - hp) * 2.5, (s.exposure - 55) / 35))));
+  Juice.drawDamage(dt * (view.fxRate || 0), p => view.projectPos(p), p => behindMoon(view.camera.position, { x: p[0], y: p[1], z: p[2] }));
 }
 // Between fights nothing moves fast, so half the frames are enough and the phone stays cool.
 let insetT = 0, skipOdd = false;
@@ -1613,7 +1633,7 @@ window.orbit = {
   app, G, Bot, view, startRun, launch, skipFight, refresh, step, openSheet,
   triggerPowerFx, sound, frame, insets, guide, settings, debrief,
   // Tests stop the clock and draw only the frames they want.
-  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); syncView(); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); updatePowerTags(dt / 1000); } view.renderless = false; },
+  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); syncView(); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
   showCaption: caption,
   showEndScreen: () => app.s && app.s.over && endScreen(app.s.history[app.s.history.length - 1]),
 };
