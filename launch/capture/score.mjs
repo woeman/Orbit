@@ -30,7 +30,9 @@ export async function score(cuts, dir, wav) {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const p = await browser.newPage(); p.setDefaultTimeout(300000); await p.goto('about:blank'); await p.addScriptTag({ content: js });
   const b64 = await p.evaluate(async ({ events, N }) => {
-    const R = 48000, STEP = 0.02, c = new OfflineAudioContext(2, Math.ceil(R * N), R), s = A.makeSound(c, { sfx: 0.5, music: 0.75 });
+    const R = 48000, STEP = 0.02, c = new OfflineAudioContext(2, Math.ceil(R * N), R), s = A.makeSound(c, { sfx: 0.62, music: 0.62 });
+    // The synth keeps quiet while its clock is stopped. Here it is stopped at every step, on purpose.
+    Object.defineProperty(c, 'state', { value: 'running' });
     let i = 0, heat = 0.3;
     s.start(); s.setMood('title');
     for (let k = 1; k * STEP < N; k++) c.suspend(k * STEP).then(() => {

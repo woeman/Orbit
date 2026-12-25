@@ -47,3 +47,21 @@ export const preview = [
   { id: 'p-broken', seeds: seeds(3), run: BELL, at: 'titanDown', from: -1.2, len: 3.4, score: { calmAt: 1.2 } },
   { id: 'p-title', title: 1, len: 3.4, fadeIn: 0.4, score: { toll: 0.2 } },
 ];
+
+// Store screenshots, in the order the stores show them.
+export const shots = [
+  { id: '1-hold', seeds: seeds(3), run: BELL, at: 'launch', from: 6, eyebrow: 'Auto-battler · one moon to hold', words: 'Hold the moon. Keep Earth hidden.' },
+  { id: '2-vault', seeds: seeds(3), run: { round: 6, prep: false }, do: [{ tap: '#tabs [data-tab=vault]' }], eyebrow: 'The vault', words: 'Every ship is one of a kind' },
+  { id: '3-fight', seeds: seeds(11), run: { round: 7 }, at: 'launch', from: 3.1, eyebrow: 'The fight', words: 'Set your fleet, then watch it fight' },
+  { id: '4-boss', seeds: seeds(3), run: BELL, at: 'launch', from: 2.2, eyebrow: 'The last wave', words: 'Five bosses, each with its own rule' },
+  { id: '5-ship', seeds: seeds(3), run: { round: 6 }, do: [{ eval: "orbit.openSheet({uid:orbit.app.s.fleet.filter(f=>f.placed).sort((a,b)=>b.refits.length-a.refits.length)[0].uid})", wait: 900 }], eyebrow: 'Refits', words: 'Rebuild your ships between waves' },
+  { id: '6-hunter', seeds: seeds(21), run: { round: 6, prep: false }, do: [{ tap: '#scanBtn', wait: 1800 }], eyebrow: 'The hunter', words: 'It learns from every ship it sees' },
+  { id: '7-found', seeds: seeds(7), run: boss('returned'), at: 'act2', from: 1.5, eyebrow: 'The Returned', words: 'It copies the ship you rely on' },
+  { id: '8-title', title: 1, eyebrow: 'Play offline · no ads · no tracking', words: 'Eight waves. One secret.' },
+];
+export const STORES = {
+  'apple-iphone-6.9': { W: 1320, H: 2868, k: 3, phone: true },
+  'apple-ipad-13': { W: 2064, H: 2752, k: 2 },
+  'google-phone': { W: 1080, H: 1920, k: 2.5, phone: true },
+  'google-tablet': { W: 1440, H: 2560, k: 2 },
+};

@@ -63,6 +63,28 @@ async function doStep(st, a) {
   if (a.eval) await st.page.evaluate(a.eval);
 }
 
+// One frame of a cut, saved as a PNG. size: { w, h, dpr }.
+export async function still(cut, size, file) {
+  let lastErr;
+  for (const seed of cut.seeds || [1]) {
+    let st;
+    try {
+      let hit = 0;
+      if (cut.at === 'launch') hit = LAUNCHED;
+      else if (cut.at && cut.at !== 'start') { st = await openStage({ ...size, dpr: 0.25 }); hit = await find(st, cut, seed, cut.at); await st.close(); }
+      st = await openStage(size); await begin(st, cut, seed);
+      let i = 0;
+      if (hit) { await st.run(300); await doStep(st, { launch: 1 }); i = LAUNCHED; } else await st.run(1500);
+      for (const a of cut.do || []) { await doStep(st, a); await st.run(a.wait || 400); }
+      const upTo = hit + Math.round((cut.from || 0) * FPS);
+      if (cut.zoom) await st.page.evaluate(z => { window.__look.zoom = z; }, cut.zoom);
+      for (; i < upTo; i++) await st.step(DT, i > upTo - 4);
+      await st.still(file); await st.close(); return;
+    } catch (e) { lastErr = e; console.error(`${cut.id}: seed ${seed}: ${e.message.split('\n')[0]}`); if (st) await st.close().catch(() => {}); }
+  }
+  throw lastErr;
+}
+
 async function find(st, cut, seed, at) {
   await begin(st, cut, seed); await st.run(300); await doStep(st, { launch: 1 });
   const heard = [];
@@ -87,7 +109,7 @@ async function film(st, cut, seed, out, hit) {
     if (c.words && c.words.size) w.style.setProperty('--fs', `calc(var(--fs0,${getComputedStyle(document.documentElement).getPropertyValue('--fs')})*${c.words.size})`);
     const b = document.createElement('div'); b.id = 'cut-black'; document.body.append(b, w);
   }, { ...cut, zoom: z(0) });
-  if (cut.bare) await st.page.addStyleTag({ content: '.title-foot,.title-top{visibility:hidden!important}' });
+  if (cut.bare) await st.page.addStyleTag({ content: '.title-foot,.title-top{visibility:hidden!important}@media(min-width:860px){.title-art{inset:0!important;background-size:112% auto!important;background-position:50% 2%!important}.title-stage::before{background:linear-gradient(180deg,rgba(14,16,16,.15),rgba(14,16,16,.35) 55%,rgba(12,14,14,.85))!important}.title-stage::after{display:none!important}.title-center{position:absolute!important;left:0;right:0;max-width:none!important;top:46%;margin:0!important}.title-word{font-size:128px!important}}' });
   const lead = Math.min(from - i, 45); // let the camera settle at the new zoom before the first frame
   for (; i < from - lead; i++) await st.step(DT, false);
   for (; i < from; i++) await st.step(DT, i > from - 3);

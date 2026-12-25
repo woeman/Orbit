@@ -42,17 +42,20 @@ if (bad) process.exit(1);
 const ff = a => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a], { stdio: 'inherit' });
 // The three phones side by side, each arriving in turn.
 for (const c of list.filter(c => c.phones)) {
-  const words = await sheet(c.phones.map(p => p[2]), dir), pw = 402, ph = 870, x = i => 960 - pw / 2 + (i - 1) * (pw + 130), y = 56;
+  const words = await sheet(c.phones.map(p => p[2]), dir), pw = 432, ph = 934, x = i => 960 - pw / 2 + (i - 1) * (pw + 110), y = 34;
   const f = [`color=0x0b0f10:s=1920x1080:r=${FPS}:d=${c.len}[b0]`];
   c.phones.forEach(([, t], i) => {
     f.push(`[${i}:v]scale=${pw}:${ph}:flags=lanczos,setsar=1,drawbox=0:0:iw:ih:0x3a4442:2,format=yuva420p,fade=in:st=0:d=0.3:alpha=1,setpts=PTS+${t}/TB[p${i}]`,
       `[${i + 3}:v]format=rgba,fade=in:st=${t + 0.15}:d=0.3:alpha=1[w${i}]`,
-      `[b${i}][p${i}]overlay=${x(i)}:y='${y}+40*pow(1-min(1\\,max(0\\,(t-${t})/0.45))\\,3)':eof_action=repeat:enable='gte(t,${t})'[c${i}]`, `[c${i}][w${i}]overlay=${x(i) + pw / 2}-w/2:${y + ph + 28}[b${i + 1}]`);
+      `[b${i}][p${i}]overlay=${x(i)}:y='${y}+40*pow(1-min(1\\,max(0\\,(t-${t})/0.45))\\,3)':eof_action=repeat:enable='gte(t,${t})'[c${i}]`, `[c${i}][w${i}]overlay=${x(i) + pw / 2}-w/2:${y + ph + 26}[b${i + 1}]`);
   });
   ff([...c.phones.flatMap(p => ['-i', path.join(dir, p[0] + '.mp4')]), ...words.flatMap(w => ['-loop', '1', '-framerate', String(FPS), '-t', String(c.len), '-i', w]), '-filter_complex', f.join(';'), '-map', '[b3]', '-t', String(c.len), '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '12', path.join(dir, c.id + '.mp4')]);
 }
 const wav = path.join(dir, what + '.wav'), len = await score(list, dir, wav), name = path.join(out, (wide ? 'orbit-trailer-1080p' : 'orbit-app-preview-886x1920') + (draft ? '-draft' : '') + '.mp4');
-const f = list.map((_, i) => `[${i}:v]scale=${W}:${H},setsar=1,fps=${FPS}[v${i}]`).join(';') + ';' + list.map((_, i) => `[v${i}]`).join('') + `concat=n=${list.length}:v=1[v];[${list.length}:a]loudnorm=I=-15:TP=-1.2:LRA=11,aresample=48000,afade=out:st=${len - 1}:d=1[a]`;
+// One steady gain to -15 LUFS with a limiter on top, so the quiet parts stay quiet.
+const heardAt = +execFileSync('sh', ['-c', `ffmpeg -hide_banner -nostats -i "$0" -af ebur128 -f null - 2>&1 | grep -E '^ +I:' | tail -1`, wav]).toString().match(/-?[\d.]+/)[0], gain = (-15 - heardAt).toFixed(1);
+console.log(`the mix is at ${heardAt} LUFS, gain ${gain} dB`);
+const f = list.map((_, i) => `[${i}:v]scale=${W}:${H},setsar=1,fps=${FPS}[v${i}]`).join(';') + ';' + list.map((_, i) => `[v${i}]`).join('') + `concat=n=${list.length}:v=1[v];[${list.length}:a]volume=${gain}dB,alimiter=limit=0.84:level=0:attack=3:release=80,afade=out:st=${len - 1}:d=1[a]`;
 ff([...list.flatMap(c => ['-i', path.join(dir, c.id + '.mp4')]), '-i', wav, '-filter_complex', f, '-map', '[v]', '-map', '[a]', '-t', String(len), '-c:v', 'libx264', '-preset', 'slow', '-profile:v', 'high', '-level', '4.0', '-pix_fmt', 'yuv420p',
   ...(wide ? ['-crf', '17', '-maxrate', '20M', '-bufsize', '25M'] : ['-b:v', '11M', '-maxrate', '12M', '-bufsize', '12M']), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '256k', '-ac', '2', '-movflags', '+faststart', name]);
 console.log(`${name}  ${len.toFixed(1)} s`);
