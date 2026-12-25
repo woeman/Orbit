@@ -156,6 +156,8 @@ function seedFromHash() {
 const levelFromHash = () => (location.hash.match(/-(calm|standard|relentless)\b/) || [])[1];
 // x: the replay extras to play with. Left out, a shared address decides, then Settings.
 function startRun(mode, seed, level, saved, x) {
+  // The art may still be on its way: the opening screen holds until it is here.
+  if (!view.loaded) { closeModal(); view.ready.then(() => startRun(mode, seed, level, saved, x)); return; }
   stopWatch();
   const shared = seed == null ? /seed-\d/.test(location.hash) : !!app.s && app.s.seed === seed;
   if (x === undefined) x = seed == null ? Replay.extrasFromHash(location.hash) : undefined;
@@ -1726,7 +1728,8 @@ Replay.connect({ app, showModal, closeModal, toast, refresh, startRun, titleScre
 view.resize();
 setupInput();
 applySettings();
-$('boot').remove();
+$('boot').classList.add('under'); // behind the title until the art is in
+view.ready.then(() => $('boot').remove());
 if (location.hash.includes('watch')) startRun('watch');
 else titleScreen();
 requestAnimationFrame(loop);
