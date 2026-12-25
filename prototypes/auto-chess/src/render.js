@@ -801,6 +801,8 @@ export class View {
     const done = this.renderer.compileAsync ? this.renderer.compileAsync(this.scene, this.camera) : this.renderer.compile(this.scene, this.camera);
     for (const s of samples) this.scene.remove(s);
     await done;
+    // Scenes drawn on their own, such as the galaxy a run opens on.
+    for (const x of this.sideScenes || []) { if (this.renderer.compileAsync) await this.renderer.compileAsync(x.scene, x.camera); this.renderer.setScissor(0, 0, 8, 8); this.renderer.setScissorTest(true); x.draw(this.renderer); this.renderer.setScissorTest(false); this.renderer.setRenderTarget(null); await rest(); }
     // Some chips only finish a shader when it first draws. The rest are drawn
     // once each, a few milliseconds at a time, so no fight has to stop for one.
     const alike = new Set(), props = this.renderer.properties;
@@ -1075,6 +1077,7 @@ export class View {
     const wantY = (this.inset.bottom - this.inset.top) / 2;
     this.inset.y += (wantY - this.inset.y) * (1 - Math.exp(-dt * 7));
     this.applyLens();
+    if (this.film) this.film.aim(this.camera);
   }
 
   // ---------- board state ----------
@@ -1213,7 +1216,10 @@ export class View {
   }
   posOf(key) { const e = this.ships.get(key); return e ? e.pos : null; }
   // A ship comes in: 'gate' folds it out of the wormhole, 'drop' falls from transfer orbit.
-  enter(key, kind, delay = 0) { (this.entering = this.entering || new Map()).set(key, { kind, t: -delay, life: kind === 'gate' ? 0.55 : 0.95, rang: false }); }
+  // 'jump' folds it away first and brings it back after the delay (intro/jump.js).
+  enter(key, kind, delay = 0, more = null) { (this.entering = this.entering || new Map()).set(key, { kind, t: -delay, delay, life: kind === 'gate' ? 0.55 : kind === 'jump' ? 0.8 : 0.95, fold: 0, rang: false, ...more }); }
+  // Everyone still on the way in is simply there.
+  arriveNow() { if (this.entering) this.entering.clear(); for (const e of this.ships.values()) if (e.enter) { e.enter = null; e.kick.set(0, 0, 0); } }
   recoil(key, dir, k) { const e = this.ships.get(key); if (e) e.kick.addScaledVector(dir, k); }
   struck(key, dir, k) {
     const e = this.ships.get(key); if (!e) return;
@@ -1275,11 +1281,9 @@ export class View {
       if (e.enter) {
         const n = e.enter; n.t += dt;
         const k = Math.max(0, Math.min(1, n.t / n.life)), ease = 1 - Math.pow(1 - k, 3);
-        if (n.t < 0) show = false;
-        else if (n.kind === 'gate') {
-          if (!n.rang) { n.rang = true; this.blast.gate(e.pos.clone()); }
-          grow = 0.15 + 0.85 * ease + 0.12 * Math.sin(k * Math.PI); stretch = 1 + (1 - ease) * 2.2; gone = 1 - k;
-        } else {
+        if (n.kind !== 'drop') ({ show, grow, stretch, gone } = this.jump.pose(e, n, show));
+        else if (n.t < 0) show = false;
+        else {
           gone = 0; stretch = 1 + (1 - ease) * 2.5;
           e.kick.copy(target).normalize().multiplyScalar((1 - ease) * 3.2);
           if (k < 0.9 && Math.random() < dt * 60) this.blast.smoke(e.pos.clone().add(e.kick), 1, 0.07, 0.6, { alpha: 0.4 });
@@ -1908,6 +1912,7 @@ export class View {
     this.shieldHit *= Math.exp(-dt * 5);
     this.updateColony(phase);
     this.updateFx(ft);
+    if (this.jump) this.jump.update(ft);
     if (this.fields.onFrame) this.fields.onFrame(dt, ft, phase);
     this.blast.update(ft);
     this.epic.update(dt, ft, this.dreadNow, phase);
@@ -1917,6 +1922,7 @@ export class View {
     this.drawnAt = performance.now();
   }
   draw() {
+    if (this.film && this.film.draw(this.renderer)) return;
     this.epic.render(this.renderer, this.camera);
     // The bloom pass has just placed everything; once a frame is enough.
     this.scene.matrixWorldAutoUpdate = !this.epic.on;
