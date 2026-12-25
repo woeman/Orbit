@@ -1125,7 +1125,8 @@ export class View {
       keep.add(s.key);
       let e = this.ships.get(s.key);
       const sig = modelKey(s.spec, s.side) + '|' + (s.spec.refits || []).join(',') + '|' + s.side + '|' + (hullsLoaded ? 1 : 0);
-      if (!e || e.sig !== sig) {
+      // A ship lost in the last fight left its hull to the wreck, so it needs a new one.
+      if (!e || e.sig !== sig || (e.dead && s.alive)) {
         if (e) this.removeShip(s.key);
         e = this.makeShipEntry(s, sig);
         this.ships.set(s.key, e);
@@ -1303,7 +1304,8 @@ export class View {
       const showBars = show && s.bars !== false;
       e.bg.visible = e.fill.visible = showBars && s.showHp !== false && !hid;
       e.badge.visible = showBars;
-      e.sel.visible = show && !!s.selected;
+      e.sel.visible = show && (!!s.selected || !!s.boss);
+      e.sel.material.color.setHex(s.boss ? C.crimson : C.cream);
       e.sel.position.copy(e.pos); e.sel.scale.setScalar(shipSpan + 0.26);
       e.sel.material.opacity = 0.6 + 0.3 * Math.sin(this.time * 5);
       e.echo.visible = s.alive && !s.visible && !!s.echo;

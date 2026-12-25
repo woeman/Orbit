@@ -104,6 +104,8 @@ export function enterBoss(s, b, rate) {
   return LONG / rate;
 }
 
+export const isBoss = u => !!now && now.u.uid === u.uid;
+
 // ---------- during the fight ----------
 function showBar() {
   if (!bar) {
@@ -118,7 +120,7 @@ export function bossFrame(dt) {
   if (!now || !dt) return;
   const { b, u, id } = now, blast = h.view.blast;
   const frac = Math.max(0, h.left(u) / u.maxHp).toFixed(3), lost = u.alive && !b.seen[0].has(u.uid), key = frac + lost;
-  if (now.shown !== key) { now.shown = key; bar.querySelector('i').style.transform = `scaleX(${frac})`; bar.classList.toggle('lost', lost); }
+  if (now.shown !== key) { now.shown = key; bar.querySelector('i').style.transform = `scaleX(${frac})`; bar.classList.toggle('lost', lost); bar.firstChild.textContent = now.text.title + (lost ? ' · out of sight' : ''); }
   now.t += dt;
   if (now.fell || now.t < 3 || (now.tie += dt) < 0.3) return;
   now.tie = 0;

@@ -1172,7 +1172,7 @@ function handleEvents(b) {
       view.enter(keyOf(by.get(e.uid)), 'drop', 0);
       if (!app.toldHatch) { app.toldHatch = true; pushFeed('The Brood splits', '#e06a5c'); }
     } else if (e.type === 'lastPass') {
-      banner('Every ship is lost', `${RULES.lastPassS} seconds until the wave leaves`, 'loss', 2400);
+      banner('Every ship is lost', 'The wave makes one last pass, then leaves', 'loss', 2400);
     } else if (e.type === 'sealed') {
       pushFeed('Bulkheads sealed: the domes hold', '#eeb366');
     } else if (e.type === 'listen') {
@@ -1642,7 +1642,7 @@ function syncView() {
       const ls = u.side === 1 ? b.lastSeen[0].get(u.uid) : null;
       list.push({ key: (u.side ? 'h:' : 'a:') + u.uid, spec: u, side: u.side, pos: u.pos, face: u.facing, fight: true,
         heading: u.move ? cellPos(u.move.toShell, u.move.toCell) : null,
-        hp: u.hp + pend, maxHp: u.maxHp, cloaked: u.cloaked, visible: vis, echo: ls ? ls.pos : null, alive: u.alive || pend > 0, selected: u.side === 0 && app.sel === 'f' + u.uid });
+        hp: u.hp + pend, maxHp: u.maxHp, cloaked: u.cloaked, visible: vis, echo: ls ? ls.pos : null, alive: u.alive || pend > 0, selected: u.side === 0 && app.sel === 'f' + u.uid, boss: Boss.isBoss(u) });
     }
     view.setShellView('both');
     view.setHighlight({});
