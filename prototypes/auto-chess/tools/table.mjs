@@ -66,7 +66,7 @@ function waiting(s) {
 }
 function look(s) {
   if (s.phase === 'over') { p(`RUN OVER. ${s.over.won ? 'SURVIVED' : 'LOST'}: ${s.over.why} Rounds: ${s.history.map(h => h.round + ':' + h.result).join(' ')}. Exposure ${s.exposure}, colony ${s.colony.hp}.`); return; }
-  p(`== Round ${s.round}/${RULES.rounds} (${LEVELS[s.level].name}) | Flux ${s.flux} | ${s.phase === 'prep' ? 'Energy ' + G.energyLeft(s) + '/' + G.energyMax(s) + ' | ' : ''} Exposure ${s.exposure}/100 | Colony ${s.colony.hp}/${COLONY.hp}${s.colony.known ? ' (known to hunter)' : ''} | Fleet ${G.deployed(s).length}/${G.cap(s)} placed`);
+  p(`== Round ${s.round}/${RULES.rounds} (${LEVELS[s.level].name}) | Flux ${s.flux} | ${s.phase === 'prep' ? 'Energy ' + G.energyLeft(s) + '/' + G.energyMax(s) + ' | ' : ''} Exposure ${s.exposure}/100 | Colony ${s.colony.hp}/${COLONY.hp}, mends ${LEVELS[s.level].mend} a round${s.colony.known ? ' (known to hunter)' : ''} | Fleet ${G.deployed(s).length}/${G.cap(s)} placed`);
   if (s.phase === 'salvage') { s.salvage.forEach((o, i) => p(`  Salvage ${i + 1}: ${o.title}. ${o.text} ${o.kind === 'derelict' ? POWERS[o.id] || '' : ''}`)); return; }
   if (sectorOf(s)) p(`Sector: ${SECTORS[sectorOf(s)].name}. ${SECTORS[sectorOf(s)].rule} Stop the wave: ${prizeText(s, sectorOf(s))}`);
   p(`Hunter: ${s.wave.boss && !s.scanned ? 'Main fleet inbound. The bulkheads will be slow to close.' : s.wave.voice || s.wave.lines[0]}`);

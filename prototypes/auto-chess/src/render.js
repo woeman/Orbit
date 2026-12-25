@@ -3,7 +3,8 @@
 // state; never changes it.
 import * as THREE from 'three';
 import { dressMoon, skyTint, tagTexture, behindMoon } from './look.js';
-import { Pace } from './pace.js';
+import { Pace, startStep } from './pace.js';
+import { sharpness } from './store.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HULL_KEYS, ENV_MIME } from 'virtual:art-keys';
 import { asset } from './assets.js';
@@ -760,31 +761,62 @@ export class View {
     this.epic = new Epic(this, SUN_DIR);
     this.epic.adopt(this.blast);
     // Shaders for the big moments are made ready now, not in the middle of one.
-    this.loaded = false;
+    this.loaded = false; this.toWarm = [];
     this.ready = Promise.all([preloadHulls(), env.ready]).then(() => this.warmUp()).catch(e => console.error(e)).then(() => { this.loaded = true; });
   }
 
-  // Everything the graphics chip needs, handed over while the title is up.
+  // Everything the graphics chip needs, handed over while the title is up. The
+  // pictures and the compiling come first, and the game can start after them.
   async warmUp() {
     const rest = () => new Promise(done => setTimeout(done, 0)), seen = new Set();
     const send = async t => { if (t && t.image && !seen.has(t)) { seen.add(t); this.renderer.initTexture(t); await rest(); } };
     for (const t of Object.values(this.envTex)) await send(t);
     const maps = [];
     for (const tpl of hullTemplates.values()) tpl.traverse(o => { if (o.isMesh) for (const mt of [].concat(o.material)) maps.push(mt.map, mt.emissiveMap); });
+    for (const o of refitParts.values()) maps.push(o.material.map, o.material.emissiveMap);
     for (const t of maps) await send(t);
-    // One solid and one cloaked ship a side, with every kind of refit part, kept
-    // so that their shaders are too.
-    const all = ['veil', 'baffle', 'aegis', 'plate'];
-    this.samples = new THREE.Group();
-    for (const side of [0, 1]) for (const see of [false, true]) for (const refits of [[], all]) {
-      const s = buildShip({ hull: 'corvette', refits }, side);
+    // One solid and one cloaked ship a side with every kind of refit part, then
+    // marks, bars and flashes. They are kept so that their shaders are too.
+    const all = ['veil', 'baffle', 'aegis', 'plate'], samples = this.samples = [];
+    for (const see of [false, true]) for (const side of [0, 1]) {
+      const s = buildShip({ hull: 'corvette', refits: all }, side);
       if (see) for (const mt of s.userData.look.list) mt.transparent = true;
-      this.samples.add(s);
+      samples.push(s);
     }
-    this.scene.add(this.samples);
+    const also = { transparent: true, depthWrite: false }, bright = { ...also, blending: THREE.AdditiveBlending };
+    for (const m of [{}, { map: this.tex.dot }, { map: this.tex.dot, ...bright }]) samples.push(new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, ...m })));
+    for (const m of [{ ...bright, side: THREE.DoubleSide }, { ...also, side: THREE.DoubleSide }, also]) samples.push(new THREE.Mesh(ball(0.02), new THREE.MeshBasicMaterial(m)));
+    samples.push(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 1, 0)]), new THREE.LineBasicMaterial(also)));
+    for (const s of samples) { s.traverse(o => { o.frustumCulled = false; }); this.scene.add(s); }
     const done = this.renderer.compileAsync ? this.renderer.compileAsync(this.scene, this.camera) : this.renderer.compile(this.scene, this.camera);
-    this.scene.remove(this.samples);
+    for (const s of samples) this.scene.remove(s);
     await done;
+    // Some chips only finish a shader when it first draws. The rest are drawn
+    // once each, a few milliseconds at a time, so no fight has to stop for one.
+    const alike = new Set(), props = this.renderer.properties;
+    this.toWarm = [...samples.slice(0, 4), ...this.scene.children, ...samples.slice(4)].filter(o => {
+      if (o.isLight || (o.material && !o.material.visible)) return false;
+      if (!o.material || o.children.length) return true;
+      const m = o.material, prog = props.get(m).currentProgram, k = [o.type, o.layers.mask, prog ? prog.id : m.uuid, m.blending, m.side, m.depthTest].join();
+      return !alike.has(k) && !!alike.add(k); // one of each will do
+    });
+    const tick = () => { if (!this.toWarm.length) return; if (performance.now() - (this.drawnAt || 0) > 300) this.warmOne(); setTimeout(tick, 25); };
+    setTimeout(tick, 0); // while the title covers the board; frame() does it after that
+  }
+  // Draws one thing alone in a corner. The caller draws over it, or it is covered.
+  warmOne() {
+    const o = this.toWarm.shift(), r = this.renderer, cam = this.camera, own = !o.parent, mask = cam.layers.mask;
+    if (own) this.scene.add(o);
+    const were = this.scene.children.map(c => c.visible);
+    for (const c of this.scene.children) if (!c.isLight) c.visible = c === o;
+    cam.layers.mask = o.layers.mask;
+    if (o.layers.mask !== mask) r.setRenderTarget(this.epic.rt[0]);
+    r.setScissor(0, 0, 8, 8); r.setScissorTest(true);
+    r.render(this.scene, cam);
+    r.setScissorTest(false); r.setRenderTarget(null);
+    cam.layers.mask = mask;
+    this.scene.children.forEach((c, i) => { c.visible = were[i]; });
+    if (own) this.scene.remove(o);
   }
 
   buildWorld() {
@@ -953,8 +985,9 @@ export class View {
     this.quality = q;
     const top = Math.min(window.devicePixelRatio || 1, q === 'low' ? 1.2 : 2);
     const steps = [1, 1.25, 1.5, 1.75, 2].filter(x => x < top).concat(top);
-    this.pr = top;
-    this.pace = q === 'auto' ? new Pace(steps, steps.length - 1, i => { this.pr = steps[i]; this.resize(); }) : null;
+    const start = q === 'auto' ? startStep(steps, sharpness.get()) : steps.length - 1;
+    this.pr = steps[start];
+    this.pace = q === 'auto' ? new Pace(steps, start, i => { this.pr = steps[i]; sharpness.set(this.pr); this.resize(); }) : null;
     this.blast.budget = q === 'low' ? 0.55 : 1;
     this.epic.setBloom(q !== 'low');
     this.resize();
@@ -1867,6 +1900,11 @@ export class View {
     this.blast.update(ft);
     this.epic.update(dt, ft, this.dreadNow, phase);
     if (this.renderless) return;
+    if (this.toWarm.length && phase !== 'fight' && (this.warmGap = (this.warmGap || 0) + 1) % 3 === 0) this.warmOne();
+    this.draw();
+    this.drawnAt = performance.now();
+  }
+  draw() {
     this.epic.render(this.renderer, this.camera);
     // The bloom pass has just placed everything; once a frame is enough.
     this.scene.matrixWorldAutoUpdate = !this.epic.on;
