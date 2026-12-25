@@ -1,0 +1,108 @@
+{
+ "minds": [
+  {
+   "id": "first",
+   "g": {
+    "hull": {
+     "seeker": 2,
+     "needle": 2,
+     "lamp": 0.8,
+     "spear": 1.4,
+     "warden": 1.2,
+     "veiled": 0.7,
+     "bulwark": 0.9,
+     "rasp": 0.5,
+     "cantor": 0.7,
+     "brood": 0.8,
+     "hollow": 0.6
+    },
+    "see": {
+     "dark": {
+      "lamp": 1.4
+     },
+     "high": {
+      "seeker": 0.9
+     },
+     "wall": {
+      "needle": 0.7,
+      "spear": 0.7
+     },
+     "big": {
+      "needle": 0.5,
+      "spear": 0.5
+     },
+     "dive": {
+      "warden": 0.8
+     }
+    },
+    "plan": {},
+    "answer": {
+     "dark": {
+      "pincer": 0.3,
+      "feint": 0.1,
+      "reserve": 0.1
+     },
+     "nest": {
+      "listen": 0.3
+     },
+     "still": {
+      "siege": 0.1
+     }
+    },
+    "fit": {
+     "coil": 1,
+     "plate": 1,
+     "drive": 1,
+     "mast": 1,
+     "spine": 0.3,
+     "flak": 0.3
+    },
+    "fitSee": {
+     "dark": {
+      "mast": 1.5
+     },
+     "high": {
+      "drive": 1.5
+     },
+     "wall": {
+      "spine": 1.5
+     },
+     "big": {
+      "coil": 1.5
+     },
+     "small": {
+      "flak": 1.8
+     },
+     "dive": {
+      "plate": 1.5
+     }
+    },
+    "pull": 10,
+    "split": 0.33,
+    "waitS": 9,
+    "feintS": 6,
+    "focus": 0.3,
+    "trust": 1,
+    "noise": 0.4
+   }
+  }
+ ],
+ "cases": [
+  {
+   "f": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "harm": [
+    0.5
+   ]
+  }
+ ]
+}

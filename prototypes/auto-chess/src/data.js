@@ -248,6 +248,7 @@ export const HUNTER_PATTERNS = {
   cantor:  { name: 'Cantor',     hull: 'cruiser',    roles: ['picket'], refits: ['relay'], note: 'Hunter ships beside it fire faster. Kill it first.' },
   brood:   { name: 'Brood',      hull: 'cruiser',    roles: ['harrier'], points: 4, hatch: 2, note: 'Splits into two Splinters when destroyed.' },
   hollow:  { name: 'Hollow',     hull: 'battleship', roles: ['shade', 'lance'], points: 6, note: 'A cloaked heavy hull. Sensor masts and spires find it early.' },
+  listener: { name: 'Listener',  hull: 'destroyer',  roles: ['picket'], listens: true, note: 'Holds still behind the moon and transmits. Exposure climbs until it is destroyed.' },
   splinter: { name: 'Splinter',  hull: 'corvette',   roles: ['harrier'] },
 };
 export const patternPoints = k => HUNTER_PATTERNS[k].points || HULLS[HUNTER_PATTERNS[k].hull].points;
@@ -260,6 +261,7 @@ export const PLANS = {
   pincer:  { name: 'Pincer',        from: 3, text: 'A third of it comes round the far side of the moon.' },
   feint:   { name: 'Feint',         from: 3, text: 'A few fast ships show themselves on one side. The rest arrive later on another.' },
   siege:   { name: 'Siege',         from: 3, text: 'Rasps and heavy guns come straight for the colony.' },
+  listen:  { name: 'Listening post', from: 3, text: 'A Listener sits on the side you leave empty and transmits. Exposure climbs until something destroys it.' },
 };
 
 // How hard the hunter pushes. Chosen on the title screen.
@@ -267,6 +269,19 @@ export const LEVELS = {
   calm:       { name: 'Calm',       wave: 0.8,  flux: 2, mend: 90, lastFight: 300, blurb: 'Smaller waves, 2 more Flux and faster colony repairs. A good first run.' },
   standard:   { name: 'Standard',   wave: 1,    flux: 0, mend: 60, lastFight: 420, blurb: 'The hunter as designed.' },
   relentless: { name: 'Relentless', wave: 1.1, flux: 0, mend: 30, lastFight: 480, blurb: 'Bigger waves, and the colony barely mends.' },
+};
+
+// What the hunter may do with what it learns, by level. Its waves are the same
+// size whatever it knows; this is how sharply it answers.
+// learn: how far habits bend its choices. ranged: cells it can have the range of
+// at once. A Listener adds 1 Exposure every listenS seconds, up to listenMax.
+export const HUNTER = {
+  calm:       { learn: 0.6, rangeFrom: 4, ranged: 1, grudgeFrom: 5, focusFrom: 5, listenLate: 1, listenS: 4.5, listenMax: 4 },
+  standard:   { learn: 1,   rangeFrom: 3, ranged: 2, grudgeFrom: 4, focusFrom: 4, listenLate: 0, listenS: 3.5, listenMax: 7 },
+  relentless: { learn: 1.2, rangeFrom: 3, ranged: 3, grudgeFrom: 3, focusFrom: 3, listenLate: 0, listenS: 2.8, listenMax: 10 },
+  rangedMul: 1.25,   // hunter fire on a ship still standing in a ranged cell; it cannot be dodged either
+  grudgeShare: 0.35, // share of the fleet's damage that makes one ship its favourite
+  listenAfterS: 5,   // a Listener is quiet this long
 };
 
 export const RULES = {

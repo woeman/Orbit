@@ -1,7 +1,7 @@
 // Deterministic battle sim for one auto-chess fight on the hex sphere.
 // 10 ticks a second. No DOM, no Math.random: same input, same fight.
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, lineOfSight, dist, dot, norm, add, scale } from './geo.js';
-import { HULLS, ROLES, RULES, DEFENCES, COLONY, REINFORCE } from './data.js';
+import { HULLS, ROLES, RULES, DEFENCES, COLONY, REINFORCE, HUNTER } from './data.js';
 import { signatureOf } from './ships.js';
 import * as SIG from './signatures.js';
 
@@ -123,7 +123,7 @@ export function createBattle(specs, seed, opts = {}) {
     occ: new Map(), seen: [new Set(), new Set()], lastSeen: [new Map(), new Map()], approachDir: opts.approachDir || [1, 0, 0],
     colonyKnown: !!opts.colonyKnown, colonyDamage: 0, colonyFell: false,
     shieldLeft: units.filter(u => u.kind === 'defence' && u.st.shield).reduce((t, u) => t + u.st.shield, 0),
-    perFight: opts.perFight || COLONY.perFight, log: [], loot: 0, focus: !!opts.focus,
+    perFight: opts.perFight || COLONY.perFight, log: [], loot: 0, focus: +opts.focus || 0, grudge: opts.grudge ?? null, listen: opts.listen || HUNTER.standard, heard: 0,
   };
   // Ships still to come (a second wave, or a Brood's young) wait outside the fight.
   for (const u of units) if (u.dormant) u.alive = false;
@@ -282,6 +282,8 @@ function updateVisibility(b) {
     b.prevSeen = b.prevSeen || [new Set(), new Set()];
     b.prevSeen[side] = b.seen[side];
     b.seen[side] = seen;
+    // A Listener transmits, so the armada always knows where it is.
+    if (side === 0) for (const e of b.units) if (e.alive && e.listens) b.lastSeen[0].set(e.uid, { pos: e.pos.slice(), tick: b.tick });
   }
 }
 
@@ -371,7 +373,8 @@ function pickTarget(b, u, cands) {
     else if (role === 'lance') s = -HULLS[e.hull].points + e.hp / e.maxHp + d * 0.2 + (u.side === 1 ? 2 : 0);
     else if (role === 'shade') s = e.hp / e.maxHp * 2 + d * 0.5;
     if (e.power === 'leader') s -= 1.5;
-    if (onIt) { s -= 0.3 * Math.min(3, onIt(e.uid)); if (e.hp <= u.st.dmg) s -= 0.5; }
+    if (u.side === 1 && e.uid === b.grudge) s -= 1.2;
+    if (onIt) { s -= b.focus * Math.min(3, onIt(e.uid)); if (e.hp <= u.st.dmg) s -= 0.5; }
     if (u.target === e.uid) s -= 0.4; // stick to a target
     if (s < bs) { bs = s; best = e; }
   }
@@ -437,6 +440,7 @@ function cellScore(b, u, shell, cell, goalObj) {
 }
 
 function planMove(b, u) {
+  if (u.listens) return; // it came to hear, not to fight
   const goal = goalFor(b, u);
   if (!goal) return;
   const stay = cellScore(b, u, u.shell, u.cell, goal);
@@ -502,6 +506,8 @@ export function fire(b, u, e) {
   if (u.power === 'amort' && u.shell === u.startShell && u.cell === u.startCell) { evasion = 0; tags.push('undodge'); }
   if (u.power === 'clause' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell)) evasion = 0;
   evasion = SIG.dodge(b, u, e, evasion);
+  // It has the range of a ship that has stood in one cell for two fights.
+  if (u.side === 1 && holdsRanged(e)) { evasion = 0; dmg *= HUNTER.rangedMul; tags.push('ranged'); }
   if (st.flak && small) { dmg *= 1.5; evasion *= 0.5; }
   // Ambush: the target's side could not see the shooter a moment ago.
   if (u.ambushShots > 0) { dmg *= u.roles[0] === 'shade' ? RULES.ambush.shadeMul : RULES.ambush.mul; if (!u.burst) u.ambushShots--; // a burst is one ambush shot
@@ -576,6 +582,7 @@ export function fire(b, u, e) {
   if (bidGuard) { e.bids = (e.bids || 0) + 1; u.rootedUntil = b.tick + S(3); }
 }
 
+const holdsRanged = e => !!e.ranged && !e.move && e.shell === e.startShell && e.cell === e.startCell;
 const beside = (a, c) => a.shell === c.shell && adjacentCells(a.cell, c.cell);
 function relayFor(b, u) {
   if (u.fixed) return 0;
@@ -696,6 +703,8 @@ export function step(b) {
   for (const u of b.units) if (u.alive && u.move) stepMove(b, u);
   updateVisibility(b);
   SIG.tick(b);
+  const lr = b.listen, ear = b.units.find(u => u.alive && u.listens);
+  if (ear && b.heard < lr.listenMax && b.tick > S(HUNTER.listenAfterS) && (b.tick - S(HUNTER.listenAfterS)) % S(lr.listenS) === 0) { b.heard++; b.events.push({ type: 'listen', uid: ear.uid, n: b.heard }); }
   for (const u of b.units) {
     if (!u.alive || u.power !== 'blind' || u.blindUsed) continue;
     const seer = b.units.find(o => o.alive && o.side === 1 && !o.fixed && b.seen[1].has(u.uid));
