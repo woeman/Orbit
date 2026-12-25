@@ -141,6 +141,7 @@ export function createBattle(specs, seed, opts = {}) {
   b.colony = units.find(u => u.kind === 'colony') || null;
   SIG.setup(b);
   applyOpeningPowers(b);
+  b.bell = !!opts.bell;
   STR.setup(b, opts.sector);
   for (const u of units) if (!u.fixed && u.alive) b.occ.set(key(u.shell, u.cell), u.uid);
   // The Underline: armada ships that start on the far side from the wave lie

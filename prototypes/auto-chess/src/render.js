@@ -955,7 +955,7 @@ export class View {
     this.dir.focus.addScaledVector(new THREE.Vector3(...p).normalize(), w);
     this.dir.heat = Math.min(1, this.dir.heat + w * 0.05);
   }
-  closeUp(p, life = 1.6, dist = 4.7) { if (this.dir.on && this.dir.hold <= 0) this.dir.cine = { d: new THREE.Vector3(...p).normalize(), t: 0, life, dist }; }
+  closeUp(p, life = 1.6, dist = 4.7, off = null) { if (this.dir.on && this.dir.hold <= 0) this.dir.cine = { d: new THREE.Vector3(...p).normalize(), t: 0, life, dist, off }; }
   updateDirector(dt) {
     const D = this.dir, c = this.cam;
     D.heat *= Math.exp(-dt * 0.35);
@@ -973,7 +973,7 @@ export class View {
     // Stand off to one side of the fight, so fire crosses the screen instead of coming at the lens.
     D.drift += dt;
     const n = aim.clone().normalize();
-    const yaw = Math.atan2(n.x, n.z) + 0.38 * Math.sin(D.drift * 0.13 + 0.9);
+    const yaw = Math.atan2(n.x, n.z) + (D.cine && D.cine.off != null ? D.cine.off : 0.38 * Math.sin(D.drift * 0.13 + 0.9));
     const pitch = Math.max(-1.05, Math.min(1.05, Math.asin(n.y) * 0.8 + 0.12));
     let dy = yaw - c.tYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     const cap = rate * dt;

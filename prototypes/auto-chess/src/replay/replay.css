@@ -13,3 +13,22 @@
 #sky{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:0;transition:opacity 1.2s;background:radial-gradient(ellipse at 50% 46%,transparent 45%,var(--tint,#000) 135%)}
 #sky.on{opacity:.5}
 .doc[data-strange]{min-height:30px;height:30px;cursor:pointer}
+/* The boss's own bar, under the fight instruments */
+#bossBar{display:none}
+#bossBar.on{display:flex;align-items:center;gap:9px;margin:5px 8px 0;padding:5px 9px;background:rgba(16,14,14,.9);border:1px solid #4a2f2a;border-left:3px solid var(--boss,#e06a5c);--boss:#e06a5c}
+#bossBar.choir{--boss:#b08acb}#bossBar.door{--boss:#eeb366}#bossBar.returned{--boss:#63b4ae}#bossBar.quiet{--boss:#8d93a8}
+#bossBar b{font:700 14px/1 var(--display);letter-spacing:.09em;text-transform:uppercase;color:var(--paper);white-space:nowrap}
+#bossBar span{position:relative;flex:1;height:9px;background:#0b0c0c;border:1px solid var(--hair2);overflow:hidden}
+#bossBar i{position:absolute;inset:0;background:var(--boss);transform-origin:left;transition:transform .3s}
+#bossBar u{position:absolute;left:50%;top:0;bottom:0;width:2px;background:#f0e6cf}
+#bossBar.two u{opacity:.25}
+#bossBar.two span{border-color:var(--boss)}
+#bossBar.lost i{opacity:.35;background:repeating-linear-gradient(115deg,var(--boss) 0 4px,transparent 4px 8px)}
+#bossBar.lost b{color:var(--dim)}
+#bossBar.dead{opacity:.55}#bossBar.dead b{text-decoration:line-through}
+#banner.short b{font-size:clamp(25px,7.4vw,40px);letter-spacing:.07em}
+#banner.hushed b{color:#c9ccd6;font-weight:400;letter-spacing:.34em;font-size:clamp(22px,6.6vw,38px);text-shadow:none}
+#banner.hushed small{opacity:0}#banner.hushed::before,#banner.hushed::after{display:none}
+#banner.twice b{animation:twice .5s steps(2) 3}
+@keyframes twice{0%{text-shadow:-5px 0 #63b4ae,5px 0 #e06a5c;transform:translateX(-3px)}50%{text-shadow:7px 0 #63b4ae,-4px 0 #e06a5c;transform:translateX(4px)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){#banner.twice b{animation:none}}

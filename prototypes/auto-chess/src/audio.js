@@ -1,6 +1,7 @@
 // All of Orbit's sound, made in the browser: no files to download. Effects are
 // short synth voices; the score is a slow drone that tightens during a fight.
 // makeSound() also runs on an OfflineAudioContext, which is how tests check it.
+import { bossMusic } from './boss-music.js';
 
 const LOUD = 2.1; // voices are written quiet; this brings them up to a phone speaker
 const GAP = { cannon: 0.07, flak: 0.09, laser: 0.08, hit: 0.05, hitHeavy: 0.08, crack: 0.06, missile: 0.1, boomSmall: 0.06, tap: 0.03 };
@@ -32,7 +33,8 @@ export function makeSound(ctx, { sfx = 0.8, music = 0.55 } = {}) {
   // The score steps aside for the biggest blasts.
   const duck = ctx.createGain(); duck.connect(pre);
   const musBus = ctx.createGain(); musBus.gain.value = music; musBus.connect(duck);
-  const DUCK = { boom: 0.6, boomBig: 0.3, boomTitan: 0.12, beam: 0.55, toll: 0.4, lose: 0.4, win: 0.5 };
+  let level = music;
+  const DUCK = { boom: 0.6, boomBig: 0.3, boomTitan: 0.12, beam: 0.55, toll: 0.4, knell: 0.25, hinge: 0.5, shriek: 0.4, hollow: 0.15, release: 0.3, lose: 0.4, win: 0.5 };
   function dip(name, t) {
     const d = DUCK[name]; if (!d) return;
     duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(d, t, 0.03); duck.gain.setTargetAtTime(1, t + 0.35 + (1 - d) * 0.9, 0.5);
@@ -78,7 +80,9 @@ export function makeSound(ctx, { sfx = 0.8, music = 0.55 } = {}) {
   }
   function bell(dst, f, t, dur, vol) { for (const [r, v] of [[1, 1], [2.01, 0.5], [2.76, 0.42], [5.4, 0.16]]) tone(dst, 'sine', f * r, f * r * 0.998, t, dur / Math.sqrt(r), vol * v, { a: 0.006 }); }
 
+  const themes = bossMusic({ ctx, bus: musBus, room, noise, tone, hiss, bell });
   const V = {
+    ...themes.voices(place),
     cannon(o, t) { const d = place(o); for (let i = 0; i < 3; i++) { hiss(d, 'bandpass', 1900, 700, 1.2, t + i * 0.06, 0.07, 0.3); tone(d, 'triangle', 240, 80, t + i * 0.06, 0.07, 0.26); } },
     flak(o, t) { const d = place(o); for (let i = 0; i < 4; i++) { hiss(d, 'bandpass', 1300, 420, 1, t + i * 0.055, 0.06, 0.32); tone(d, 'triangle', 170, 60, t + i * 0.055, 0.06, 0.25); } },
     laser(o, t) { const d = place(o); for (let i = 0; i < 3; i++) { tone(d, 'sawtooth', 1250 - i * 120, 210, t + i * 0.07, 0.11, 0.085); tone(d, 'sine', 820, 140, t + i * 0.07, 0.13, 0.2); } },
@@ -125,7 +129,7 @@ export function makeSound(ctx, { sfx = 0.8, music = 0.55 } = {}) {
   low.connect(drone); drone.connect(musBus); { const s = ctx.createGain(); s.gain.value = 0.3; drone.connect(s); s.connect(room); }
   const tense = ctx.createGain(); tense.gain.value = 0; tense.connect(low);
   const choir = ctx.createGain(); choir.gain.value = 0.0001; let reed = null, chord = 0, nextChord = 0, peril = 0, nextHeart = 0;
-  let started = false, mood = 'title', heat = 0, dread = 0, nextBeat = 0, beat = 0, nextNote = 0, seed = 5;
+  let started = false, mood = 'title', heat = 0, dread = 0, nextBeat = 0, beat = 0, quiet = false, nextNote = 0, seed = 5;
   const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   function start() {
     if (started) return; started = true;
@@ -161,25 +165,25 @@ export function makeSound(ctx, { sfx = 0.8, music = 0.55 } = {}) {
     if (nextBeat < t - 1) nextBeat = t + 0.05; // back from the background
     if (nextNote < t - 1) nextNote = t + 1;
     if (nextChord < t) {
-      nextChord = t + (fight ? 7.4 : 13); chord = (chord + 1) % (dread > 0.35 || fight ? 4 : 3);
-      reed.forEach((o, i) => o.frequency.setTargetAtTime(CHORDS[chord][i], t, fight ? 0.5 : 1.8));
+      const own = mood === 'boss' && themes.chords(), list = own || CHORDS;
+      nextChord = t + (fight ? 7.4 : 13); chord = (chord + 1) % (own ? own.length : dread > 0.35 || fight ? 4 : 3);
+      reed.forEach((o, i) => o.frequency.setTargetAtTime(list[chord][i], t, fight ? 0.5 : 1.8));
     }
     // A pulse you notice only when things go badly.
     if (peril > 0.05 && nextHeart < t + 0.1) { const at = Math.max(nextHeart, t + 0.02); V.heart({ vol: 0.35 + 0.65 * peril }, at); nextHeart = at + 1.25 - 0.45 * peril; }
     while (nextBeat < t + 0.4) {
-      const step = mood === 'boss' ? 0.4 : 0.46;
+      if (mood === 'boss') { nextBeat += themes.step(beat++, nextBeat, heat); continue; }
       if (fight) {
         const at = nextBeat, k = 0.5 + 0.5 * heat;
         if (beat % 4 === 0 || (heat > 0.35 && beat % 8 === 6)) { tone(musBus, 'sine', 84, 35, at, 0.36, 0.55 * k); hiss(musBus, 'lowpass', 460, 90, 0.7, at, 0.09, 0.15 * k); }
         if (heat > 0.2 && beat % 2 === 0) hiss(musBus, 'highpass', 5200, 4000, 0.8, at, 0.035, 0.05 * heat);
-        const line = mood === 'boss' ? [0, 0, 1, 0, 0, 5, 1, 0] : [0, 0, 3, 0, 1, 0, 0, 4];
+        const line = [0, 0, 3, 0, 1, 0, 0, 4];
         const n = SCALE[line[beat % 8]] / 2;
         const g = ctx.createBiquadFilter(); g.type = 'lowpass'; g.frequency.value = 260 + 680 * heat; g.connect(musBus);
         tone(g, 'sawtooth', n, n, at, 0.2, 0.1 + 0.07 * heat, { a: 0.008 });
         tone(musBus, 'triangle', n * 4, n * 4, at, 0.16, 0.018 + 0.03 * heat, { a: 0.006 });
-        if (mood === 'boss' && beat % 16 === 0) bell(room, 73.4, at, 3.6, 0.26);
       }
-      beat++; nextBeat += step;
+      beat++; nextBeat += 0.46;
     }
     if (nextNote < t + 0.4) {
       const f = SCALE[Math.floor(r() * SCALE.length)] * (r() < 0.3 ? 2 : 1), v = fight ? 0.03 : 0.085;
@@ -191,11 +195,21 @@ export function makeSound(ctx, { sfx = 0.8, music = 0.55 } = {}) {
     mood = m; dread = d; const t = now(), fight = m === 'fight' || m === 'boss';
     tense.gain.cancelScheduledValues(t); tense.gain.setTargetAtTime(fight ? 0.85 : 0.65 * Math.max(0, d - 0.35), t, 1.4);
     low.Q.setTargetAtTime(fight ? 4 : 2.5, t, 1);
-    if (started) choir.gain.setTargetAtTime(fight ? 0.3 : 0.5 + 0.25 * d, t, 1.5);
+    const [low1, pad] = m === 'boss' ? themes.level() : [1, 1];
+    if (started) { choir.gain.setTargetAtTime((fight ? 0.3 : 0.5 + 0.25 * d) * pad, t, 1.5); if (m === 'boss' || quiet) { drone.gain.cancelScheduledValues(t); drone.gain.setTargetAtTime(0.42 * low1, t, 0.8); quiet = m === 'boss'; } }
   }
   function setHeat(h) { heat += (h - heat) * 0.05; }
-  return { ctx, play, start, tick, setMood, setHeat, setDanger(k) { peril = k; }, names: Object.keys(V),
-    setVolumes(s, m) { sfxBus.gain.setTargetAtTime(s * LOUD, now(), 0.05); musBus.gain.setTargetAtTime(m, now(), 0.15); },
+  // A boss fight: its theme starts on the first beat after the entrance.
+  function setBoss(id, wait, d) { themes.set(id); setMood('boss', d); beat = 0; nextBeat = now() + wait; nextChord = 0; chord = -1; }
+  // What the fight just did: { act }, { voices } or { hush: seconds }.
+  function cue(c) {
+    const T = themes.S, t = now();
+    if (c.act && c.act !== T.act) { T.act = c.act; beat = 0; }
+    if (c.voices != null) T.voices = c.voices;
+    if (c.hush && T.id === 'quiet') { T.hush = t + c.hush; musBus.gain.cancelScheduledValues(t); musBus.gain.setTargetAtTime(0.0001, t, 0.04); musBus.gain.setTargetAtTime(level, t + c.hush, 0.35); }
+  }
+  return { setBoss, cue, ctx, play, start, tick, setMood, setHeat, setDanger(k) { peril = k; }, names: Object.keys(V),
+    setVolumes(s, m) { sfxBus.gain.setTargetAtTime(s * LOUD, now(), 0.05); level = m; musBus.gain.setTargetAtTime(m, now(), 0.15); },
     // For the offline check only: play a voice at an exact time.
     at(name, t, o = {}) { V[name](o, t); } };
 }
@@ -207,12 +221,15 @@ export const sound = {
     if (!this.s) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       try { this.s = makeSound(new AC({ latencyHint: 'interactive' }), this.vol); } catch { return; }
-      this.s.start(); this.s.setMood(...this.mood);
+      this.s.start(); if (this.mood[0] === 'boss') this.s.setBoss(this.theme, 0.2, this.mood[1]); else this.s.setMood(...this.mood);
     }
     if (this.s.ctx.state !== 'running' && !document.hidden) this.s.ctx.resume().catch(() => {});
   },
   play(n, o) { if (this.s && this.vol.sfx > 0) this.s.play(n, o); },
   setMood(m, d) { this.mood = [m, d]; if (this.s) this.s.setMood(m, d); },
+  theme: 'bell',
+  boss(id, wait, d) { this.theme = id; this.mood = ['boss', d]; if (this.s) this.s.setBoss(id, wait, d); },
+  cue(c) { if (this.s && this.vol.music > 0) this.s.cue(c); },
   danger(k) { if (this.s) this.s.setDanger(k); },
   heat(h) { if (this.s) this.s.setHeat(h); },
   tick() { if (this.s && this.vol.music > 0 && this.s.ctx.state === 'running') this.s.tick(); },

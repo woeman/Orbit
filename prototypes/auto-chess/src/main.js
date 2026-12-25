@@ -4,6 +4,7 @@ import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, cellPos, dot, dist, line
 import { HULLS, HULL_ORDER, ROLES, ROLE_ORDER, DOCTRINE, REFITS, REFIT_ORDER, POWERS, DERELICTS, RULES, VAULT_LEVEL_ROUND, repairCost, sendBackRefund, ATTACKS, DEFENCES, DEFENCE_ORDER, REINFORCE, COLONY, PLANS, LEVELS, HUNTER_PATTERNS, HUNTER, PACK, packBonus, modelKey } from './data.js';
 import { UI_ASSETS } from 'virtual:ui-assets';
 import { DESKS, DESK_ORDER, signatureOf, deskOf, deskCounts, deskTier, attackText, isMatched } from './ships.js';
+import * as Boss from './replay/boss-fx.js';
 import { DESK_CSS, lookOf, showSignature, showStatuses } from './sigfx.js';
 import * as G from './game.js';
 import * as Bot from './bot.js';
@@ -621,7 +622,7 @@ function closeModal() {
 function titleScreen() {
   app.mode = 'title';
   clearPowerTags();
-  setGameChrome(false); setSky(null);
+  setGameChrome(false); Boss.clearBoss(); setSky(null);
   closeSheet(); guide.stop();
   sound.setMood('title');
   const saved = loadRun(), rec = records();
@@ -1074,12 +1075,16 @@ function launch() {
   view.setDirector(settings.director);
   view.lookAtDir(BEARINGS[w.approach].dir, 0.3, 0.5);
   view.cam.tDist = 6.4;
-  view.arrive(!!w.boss);
-  // The wave falls out of transfer orbit, one hull after another.
-  r.battle.units.filter(u => u.side === 1 && !u.arriveAt).forEach((u, i) => view.enter(keyOf(u), 'drop', 0.25 + i * 0.09));
-  if (w.boss) { Juice.bossOpening(true); banner('Round ' + s.round + ' · main fleet', Replay.openingName(s), 'boss', 2300); sound.play('toll'); app.intro += 0.5; buzz([40, 60, 90]); }
-  else { banner(Replay.sectorName(s) || 'Round ' + s.round + ' of ' + RULES.rounds, 'Contact: ' + BEARINGS[w.approach].name, '', 1700); sound.play('alarm'); buzz(30); }
-  sound.setMood(w.boss ? 'boss' : 'fight', s.exposure / 100);
+  // At high speed the effects run faster too, so an entrance is over sooner.
+  const rate = app.speed >= 4 ? 2.2 : app.speed >= 2 ? 1.45 : 1, entrance = w.boss ? Boss.enterBoss(s, r.battle, rate) : 0;
+  if (entrance) app.intro = entrance;
+  else {
+    view.arrive(false);
+    // The wave falls out of transfer orbit, one hull after another.
+    r.battle.units.filter(u => u.side === 1 && !u.arriveAt).forEach((u, i) => view.enter(keyOf(u), 'drop', 0.25 + i * 0.09));
+    banner(Replay.sectorName(s) || 'Round ' + s.round + ' of ' + RULES.rounds, 'Contact: ' + BEARINGS[w.approach].name, '', 1700); sound.play('alarm'); buzz(30);
+    sound.setMood('fight', s.exposure / 100);
+  }
   scheduleOpeningPowers(r.battle, prePos);
   refresh();
 }
@@ -1189,6 +1194,7 @@ function blowUp(u) {
   view.explode(p, u.side, size, { hull: u.kind === 'colony' ? 'battleship' : u.kind ? 'destroyer' : u.hull, surface: !!u.kind });
   if (!u.kind) view.wreck(key, u, u.side);
   view.interest(p, 1.2 + size * 5);
+  Boss.bossFell(u);
   if (!u.kind && u.side === 0) { sound.play('lost'); buzz(70); }
   const lastOne = b && b.over && b.result === 'win' && !b.units.some(x => x.side === 1 && x.alive) && b.units.every(x => x.side !== 1 || x.dormant || app.blown.has(x.uid));
   if (u.hull === 'titan') { view.closeUp(p, 3.2, 4.4); slowMo(0.35, 1.5); }
@@ -1222,6 +1228,7 @@ function fightTick(dt) {
       app.acc -= T; n++;
     }
   }
+  Boss.bossFrame(dt * view.fxRate);
   sound.heat(app.paused ? 0 : Math.min(1, 0.25 + view.dir.heat));
   const t = Math.max(0, RULES.fightCapS - Math.floor(b.tick / RULES.tickHz));
   setText('clock', '0:' + String(t).padStart(2, '0'));
@@ -1263,7 +1270,7 @@ function showResult() {
   closeSheet(); app.sel = null; $('toast').style.display = 'none';
   view.setDirector(false); view.fxRate = 1; view.cam.tDist = 6.6; view.epic.lookAt = 0;
   sound.setMood('prep', app.s.exposure / 100);
-  clearPowerTags(); Juice.clearDamage(); Juice.bossOpening(false);
+  clearPowerTags(); Juice.clearDamage(); Juice.bossOpening(false); Boss.clearBoss();
   const s = app.s, b = app.battle;
   const res = G.resolveFight(s, b);
   app.battle = null;
@@ -1730,6 +1737,8 @@ window.orbit = {
   showEndScreen: () => app.s && app.s.over && endScreen(app.s.history[app.s.history.length - 1]),
 };
 
+Boss.connectBoss({ view, banner, buzz, slowMo, keyOf, setSky, bars: on => Juice.bossOpening(on), left: u => u.hp + (app.pend.get(u.uid) || 0),
+  posOf: u => { const p = view.posOf(keyOf(u)); return p ? [p.x, p.y, p.z] : u.pos; } });
 Replay.connect({ app, showModal, closeModal, toast, refresh, startRun, titleScreen, play: (n, o) => sound.play(n, o) });
 view.resize();
 setupInput();
