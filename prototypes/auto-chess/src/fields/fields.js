@@ -41,7 +41,7 @@ const roll = (s, tag) => rng(hashStr(s.seed + ':' + s.round + ':field:' + tag));
 // near the colony, where every wave ends up. Nothing here looks at the wave:
 // the hazard must not give away where it comes from.
 export function layField(s, id, colony) {
-  if (!FIELDS[id]) return null;
+  if (!Object.hasOwn(FIELDS, id)) return null;
   const r = roll(s, id), f = { id, round: s.round }, n = N[id];
   const near = BOARD.map(c => ({ id: c.id, d: dot(c.dir, colony) })).sort((a, b) => b.d - a.d || a.id - b.id);
   const pick = (bag, k) => { const out = []; while (out.length < k && bag.length) out.push(bag.splice(Math.floor(r() * bag.length), 1)[0].id); return out; };
