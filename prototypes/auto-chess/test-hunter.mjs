@@ -80,10 +80,10 @@ const col = { uid: 200, side: 0, kind: 'colony', name: 'The colony', pos: G.colo
 {
   const wrong = [], again = []; let lines = 0; const heard = new Set();
   for (const id of Object.keys(STYLES)) for (let i = 1; i <= 8; i++) {
-    const said = [];
+    const said = []; let fought = [];
     watch(40 + i, STYLES[id], 'standard', s => {
       const v = s.wave.voice, m = s.memory.at(-1), all = s.wave.lines.concat(v || []); if (v) { said.push(v); heard.add(v); lines++; }
-      const role = r => m && m.roles[r] >= 1;
+      const role = r => m && fought.some(f => f.roles.includes(r));
       for (const l of all) {
         if (/Shade/.test(l) && !role('shade')) wrong.push(l); if (/Lance/.test(l) && !role('lance')) wrong.push(l);
         if (/Your Pickets|Picket that|Picket never/.test(l) && !role('picket')) wrong.push(l); if (/Your Harriers|A Harrier/.test(l) && !role('harrier')) wrong.push(l);
@@ -91,10 +91,12 @@ const col = { uid: 200, side: 0, kind: 'colony', name: 'The colony', pos: G.colo
       }
       // A ship it names must be one it has met.
       if (s.wave.grudge && !s.memory.some(x => x.dealers.some(d => d.uid === s.wave.grudge.uid))) wrong.push('grudge');
-    });
+      const sends = k => s.wave.ships.some(x => x.pattern === k);
+      if (v && ((/Warden/.test(v) && !sends('warden')) || (/Seekers/.test(v) && !sends('seeker')) || (/masts/.test(v) && !s.wave.ships.some(x => x.refits.includes('mast'))))) wrong.push(v);
+    }, s => { fought = G.deployed(s); });
     if (new Set(said).size !== said.length) again.push(id + i);
   }
-  check('it never speaks of ships the last fleet did not have', !wrong.length, wrong.slice(0, 2).join(' / ') || lines + ' lines');
+  check('it never names ships you did not bring, or promises ships it is not sending', !wrong.length, wrong.slice(0, 2).join(' / ') || lines + ' lines');
   check('it never repeats itself in a run', !again.length, again.join(','));
   check('it has plenty to say', heard.size >= 60, heard.size + ' different lines');
 }

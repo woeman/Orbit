@@ -89,6 +89,10 @@ export const settingsRows = row => {
   return r.length ? `<div class="sect">Replay extras, from your next run</div>${r.map(x => row(...x)).join('')}` : '';
 };
 
+// Story messages read lately on this phone, so new runs open on others first.
+export const toldLately = () => log.told.slice();
+export function told(id) { log.told = [...log.told.filter(x => x !== id), id].slice(-9); saveLog(); }
+
 // ---------- between fights ----------
 // The sector choice, or the warning about a rare boss. Rounds never clash with
 // the story's messages. Returns true if it opened something.

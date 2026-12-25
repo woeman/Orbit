@@ -22,10 +22,23 @@ const DROP = /sentence I can finish later/;
 const NAMES_SHADE = /Shade|loak|Dark hulls/, NAMES_LANCE = /Lance|long guns|long shots|High guns/;
 const STILL = /Same fleet|returned every ship|Repetition|does not change|spent no Energy|arrangement twice|Unmoved hulls/;
 
+// Lines that promise something must match the wave that is coming.
+function kept(l, w, last) {
+  const sends = k => w.ships.some(x => x.pattern === k);
+  if (/Warden|Pickets there/.test(l)) return sends('warden');
+  if (/Seekers/.test(l)) return sends('seeker');
+  if (/masts/.test(l)) return w.ships.some(x => x.refits.includes('mast'));
+  if (/longer guns/.test(l)) return w.ships.some(x => x.roles.includes('lance'));
+  if (/goes round|both faces/.test(l)) return w.plan === 'pincer' && !!last && last.ambushed > 0;
+  if (/from the far side|behind the moon/.test(l)) return !!last && last.ambushed > 0;
+  if (/keep a reserve/.test(l)) return w.plan === 'reserve';
+  if (/I come from there/.test(l)) return w.plan !== 'feint';
+  return true;
+}
 export function pickVoice(s, h) {
   const last = s.memory[s.memory.length - 1], w = s.wave, r = rng(hashStr(s.seed + ':' + s.round + ':voice'));
-  const subjects = [], add = (name, lines, ship) => { if (lines.length) subjects.push({ name, lines, ship }); };
-  const has = role => !!last && last.roles[role] >= 1, d = s.dossier;
+  const subjects = [], add = (name, all, ship) => { const lines = all.filter(l => kept(l, w, last)); if (lines.length) subjects.push({ name, lines, ship }); };
+  const has = role => !!last && (last.had ? last.had[role] : last.roles[role]) >= 1, d = s.dossier;
   // The most particular things first: they are the ones that unsettle.
   if (!last && d) { if (d.foe) add('metShip', NEW.metShip, d.foe); add('met', NEW.met); }
   const was = s.lastRanged || [], moved = last && was.find(c => { const now = last.cells && last.cells.find(o => o.uid === c.uid); return now && (now.cell !== c.cell || now.shell !== c.shell); });
@@ -41,7 +54,7 @@ export function pickVoice(s, h) {
     add('colony', GROK.colony.filter(l => !DROP.test(l) && (/scar|page I keep/.test(l) ? hit : /patched/.test(l) ? !!s.colonyPatched : true)));
   }
   if (has('shade') && h.shade >= 1) add('shade', GROK.shade);
-  else if (last && last.hiddenFrac > 0 && h.hidden >= 0.34) add('shade', GROK.shade.filter(l => !NAMES_SHADE.test(l)));
+  else if (last && last.ambushed && h.hidden >= 0.34) add('shade', GROK.shade.filter(l => !NAMES_SHADE.test(l)));
   if (has('lance') && h.lance >= 1.6) add('lance', GROK.lance);
   else if (last && last.highFrac >= 0.5 && h.high >= 0.6) add('lance', GROK.lance.filter(l => !NAMES_LANCE.test(l)));
   if (has('picket') && h.picket >= 1.6) add('picket', GROK.picket);

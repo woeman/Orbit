@@ -46,11 +46,11 @@ if (!isMainThread) {
   // ---------- breeding ----------
   const HULL = ['seeker', 'needle', 'lamp', 'spear', 'warden', 'veiled', 'bulwark', 'rasp', 'cantor', 'brood', 'hollow'], PLAN = Object.keys(PLANS);
   const bell = () => (r() + r() + r() - 1.5) * 1.15, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), round = x => +x.toFixed(2);
-  const RANGE = { pull: [0, 20], split: [0.2, 0.6], waitS: [5, 14], feintS: [3, 10], focus: [0.1, 0.8], trust: [0.3, 2], noise: [0.25, 0.7] };
+  const RANGE = { pull: [0, 10], split: [0.2, 0.6], waitS: [5, 14], feintS: [3, 10], focus: [0.1, 0.8], trust: [0.3, 2], noise: [0.38, 0.7] };
   function vary(g0, k) {
     const g = structuredClone(g0), some = p => r() < p;
     for (const h of HULL) if (some(0.35)) g.hull[h] = round(clamp((g.hull[h] || 0.3) * Math.exp(bell() * k * 1.6), 0.15, 6));
-    for (const p of PLAN) if (some(0.3)) g.plan[p] = round(clamp((g.plan[p] || 0) + bell() * k * 0.4, -0.4, 0.4));
+    for (const p of PLAN) if (some(0.3)) g.plan[p] = round(clamp((g.plan[p] || 0) + bell() * k * 0.3, -0.2, 0.2));
     for (const f of H.FITS) if (some(0.3)) g.fit[f] = round(clamp((g.fit[f] || 0.3) * Math.exp(bell() * k * 1.4), 0.05, 5));
     for (const f of H.FEATURES) {
       if (some(0.45)) { const h = HULL[Math.floor(r() * HULL.length)]; (g.see[f] ||= {})[h] = round(clamp((g.see[f][h] || 0) + bell() * k * 2.4, -2.5, 2.5)); }

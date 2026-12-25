@@ -45,7 +45,10 @@ export function dispatchFor(s) {
   if (st.asked < s.round) {
     st.asked = s.round;
     const r = roll(s, s.round, 'dispatch');
-    const open = DISPATCHES.filter(d => !st.used.includes(d.id) && meets(s, d.needs));
+    const fits = DISPATCHES.filter(d => !st.used.includes(d.id) && meets(s, d.needs));
+    // Messages the player read in recent runs wait, as long as others are left.
+    const told = st.told || [], news = fits.filter(d => d.slot === 'answer' || !told.includes(d.id));
+    const open = news.some(d => !d.slot) ? news : fits;
     const reply = open.find(d => d.slot === 'answer');
     // Lisbon opens about half of all runs; the lesson from Earth waits for late ones.
     let pick = null;
@@ -63,7 +66,7 @@ export function dispatchFor(s) {
   if (!d) { st.dispatch = null; return null; }
   const fill = t => t.replace('{a}', st.dispatch.a).replace('{b}', st.dispatch.b);
   return { id: d.id, from: d.from, title: d.title, body: fill(d.body),
-    options: d.options.map(o => ({ label: o.label, effect: effectText(o), can: canAnswer(s, o) })) };
+    options: d.options.map(o => ({ label: o.label, effect: effectText(o), can: canAnswer(s, o), why: whyNot(s, o) })) };
 }
 // What an answer does, in words made from its numbers.
 export function effectText(o) {
@@ -72,11 +75,20 @@ export function effectText(o) {
   if (o.colony) parts.push(sign(o.colony) + ' colony hull');
   if (o.part) parts.push('Spare part: ' + REFITS[o.part].name);
   if (o.exposure) parts.push(sign(o.exposure) + ' Exposure');
-  return parts.join(' · ') || 'No cost';
+  return parts.join(' · ') || 'Changes nothing you can count';
 }
 // A message can hurt, but it can never end the run or spend what you lack.
 export function canAnswer(s, o) {
   return meets(s, o.needs) && s.flux + (o.flux || 0) >= 0 && s.exposure + (o.exposure || 0) < RULES.exposure.max && s.colony.hp + (o.colony || 0) > 0;
+}
+// Why an answer is closed, for the button.
+function whyNot(s, o) {
+  if (canAnswer(s, o)) return '';
+  if (o.needs === 'hurt' && s.colony.hp >= COLONY.hp) return 'The domes are whole';
+  if (s.flux + (o.flux || 0) < 0) return 'Not enough Flux';
+  if (s.colony.hp + (o.colony || 0) <= 0) return 'The domes would not survive it';
+  if (s.exposure + (o.exposure || 0) >= RULES.exposure.max) return 'It would give Earth away';
+  return 'Not possible now';
 }
 export function answerDispatch(s, i) {
   const st = storyOf(s), d = st.dispatch && DISPATCHES.find(x => x.id === st.dispatch.id), o = d && d.options[i];

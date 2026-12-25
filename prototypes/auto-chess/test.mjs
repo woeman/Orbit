@@ -484,10 +484,10 @@ const N = 100;
     f.fresh = false; f.placed = { shell: LOW, cell: 3 }; s.roundStart[f.uid] = { shell: LOW, cell: 3 }; G.place(s, f.uid, LOW, 30);
     check('Moving Costs moves for no Energy', G.energyLeft(s) === RULES.energy); }
   { const seen = new Set(), bad = [], hulls = new Set();
-    for (let i = 1; i <= 40; i++) { const s = G.newRun(i); s.colony.known = true; for (let r = 2; r <= 8; r++) { s.round = r; s.planLog = []; G.buildWave(s); const w = s.wave; seen.add(w.plan); w.ships.forEach(x => hulls.add(x.pattern));
+    for (let i = 1; i <= 40; i++) { const s = G.newRun(i); s.colony.known = true; for (let r = 2; r <= 8; r++) { s.round = r; s.planLog = []; s.memory = [1, 2].map(() => ({ roles: { picket: 1, lance: 1, shade: 0, harrier: 0 }, sideStrength: BEARINGS.map(() => 1), seen: 2 })); G.buildWave(s); const w = s.wave; seen.add(w.plan); w.ships.forEach(x => hulls.add(x.pattern));
       const late = w.ships.filter(x => x.arriveS).length;
       if (w.ships.every(x => x.arriveS)) bad.push('nobody at the start ' + i + '/' + r);
-      if (w.plan === 'feint' && (w.pincer == null || !late)) bad.push('feint'); if (w.plan === 'reserve' && !late) bad.push('reserve'); if (w.plan === 'pincer' && w.pincer == null) bad.push('pincer');
+      if (w.plan === 'listen' && w.ships.filter(x => x.listens).length !== 1) bad.push('listen'); if (w.plan === 'feint' && (w.pincer == null || !late)) bad.push('feint'); if (w.plan === 'reserve' && !late) bad.push('reserve'); if (w.plan === 'pincer' && w.pincer == null) bad.push('pincer');
       if (new Set(w.ships.map(x => x.cell)).size !== w.ships.length) bad.push('two ships in a cell'); } }
     check('the hunter uses every plan it has, and each is laid out properly', seen.size === Object.keys(PLANS).length && !bad.length, [...seen].join(',') + ' ' + bad.slice(0, 3).join(','));
     check('every new hunter hull turns up', ['rasp', 'cantor', 'brood', 'hollow'].every(k => hulls.has(k)), [...hulls].join(',')); }

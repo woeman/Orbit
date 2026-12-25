@@ -36,6 +36,8 @@ export const DEFENCES = {
 };
 // A defence can be reinforced once: more hull, and a stronger gun, shield or sensor.
 export const REINFORCE = { cost: 3, hp: 2, gun: 1.6, shield: 1.6, reach: 1.25 };
+// Powers that slow the ship that has them, so the card and the fight agree.
+export const POWER_PACE = { consol: { every: 3.5 }, sovereign: { every: 1.8, move: 2 } };
 export const DEFENCE_ORDER = ['flak', 'rail', 'shield', 'spire'];
 
 export const HULL_ORDER = ['corvette', 'destroyer', 'cruiser', 'battleship', 'titan'];
@@ -268,7 +270,7 @@ export const PLANS = {
 export const LEVELS = {
   calm:       { name: 'Calm',       wave: 0.8,  flux: 2, mend: 90, lastFight: 300, blurb: 'Smaller waves, 2 more Flux and faster colony repairs. A good first run.' },
   standard:   { name: 'Standard',   wave: 1,    flux: 0, mend: 60, lastFight: 420, blurb: 'The hunter as designed.' },
-  relentless: { name: 'Relentless', wave: 1.1, flux: 0, mend: 30, lastFight: 480, blurb: 'Bigger waves, and the colony barely mends.' },
+  relentless: { name: 'Relentless', wave: 1.07, flux: 0, mend: 30, lastFight: 480, blurb: 'Bigger waves, and the colony barely mends.' },
 };
 
 // What the hunter may do with what it learns, by level. Its waves are the same
@@ -297,7 +299,7 @@ export const RULES = {
   reserveMax: 3,
   damagedHp: 0.6,
   // Hunter wave size in hull points (Corvette 1, Destroyer 2, Cruiser 3, Battleship 5, Titan 8).
-  waveBudget: [3, 5, 8, 11, 14, 17, 22, 28],
+  waveBudget: [3, 5, 8, 12, 15, 19, 23, 26],
   boss: 8,
   // Shots from the far side: how many, how hard, and how long they stagger the target.
   ambush: { shots: 3, mul: 1.6, shadeMul: 2.2, staggerS: 0.6 },

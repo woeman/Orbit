@@ -101,7 +101,8 @@ function pickPlan(s, g, f, r, learn) {
     const roll = r();
     if (s.round < p.from + (k === 'listen' ? ruleOf(s).listenLate : 0) || (k === 'siege' && !s.colony.known)) continue;
     if (k !== 'mass' && s.planLog[s.planLog.length - 1] === k) continue; // never the same trick twice running
-    if (k === 'listen' && s.round === RULES.boss) continue;
+    // A Listener needs an empty side, and it has to have seen two fights to know one.
+    if (k === 'listen' && (s.round === RULES.boss || s.memory.length < 2)) continue;
     const t = s.plans[k];
     let v = (t ? (t.score + 0.35) / (t.n + 1) : 0.35) * g.trust + roll * g.noise + (g.plan[k] || 0) + lean(g.answer, f, k, learn);
     // Never a rut: a plan it leans on too often costs more.
@@ -235,6 +236,7 @@ const list = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and
 export function learnedLines(memory, s) {
   const h = habits(memory), last = memory[memory.length - 1], lines = [];
   if (!last) return [s && s.dossier ? 'It kept notes from last time. It has not seen this fleet yet.' : 'It has never seen your fleet. It will come in blind.'];
+  const has = r => (last.had ? last.had[r] : last.roles[r]) >= 1;
   if (s) {
     const w = s.wave || {};
     if (s.colony.known) lines.push('It knows where the colony is. It is coming for it.');
@@ -242,17 +244,17 @@ export function learnedLines(memory, s) {
     if (w.grudge) lines.push('It remembers what ' + w.grudge.name + ' did. Its guns will look for that ship first.');
     if (memory.length >= 2 && h.nest >= 0.6 && s.round >= PLANS.listen.from) lines.push('Your fleet sits over the colony. It may set a Listener on the side you leave empty.');
   }
-  if (h.hidden >= 0.34 && last.hiddenFrac > 0) lines.push('It has been hit by ships it could not see. It may send a group round the moon.');
-  if (h.shade >= 1.5 && last.roles.shade >= 1) lines.push('It has seen your Shades. It is fitting sensor masts.');
-  if (h.lance >= 1.6 && last.roles.lance >= 1) lines.push('It has seen your Lances. It is learning to close the distance.');
+  if (h.hidden >= 0.34 && last.ambushed) lines.push('It has been hit by ships it could not see. It may send a group round the moon.');
+  if (h.shade >= 1.5 && has('shade')) lines.push('It has seen your Shades. It is learning to look for them.');
+  if (h.lance >= 1.6 && has('lance')) lines.push('It has seen your Lances. It is learning to close the distance.');
   else if (h.high >= 0.6 && last.highFrac > 0) lines.push('Your fleet hangs back in high orbit. It is learning to climb.');
-  if (h.picket >= 1.6 && last.roles.picket >= 1) lines.push('It knows your Pickets hold the front. It is learning how to break them.');
+  if (h.picket >= 1.6 && has('picket')) lines.push('It knows your Pickets hold the front. It is learning how to break them.');
   if (h.big >= 1 && last.big) lines.push('It has seen your big hulls. It is looking for something to crack them.');
   if (h.small >= 2.5 && last.small) lines.push('It has seen a swarm of small hulls. It is adjusting its guns.');
-  if (h.harrier >= 1.6 && last.roles.harrier >= 1) lines.push('Your Harriers dive its backline. It is guarding its rear.');
+  if (h.harrier >= 1.6 && has('harrier')) lines.push('Your Harriers dive its backline. It is guarding its rear.');
   if (s) { const p = planLine(s); if (p) lines.push(p); }
-  lines.push('It remembers which side you left thin.');
-  return lines;
+  // The most useful few, so the record stays short enough to read.
+  return [...lines.slice(0, 5), 'It remembers which side you left thin.'];
 }
 // What it has learned about its own plans, in plain words.
 function planLine(s) {
@@ -271,7 +273,11 @@ export function notes(s, b, seen, starts, colonyDir) {
   const all = cells.reduce((t, c) => t + c.pts, 0) || 1;
   const near = cells.filter(c => dot(BOARD[c.cell].dir, colonyDir) > 0.6).reduce((t, c) => t + c.pts, 0);
   const same = cells.filter(c => prev && prev.cells && prev.cells.some(o => o.uid === c.uid && o.shell === c.shell && o.cell === c.cell)).length;
-  return { cells, nest: near / all, still: same / Math.max(1, cells.length), guns: b.units.filter(u => u.kind === 'defence' && b.seen[1].has(u.uid)).length,
+  const had = { picket: 0, lance: 0, shade: 0, harrier: 0 }; // real ships by role, for what it says
+  for (const f of seen) for (const r of f.roles) had[r]++;
+  // It only counts as an ambush if a ship on the far side fired on it.
+  const ambushed = seen.filter(f => { const u = b.units.find(x => x.uid === f.uid); return u.underline && u.shots > 0; }).length;
+  return { cells, had, ambushed, nest: near / all, still: same / Math.max(1, cells.length), guns: b.units.filter(u => u.kind === 'defence' && b.seen[1].has(u.uid)).length,
     dealers: seen.map(f => { const u = b.units.find(x => x.uid === f.uid); return { uid: f.uid, name: f.name, dealt: Math.round(u.dealt), kills: u.kills }; }).filter(d => d.dealt > 0) };
 }
 // Score the mind it used, on the same scale as its plans.
