@@ -22,6 +22,7 @@ export const MOVE_ENERGY = { corvette: 1, destroyer: 1, cruiser: 2, battleship: 
 // sites round it, paid for with Flux.
 // Bulkheads stop the domes losing more than perFight hull in one fight, so one
 // bad round hurts without ending the run.
+// The last wave breaks the bulkheads: there the limit is the level's lastFight.
 export const COLONY = { hp: 600, repairPer: 150, repairCost: 2, exposurePerDamage: 16, perFight: 240 };
 export const DEFENCES = {
   flak:   { name: 'Flak battery',  cost: 3, hp: 90,  gun: { range: 1.5, dmg: 4,  everyS: 0.6 }, flak: true,
@@ -29,10 +30,14 @@ export const DEFENCES = {
   rail:   { name: 'Rail tower',    cost: 5, hp: 120, gun: { range: 2.4, dmg: 22, everyS: 2.6 },
             blurb: 'Slow, heavy, long range. Cracks big hulls.' },
   shield: { name: 'Shield dome',   cost: 3, hp: 140, shield: 160,
-            blurb: 'Soaks the first 160 damage aimed at the colony each fight.' },
+            blurb: 'Takes the first damage aimed at the colony in each fight.' },
   spire:  { name: 'Sensor spire',  cost: 2, hp: 80,  reveal: 2.4, sight: 3.6,
             blurb: 'Sees cloaked ships near the colony and spots the wave early.' },
 };
+// A defence can be reinforced once: more hull, and a stronger gun, shield or sensor.
+export const REINFORCE = { cost: 3, hp: 2, gun: 1.6, shield: 1.6, reach: 1.25 };
+// Powers that slow the ship that has them, so the card and the fight agree.
+export const POWER_PACE = { consol: { every: 3.5 }, sovereign: { every: 1.8, move: 2 } };
 export const DEFENCE_ORDER = ['flak', 'rail', 'shield', 'spire'];
 
 export const HULL_ORDER = ['corvette', 'destroyer', 'cruiser', 'battleship', 'titan'];
@@ -61,17 +66,17 @@ export const DOCTRINE = {
 // Refits: visible on the hull. One of each per ship.
 export const REFITS = {
   coil:  { name: 'Coil battery',   kind: 'Gun',    cost: 2, blurb: '+25% damage.' },
-  spine: { name: 'Lance spine',    kind: 'Gun',    cost: 4, blurb: '+0.5 range and +15% damage.' },
+  spine: { name: 'Lance spine',    kind: 'Gun',    cost: 3, blurb: '+0.5 range and +15% damage.' },
   flak:  { name: 'Flak lattice',   kind: 'Gun',    cost: 3, blurb: '+50% damage on Corvettes and Destroyers, and halves their dodge.' },
-  veil:  { name: 'Cloak veil',     kind: 'Cloak',  cost: 2, blurb: 'Cloaked for 5 s more, and the first shot from cloak deals double.' },
+  veil:  { name: 'Cloak veil',     kind: 'Cloak',  cost: 2, blurb: 'Cloaked for 5 s more, and the first shot from cloak deals triple.' },
   mast:  { name: 'Sensor mast',    kind: 'Sensor', cost: 2, blurb: 'Sees cloaked ships within 2.0, +8% accuracy.' },
   plate: { name: 'Armour plating', kind: 'Hull',   cost: 2, blurb: '+30% hull.' },
-  drive: { name: 'Drive bloom',    kind: 'Engine', cost: 2, blurb: '+35% speed and +8% dodge.' },
-  baffle: { name: 'Cold baffles',  kind: 'Engine', cost: 2, blurb: 'Two more ambush shots from the far side.' },
-  grapnel: { name: 'Grapnel',      kind: 'Gun',    cost: 2, blurb: 'Each hit holds the target in its cell and delays its next shot.' },
+  drive: { name: 'Drive bloom',    kind: 'Engine', cost: 2, blurb: '+35% speed and +12% dodge.' },
+  baffle: { name: 'Cold baffles',  kind: 'Engine', cost: 2, blurb: 'Two more ambush shots from the far side, and +6% dodge.' },
+  grapnel: { name: 'Grapnel',      kind: 'Gun',    cost: 2, blurb: '+10% damage. Hits hold the target for 1 s and delay its next shot.' },
   aegis: { name: 'Aegis coil',     kind: 'Hull',   cost: 3, blurb: 'Stops the first 80 damage each fight.' },
   mend:  { name: 'Mender drones',  kind: 'Hull',   cost: 3, blurb: 'Restores 4 hull a second.' },
-  relay: { name: 'Command relay',  kind: 'Sensor', cost: 3, blurb: 'Allies beside it fire 20% faster.' },
+  relay: { name: 'Command relay',  kind: 'Sensor', cost: 3, blurb: 'Allies beside it fire 25% faster, and it fires 10% faster.' },
 };
 export const REFIT_ORDER = ['coil', 'spine', 'flak', 'grapnel', 'veil', 'baffle', 'mast', 'relay', 'plate', 'aegis', 'mend', 'drive'];
 
@@ -83,18 +88,18 @@ export const POWERS = {
   diligence: 'High orbit sees cloaks, shoots one cell farther, first hit roots 3 seconds.',
   ledger: 'On the far side it stays cloaked until it fires.',
   copy: 'First shot cannot be dodged, and the hunter counts it as two.',
-  tally: 'With another Harrier out, it shoots the same target as that Harrier.',
-  petty: 'After moving, the next shot cannot be dodged and roots 2 seconds.',
+  tally: 'Every ninth hit by your fleet, it fires a free triple-damage shot.',
+  petty: 'If it survives the fight, it brings home 1 Flux.',
   under: 'Over the colony, damage falls 15 percent, and nearby allies gain 20 hull.',
   receiver: 'Allies beside it take 15 percent less damage, and it gains 60 hull.',
   clause: 'Enemies beside it cannot dodge, and they cannot move for 2 seconds.',
   lost: 'A hunter ship sees it only from a cell beside it.',
   amort: 'Start cell: undodgeable shots reach two cells farther, dodge rises 8 percent.',
   float: 'Moves one free cell toward the wave; first shot cannot be dodged.',
-  hush: 'On the far side, firing does not break its cloak.',
-  bearer: 'With no ally beside it, enemies cannot shoot it until it fires.',
+  hush: 'Firing never breaks its cloak. Ships beside it start cloaked for 4 seconds.',
+  bearer: 'While no ally is beside it, it takes a third less damage.',
   opening: 'In high orbit it reveals cloaked ships and shoots one cell farther.',
-  stamp: 'First ally shot misses; shots reach one cell farther, dodge rises 10 percent.',
+  stamp: 'The first shot at an ally in its orbit misses. Its shots reach one cell farther, and dodge rises 10 percent.',
   silent: 'Every 3 seconds it can slip to a free cell, dodging one shot.',
   bid: 'The first four shots from beside it miss and root the shooter.',
   audit: 'After 10 seconds its cloak returns for 4 seconds.',
@@ -107,13 +112,13 @@ export const POWERS = {
   contingency: 'If a low-orbit ally falls, it takes that cell at full hull.',
   sale: 'Each survived fight makes it 15 percent faster and adds 5 percent dodge.',
   hands: 'A shot that misses it returns to the shooter at full damage.',
-  minute: 'Beside another Shade it cloaks 2 seconds longer and dodges 8 percent more.',
-  bond: 'After 10 seconds its shots pass through the moon at full damage.',
-  sovereign: 'Allies gain 80 hull; moves every 5.2 seconds, fires every 1.8 seconds.',
+  minute: 'Every 10 seconds, every hunter ship in sight is jammed for 2 seconds.',
+  bond: 'Its shots pass through the moon. After 10 seconds they deal 30 percent more.',
+  sovereign: 'Allies gain 60 hull; moves every 5.2 seconds, fires every 1.8 seconds.',
   consol: 'Each shot hits every seen enemy, and it fires every 6.3 seconds.',
   sealed: 'Until it fires, hunters see a Shade. Its first shot always hits, for triple.',
   notice: 'Leaps beneath the nearest foe, roots everything near it, and fires very fast.',
-  handshake: 'If destroyed, every ally gains 40 hull and fires at once.',
+  handshake: 'If destroyed, every ally gains 15 hull and fires at once.',
   letter: 'Each far-side ambush shot it lands brings home 1 Flux, up to 2.',
   leader: 'Hunter ships prefer to shoot it, and dodge rises 15 percent.',
   arrears: 'Each shot in a row at one target deals 12 percent more.',
@@ -241,10 +246,11 @@ export const HUNTER_PATTERNS = {
   veiled:  { name: 'Veiled',     hull: 'destroyer',  roles: ['shade'] },
   bulwark: { name: 'Bulwark',    hull: 'battleship', roles: ['picket', 'lance'] },
   bell:    { name: 'Grave Bell', hull: 'titan',      roles: ['lance', 'picket'] },
-  rasp:    { name: 'Rasp',       hull: 'destroyer',  roles: ['lance'], siege: true, note: 'Goes for the colony and its defences, and hits them twice as hard.' },
+  rasp:    { name: 'Rasp',       hull: 'destroyer',  roles: ['lance'], siege: true, points: 3, note: 'Goes for the colony and its defences, and hits them twice as hard.' },
   cantor:  { name: 'Cantor',     hull: 'cruiser',    roles: ['picket'], refits: ['relay'], note: 'Hunter ships beside it fire faster. Kill it first.' },
   brood:   { name: 'Brood',      hull: 'cruiser',    roles: ['harrier'], points: 4, hatch: 2, note: 'Splits into two Splinters when destroyed.' },
   hollow:  { name: 'Hollow',     hull: 'battleship', roles: ['shade', 'lance'], points: 6, note: 'A cloaked heavy hull. Sensor masts and spires find it early.' },
+  listener: { name: 'Listener',  hull: 'destroyer',  roles: ['picket'], listens: true, note: 'Holds still behind the moon and transmits. Exposure climbs until it is destroyed.' },
   splinter: { name: 'Splinter',  hull: 'corvette',   roles: ['harrier'] },
 };
 export const patternPoints = k => HUNTER_PATTERNS[k].points || HULLS[HUNTER_PATTERNS[k].hull].points;
@@ -257,13 +263,27 @@ export const PLANS = {
   pincer:  { name: 'Pincer',        from: 3, text: 'A third of it comes round the far side of the moon.' },
   feint:   { name: 'Feint',         from: 3, text: 'A few fast ships show themselves on one side. The rest arrive later on another.' },
   siege:   { name: 'Siege',         from: 3, text: 'Rasps and heavy guns come straight for the colony.' },
+  listen:  { name: 'Listening post', from: 3, text: 'A Listener sits on the side you leave empty and transmits. Exposure climbs until something destroys it.' },
 };
 
 // How hard the hunter pushes. Chosen on the title screen.
 export const LEVELS = {
-  calm:       { name: 'Calm',       wave: 0.8,  flux: 2, mend: 90, blurb: 'Smaller waves, 2 more Flux and faster colony repairs. A good first run.' },
-  standard:   { name: 'Standard',   wave: 1,    flux: 0, mend: 60, blurb: 'The hunter as designed.' },
-  relentless: { name: 'Relentless', wave: 1.1, flux: 0, mend: 30, blurb: 'Bigger waves, and the colony barely mends.' },
+  calm:       { name: 'Calm',       wave: 0.8,  flux: 2, mend: 90, lastFight: 300, blurb: 'Smaller waves, 2 more Flux and faster colony repairs. A good first run.' },
+  standard:   { name: 'Standard',   wave: 1,    flux: 0, mend: 60, lastFight: 420, blurb: 'The hunter as designed.' },
+  relentless: { name: 'Relentless', wave: 1.09, flux: 0, mend: 30, lastFight: 480, blurb: 'Bigger waves, and the colony barely mends.' },
+};
+
+// What the hunter may do with what it learns, by level. Its waves are the same
+// size whatever it knows; this is how sharply it answers.
+// learn: how far habits bend its choices. ranged: cells it can have the range of
+// at once. A Listener adds 1 Exposure every listenS seconds, up to listenMax.
+export const HUNTER = {
+  calm:       { learn: 0.6, rangeFrom: 4, ranged: 1, grudgeFrom: 5, focusFrom: 5, listenLate: 1, listenS: 4.5, listenMax: 4 },
+  standard:   { learn: 1,   rangeFrom: 3, ranged: 2, grudgeFrom: 4, focusFrom: 4, listenLate: 0, listenS: 3.5, listenMax: 7 },
+  relentless: { learn: 1.2, rangeFrom: 3, ranged: 3, grudgeFrom: 3, focusFrom: 3, listenLate: 0, listenS: 2.8, listenMax: 10 },
+  rangedMul: 1.25,   // hunter fire on a ship still standing in a ranged cell; it cannot be dodged either
+  grudgeShare: 0.35, // share of the fleet's damage that makes one ship its favourite
+  listenAfterS: 5,   // a Listener is quiet this long
 };
 
 export const RULES = {
@@ -274,16 +294,17 @@ export const RULES = {
   interestPer: 10, interestMax: 2,
   energy: 6,        // refills every round; unspent Energy is lost
   scanEnergy: 3,
+  burnFlux: 2, burnMax: 3, // Flux for one more Energy, and how many times a round
   fleetCap: { 1: 3, 3: 4, 5: 5, 7: 6 },
   reserveMax: 3,
   damagedHp: 0.6,
   // Hunter wave size in hull points (Corvette 1, Destroyer 2, Cruiser 3, Battleship 5, Titan 8).
-  waveBudget: [3, 5, 8, 11, 14, 17, 22, 28],
+  waveBudget: [3, 5, 8, 12, 15, 19, 23, 26],
   boss: 8,
   // Shots from the far side: how many, how hard, and how long they stagger the target.
   ambush: { shots: 3, mul: 1.6, shadeMul: 2.2, staggerS: 0.6 },
   lastPassS: 8,     // with the armada gone, the wave gets this long at the colony, then leaves
-  exposure: { lossBase: 7, perSurvivorPoint: 1, bossLossBase: 35, escapePoint: 1, max: 100 },
+  exposure: { lossBase: 7, perSurvivorPoint: 1, bossLossBase: 40, escapePoint: 1, max: 100 },
   fightCapS: 45,
   tickHz: 10,
 };

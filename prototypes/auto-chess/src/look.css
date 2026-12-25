@@ -1,0 +1,89 @@
+/* Look and sound pass. Loaded after the page's own styles. */
+button{transition:border-color .12s,background-color .12s,filter .12s,transform .09s}
+button:active:not(:disabled){transform:scale(.965)}
+
+/* Fight bar: every reading keeps its own space, shield included */
+#fightTop .finst{flex-direction:column;justify-content:center;align-items:flex-start;gap:3px;padding:0 8px;font-size:15px}
+#fightTop .finst small,#fightTop #fTug::before{display:block;font:400 8.5px/1 var(--mono);letter-spacing:.05em;color:var(--dim);text-transform:uppercase}
+#fightTop .finst:nth-child(-n+2){flex:0 0 auto;min-width:54px}
+#fightTop #fColony{flex:0 0 auto;min-width:92px}
+#fightTop #fTug{flex:1 1 0;flex-direction:row;align-items:center;gap:7px}
+#fightTop #fTug::before{display:none}
+#fightTop .tug{max-width:none;height:10px}
+#tallyA,#tallyH{font-size:17px}
+
+/* Damage numbers */
+#dmgNums{position:fixed;inset:0;z-index:11;pointer-events:none;overflow:hidden}
+.dn{position:absolute;left:0;top:0;opacity:0;will-change:transform,opacity;font:700 17px/1 var(--display);letter-spacing:.02em;color:var(--paper);-webkit-text-stroke:3px rgba(10,12,12,.85);paint-order:stroke fill}
+.dn.own{color:var(--warn)}
+.dn.strong{color:#d9bdf0;font-size:21px}
+.dn.huge{font-size:27px}
+
+/* Warning edge */
+#edge{position:fixed;inset:0;z-index:8;pointer-events:none;opacity:0;transition:opacity 1.2s;background:radial-gradient(ellipse at 50% 46%,transparent 52%,rgba(150,28,24,.55) 118%)}
+#edge.warm{opacity:.45}
+#edge.hot{opacity:1;animation:edge 1.9s ease-in-out infinite}
+@keyframes edge{50%{opacity:.5}}
+
+/* Boss opening */
+#bars{position:fixed;inset:0;z-index:19;pointer-events:none;overflow:hidden}
+#bars i{position:absolute;left:0;right:0;height:13vh;background:#050606;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+#bars i:first-child{top:0;transform:translateY(-101%)}
+#bars i:last-child{bottom:0;transform:translateY(101%)}
+#bars.on i{transform:none}
+
+/* Shop and fleet cards */
+.card{border-top-width:3px}
+.card[data-hull=corvette]{border-top-color:#8b8574}
+.card[data-hull=destroyer]{border-top-color:#63b4ae}
+.card[data-hull=cruiser]{border-top-color:#b08acb}
+.card[data-hull=battleship]{border-top-color:#eeb366}
+.card[data-hull=titan]{border-top-color:#e06a5c}
+.card.sel{border-top-color:var(--amber)}
+.card.poor .card-cost{color:var(--warn);border-color:#6d3a34}
+.card.poor .card-pic img{filter:saturate(.45) brightness(.72)}
+.card-roles{position:absolute;left:4px;bottom:4px;z-index:2;display:flex;gap:3px}
+.card-roles i{width:18px;height:18px;border-radius:50%;border:1.5px solid rgba(12,14,14,.9);color:#14110f;font:700 11px/15px var(--sans);text-align:center}
+.hunter-card .card-roles i{border-radius:0;transform:rotate(45deg) scale(.82);line-height:15px}
+.card.pairs .card-roles i{box-shadow:0 0 0 2px var(--paper)}
+
+/* Reports arrive in beats */
+.beat{animation:beat .34s both cubic-bezier(.2,.8,.3,1)}
+@keyframes beat{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.grow{transform-origin:left;animation:grow .7s .45s both cubic-bezier(.2,.8,.2,1)}
+@keyframes grow{from{transform:scaleX(0)}to{transform:none}}
+.tally b{transition:transform .12s}
+.tally b.set{animation:setn .22s}
+@keyframes setn{40%{transform:scale(1.18)}}
+.salv-pic{flex:0 0 66px;width:66px;height:48px;border:1px solid var(--hair2);background:var(--bezel);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.salv-pic img{width:100%;height:100%;object-fit:cover}
+.salv-pic svg{width:30px;height:30px;fill:rgba(238,179,102,.14);stroke:var(--amber);stroke-width:1.4}
+.salv-pic.flux svg{stroke:var(--fog);fill:rgba(201,175,217,.16)}
+.salv-pic.repair svg{stroke:var(--cool);fill:rgba(149,208,195,.14)}
+
+/* Title: the picture breathes */
+.title-stage{background-size:0 0!important}
+.title-art{position:absolute!important;inset:-4%;max-width:none!important;width:auto!important;z-index:0!important;background-size:cover;background-position:center 38%;animation:drift 38s ease-in-out infinite alternate}
+@keyframes drift{from{transform:scale(1)}to{transform:scale(1.09) translateY(-1.5%)}}
+.title-stage::before,.title-stage::after{z-index:1}
+
+@media (max-width:430px){
+  /* Three ships side by side, so an offer can be compared without scrolling */
+  #cardsRow,#cards{gap:5px}
+  #rerollWrap{padding-left:5px}
+  #rerollBtn{width:46px;font-size:9px;letter-spacing:0;padding:6px 2px}
+  .card{flex:0 0 calc((100vw - 16px - 56px - 10px)/3);min-height:128px}
+  .card.hunter-card{flex-basis:calc((100vw - 16px - 10px)/3)}
+  .card.info-card{flex:0 0 118px}.card.colony-card{flex:0 0 140px}.card.intel-card{flex:0 0 240px}
+  .card-pic{height:50px}
+  .card-body{padding:5px 6px}
+  .card-cls{display:none}
+  .card-nm{font-size:14px;letter-spacing:0;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+  .card-pwr{font-size:11px;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+  .card-cost{top:3px;right:3px;padding:2px 4px}
+  .card-badge{top:3px;left:3px;font-size:9px;padding:2px 4px}
+  .dmgrow{grid-template-columns:112px 1fr 40px 50px}
+}
+@media (max-width:380px){#fightTop .finst{padding:0 6px;font-size:14px}#fightTop #fColony{min-width:84px}}
+@media (min-width:860px){.title-art{inset:0;background-size:auto 108%;background-repeat:no-repeat;animation:none}}
+@media (prefers-reduced-motion:reduce){.title-art,#edge.hot,.beat,.grow{animation:none}}

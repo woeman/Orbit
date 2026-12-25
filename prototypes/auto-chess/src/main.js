@@ -1,14 +1,23 @@
 // Page controller: wires the run state, the battle sim, the 3D view and the HUD.
 import { View } from './render.js';
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, cellPos, dot, dist, lineOfSight } from './geo.js';
-import { HULLS, HULL_ORDER, ROLES, ROLE_ORDER, DOCTRINE, REFITS, REFIT_ORDER, POWERS, DERELICTS, RULES, VAULT_LEVEL_ROUND, repairCost, sendBackRefund, ATTACKS, DEFENCES, DEFENCE_ORDER, COLONY, PLANS, LEVELS, HUNTER_PATTERNS } from './data.js';
+import { HULLS, HULL_ORDER, ROLES, ROLE_ORDER, DOCTRINE, REFITS, REFIT_ORDER, POWERS, DERELICTS, RULES, VAULT_LEVEL_ROUND, repairCost, sendBackRefund, ATTACKS, DEFENCES, DEFENCE_ORDER, REINFORCE, COLONY, PLANS, LEVELS, HUNTER_PATTERNS } from './data.js';
 import { UI_ASSETS } from 'virtual:ui-assets';
+import { DESKS, DESK_ORDER, signatureOf, deskOf, deskCounts, deskTier, attackText, isMatched } from './ships.js';
+import { DESK_CSS, lookOf, showSignature, showStatuses } from './sigfx.js';
 import * as G from './game.js';
 import * as Bot from './bot.js';
-import { step, shipStats, roleCounts, tierOf } from './sim.js';
+import { step, shipStats, staticStats, paced, roleCounts, tierOf } from './sim.js';
 import { sound } from './audio.js';
-import { settings, saveSettings, saveRun, loadRun, clearRun, records, recordRun } from './store.js';
+import { settings, saveSettings, saveRun, loadRun, clearRun, records, recordRun, isTaught, teach } from './store.js';
 import { Guide } from './guide.js';
+import * as Story from './story.js';
+import { keepNotes } from './hunter.js';
+import { loadNotes, saveNotes, forget } from './dossier.js';
+import * as Juice from './juice.js';
+import { behindMoon } from './look.js';
+import * as Replay from './replay/ui.js';
+import { chooseSector } from './replay/sectors.js';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -33,8 +42,8 @@ const POWER_META = {
   diligence:   { short: 'LOCK · PIN',  style: 'tether', ...P_COL.teal },
   ledger:      { short: 'DEEP VEIL',   style: 'veil',   ...P_COL.violet },
   copy:        { short: 'TRUE SHOT',   style: 'salvo',  ...P_COL.violet },
-  tally:       { short: 'FOCUS FIRE',  style: 'tether', ...P_COL.ochre },
-  petty:       { short: 'DASH · PIN',  style: 'tether', ...P_COL.ochre },
+  tally:       { short: 'NINTH STROKE',  style: 'tether', ...P_COL.ochre },
+  petty:       { short: '+1 FLUX',  style: 'shock', ...P_COL.ochre },
   under:       { short: 'COLONY WARD', style: 'shock',  ...P_COL.amber },
   receiver:    { short: 'BULWARK',     style: 'shock',  ...P_COL.amber },
   clause:      { short: 'PIN 2S',      style: 'tether', ...P_COL.amber },
@@ -42,7 +51,7 @@ const POWER_META = {
   amort:       { short: 'ANCHOR LOCK', style: 'scan',   ...P_COL.teal },
   float:       { short: 'SURGE LOCK',  style: 'salvo',  ...P_COL.teal },
   hush:        { short: 'SILENT FIRE', style: 'veil',   ...P_COL.violet },
-  bearer:      { short: 'UNTOUCHED',   style: 'veil',   ...P_COL.violet },
+  bearer:      { short: 'LONE HULL',   style: 'shock',   ...P_COL.violet },
   opening:     { short: 'HIGH SCAN',   style: 'scan',   ...P_COL.teal },
   stamp:       { short: 'DEFLECT',     style: 'tether', ...P_COL.amber },
   silent:      { short: 'SLIP',        style: 'veil',   ...P_COL.violet },
@@ -57,7 +66,7 @@ const POWER_META = {
   contingency: { short: 'TAKE POST',   style: 'shock',  ...P_COL.amber },
   sale:        { short: 'VETERAN',     style: 'salvo',  ...P_COL.ochre },
   hands:       { short: 'REFLECT',     style: 'tether', ...P_COL.violet },
-  minute:      { short: 'SHADE LINK',  style: 'veil',   ...P_COL.violet },
+  minute:      { short: 'ALL JAMMED',  style: 'tether',   ...P_COL.violet },
   bond:        { short: 'MOON PIERCE', style: 'tether', ...P_COL.teal },
   sovereign:   { short: 'BASTION +80', style: 'shock',  ...P_COL.amber },
   consol:      { short: 'ALL-TARGET',  style: 'salvo',  ...P_COL.amber },
@@ -93,12 +102,21 @@ function roleChips(roles) {
 function fitChips(fits) {
   return fits && fits.length ? '<div class="fits">' + fits.map(f => `<span class="fit">${esc(REFITS[f].name)}</span>`).join('') + '</div>' : '';
 }
+// Puts the toast in the first spot that is clear of a tip. A tip that has no
+// room to spare wins, and the toast goes.
+function placeToast() {
+  const t = $('toast'), c = $('coach'), h = t.offsetHeight;
+  if (!h) return;
+  const tip = c.classList.contains('open') ? c.getBoundingClientRect() : null;
+  const spots = [($('hint').textContent ? $('hint').getBoundingClientRect().bottom : $('topHud').offsetHeight) + 8, $('tray').getBoundingClientRect().top - h - 10];
+  if (tip) spots.push(tip.bottom + 10, tip.top - h - 10);
+  const y = spots.find(y => y > 50 && y + h < window.innerHeight - 50 && (!tip || y > tip.bottom + 4 || y + h < tip.top - 4));
+  if (y === undefined) t.style.display = 'none'; else t.style.top = y + 'px';
+}
 function toast(msg) {
   if (!msg) return;
   const t = $('toast'); t.textContent = msg; t.style.display = 'block';
-  // Keep clear of a tip that is showing in the top half.
-  const c = $('coach'), low = c.classList.contains('open') && c.getBoundingClientRect().top < window.innerHeight * 0.45;
-  t.style.top = low ? $('tray').getBoundingClientRect().top - t.offsetHeight - 10 + 'px' : $('topHud').offsetHeight + 8 + 'px';
+  placeToast();
   clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.display = 'none'; }, 2200);
 }
 function act(res, snd) { toast(res.msg); if (!res.ok) sound.play('deny'); else if (snd) sound.play(snd); refresh(); return res; }
@@ -136,11 +154,19 @@ function seedFromHash() {
   return m ? +m[1] : (Date.now() % 100000);
 }
 const levelFromHash = () => (location.hash.match(/-(calm|standard|relentless)\b/) || [])[1];
-function startRun(mode, seed, level, saved) {
+// x: the replay extras to play with. Left out, a shared address decides, then Settings.
+function startRun(mode, seed, level, saved, x) {
   stopWatch();
-  app.s = saved || G.newRun(seed ?? seedFromHash(), level || levelFromHash() || settings.level);
+  const shared = seed == null ? /seed-\d/.test(location.hash) : !!app.s && app.s.seed === seed;
+  if (x === undefined) x = seed == null ? Replay.extrasFromHash(location.hash) : undefined;
+  if (x === undefined) x = Replay.freshExtras();
+  app.s = saved || G.newRun(seed ?? seedFromHash(), level || levelFromHash() || settings.level, x);
+  // It remembers you, except in a shared or replayed run, which must play out the same.
+  if (!saved && mode === 'play' && !shared && settings.remember !== false) G.meetAgain(app.s, loadNotes());
+  // The daily is the same for everyone, so it ignores what this phone has read.
+  if (!saved && !(x && x.daily)) Story.storyOf(app.s).told = Replay.toldLately();
   app.mode = mode; setPaused(false); setSpeed(mode === 'watch' ? 2 : 1); app.battle = null; app.sel = null; app.placing = null; app.tab = 'vault'; app.feed = [];
-  history.replaceState(null, '', '#seed-' + app.s.seed + (app.s.level === 'standard' ? '' : '-' + app.s.level) + (mode === 'watch' ? '-watch' : ''));
+  history.replaceState(null, '', '#seed-' + app.s.seed + (app.s.level === 'standard' ? '' : '-' + app.s.level) + (mode === 'watch' ? '-watch' : '') + Replay.hashTail(app.s.x));
   closeModal(); closeSheet();
   setGameChrome(true);
   view.cam.tYaw = 0.9; view.cam.tPitch = 0.3;
@@ -149,17 +175,45 @@ function startRun(mode, seed, level, saved) {
   refresh();
   if (mode === 'watch') { guide.stop(); runWatch(); }
   else if (app.s.phase === 'salvage') debrief(app.s.history[app.s.history.length - 1]);
-  else { guide.start(); if (!guide.on) hintFirst(); }
+  else storyOpening(() => { storyMessage(); Replay.between(app.s); guide.start(); });
 }
-function hintFirst() {
-  if (app.s.round === 1 && !app.s.fleet.length) {
-    showModal(`<div class="eyebrow">Round 1 of ${RULES.rounds}</div>
-      <h1>The vault is open</h1>
-      <p>Pull one-off ships from the vault, station them round Enceladus and keep the colony standing while Exposure stays under 100.</p>
-      <div class="opts"><button class="primary" id="mOk"><b>Open the vault →</b></button></div>`);
-    $('mOk').onclick = () => { closeModal(); app.tab = 'vault'; refresh(); };
-  }
+
+// ---------- story ----------
+// A new run opens on something the Custodian remembers: the whole prologue the
+// first time, one line of another ending after that.
+function storyOpening(then) {
+  const s = app.s;
+  if (s.round !== 1 || s.fleet.length || s.history.length) return then();
+  const o = Story.opening(s, !records().runs && !isTaught('prologue'));
+  showModal(`<div class="eyebrow">${esc(o.eyebrow)}</div><h1>${esc(o.title)}</h1>
+    ${o.text.map(p => `<p class="story">${esc(p)}</p>`).join('')}
+    <div class="opts"><button class="primary" id="stGo"><b>${esc(o.button)}</b></button></div>`);
+  $('stGo').onclick = () => { teach('prologue'); sound.play('tap'); closeModal(); app.tab = 'vault'; refresh(); then(); };
 }
+// A message between fights. It waits for an answer.
+function storyMessage() {
+  const s = app.s;
+  if (app.mode !== 'play' || settings.story === false) return;
+  const d = Story.dispatchFor(s);
+  if (!d) return;
+  Replay.told(d.id);
+  saveRun(s);
+  showModal(`<div class="eyebrow">${esc(d.from)}</div><h1>${esc(d.title)}</h1>
+    <p class="story">${esc(d.body)}</p>
+    <div class="opts">${d.options.map((o, i) => `<button class="choice" data-answer="${i}" ${o.can ? '' : 'disabled'}><span class="opt-txt"><b>${esc(o.label)}</b><small>${esc(o.effect)}${o.why ? ' · ' + esc(o.why) : ''}</small></span></button>`).join('')}</div>`);
+  for (const b of document.querySelectorAll('[data-answer]')) b.onclick = () => {
+    const r = Story.answerDispatch(s, +b.dataset.answer);
+    if (!r.ok) { sound.play('deny'); return toast(r.msg); }
+    sound.play('tap');
+    refresh();
+    showModal(`<div class="eyebrow">${esc(d.from)}</div><h1>${esc(d.title)}</h1>
+      <p class="story">${esc(r.after)}</p><p class="planline">${esc(r.effect)}</p>
+      <div class="opts"><button class="primary" id="stDone"><b>Back to the fleet →</b></button></div>`);
+    $('stDone').onclick = () => { closeModal(); refresh(); };
+  };
+}
+const said = v => `<p class="voice"><b>${esc(v.name)}</b>${esc(v.text)}</p>`;
+const fileBlock = id => { const f = Story.shipFile(id); return f ? `<details class="file"><summary>Vault file</summary><small>Human paperwork, with the Custodian's notes</small><p>${esc(f)}</p></details>` : ''; };
 
 // ---------- HUD ----------
 function refresh() {
@@ -184,7 +238,7 @@ function refresh() {
   $('expBar').style.width = s.exposure + '%';
   $('capV').textContent = G.deployed(s).length + '/' + G.cap(s);
   const en = G.energyLeft(s);
-  $('energyV').textContent = s.phase !== 'prep' ? '–' : en + '/' + RULES.energy;
+  $('energyV').textContent = s.phase !== 'prep' ? '–' : en + '/' + G.energyMax(s);
   $('colonyV').textContent = s.colony.hp;
   $('colonyV').style.color = s.colony.hp < COLONY.hp * 0.35 ? 'var(--warn)' : '';
 
@@ -193,16 +247,17 @@ function refresh() {
   if (app.mode === 'play' && (s.phase === 'prep' || s.phase === 'salvage')) saveRun(s);
   let hl = '<b>Hunter</b>' + esc(w.voice || w.lines[0]);
   if (s.scanned) hl = `<b>${esc(PLANS[w.plan].name)}</b>${w.ships.length} ship${w.ships.length === 1 ? '' : 's'}, mainly from ${esc(BEARINGS[w.approach].name)}. ${esc(PLANS[w.plan].text)}`;
-  if (w.boss && !s.scanned) hl = '<b>Hunter</b>Main fleet inbound. Everything it has learned comes with it.';
+  if (w.rare && !s.scanned) hl = Replay.hunterNote(s);
+  else if (w.boss && !s.scanned) hl = '<b>Hunter</b>Main fleet inbound. The bulkheads will be slow to close.';
   $('hunterLine').innerHTML = hl;
   for (const b of document.querySelectorAll('#lines button')) b.classList.toggle('on', b.dataset.line === app.line);
 
   // Compact doctrine telemetry strip.
   const counts = G.playerRoleCounts(s);
-  $('doctrine').innerHTML = ROLE_ORDER.map(r => {
+  $('doctrine').innerHTML = Replay.strip(s) + deskStrip(s, true) + ROLE_ORDER.map(r => {
     const t = tierOf(counts[r]);
     return `<div class="doc t${t}" data-role="${r}"><i style="background:${ROLES[r].colour}"></i>${ROLES[r].name} ${counts[r]}${t ? ' · ' + DOCTRINE[r][t].split(',')[0] : ''}</div>`;
-  }).join('');
+  }).join('') + deskStrip(s, false);
 
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.tab === app.tab);
   const offers = currentOffers(s);
@@ -222,13 +277,28 @@ function refresh() {
   $('scanBtn').textContent = s.scanned ? 'Scanned' : 'Scan · ' + RULES.scanEnergy;
   $('scanBtn').disabled = s.scanned || s.phase !== 'prep' || en < RULES.scanEnergy;
   $('scanBtn').classList.toggle('on', s.scanned);
-  $('fightBtn').disabled = s.phase !== 'prep' || !G.deployed(s).length;
-  $('fightBtn').textContent = s.wave.boss ? 'Final fight →' : 'Launch →';
+  const alone = G.stranded(s);
+  $('fightBtn').disabled = s.phase !== 'prep' || (!G.deployed(s).length && !alone);
+  $('fightBtn').textContent = alone ? 'Hold out alone →' : s.wave.boss ? 'Final fight →' : 'Launch →';
   $('formBtn').disabled = s.phase !== 'prep' || !s.fleet.length;
   $('formBtn').classList.toggle('on', s.phase === 'prep' && s.fleet.some(f => !f.placed) && G.deployed(s).length < G.cap(s));
   updateHint();
+  setSky(Replay.tintOf(s));
   view.setApproach(s.scanned || fight ? BEARINGS[w.approach].dir : null, (s.scanned || fight) && w.pincer != null ? BEARINGS[w.pincer].dir : null);
   if (app.sheetFor) openSheet(app.sheetFor, true);
+  placeToast(); // the hint and the intel line above it may have changed size
+}
+
+// Desks with a deployed ship. The ones paying out go in front of the roles, where a phone shows them.
+function deskStrip(s, paying) {
+  const c = deskCounts(G.deployed(s));
+  return DESK_ORDER.filter(d => c[d] && (deskTier(c[d]) > 0) === paying).sort((a, b) => c[b] - c[a])
+    .map(d => `<div class="doc t${deskTier(c[d])}" data-desk="${d}"><i class="desk" style="background:${DESK_CSS[d]}"></i>${DESKS[d].name} ${c[d]}${c[d] < 3 ? '/' + (c[d] + 1) : ''}</div>`).join('');
+}
+// The line above a ship's power on its card: its desk, lit when the fleet already has one.
+function deskTag(ship) {
+  const d = deskOf(ship), mates = app.s.fleet.filter(f => f.id !== ship.id && deskOf(f) === d).length;
+  return d ? `<div class="card-desk ${mates ? 'on' : ''}"><i style="background:${DESK_CSS[d]}"></i>${DESKS[d].name}</div>` : '';
 }
 
 function updateHint() {
@@ -238,7 +308,8 @@ function updateHint() {
     const f = fleetShip(app.placing);
     if (f) {
       const c = G.moveCost(f);
-      h = 'Tap a cell for ' + f.name + ' (' + (lineOf(f.roles[0]) === 'low' ? 'low orbit' : 'high orbit') +
+      if (!f.placed && G.deployed(s).length >= G.cap(s)) h = 'Fleet is full (' + G.cap(s) + '). Tap a ship to swap ' + f.name + ' in';
+      else h = 'Tap a cell for ' + f.name + ' (' + (lineOf(f.roles[0]) === 'low' ? 'low orbit' : 'high orbit') +
         (c ? ' · ' + c + ' Energy' : ' · free') + ')';
     }
   }
@@ -247,8 +318,9 @@ function updateHint() {
 
 function shipCard(f) {
   const where = f.placed ? (f.placed.shell === LOW ? 'Low' : 'High') : 'Reserve';
-  const badgeCls = f.damaged ? 'bad' : f.placed ? (f.placed.shell === LOW ? 'low' : 'high') : '';
-  const badgeTxt = f.damaged ? 'Damaged · ' + where : where;
+  const ranged = G.isRanged(app.s, f);
+  const badgeCls = ranged || f.damaged ? 'bad' : f.placed ? (f.placed.shell === LOW ? 'low' : 'high') : '';
+  const badgeTxt = ranged ? (f.damaged ? 'Ranged · Damaged' : 'Ranged · ' + where) : f.damaged ? 'Damaged · ' + where : where;
   const pwr = shipPower(f) || ATTACKS[f.hull].name;
   return `<button class="card ${app.sel === 'f' + f.uid || app.placing === f.uid ? 'sel' : ''}" data-uid="${f.uid}">
     <div class="card-pic">
@@ -258,7 +330,7 @@ function shipCard(f) {
     </div>
     <div class="card-body">
       <div class="card-head"><span class="card-nm">${esc(f.name)}</span><span class="card-cls">${HULL_CODE[f.hull]}</span></div>
-      <div class="card-pwr">${esc(pwr)}</div>
+      ${deskTag(f)}<div class="card-pwr">${esc(pwr)}</div>
     </div>
   </button>`;
 }
@@ -270,17 +342,17 @@ function vaultCard(v) {
   return `<button class="card ${open ? '' : 'locked'} ${app.sel === 'v' + v.id ? 'sel' : ''}" data-vault="${v.id}">
     <div class="card-pic">
       <img src="${shipThumb(v.hull, 0)}" alt="${esc(HULLS[v.hull].name)}">
-      ${held ? '<span class="card-badge held">Held</span>' : (!open ? `<span class="card-badge">Rnd ${VAULT_LEVEL_ROUND[v.level]}</span>` : '')}
+      ${held ? '<span class="card-badge held">Held</span>' : (!open ? `<span class="card-badge">Rnd ${G.levelRound(app.s, v.level)}</span>` : '')}
       <span class="card-cost">${HULLS[v.hull].cost} Flux</span>
     </div>
     <div class="card-body">
       <div class="card-head"><span class="card-nm">${esc(v.name)}</span><span class="card-cls">${HULL_CODE[v.hull]}</span></div>
-      <div class="card-pwr">${esc(pwr)}</div>
+      ${deskTag(v)}<div class="card-pwr">${esc(pwr)}</div>
     </div>
   </button>`;
 }
 
-const GROUP_TAG = { pincer: () => 'Far side', feint: () => 'Decoy', reserve: () => 'Second wave', main: w => (w.arriveS ? 'Main force, later' : '') };
+const GROUP_TAG = { pincer: () => 'Far side', feint: () => 'Decoy', reserve: () => 'Second wave', listen: () => 'Listening', main: w => (w.arriveS ? 'Main force, later' : '') };
 const patternNote = w => (HUNTER_PATTERNS[w.pattern] || {}).note || '';
 function hunterCard(w, i) {
   const roles = w.roles.map(r => ROLES[r].name).join(' / ');
@@ -325,6 +397,8 @@ function renderCards(offers) {
     html += s.scanned ? s.wave.ships.map(hunterCard).join('') : '<div class="empty">Scan to reveal wave contacts.</div>';
   }
   if (el.dataset.sig !== html) { const x = el.scrollLeft; el.innerHTML = html; el.dataset.sig = html; el.scrollLeft = x; }
+  Juice.dressCards(el, { flux: s.flux, counts: G.playerRoleCounts(s),
+    find: c => (c.dataset.vault ? s.vault.find(v => v.id === c.dataset.vault) : c.dataset.uid ? fleetShip(+c.dataset.uid) : c.dataset.hunter ? s.wave.ships[+c.dataset.hunter] : null) });
 }
 
 // ---------- detail sheet ----------
@@ -333,6 +407,15 @@ function powerPlate(ship) {
   return p ? `<div class="power-box"><div class="ey">Ship power</div><p>${esc(p)}</p></div>` : '';
 }
 function attackLine(hull) { return `<div class="roleline"><b style="color:var(--amber)">${ATTACKS[hull].name}.</b> ${esc(ATTACKS[hull].blurb)}</div>`; }
+// The ship's own attack, the refit that suits it, and its desk.
+function signatureBlock(ship) {
+  const g = signatureOf(ship);
+  if (!g) return attackLine(ship.hull);
+  const D = DESKS[g.desk], n = deskCounts(G.deployed(app.s).filter(f => f.id !== ship.id))[g.desk] + 1;
+  return `<div class="roleline"><b style="color:var(--amber)">${esc(g.name)}.</b> ${esc(attackText(ship))}</div>
+    <div class="roleline"><b style="color:var(--amber)">Matched refit: ${esc(REFITS[g.match].name)}.</b> ${isMatched(ship) ? 'Fitted, and counted above.' : esc(attackText({ ...ship, refits: [g.match] }))}</div>
+    <div class="roleline"><b style="color:${DESK_CSS[g.desk]}">${D.name} desk</b>, ${Math.min(n, 3)} of 3 with this ship.<br><span class="${n === 2 ? 'lit' : ''}">Two: ${esc(D.tiers[1])}.</span><br><span class="${n >= 3 ? 'lit' : ''}">Three: ${esc(D.tiers[2])}.</span></div>`;
+}
 function statsGrid(st) {
   return `<div class="stats-grid">
     <div><span>Hull</span><b>${st.hp}</b></div>
@@ -349,8 +432,21 @@ function rolesBlock(roles) {
   return roles.map((r, i) => `<div class="roleline"><b style="color:${ROLES[r].colour}">${ROLES[r].name}</b>${i ? ' (second role)' : ''}: ${esc(ROLES[r].blurb)}${r === 'harrier' ? ' Ignores the low-orbit screen.' : ''}</div>`).join('');
 }
 
+// Where a heavy last round's Exposure came from, for the final screen.
+function lastSplit(s) {
+  const h = s.history[s.history.length - 1];
+  if (!h || h.result === 'win' || h.exposureDelta < 15) return '';
+  const base = h.round === RULES.boss ? RULES.exposure.bossLossBase : RULES.exposure.lossBase;
+  return `<div class="split"><span>Last round: ${base} for the breach, ${h.survivorPts * RULES.exposure.perSurvivorPoint} for hunter ships still flying, ${h.colonyExp} for colony damage${h.heard ? ', ' + h.heard + ' for the Listener' : ''}</span></div>`;
+}
+// A defence in numbers, the same ones the fight uses.
+function defenceLine(type, reinforced) {
+  const st = staticStats({ kind: 'defence', type, reinforced });
+  return [st.hp + ' hull', st.dmg && st.dmg + ' damage every ' + st.everyS + 's, range ' + st.range, st.shield && 'soaks ' + st.shield, st.reveal && 'sees cloaks to ' + +st.reveal.toFixed(1)].filter(Boolean).join(' · ');
+}
 function openSheet(what, quiet) {
   const s = app.s, el = $('sheet');
+  if (JSON.stringify(app.sheetFor) !== JSON.stringify(what)) { el.scrollTop = 0; if (!quiet) $('toast').style.display = 'none'; }
   app.sheetFor = what;
   const inFight = s.phase === 'fight';
   el.classList.toggle('fight-sheet', inFight);
@@ -359,59 +455,62 @@ function openSheet(what, quiet) {
     const f = fleetShip(what.uid);
     if (!f) return closeSheet();
     const bu = app.battle ? app.battle.units.find(u => u.uid === f.uid && !u.kind) : null;
-    const st = bu ? bu.st : shipStats(f, G.playerRoleCounts(s));
+    const st = bu ? bu.st : paced(shipStats(f, G.playerRoleCounts(s)), f.power);
     const slots = HULLS[f.hull].slots;
     const hpSub = bu ? ` · ${Math.max(0, Math.round(bu.hp))}/${bu.maxHp} hull` : (f.damaged ? ' · <span style="color:var(--warn)">Damaged (60% hull)</span>' : '');
     html += `<div class="sh-top">
         <img class="sh-thumb" src="${shipThumb(f.hull, 0)}" alt="${esc(HULLS[f.hull].name)}">
         <div>
           <h2>${esc(f.name)}</h2>
-          <div class="sub">${HULLS[f.hull].name}${f.derelict ? ' · Derelict' : ''} · ${f.refits.length}/${slots} refits${hpSub}</div>
+          <div class="sub">${signatureOf(f) ? signatureOf(f).job + ' · ' : ''}${HULLS[f.hull].name}${f.derelict ? ' · Derelict' : ''} · ${f.refits.length}/${slots} refits${hpSub}</div>
         </div>
       </div>
       ${powerPlate(f)}`;
     if (s.phase === 'prep') {
       html += '<div class="row" style="margin:6px 0">';
-      const mc = G.moveCost(f);
-      html += `<button class="primary" id="shPlace"><b>${f.placed ? 'Move ship' : 'Place on sphere'} · ${mc ? mc + ' Energy' : 'Free'}</b><small>${lineOf(f.roles[0]) === 'low' ? 'Best in low orbit' : 'Best in high orbit'}${f.fresh ? ' · First placement is free' : ''}</small></button>`;
+      const mc = G.moveCost(f), at = f.lastCell;
+      const stuck = f.placed && at && at.cell === f.placed.cell && at.shell === f.placed.shell && mc > G.energyLeft(s);
+      if (G.isRanged(s, f)) html += '</div><div class="note" style="color:var(--warn)">The hunter has the range of this cell. Its fire here cannot be dodged and hits a quarter harder.</div><div class="row">';
+      html += `<button class="primary" id="shPlace" ${stuck ? 'disabled' : ''}><b>${f.placed ? 'Move ship' : 'Place on sphere'} · ${mc ? mc + ' Energy' : 'Free'}</b><small>${lineOf(f.roles[0]) === 'low' ? 'Best in low orbit' : 'Best in high orbit'}${f.fresh ? ' · First placement is free' : ''}</small></button>`;
       if (f.placed) html += `<button id="shBench"><b>Pull to reserve</b><small>Sits this fight out</small></button>`;
       html += '</div>';
     }
-    html += `${attackLine(f.hull)}${rolesBlock(f.roles)}${statsGrid(st)}<div class="note">${esc(f.note || '')}</div>`;
+    html += `${signatureBlock(f)}${rolesBlock(f.roles)}${statsGrid(st)}${said({ name: 'It says', text: Story.shipLine(f) })}<div class="note">${esc(f.note || '')}</div>${fileBlock(f.id)}`;
     if (s.phase === 'prep') {
       if (f.refits.length) html += '<div class="sect">Fitted</div>' + fitChips(f.refits);
       if (f.refits.length < slots) {
         html += '<div class="sect">Refit</div><div class="row">';
-        for (const k of REFIT_ORDER) {
-          if (f.refits.includes(k)) continue;
+        const own = (signatureOf(f) || {}).match;
+        for (const k of [own, ...REFIT_ORDER.filter(x => x !== own)]) {
+          if (!k || f.refits.includes(k)) continue;
           const spare = s.parts.includes(k);
           const c = REFITS[k].cost;
-          html += `<button data-refit="${k}" data-free="${spare ? 1 : 0}" ${!spare && s.flux < c ? 'disabled' : ''}><b>${esc(REFITS[k].name)} <span class="c">${spare ? 'Spare' : c + ' Flux'}</span></b><small>${REFITS[k].kind}: ${esc(REFITS[k].blurb)}</small></button>`;
+          html += `<button data-refit="${k}" data-free="${spare ? 1 : 0}" ${!spare && s.flux < c ? 'disabled' : ''}><b>${esc(REFITS[k].name)} <span class="c">${spare ? 'Spare' : c + ' Flux'}</span></b><small>${k === own ? '<span class="own">Matched.</span> ' : REFITS[k].kind + ': '}${esc(REFITS[k].blurb)}</small></button>`;
         }
         html += '</div>';
       }
       html += '<div class="sect">Yard</div><div class="row">';
-      if (f.damaged) html += `<button id="shRepair" ${s.flux < repairCost(f.hull) ? 'disabled' : ''}><b>Repair <span class="c">${repairCost(f.hull)} Flux</span></b><small>Restore full hull</small></button>`;
+      if (f.power !== 'freight') html += `<button id="shRepair" ${!f.damaged || s.flux < repairCost(f.hull) ? 'disabled' : ''}><b>Repair <span class="c">${repairCost(f.hull)} Flux</span></b><small>${f.damaged ? 'Restore full hull' : 'Hull is whole'}</small></button>`;
       html += `<button id="shSend"><b>${f.derelict ? 'Scuttle' : 'Return to vault'} <span class="c">+${sendBackRefund(f.hull)} Flux</span></b><small>${f.derelict ? 'Gone for good' : 'Keeps its refits'}</small></button></div>`;
     }
   } else if (what.vault) {
     const v = s.vault.find(x => x.id === what.vault);
     if (!v) return closeSheet();
-    const st = shipStats(v, null);
+    const st = paced(shipStats(v, null), v.power || v.id);
     const open = G.vaultOpen(s, v);
     html += `<div class="sh-top">
         <img class="sh-thumb" src="${shipThumb(v.hull, 0)}" alt="${esc(HULLS[v.hull].name)}">
         <div>
           <h2>${esc(v.name)}</h2>
-          <div class="sub">${HULLS[v.hull].name} · ${HULLS[v.hull].slots} refit slot${HULLS[v.hull].slots === 1 ? '' : 's'} · One of a kind</div>
+          <div class="sub">${signatureOf(v).job} · ${HULLS[v.hull].name} · ${HULLS[v.hull].slots} slot${HULLS[v.hull].slots === 1 ? '' : 's'}</div>
         </div>
       </div>
       ${powerPlate(v)}
       <div class="row" style="margin:6px 0">
-        <button class="primary" id="shPull" ${!open || s.flux < HULLS[v.hull].cost || s.phase !== 'prep' ? 'disabled' : ''}><b>${open ? 'Pull · ' + HULLS[v.hull].cost + ' Flux →' : 'Opens round ' + VAULT_LEVEL_ROUND[v.level]}</b><small>${G.fleetRoom(s) ? 'Arrives before the fight' : 'Fleet is full: return a ship first'}</small></button>
+        <button class="primary" id="shPull" ${!open || s.flux < HULLS[v.hull].cost || s.phase !== 'prep' ? 'disabled' : ''}><b>${open ? 'Pull · ' + HULLS[v.hull].cost + ' Flux →' : 'Opens round ' + G.levelRound(s, v.level)}</b><small>${G.fleetRoom(s) ? (G.deployed(s).length >= G.cap(s) ? 'Goes to reserve: ' + G.cap(s) + ' already placed' : 'Arrives before the fight') : 'Fleet is full: return a ship first'}</small></button>
         <button id="shHold" class="${s.held === v.id ? 'on' : ''}" ${s.phase !== 'prep' ? 'disabled' : ''}><b>${s.held === v.id ? 'Held for next round' : 'Hold for next round'}</b><small>Keeps this ship on offer</small></button>
       </div>
-      ${attackLine(v.hull)}${rolesBlock(v.roles)}${statsGrid(st)}${v.refits.length ? fitChips(v.refits) : ''}<div class="note">${esc(v.note)}</div>`;
+      ${signatureBlock(v)}${rolesBlock(v.roles)}${statsGrid(st)}${v.refits.length ? fitChips(v.refits) : ''}<div class="note">${esc(v.note)}</div>${fileBlock(v.id)}`;
   } else if (what.hunter != null) {
     const w = app.battle ? app.battle.units.find(u => u.uid === what.hunter) : s.wave.ships[what.hunter];
     if (!w) return closeSheet();
@@ -430,22 +529,22 @@ function openSheet(what, quiet) {
       <h2 style="color:var(--amber)">The colony</h2>
       <div class="sub">${c.hp}/${COLONY.hp} hull · ${c.known ? 'Known to the hunter' : 'Not yet found by the hunter'}</div>
       <div class="roleline">Domes on the ice holding the records that would lead the hunter to Earth. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure. If it falls, the run is lost.</div>
-      <div class="roleline">Bulkheads seal after ${COLONY.perFight} damage in one fight. The domes mend ${LEVELS[s.level].mend} by themselves each round, and once seen, later waves come straight for them.</div>`;
+      <div class="roleline">Bulkheads seal after ${COLONY.perFight} damage in one fight. The main fleet in round ${RULES.rounds} can break them. The domes mend ${LEVELS[s.level].mend} by themselves each round, and once seen, later waves come straight for them.</div>`;
     if (s.phase === 'prep') html += `<div class="row" style="margin-top:10px"><button class="primary" id="shColRepair" ${c.hp >= COLONY.hp || s.flux < cost ? 'disabled' : ''}><b>Patch domes · ${cost} Flux</b><small>+${COLONY.repairPer} hull</small></button></div>`;
   } else if (what.site != null) {
     const i = what.site, d = s.defences.find(x => x.site === i);
     app.sel = 'd' + i;
     if (d) {
       const D = DEFENCES[d.type];
-      html += `<div class="eyebrow">Colony perimeter · site ${i + 1}</div><h2>${esc(D.name)}</h2><div class="sub">${D.hp} hull</div><div class="roleline">${esc(D.blurb || '')}</div>`;
-      if (s.phase === 'prep') html += `<div class="row" style="margin-top:10px"><button id="shScrap"><b>Scrap battery <span class="c">+${Math.floor(D.cost / 2)} Flux</span></b><small>Frees the site</small></button></div>`;
+      html += `<div class="eyebrow">Colony perimeter · site ${i + 1}</div><h2>${esc(D.name)}</h2><div class="sub">${defenceLine(d.type, d.reinforced)}${d.reinforced ? ' · Reinforced' : ''}</div><div class="roleline">${esc(D.blurb || '')}</div>`;
+      if (s.phase === 'prep') html += `<div class="row" style="margin-top:10px">${d.reinforced ? '' : `<button class="primary" id="shForce" ${s.flux < REINFORCE.cost ? 'disabled' : ''}><b>Reinforce · ${REINFORCE.cost} Flux</b><small>${D.shield ? 'Double hull, shield ' + Math.round(D.shield * REINFORCE.shield) : D.gun ? 'Double hull, 60% more damage' : 'Double hull, sees farther'}</small></button>`}<button id="shScrap"><b>Scrap <span class="c">+${G.scrapRefund(d)} Flux</span></b><small>Frees the site</small></button></div>`;
     } else {
       html += `<div class="eyebrow">Colony perimeter · site ${i + 1}</div><h2>Empty site</h2><div class="sub">Defences remain until destroyed.</div>`;
       if (s.phase === 'prep') {
         html += '<div class="row" style="margin-top:8px">';
         for (const k of DEFENCE_ORDER) {
           const D = DEFENCES[k];
-          html += `<button data-build="${k}" ${s.flux < D.cost ? 'disabled' : ''}><b>${esc(D.name)} <span class="c">${D.cost} Flux</span></b><small>${esc(D.blurb || '')}</small></button>`;
+          html += `<button data-build="${k}" ${s.flux < D.cost ? 'disabled' : ''}><b>${esc(D.name)} <span class="c">${D.cost} Flux</span></b><small>${esc(D.blurb || '')}</small><small>${defenceLine(k)}</small></button>`;
         }
         html += '</div>';
       }
@@ -455,12 +554,21 @@ function openSheet(what, quiet) {
     const [name, now, text] = {
       round: ['Round', s.round + ' of ' + RULES.rounds, `Survive ${RULES.rounds} waves. The last one is the hunter's main fleet. Bigger ships open in rounds ${VAULT_LEVEL_ROUND[2]} and ${VAULT_LEVEL_ROUND[3]}.`],
       flux: ['Flux', String(s.flux), `Pays for ships, refits, repairs and defences. You get ${inc.base} next round, ${RULES.winBonus} more after a win, and 1 for every ${RULES.interestPer} you save, up to ${RULES.interestMax}.`],
-      energy: ['Energy', G.energyLeft(s) + ' of ' + RULES.energy, `Pays for scans and for moving ships that have already fought. It refills every round and cannot be saved. A new ship's first placement is free.`],
-      exposure: ['Exposure', s.exposure + ' of 100', `How close the hunter is to finding Earth. At 100 the run is lost. Lost rounds, hunter ships that get away and damage to the colony all add to it. It never goes down.`],
+      energy: ['Energy', G.energyLeft(s) + ' of ' + G.energyMax(s), `Pays for scans and for moving ships that have already fought. It refills every round and cannot be saved. A new ship's first placement is free.`],
+      exposure: ['Exposure', s.exposure + ' of 100', `How close the hunter is to finding Earth. At 100 the run is lost. A wave that gets through adds ${RULES.exposure.lossBase}, or ${RULES.exposure.bossLossBase} for the last one. Hunter ships that get away and damage to the colony add more.`],
       colony: ['Colony', s.colony.hp + ' of ' + COLONY.hp + ' hull', `If the domes fall, the run is lost. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure. Patch it and build defences in the Colony tab.`],
       fleet: ['Fleet', G.deployed(s).length + ' of ' + G.cap(s) + ' placed', `How many ships can fight this round. The limit grows in rounds 3, 5 and 7. You can keep ${RULES.reserveMax} more in reserve.`],
     }[what.gauge];
-    html += `<div class="eyebrow">Instruments</div><h2>${name}</h2><div class="sub">${now}</div><div class="roleline" style="font-size:14px">${esc(text)}</div>`;
+    const burn = what.gauge === 'energy' && s.phase === 'prep' ? `<div class="row" style="margin-top:10px"><button class="primary" id="shBurn" ${s.flux < RULES.burnFlux || (s.burned || 0) >= RULES.burnMax ? 'disabled' : ''}><b>Burn ${RULES.burnFlux} Flux for 1 Energy</b><small>${RULES.burnMax - (s.burned || 0)} of ${RULES.burnMax} left this round</small></button></div>` : '';
+    html += `<div class="eyebrow">Instruments</div><h2>${name}</h2><div class="sub">${now}</div><div class="roleline" style="font-size:14px">${esc(text)}</div>${burn}`;
+  } else if (what.desk) {
+    const d = what.desk, D = DESKS[d], c = deskCounts(G.deployed(s))[d];
+    html += `<div class="eyebrow">Desk</div><h2 style="color:${DESK_CSS[d]}">${D.name}</h2><div class="sub">${c} deployed ship${c === 1 ? '' : 's'}</div>
+      <div class="roleline">${esc(D.blurb)} The bonus helps your whole fleet.</div>
+      <div class="power-box"><div class="ey">Bonuses</div><p><b>Two:</b> ${esc(D.tiers[1])}<br><b>Three:</b> ${esc(D.tiers[2])}</p></div>
+      <div class="roleline">On offer now: ${G.offeredShips(s).filter(v => deskOf(v) === d).map(v => esc(v.name)).join(', ') || 'none'}.</div>`;
+  } else if (what.strange) {
+    html += Replay.strangeSheet(s, what.strange);
   } else if (what.role) {
     const r = what.role, c = G.playerRoleCounts(s)[r];
     html += `<div class="eyebrow">Fleet doctrine</div><h2 style="color:${ROLES[r].colour}">${ROLES[r].name}</h2><div class="sub">${c} deployed ship${c === 1 ? '' : 's'}</div>
@@ -470,15 +578,21 @@ function openSheet(what, quiet) {
   el.innerHTML = html;
   el.classList.add('open');
   $('shClose').onclick = closeSheet;
+  // Things that cannot be undone take a second, separate tap.
+  const sure = (id, fn) => { const b = $(id); if (!b) return; b.onclick = () => {
+    if (b.dataset.sure) { if (performance.now() - b.dataset.sure > 350) fn(); return; }
+    b.dataset.sure = performance.now(); b.classList.add('sure'); b.querySelector('small').textContent = 'Tap again to confirm'; }; };
   const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
-  on('shPull', () => { const r = act(G.pull(s, what.vault)); if (r.ok) { sound.play('buy'); buzz(15); app.tab = 'fleet'; app.placing = r.uid; app.line = lineOf(fleetShip(r.uid).roles[0]); app.sel = 'f' + r.uid; closeSheet(); refresh(); } });
+  on('shPull', () => { const r = act(G.pull(s, what.vault)); if (r.ok) { const f = fleetShip(r.uid); toast(f.name + ': “' + Story.wakeLine(f) + '”'); sound.play('buy'); buzz(15); app.tab = 'fleet'; app.placing = r.uid; app.line = lineOf(fleetShip(r.uid).roles[0]); app.sel = 'f' + r.uid; closeSheet(); refresh(); } });
   on('shHold', () => act(G.holdOffer(s, what.vault)));
   on('shPlace', () => { app.placing = what.uid; app.line = lineOf(fleetShip(what.uid).roles[0]); closeSheet(); refresh(); });
   on('shBench', () => { act(G.unplace(s, what.uid)); });
   on('shRepair', () => act(G.repair(s, what.uid), 'fit'));
-  on('shSend', () => { act(G.sendBack(s, what.uid)); closeSheet(); });
+  sure('shSend', () => { act(G.sendBack(s, what.uid)); closeSheet(); });
   on('shColRepair', () => act(G.repairColony(s), 'fit'));
-  on('shScrap', () => act(G.scrapDefence(s, what.site)));
+  on('shForce', () => act(G.reinforceDefence(s, what.site), 'fit'));
+  on('shBurn', () => act(G.burnFlux(s), 'fit'));
+  sure('shScrap', () => act(G.scrapDefence(s, what.site)));
   for (const b of el.querySelectorAll('[data-build]')) b.onclick = () => act(G.buildDefence(s, what.site, b.dataset.build), 'fit');
   for (const b of el.querySelectorAll('[data-refit]')) b.onclick = () => act(G.refit(s, what.uid, b.dataset.refit, { free: b.dataset.free === '1' }), 'fit');
 }
@@ -489,6 +603,7 @@ function showModal(html, { title = false } = {}) {
   const m = $('modal');
   m.classList.toggle('title-mode', !!title);
   $('modalBox').innerHTML = html;
+  $('toast').style.display = 'none'; // never over the words
   m.classList.add('open');
 }
 function closeModal() {
@@ -499,11 +614,11 @@ function closeModal() {
 function titleScreen() {
   app.mode = 'title';
   clearPowerTags();
-  setGameChrome(false);
+  setGameChrome(false); setSky(null);
   closeSheet(); guide.stop();
   sound.setMood('title');
   const saved = loadRun(), rec = records();
-  showModal(`<div class="title-stage" style="background-image:url('${UI_ASSETS.titleBg}')">
+  showModal(`<div class="title-stage"><div class="title-art" style="background-image:url('${UI_ASSETS.titleBg}')"></div>
       <div class="title-top"><span><i class="dot"></i>SATURN SECTOR // ENCELADUS</span><span>DIRECTIVE 01</span></div>
       <div class="title-center">
         <div class="title-word">ORBIT</div>
@@ -514,6 +629,7 @@ function titleScreen() {
         <p class="lvl-blurb" id="lvlBlurb"></p>
         <div class="opts">
           ${saved ? `<button class="primary" id="tCont"><b>Continue · round ${saved.round} →</b></button><button class="outline" id="tPlay"><b>New run</b></button>` : '<button class="primary" id="tPlay"><b>Play →</b></button>'}
+          ${Replay.titleRow()}
           <div class="trio"><button id="tWatch">Watch</button><button id="tHelp">How to play</button><button id="tSet">Settings</button></div>
         </div>
         <p class="keys">${rec.runs ? `${rec.survived} of ${rec.runs} runs survived${rec.lowExposure != null ? ' · lowest Exposure ' + rec.lowExposure : ' · furthest round ' + rec.bestRound}` : 'Eight waves. One secret. Best with sound.'}</p>
@@ -530,6 +646,7 @@ function titleScreen() {
   if (saved) $('tCont').onclick = () => startRun('play', saved.seed, saved.level, saved);
   $('tPlay').onclick = () => startRun('play', undefined, app.level);
   $('tWatch').onclick = () => startRun('watch', undefined, app.level);
+  Replay.bindTitle();
   $('tHelp').onclick = helpScreen;
   $('tSet').onclick = settingsScreen;
 }
@@ -539,26 +656,34 @@ function helpScreen() {
     <li><b>The vault.</b> Every ship is one of a kind with its own signature power. Each round offers 6 ships (every role represented, at least two affordable). Hold one for next round, or spend 1 Flux for a new offer. Bigger ships open in rounds ${VAULT_LEVEL_ROUND[2]} and ${VAULT_LEVEL_ROUND[3]}.</li>
     <li><b>Hulls.</b> Corvette (twin cannons), Destroyer (pulse laser), Cruiser (missile salvo), Battleship (broadside), Titan (spinal beam).</li>
     <li><b>Flux &amp; Energy.</b> Flux pulls ships, fits refits and builds defences. Energy (${RULES.energy}/round, never banked) pays for scans (${RULES.scanEnergy}) and moving veteran ships (1–3 Energy). A new ship's first placement is free.</li>
-    <li><b>The colony.</b> ${COLONY.hp} hull across rounds. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure; if it falls, the run is lost. Its bulkheads seal after ${COLONY.perFight} damage in a fight. Patch it for ${COLONY.repairCost} Flux and build flak, rail towers, shields or sensor spires on the six perimeter sites.</li>
+    <li><b>The colony.</b> ${COLONY.hp} hull across rounds. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure; if it falls, the run is lost. Its bulkheads seal after ${COLONY.perFight} damage in a fight, but not against the last wave. Patch it for ${COLONY.repairCost} Flux and build flak, rail towers, shields or sensor spires on the six perimeter sites.</li>
     <li><b>Orbits.</b> Low orbit is the front line and gets shot first. High orbit fires over it. A ship on the far side of the moon from the wave opens with ${RULES.ambush.shots} ambush shots that hit ${Math.round((RULES.ambush.mul - 1) * 100)}% harder and stagger the target. A Shade's ambush more than doubles.</li>
-    <li><b>The hunter &amp; Exposure.</b> It learns only from ships it saw, probes thin sides, and repeats the plans that hurt you: a second wave, a pincer, a feint or a siege. A scan names the plan. At 100 Exposure it has found Earth.</li>
+    <li><b>The hunter &amp; Exposure.</b> It learns only from ships it saw, probes thin sides, and repeats the plans that hurt you: a second wave, a pincer, a feint, a siege or a Listener. A scan names the plan. At 100 Exposure it has found Earth.</li>
+    <li><b>Ranged cells.</b> A ship that starts two fights in the same cell can be ranged: hunter fire there cannot be dodged and hits a quarter harder. The Hunter tab names the ship and its cell turns red. Move it one cell to spoil the aim.</li>
+    <li><b>Listeners.</b> A Listener sits on the side you leave empty and never moves. It adds Exposure until it is destroyed, so keep something fast on the far side.</li>
     <li><b>Doctrine.</b> Two or three ships that share a role give each other a bonus. Tap a role above the tabs to see it.</li>
+    <li><b>Desks.</b> Every ship also answers to a desk, such as Collections or Records. Two or three ships from one desk give your whole fleet a bonus.</li>
+    <li><b>Matched refits.</b> Each ship has its own attack, and one refit that makes it half as strong again.</li>
     <li><b>Controls.</b> Drag to rotate, pinch or scroll to zoom. Tap any number at the top to see what it means. Keyboard: I, J, K, L rotate, U/O zoom, Space pauses, 1 2 3 switch orbits.</li></ul>
     <div class="opts"><button id="hBack" class="primary"><b>Back</b></button></div>`);
   $('hBack').onclick = () => { if (app.s) menuScreen(); else titleScreen(); };
 }
 
 function settingsScreen() {
-  const row = (k, name, note) => `<label class="setrow"><span><b>${name}</b><small>${note}</small></span><input type="checkbox" role="switch" data-set="${k}" ${settings[k] ? 'checked' : ''}></label>`;
+  const row = (k, name, note) => `<label class="setrow"><span><b>${name}</b><small>${note}</small></span><input type="checkbox" role="switch" data-set="${k}" ${settings[k] !== false ? 'checked' : ''}></label>`;
   const slide = (k, name) => `<label class="setrow"><span><b>${name}</b></span><input type="range" min="0" max="1" step="0.05" value="${settings[k]}" data-set="${k}" aria-label="${name}"></label>`;
   showModal(`<div class="eyebrow">Ship's systems</div><h1>Settings</h1>
     ${slide('sfx', 'Effects')}${slide('music', 'Music')}
     ${navigator.vibrate ? row('buzz', 'Vibration', 'A short buzz on big hits') : ''}
     ${row('director', 'Fight camera', 'Follows the action until you drag')}
     ${row('shake', 'Screen shake', 'Heavy hits rock the view')}
+    ${row('story', 'Messages between fights', 'Three choices a run, from Earth and the moon')}
+    ${row('numbers', 'Damage numbers', 'Shown over ships as shots land')}
+    ${row('remember', 'The hunter remembers you', 'It keeps notes on how you play between runs. Its waves are never bigger for it')}
+    ${Replay.settingsRows(row)}
     <div class="setrow"><span><b>Graphics</b><small>Auto lowers the detail if the phone struggles</small></span>
       <div class="levels small">${['auto', 'high', 'low'].map(q => `<button data-quality="${q}" class="${settings.quality === q ? 'on' : ''}">${q}</button>`).join('')}</div></div>
-    <div class="opts"><button id="sTips"><span class="opt-txt"><b>Show the tips again</b><small>From the start of your next run</small></span></button><button id="sBack" class="primary"><b>Done</b></button></div>`);
+    <div class="opts"><button id="sTips"><span class="opt-txt"><b>Show the tips again</b><small>From the start of your next run</small></span></button>${loadNotes() ? '<button id="sForget"><span class="opt-txt"><b>Make the hunter forget</b><small>Wipes its notes on you</small></span></button>' : ''}<button id="sBack" class="primary"><b>Done</b></button></div>`);
   for (const i of document.querySelectorAll('[data-set]')) i.oninput = () => {
     settings[i.dataset.set] = i.type === 'checkbox' ? i.checked : +i.value;
     applySettings(); saveSettings();
@@ -567,6 +692,7 @@ function settingsScreen() {
   };
   for (const b of document.querySelectorAll('[data-quality]')) b.onclick = () => { settings.quality = b.dataset.quality; applySettings(); saveSettings(); settingsScreen(); };
   $('sTips').onclick = () => { guide.replay(); toast('Tips are back on.'); };
+  if ($('sForget')) $('sForget').onclick = () => { forget(); toast('It has nothing on you now.'); settingsScreen(); };
   $('sBack').onclick = () => { if (app.s) menuScreen(); else titleScreen(); };
 }
 function applySettings() {
@@ -580,7 +706,7 @@ function menuScreen() {
   if (app.battle && !app.paused) { app.menuPaused = true; setPaused(true); }
   const back = () => { closeModal(); if (app.menuPaused) { app.menuPaused = false; setPaused(false); } };
   if (app.s.phase === 'salvage') return debrief(app.s.history[app.s.history.length - 1]);
-  showModal(`<div class="eyebrow">${LEVELS[app.s.level].name} // seed ${app.s.seed}</div><h1>Paused</h1>
+  showModal(`<div class="eyebrow">${LEVELS[app.s.level].name} // seed ${app.s.seed}${Replay.runLabel(app.s)}</div><h1>Paused</h1>
     <p>Your run is saved at the start of each round${app.mode === 'watch' ? ' once you take over' : ''}. Share the page address to give someone this same run.</p>
     <div class="opts">
       <button class="primary" id="mResume"><b>Resume →</b></button>
@@ -592,7 +718,7 @@ function menuScreen() {
   $('mResume').onclick = back;
   $('mSet').onclick = settingsScreen;
   $('mHelp').onclick = helpScreen;
-  $('mWatch').onclick = () => { back(); if (app.mode === 'watch') { stopWatch(); app.mode = 'play'; refresh(); } else { app.mode = 'watch'; runWatch(); } };
+  $('mWatch').onclick = () => { back(); if (app.mode === 'watch') { stopWatch(); app.mode = 'play'; refresh(); Replay.between(app.s); } else { app.mode = 'watch'; runWatch(); } };
   $('mNew').onclick = () => { stopWatch(); app.menuPaused = false; setPaused(false); app.battle = null; app.s = null; $('feed').innerHTML = ''; history.replaceState(null, '', location.pathname + location.search); titleScreen(); };
 }
 
@@ -722,9 +848,9 @@ function scheduleOpeningPowers(b, prePos) {
       queue.push({ prio: 2, u, opts: {} });
     } else if (p === 'sale' && (u.survived || 0) > 0) {
       queue.push({ prio: 2, u, opts: { label: 'VETERAN ×' + u.survived } });
-    } else if (p === 'minute') {
-      const mate = b.units.find(o => o !== u && o.alive && o.side === 0 && !o.fixed && o.roles.includes('shade') && o.shell === u.shell && adjCells(o.cell, u.cell));
-      if (mate) queue.push({ prio: 2, u, opts: { targetPos: mate.pos.slice() } });
+    } else if (p === 'hush') {
+      const near = b.units.filter(o => o.alive && o.side === 0 && !o.fixed && o !== u && o.shell === u.shell && adjCells(o.cell, u.cell)).map(o => o.pos.slice());
+      if (near.length) queue.push({ prio: 2, u, opts: { label: 'CLOAK SHARED', targets: near } });
     } else if (p === 'hold') {
       queue.push({ prio: 3, u, opts: {} });
     } else if (p === 'standing' && u.lastCell && u.lastCell.shell === u.shell && u.lastCell.cell === u.cell) {
@@ -794,7 +920,7 @@ function detectStepPowers(b, snap) {
     } else if (p === 'contingency' && u.alive && u.cell !== pr.cell && !u.move && !pr.move) {
       triggerPowerFx(u, { fromPos: pr.pos, force: true });
     } else if (p === 'bond' && u.alive && b.tick === 100) {
-      triggerPowerFx(u, { label: 'MOON PIERCE', style: 'shock', force: true });
+      triggerPowerFx(u, { label: 'MATURED +30%', style: 'shock', force: true });
     } else if (p === 'diligence' && u.diligenceRoot && !pr.diligenceRoot) {
       const pinned = b.units.find(o => o.side === 1 && !o.fixed && o.rootedUntil > (snap.units.get(o.uid)?.rootedUntil || 0));
       triggerPowerFx(u, { targetPos: pinned ? pinned.pos.slice() : null, force: true });
@@ -856,34 +982,29 @@ function detectStepPowers(b, snap) {
       } else if (ap === 'session' && e.hit && prA && !prA.powerFired) {
         const near = b.units.find(o => o.side === 1 && o !== t && !o.fixed && o.shell === t.shell && adjCells(o.cell, t.cell) && o.hp < (snap.units.get(o.uid)?.hp ?? o.hp));
         triggerPowerFx(a, { targetPos: t.pos.slice(), targets: near ? [near.pos.slice()] : null, force: true });
-      } else if (ap === 'bond' && b.tick >= 100) {
+      } else if (ap === 'bond') {
         const pierced = !lineOfSight(a.pos, t.pos);
         triggerPowerFx(a, { label: pierced ? 'MOON PIERCE' : 'LONG BOND', targetPos: t.pos.slice(), cooldownMs: 2600 });
       } else if (ap === 'sealed' && e.tags.includes('undodge')) {
         triggerPowerFx(a, { label: 'TRUE SHOT', style: 'salvo', ...P_COL.amber, targetPos: t.pos.slice(), force: true });
       } else if ((ap === 'copy' || ap === 'float') && e.tags.includes('undodge')) {
         triggerPowerFx(a, { label: 'TRUE SHOT', targetPos: t.pos.slice(), force: true });
-      } else if (ap === 'petty' && e.tags.includes('undodge')) {
-        triggerPowerFx(a, { targetPos: t.pos.slice(), force: true });
       } else if (ap === 'clause' && prT && t.rootedUntil > prT.rootedUntil) {
         triggerPowerFx(a, { targetPos: t.pos.slice(), cooldownMs: 2400 });
       } else if (ap === 'amort' && e.tags.includes('undodge')) {
         triggerPowerFx(a, { targetPos: t.pos.slice(), cooldownMs: 4200 });
-      } else if (ap === 'hush' && a.underline && a.cloaked) {
+      } else if (ap === 'hush' && a.cloaked) {
         triggerPowerFx(a, { cooldownMs: 3600 });
       } else if (ap === 'escrow' && a.shell === HIGH) {
         const picketLow = b.units.some(o => o.alive && o.side === 0 && o.roles.includes('picket') && o.shell === LOW);
         if ((picketLow && t.shell === HIGH) || dist(a.pos, t.pos) > a.st.range - 0.05) {
           triggerPowerFx(a, { targetPos: t.pos.slice(), cooldownMs: 4000 });
         }
-      } else if (ap === 'tally') {
-        const mate = b.units.find(o => o !== a && o.alive && o.side === 0 && o.roles.includes('harrier') && o.target === t.uid);
-        if (mate) triggerPowerFx(a, { targetPos: t.pos.slice(), cooldownMs: 4000 });
       } else if (ap === 'standing' && a.lastCell && a.lastCell.shell === a.shell && a.lastCell.cell === a.cell) {
         triggerPowerFx(a, { targetPos: t.pos.slice(), cooldownMs: 5000 });
       } else if (ap === 'opening' && a.shell === HIGH && dist(a.pos, t.pos) > a.st.range - 0.05) {
         triggerPowerFx(a, { targetPos: t.pos.slice(), cooldownMs: 4500 });
-      } else if ((ap === 'paper' || ap === 'bearer' || ap === 'ledger') && prA && !prA.powerFired) {
+      } else if ((ap === 'paper' || ap === 'ledger') && prA && !prA.powerFired) {
         triggerPowerFx(a, { force: true });
       } else if (ap === 'lost' && e.tags.includes('unseen')) {
         triggerPowerFx(a, { cooldownMs: 4800 });
@@ -914,8 +1035,8 @@ function earAt(p) {
   const q = Array.isArray(p) ? p : [p.x, p.y, p.z], c = view.camera.position;
   return { pan: (view.projectPos(q).x / (window.innerWidth || 390)) * 1.4 - 0.7, far: !lineOfSight([c.x, c.y, c.z], q) };
 }
-view.blast.onSound = (name, p) => {
-  sound.play(name, earAt(p));
+view.blast.onSound = (name, p, side) => {
+  sound.play(name, { ...earAt(p), foe: !!side });
   if (name === 'boomTitan') buzz([60, 40, 120]); else if (name === 'boomBig' || name === 'beam') buzz(55);
 };
 function banner(eyebrow, title, cls = '', life = 1700) {
@@ -938,7 +1059,7 @@ function launch() {
   clearPowerTags();
   app.battle = r.battle; app.acc = 0; app.paused = false; app.resultShown = false; app.feed = []; $('feed').innerHTML = '';
   app.intro = app.speed >= 4 ? 0.7 : 1.6; app.outro = 0; app.slow = null; app.skipped = false;
-  app.placing = null; app.sel = null; closeSheet();
+  app.placing = null; app.sel = null; closeSheet(); $('toast').style.display = 'none';
   setPaused(false);
   const w = s.wave;
   view.setDirector(settings.director);
@@ -946,8 +1067,8 @@ function launch() {
   view.cam.tDist = 6.4;
   // The wave falls out of transfer orbit, one hull after another.
   r.battle.units.filter(u => u.side === 1 && !u.arriveAt).forEach((u, i) => view.enter(keyOf(u), 'drop', 0.25 + i * 0.09));
-  if (w.boss) { banner('Round ' + s.round + ' · main fleet', 'The Grave Bell', 'boss', 2300); sound.play('toll'); app.intro += 0.5; buzz([40, 60, 90]); }
-  else { banner('Round ' + s.round + ' of ' + RULES.rounds, 'Contact: ' + BEARINGS[w.approach].name, '', 1700); sound.play('alarm'); buzz(30); }
+  if (w.boss) { Juice.bossOpening(true); banner('Round ' + s.round + ' · main fleet', Replay.openingName(s), 'boss', 2300); sound.play('toll'); app.intro += 0.5; buzz([40, 60, 90]); }
+  else { banner(Replay.sectorName(s) || 'Round ' + s.round + ' of ' + RULES.rounds, 'Contact: ' + BEARINGS[w.approach].name, '', 1700); sound.play('alarm'); buzz(30); }
   sound.setMood(w.boss ? 'boss' : 'fight', s.exposure / 100);
   scheduleOpeningPowers(r.battle, prePos);
   refresh();
@@ -973,7 +1094,7 @@ function handleEvents(b) {
   const by = new Map(b.units.map(u => [u.uid, u]));
   const killing = new Set();
   for (const e of b.events) {
-    if (e.type === 'fire' || e.type === 'pierce' || e.type === 'splash' || e.type === 'volley' || e.type === 'reflect') {
+    if (e.type === 'fire' || e.type === 'pierce' || e.type === 'splash' || e.type === 'volley' || e.type === 'reflect' || e.type === 'leak') {
       const a = by.get(e.from), t = by.get(e.to);
       const seenA = a.side === 0 || b.seen[0].has(a.uid);
       const dmg = e.dmg || 0;
@@ -985,6 +1106,7 @@ function handleEvents(b) {
         if (e.shielded) { if (t.kind) view.pulseShield(t.pos); else view.struck(keyOf(t), dir, 0.25); sound.play('shield', earAt(t.pos)); }
         if (dmg && !t.kind) view.struck(keyOf(t), dir, Math.min(1, dmg / Math.max(60, t.maxHp) * 2.5));
         if (dmg) view.interest(t.pos, Math.min(1.2, 0.15 + dmg / 90) * (t.kind === 'colony' ? 1.6 : 1));
+        if (dmg && (t.side === 0 || b.seen[0].has(t.uid))) Juice.damage(t.uid, at(), dmg, t.maxHp, { side: t.side, strong: !!e.tags && e.tags.includes('ambush') });
         if (e.killed) blowUp(t);
       };
       if (e.type !== 'fire') {
@@ -995,7 +1117,7 @@ function handleEvents(b) {
       }
       if (seenA) {
         const from = a.kind ? a.pos : view.muzzlePos(keyOf(a), a.pos);
-        view.attack(attackStyle(a), from, at, a.side, e.hit, land, { surface: !!t.kind });
+        view.attack(attackStyle(a), from, at, a.side, e.hit, land, { surface: !!t.kind, ...lookOf(a) });
         if (!a.kind) {
           const to = at(), d = view.blastVec([from[0] - to[0], from[1] - to[1], from[2] - to[2]]).normalize();
           view.recoil(keyOf(a), d, { corvette: 0.012, destroyer: 0.016, cruiser: 0.022, battleship: 0.045, titan: 0.06 }[a.hull]);
@@ -1012,13 +1134,18 @@ function handleEvents(b) {
     } else if (e.type === 'spot') {
       const u = by.get(e.uid);
       if (u.firstSeenAt > 2) pushFeed('Contact: ' + esc(u.name), '#eeb366');
+    } else if (e.type === 'sig') {
+      const u = by.get(e.uid), t = by.get(e.to);
+      if (u.side === 0 || b.seen[0].has(u.uid)) showSignature(view, e.kind, deskOf(u), u.pos, t.pos);
+    } else if (e.type === 'strange') {
+      Replay.fightEvent(e, by, { view, feed: pushFeed, sees: u => u.side === 0 || b.seen[0].has(u.uid), posOf: u => { const p = view.posOf(keyOf(u)); return p ? [p.x, p.y, p.z] : u.pos; } });
     } else if (e.type === 'power') {
       const u = by.get(e.uid), t = e.to != null ? by.get(e.to) : null;
-      triggerPowerFx(u, { targetPos: t ? t.pos.slice() : null, targets: u.power === 'handshake' ? b.units.filter(o => o.alive && o.side === 0 && !o.fixed).map(o => o.pos.slice()) : null, force: true });
+      triggerPowerFx(u, { targetPos: t ? t.pos.slice() : null, targets: e.targets ? e.targets.map(id => by.get(id).pos.slice()) : u.power === 'handshake' ? b.units.filter(o => o.alive && o.side === 0 && !o.fixed).map(o => o.pos.slice()) : null, force: true });
     } else if (e.type === 'arrive') {
       const u = by.get(e.uid);
       view.enter(keyOf(u), 'drop', 0); view.interest(u.pos, 1.2);
-      if (!app.toldArrive) {
+      if (!app.toldArrive && u.guestOf == null) {
         app.toldArrive = true;
         const feint = app.s.wave.plan === 'feint';
         banner(feint ? 'The first ones were decoys' : 'More contacts dropping in', feint ? 'It was a feint' : 'Second wave', 'loss', 1500);
@@ -1027,8 +1154,15 @@ function handleEvents(b) {
     } else if (e.type === 'hatch') {
       view.enter(keyOf(by.get(e.uid)), 'drop', 0);
       if (!app.toldHatch) { app.toldHatch = true; pushFeed('The Brood splits', '#e06a5c'); }
+    } else if (e.type === 'lastPass') {
+      banner('Every ship is lost', `${RULES.lastPassS} seconds until the wave leaves`, 'loss', 2400);
     } else if (e.type === 'sealed') {
       pushFeed('Bulkheads sealed: the domes hold', '#eeb366');
+    } else if (e.type === 'listen') {
+      const u = by.get(e.uid);
+      view.blast.ring(view.blastVec(u.pos), 0xb08acb, 1.5, 1.4, 0.8);
+      pushFeed('Listener transmitting: Exposure +' + e.n, '#c9a0e0');
+      if (e.n === 1) { view.interest(u.pos, 1); sound.play('scan'); }
     } else if (e.type === 'colonyFound') {
       pushFeed('Colony sighted by hunter', '#fa9579');
     }
@@ -1074,6 +1208,7 @@ function fightTick(dt) {
       step(b);
       detectStepPowers(b, snap);
       handleEvents(b);
+      showStatuses(view, b, u => { const p = view.posOf(keyOf(u)); return p ? [p.x, p.y, p.z] : u.pos; });
       app.acc -= T; n++;
     }
   }
@@ -1086,7 +1221,7 @@ function fightTick(dt) {
     if (app.colHtml !== html) { app.colHtml = html; $('colonyPill').innerHTML = html; }
   }
   // Tug of war: what is left of each side, by hull.
-  const mass = sd => b.units.reduce((n, u) => n + (u.side === sd && !u.kind && !(u.dormant && u.hatchOf) ? Math.max(0, u.hp + (app.pend.get(u.uid) || 0)) : 0), 0);
+  const mass = sd => b.units.reduce((n, u) => n + (u.side === sd && !u.kind && !(u.dormant && (u.hatchOf || u.guestOf)) ? Math.max(0, u.hp + (app.pend.get(u.uid) || 0)) : 0), 0);
   const m0 = mass(0), m1 = mass(1);
   $('tugA').style.transform = `scaleX(${(m0 / Math.max(1, m0 + m1)).toFixed(3)})`;
   const alive = sd => b.units.filter(u => (u.alive || (app.pend.get(u.uid) || 0) > 0) && u.side === sd && !u.kind).length;
@@ -1109,27 +1244,28 @@ function skipFight() {
   const b = app.battle;
   if (!b) return;
   while (!b.over) step(b);
-  app.pend.clear(); view.blast.clear(); clearPowerTags();
+  app.pend.clear(); view.blast.clear(); clearPowerTags(); Juice.clearDamage();
   for (const u of b.units) if (!u.alive) app.blown.add(u.uid);
   app.intro = 0; app.slow = null; app.skipped = true; setPaused(false);
 }
 
 function showResult() {
+  closeSheet(); app.sel = null; $('toast').style.display = 'none';
   view.setDirector(false); view.fxRate = 1; view.cam.tDist = 6.6;
   sound.setMood('prep', app.s.exposure / 100);
-  clearPowerTags();
+  clearPowerTags(); Juice.clearDamage(); Juice.bossOpening(false);
   const s = app.s, b = app.battle;
   const res = G.resolveFight(s, b);
   app.battle = null;
   if (app.mode === 'play') {
-    if (s.phase === 'over') { clearRun(); app.rec = recordRun({ won: s.over.won, clean: s.over.won && b.result === 'win', round: s.round, exposure: s.exposure }); }
+    if (s.phase === 'over') { if (settings.remember !== false) saveNotes(keepNotes(s, loadNotes())); clearRun(s.x && s.x.daily ? 'daily' : 'run'); app.rec = recordRun({ won: s.over.won, clean: s.over.won && b.result === 'win', round: s.round, exposure: s.exposure }); app.extras = Replay.settle(s, { clean: s.over.won && b.result === 'win' }); }
     else saveRun(s);
   }
   if (s.phase === 'over') { stopWatch(); return endScreen(res.entry); }
   debrief(res.entry);
 }
 
-const damageBars = list => { const top = Math.max(1, ...list.map(x => x.dealt)); return list.map(x => `<div class="dmgrow ${x.alive ? '' : 'out'}"><span>${esc(x.name)}</span><i><em style="width:${Math.round(100 * x.dealt / top)}%"></em></i><b>${x.dealt}</b>${x.kills ? `<small>${x.kills} down</small>` : '<small></small>'}</div>`).join(''); };
+const damageBars = list => { const top = Math.max(1, ...list.map(x => x.dealt)); return list.map(x => `<div class="dmgrow ${x.alive ? '' : 'out'}"><span>${esc(x.name)}</span><i><em style="width:${Math.round(100 * x.dealt / top)}%"></em></i><b>${x.dealt}</b>${x.kills ? `<small>${x.kills} kill${x.kills === 1 ? '' : 's'}</small>` : '<small></small>'}</div>`).join(''); };
 // The report between rounds. Also what a run saved here comes back to.
 function debrief(e) {
   const s = app.s, won = e.result === 'win';
@@ -1137,15 +1273,20 @@ function debrief(e) {
   const lossBase = s.wave.boss ? RULES.exposure.bossLossBase : RULES.exposure.lossBase;
   const ledger = `<div class="ledger">
     ${!won ? `<div><span>Round lost</span><span>+${lossBase}</span></div>` : ''}
-    ${e.survivorPts ? `<div><span>${won ? 'Escaped hunter hulls' : 'Surviving hunter hulls'} (${e.survivorPts} pts)</span><span>+${e.survivorPts * (won ? RULES.exposure.escapePoint : RULES.exposure.perSurvivorPoint)}</span></div>` : ''}
+    ${e.survivorPts ? `<div><span>${won ? 'Escaped hunter hulls' : 'Surviving hunter hulls'} (${e.survivorPts} point${e.survivorPts === 1 ? '' : 's'})</span><span>+${e.survivorPts * (won ? RULES.exposure.escapePoint : RULES.exposure.perSurvivorPoint)}</span></div>` : ''}
     ${colonyLine}
+    ${e.heard ? `<div><span>The Listener’s signal</span><span>+${e.heard}</span></div>` : ''}
     <div class="tot"><span>Exposure</span><span>${e.exposure}/100</span></div>
   </div>`;
   let notes = e.lost.length ? `<p>Damaged: <b>${e.lost.map(esc).join(', ')}</b> (60% hull until repaired).</p>` : '<p>No allied hulls lost.</p>';
   if (e.razed.length) notes += `<p style="color:var(--warn)">Surface batteries lost: ${e.razed.map(esc).join(', ')}.</p>`;
+  if (e.colonyDamage && e.raiders && e.raiders.length) notes += `<p style="color:var(--warn)">The colony lost ${e.colonyDamage} hull to ${e.raiders.slice(0, 2).map(r => (r.n > 1 ? r.n + ' ' : 'a ') + esc(r.name) + (r.n > 1 ? 's' : '')).join(' and ')}${e.raiders.length > 2 ? ' and others' : ''}.</p>`;
   if (e.colonyFound) notes += `<p style="color:var(--amber)">The hunter sighted the colony. Later waves will target it.</p>`;
 
-  if (e.loot) notes += `<p style="color:var(--fog)">Dead Letter brought home ${e.loot} Flux.</p>`;
+  if (e.loot) notes += `<p style="color:var(--fog)">Your ships brought home ${e.loot} Flux.</p>`;
+  notes += Replay.reportNote(e);
+  const n = Story.fieldNotes(s, e);
+  if (app.mode === 'play') saveRun(s);
   showModal(`<div class="eyebrow">Debrief / round ${e.round} of ${RULES.rounds}</div>
     <h1 class="${won ? 'win' : 'loss'}">${won ? 'Wave stopped' : 'The wave got through'}</h1>
     <div class="tally">
@@ -1156,32 +1297,43 @@ function debrief(e) {
     </div>
     <p class="planline">${esc(PLAN_PAST[e.plan] || '')}</p>
     ${notes}
+    ${n.sign ? `<div class="sect">Observation</div><p class="story">${esc(n.sign)}</p>` : ''}${n.voices.map(said).join('')}
     <div class="sect">Salvage · take one</div>
     <div class="opts">${s.salvage.map((o, i) => {
       const dpwr = o.kind === 'derelict' ? (POWERS[o.id] || '') : '';
       return `<button class="choice" data-salv="${i}"><i class="radio"></i><span class="opt-txt"><b>${esc(o.title)}</b><small>${esc(o.text)}</small>${dpwr ? `<span class="opt-pwr">${esc(dpwr)}</span>` : ''}</span></button>`;
     }).join('')}</div>
-    <div class="sect">Damage dealt</div>${damageBars(e.fleet || [])}
-    <div class="sect">Exposure</div>${ledger}`);
+    <div class="sect">Damage dealt</div>${damageBars([...(e.fleet || []), ...(e.guns || [])])}
+    <div class="sect">Exposure</div>${ledger}
+    <div class="sect">Tonight on Earth</div><p class="news">${esc(n.news)}</p>`);
+  Juice.dressReport($('modalBox'), { salvage: s.salvage, thumb: shipThumb, onTick: i => sound.play('tick', { step: i }) });
   for (const btn of document.querySelectorAll('[data-salv]')) btn.onclick = () => pickSalvage(+btn.dataset.salv);
   refresh();
 }
 
-const PLAN_PAST = { mass: 'It came all at once.', reserve: 'It held part of the wave back.', pincer: 'It came from both sides of the moon.', feint: 'It opened with decoys.', siege: 'It came for the colony.' };
+const PLAN_PAST = { mass: 'It came all at once.', reserve: 'It held part of the wave back.', pincer: 'It came from both sides of the moon.', feint: 'It opened with decoys.', siege: 'It came for the colony.', listen: 'It left something behind the moon to listen.' };
 
 function pickSalvage(i) {
   const s = app.s;
-  const inc = G.incomePreview(s);
+  const inc = G.incomePreview(s), hpWas = s.colony.hp;
   const r = G.pickSalvage(s, i);
   if (!r.ok) return toast(r.msg);
   sound.play('fit');
-  closeModal();
+  closeModal(); $('banner').classList.remove('show');
   if (app.mode === 'play') app.tab = s.fleet.length < G.cap(s) + 1 ? 'vault' : 'fleet';
-  toast(`Round ${s.round}: +${inc.base + inc.win + inc.interest} Flux`);
-  const opened = Object.entries(VAULT_LEVEL_ROUND).find(([lv, r2]) => r2 === s.round && +lv > 1);
-  if (opened) setTimeout(() => toast('Bigger ships are coming up in the vault.'), 2300);
-  if (G.cap(s) > G.cap({ ...s, round: s.round - 1 })) setTimeout(() => toast('Fleet cap is now ' + G.cap(s) + '.'), 4500);
+  const mended = s.colony.hp - hpWas;
+  toast(`Round ${s.round}: +${inc.base + inc.win + inc.interest} Flux${mended > 0 ? ', domes mend ' + mended : ''}`);
+  const opened = Object.entries(VAULT_LEVEL_ROUND).find(([lv]) => +lv > 1 && G.levelRound(s, lv) === s.round);
+  // Later notes wait their turn, and are dropped if the player has already launched.
+  const later = (ms, msg) => setTimeout(() => {
+    if (app.s !== s || s.phase !== 'prep') return;
+    if ($('modal').classList.contains('open')) later(1200, msg); else toast(msg);
+  }, ms);
+  if (opened) later(2300, 'Bigger ships are coming up in the vault.');
+  if (G.cap(s) > G.cap({ ...s, round: s.round - 1 })) later(4500, 'Fleet cap is now ' + G.cap(s) + '.');
   refresh();
+  storyMessage();
+  Replay.between(s);
 }
 
 // Each ship's whole run, added up.
@@ -1196,18 +1348,24 @@ function endScreen(e) {
   const wins = s.history.filter(h => h.result === 'win').length;
   const won = s.over.won;
   const clean = won && e && e.result === 'win';
-  showModal(`<div class="eyebrow">${LEVELS[s.level].name} // seed ${s.seed}</div>
+  const end = Story.ending(s, e);
+  showModal(`<div class="eyebrow">${LEVELS[s.level].name} // seed ${s.seed}${Replay.runLabel(s)}</div>
     <h1 class="${won ? 'win' : 'loss'}">${clean ? 'The hunter loses the trail' : won ? 'Earth is still hidden' : 'Earth is found'}</h1>
     <p>${esc(s.over.why)}</p>
+    ${end.sign ? `<p class="story">${esc(end.sign)}</p>` : ''}<p class="story">${esc(end.text)}</p>${end.lisbon ? `<p class="story">${esc(end.lisbon)}</p>` : ''}
+    <div class="sect">${won ? 'The morning news' : 'The last bulletin'}</div>${end.bulletin.map(h => `<p class="news">${esc(h)}</p>`).join('')}
+    ${end.costs.length ? `<div class="sect">What it cost them</div>${end.costs.map(c => `<p class="news">${esc(c)}</p>`).join('')}` : ''}
+    <p class="planline">${esc(end.verdict)}</p>
     <div class="tally">
       <div><b class="${won ? 'cool' : 'warn'}">${wins}/${s.history.length}</b><small>Waves stopped</small></div>
       <div><b class="${s.exposure >= 100 ? 'warn' : ''}">${s.exposure}/100</b><small>Exposure</small></div>
       <div><b class="gold">${s.colony.hp}</b><small>Colony</small></div>
     </div>
     ${app.mode === 'play' && app.rec ? `<p class="planline">${app.rec.survived} of ${app.rec.runs} runs survived${won && app.rec.streak > 1 ? ' · ' + app.rec.streak + ' in a row' : ''}${won && s.exposure === app.rec.lowExposure ? ' · your lowest Exposure yet' : ''}</p>` : ''}
+    ${app.mode === 'play' ? Replay.endBlock(s, app.extras) : ''}
     <div class="sect">Your fleet's damage</div>${damageBars(career(s).slice(0, 6))}
     <div class="sect">Rounds</div>
-    <div class="ledger">${s.history.map(h => `<div><span>R${h.round} · ${h.result === 'win' ? 'Stopped' : 'Breach'} · ${esc(BEARINGS[h.approach].name)}</span><span>+${h.exposureDelta}</span></div>`).join('')}</div>
+    <div class="ledger">${s.history.map(h => `<div><span>R${h.round} · ${h.result === 'win' ? 'Stopped' : 'Breach'} · ${esc(BEARINGS[h.approach].name)}</span><span>+${h.exposureDelta}</span></div>`).join('')}${lastSplit(s)}</div>
     <div class="opts">
       <button class="primary" id="eAgain"><b>Play again →</b></button>
       <button class="outline" id="eLevel" style="display:none"></button>
@@ -1215,6 +1373,8 @@ function endScreen(e) {
       <button id="eWatch"><b>Watch planner play this seed</b></button>
       <button id="eTitle"><b>Return to title</b></button>
     </div>`);
+  Juice.dressReport($('modalBox'), { thumb: shipThumb, onTick: i => sound.play('tick', { step: i }) });
+  Replay.bindEnd(s, app.extras);
   $('eTitle').onclick = () => { app.s = null; history.replaceState(null, '', location.pathname + location.search); titleScreen(); };
   $('eAgain').onclick = () => startRun('play', Date.now() % 100000, s.level);
   if (s.level === 'calm' && won || s.level !== 'calm' && !won) {
@@ -1222,8 +1382,8 @@ function endScreen(e) {
     b.style.display = ''; b.innerHTML = `<b>${won ? 'Step up to' : 'Try'} ${LEVELS[other].name}</b>`;
     b.onclick = () => { settings.level = other; saveSettings(); startRun('play', Date.now() % 100000, other); };
   }
-  $('eSame').onclick = () => startRun('play', s.seed, s.level);
-  $('eWatch').onclick = () => startRun('watch', s.seed, s.level);
+  $('eSame').onclick = () => startRun('play', s.seed, s.level, null, s.x || null);
+  $('eWatch').onclick = () => startRun('watch', s.seed, s.level, null, s.x || null);
 }
 
 // ---------- watch mode ----------
@@ -1237,7 +1397,7 @@ function caption(text) {
   c.innerHTML = `<span class="pl-tag">Planner</span><span class="pl-msg">${esc(text)}</span><button class="take" id="takeOver">Take over</button>`;
   c.style.display = 'flex';
   $('hunterLine').style.display = 'none';
-  $('takeOver').onclick = () => { stopWatch(); app.mode = 'play'; app.speed = 1; setSpeed(1); refresh(); toast('You have the fleet.'); };
+  $('takeOver').onclick = () => { stopWatch(); app.mode = 'play'; app.speed = 1; setSpeed(1); refresh(); toast('You have the fleet.'); Replay.between(app.s); };
 }
 const wait = (ms, token) => new Promise(r => setTimeout(r, ms)).then(() => { if (token.stop) throw new Error('stopped'); });
 async function runWatch() {
@@ -1245,12 +1405,14 @@ async function runWatch() {
   const token = { stop: false };
   app.watch = token;
   const s = app.s;
+  s.helped = true; // a run the planner touched earns nothing
   try {
     closeModal();
     while (s.phase !== 'over') {
       if (s.phase === 'prep') {
         caption('Round ' + s.round + '. ' + (s.wave.voice || s.wave.lines[0]));
         await wait(2600, token);
+        if (s.sector && !s.sector.pick) { const r = chooseSector(s, s.sector.options[0]); caption(r.msg); refresh(); await wait(1900, token); }
         const lines = Bot.smartPrep(s);
         app.tab = 'fleet';
         refresh();
@@ -1306,9 +1468,11 @@ const guide = new Guide([
     text: 'The <b>colony</b> takes six defences. A flak battery and a shield dome go a long way.' },
   { id: 'hunter', when: () => inPrep() && app.s.round > 2 && noSheet(), at: () => document.querySelector('#tabs [data-tab=hunter]'), ok: 'Got it',
     text: 'The <b>hunter</b> learns from every ship it sees. This is what it thinks it knows about you.' },
+  { id: 'ranged', when: () => inPrep() && noSheet() && app.s.fleet.some(f => G.isRanged(app.s, f)), at: () => document.querySelector('#tabs [data-tab=fleet]'), ok: 'Got it',
+    text: 'The hunter has the range of a <b>red cell</b>, because a ship stood there for two fights. Move that ship one cell and the aim is wasted.' },
   { id: 'ambush', when: () => inPrep() && app.s.round > 1 && noSheet() && app.s.fleet.some(f => f.roles.includes('shade')), ok: 'Got it',
     text: 'You have a <b>Shade</b>. Scan, then hide it on the far side of the moon from the wave: its first shots there hit more than twice as hard.' },
-]);
+], placeToast);
 
 // ---------- input ----------
 function onTap(x, y) {
@@ -1403,7 +1567,7 @@ function setupInput() {
   });
 
   for (const b of document.querySelectorAll('#lines button')) b.onclick = () => setLine(b.dataset.line);
-  for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => { app.tab = b.dataset.tab; refresh(); };
+  for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => { app.tab = b.dataset.tab; if (app.tab !== 'fleet') app.placing = null; sound.play('tab'); closeSheet(); refresh(); };
   $('rerollBtn').onclick = () => act(G.rerollOffers(app.s), 'buy');
   $('cards').addEventListener('click', e => {
     const c = e.target.closest('.card'); if (!c) return;
@@ -1417,7 +1581,7 @@ function setupInput() {
     else if (c.dataset.colony) openSheet({ colony: true });
     else if (c.dataset.site) { openSheet({ site: +c.dataset.site }); refresh(); }
   });
-  $('doctrine').addEventListener('click', e => { const d = e.target.closest('.doc'); if (d) openSheet({ role: d.dataset.role }); });
+  $('doctrine').addEventListener('click', e => { const d = e.target.closest('.doc'); if (d) openSheet(d.dataset.strange ? { strange: d.dataset.strange } : d.dataset.desk ? { desk: d.dataset.desk } : { role: d.dataset.role }); });
   $('scanBtn').onclick = () => { const r = act(G.scan(app.s)); if (r.ok) { sound.play('scan'); buzz(20); app.tab = 'hunter'; view.lookAtDir(BEARINGS[app.s.wave.approach].dir, 0.35); refresh(); } };
   $('fightBtn').onclick = launch;
   $('formBtn').onclick = () => {
@@ -1425,11 +1589,12 @@ function setupInput() {
     app.placing = null;
     r.placed.forEach((f, i) => { view.enter('a:' + f.uid, 'gate', i * 0.14); });
     if (r.placed.length) { sound.play('gate'); buzz(20); }
-    toast(r.placed.length ? (r.moved ? 'Formation adjusted.' : r.placed.length === 1 ? r.placed[0].name + ' takes station.' : r.placed.length + ' ships take station.') : 'Already in formation.');
+    const said = r.placed.length ? (r.moved ? r.moved + (r.moved === 1 ? ' ship shifts' : ' ships shift') + ' position' + (r.spent > 0 ? ' for ' + r.spent + ' Energy.' : '.') : r.placed.length === 1 ? r.placed[0].name + ' takes station.' : r.placed.length + ' ships take station.') : 'Already in formation.';
+    toast(r.aimed && r.aimed.length ? said + ' ' + r.aimed[0].name + ' is still in a ranged cell.' : r.idle ? said + ' ' + r.idle.name + ' is bigger than ' + r.least.name + ' but waits in reserve. Tap its card to swap.' : said);
     app.tab = 'fleet'; refresh();
   };
   for (const g of document.querySelectorAll('[data-gauge]')) g.onclick = () => { if (app.s && app.s.phase === 'prep') { sound.play('tap'); openSheet({ gauge: g.dataset.gauge }); } };
-  document.addEventListener('click', e => { if (e.target.closest('button, .doc') && !e.target.closest('#fightBtn, #formBtn, #scanBtn, [data-refit], [data-build], #shPull')) sound.play('tap'); }, true);
+  document.addEventListener('click', e => { if (e.target.closest('button, .doc') && !e.target.closest('#fightBtn, #formBtn, #scanBtn, [data-refit], [data-build], #shPull, #tabs button')) sound.play('tap'); }, true);
   $('hunterLine').onclick = () => { app.tab = 'hunter'; refresh(); };
   const openMenu = () => { if (app.s) menuScreen(); else titleScreen(); };
   $('menuBtn').onclick = openMenu;
@@ -1477,18 +1642,21 @@ function syncView() {
       });
     }
     view.setShellView(app.line);
-    const shieldUp = s.defences.filter(d => d.type === 'shield').length * (DEFENCES.shield.shield || 0);
+    const shieldUp = s.defences.filter(d => d.type === 'shield').reduce((n, d) => n + Math.round(DEFENCES.shield.shield * (d.reinforced ? REINFORCE.shield : 1)), 0);
     view.setColony({ hp: s.colony.hp, maxHp: COLONY.hp, shield: shieldUp, alive: s.colony.hp > 0 });
     view.setDefences(s.defences.map(d => ({ site: d.site, type: d.type, hp: 1, maxHp: 1, alive: true })),
       { markers: s.phase === 'prep' && app.tab === 'colony', selected: app.sel && app.sel[0] === 'd' ? +app.sel.slice(1) : -1 });
     const place = new Set();
     if (app.placing && s.phase === 'prep') {
-      for (const shell of [LOW, HIGH]) for (const c of BOARD) if (!G.occupant(s, shell, c.id)) place.add(shell + ':' + c.id);
+      // With the fleet full, a ship from reserve can only take another's place.
+      const pf = fleetShip(app.placing), fullSwap = !!pf && !pf.placed && G.deployed(s).length >= G.cap(s);
+      for (const shell of [LOW, HIGH]) for (const c of BOARD) if (!!G.occupant(s, shell, c.id) === fullSwap) place.add(shell + ':' + c.id);
     }
     const occupied = new Set();
     for (const f of s.fleet) if (f.placed) occupied.add(f.placed.shell + ':' + f.placed.cell);
     const sel = app.sel && app.sel[0] === 'f' ? fleetShip(+app.sel.slice(1)) : null;
-    view.setHighlight({ place, occupied, zones: s.scanned ? BEARINGS[s.wave.approach].dir : null, selected: sel && sel.placed ? sel.placed.shell + ':' + sel.placed.cell : null });
+    const ranged = new Set(s.phase === 'prep' ? s.fleet.filter(f => G.isRanged(s, f)).map(f => f.placed.shell + ':' + f.placed.cell) : []);
+    view.setHighlight({ place, occupied, ranged, zones: s.scanned ? BEARINGS[s.wave.approach].dir : null, selected: sel && sel.placed ? sel.placed.shell + ':' + sel.placed.cell : null });
   }
   view.syncShips(list);
 }
@@ -1506,7 +1674,24 @@ function frame(dt) {
   syncView();
   view.frame(dt, app.s ? app.s.phase : 'title');
   updatePowerTags(dt * (view.fxRate || 0));
+  mood(dt);
   sound.tick();
+}
+// A strange sector colours the sky and the edge of the screen.
+function setSky(tint) {
+  view.setStrange(tint);
+  const el = $('sky');
+  if (tint) el.style.setProperty('--tint', tint);
+  el.classList.toggle('on', !!tint);
+}
+// The sky, the edge of the screen and the score all follow the danger.
+function mood(dt) {
+  const s = app.s, b = app.battle;
+  view.dread = s ? s.exposure / 100 : 0;
+  const hp = !s ? 1 : (b && b.colony ? Math.max(0, b.colony.hp) : s.colony.hp) / COLONY.hp;
+  Juice.warn(!s || app.mode === 'title' ? 0 : hp < 0.25 || s.exposure >= 80 ? 2 : hp < 0.45 || s.exposure >= 60 ? 1 : 0);
+  sound.danger(!s ? 0 : Math.max(0, Math.min(1, Math.max((0.5 - hp) * 2.5, (s.exposure - 55) / 35))));
+  Juice.drawDamage(dt * (view.fxRate || 0), p => view.projectPos(p), p => behindMoon(view.camera.position, { x: p[0], y: p[1], z: p[2] }));
 }
 // Between fights nothing moves fast, so half the frames are enough and the phone stays cool.
 let insetT = 0, skipOdd = false;
@@ -1529,11 +1714,12 @@ window.orbit = {
   app, G, Bot, view, startRun, launch, skipFight, refresh, step, openSheet,
   triggerPowerFx, sound, frame, insets, guide, settings, debrief,
   // Tests stop the clock and draw only the frames they want.
-  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); syncView(); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); updatePowerTags(dt / 1000); } view.renderless = false; },
+  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); syncView(); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
   showCaption: caption,
   showEndScreen: () => app.s && app.s.over && endScreen(app.s.history[app.s.history.length - 1]),
 };
 
+Replay.connect({ app, showModal, closeModal, toast, refresh, startRun, titleScreen, play: (n, o) => sound.play(n, o) });
 view.resize();
 setupInput();
 applySettings();

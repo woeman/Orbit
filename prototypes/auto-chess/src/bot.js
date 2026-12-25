@@ -1,8 +1,9 @@
 // Bots that play a run through the same commands as the page. The smart bot
 // drives watch mode and explains each choice in a caption.
 import { BOARD, LOW, HIGH, BEARINGS, dot } from './geo.js';
-import { HULLS, ROLES, REFITS, VAULT, RULES, DEFENCES, COLONY } from './data.js';
+import { HULLS, ROLES, REFITS, VAULT, RULES, DEFENCES, COLONY, REINFORCE } from './data.js';
 import { norm, add, scale } from './geo.js';
+import { SIGNATURES, deskOf, deskCounts } from './ships.js';
 import * as G from './game.js';
 import { rng, hashStr } from './sim.js';
 
@@ -35,9 +36,9 @@ function fleetFit(s, v) {
   if (HULLS[v.hull].cost >= 4 && heavy < 2) score += 10;
   if (!s.fleet.some(f => f.id === v.id)) score += 6;
   if (v.roles.length > 1) score += 5;
+  // Two or three from one desk give the fleet a bonus.
+  score += [0, 10, 14, 2, 0, 0, 0][deskCounts(s.fleet.filter(f => f.id !== v.id))[deskOf(v)]] || 0;
   if (v.power === 'escrow' && have.picket) score += 8;
-  if (v.power === 'tally' && have.harrier) score += 8;
-  if (v.power === 'minute' && have.shade) score += 8;
   if (v.power === 'widow' && have.harrier) score += 8;
   if (v.power === 'standing' && (have.lance < 2 || have.picket < 2)) score += 6;
   return score;
@@ -55,32 +56,39 @@ export function formationCells(roleName, approachDir) {
 // Place the fleet round a facing direction without overspending Energy.
 // New ships place free; ships that have fought move only if Energy allows,
 // biggest hulls first, and only when they are badly out of place.
-export function autoPlace(s, approachDir, captions) {
+export function autoPlace(s, approachDir, captions, { keep = false } = {}) {
   // Shades hide from the wave itself, so they take the true approach when it is known.
-  const from = f => (f.roles[0] === 'shade' && s.scanned ? BEARINGS[s.wave.approach].dir : approachDir);
+  // Underwriter's power only works over the colony.
+  const from = f => f.power === 'under' ? G.colonyDir() : (f.roles[0] === 'shade' && s.scanned ? BEARINGS[s.wave.approach].dir : approachDir);
   const want = f => formationCells(f.roles[0], from(f));
   const target = f => ({ picket: 0.95, lance: 0.7, shade: -0.5, harrier: 0.2 }[f.roles[0]]);
   const misfit = f => !f.placed ? 9 : Math.abs(dot(BOARD[f.placed.cell].dir, from(f)) - target(f)) + (f.placed.shell !== want(f).shell ? 0.5 : 0);
-  const order = s.fleet.slice().sort((a, b) => (a.damaged - b.damaged) || HULLS[b.hull].points - HULLS[a.hull].points);
+  // keep: leave the choice of who fights to the player, and only move those placed.
+  const order = (keep ? s.fleet.filter(f => f.placed) : s.fleet.slice()).sort((a, b) => (a.damaged - b.damaged) || HULLS[b.hull].points - HULLS[a.hull].points);
   const chosen = order.slice(0, G.cap(s));
   // Bench anyone not chosen (free).
   for (const f of s.fleet) if (!chosen.includes(f) && f.placed) G.unplace(s, f.uid);
   // Decide who moves: fresh ships always; veterans if out of place and affordable.
   let budget = G.energyLeft(s);
   const movers = [];
+  // Whoever stands where the hunter is aiming moves first, while there is Energy.
+  const aimed = f => (G.isRanged(s, f) ? 1 : 0);
+  chosen.sort((a, b) => aimed(b) - aimed(a));
   for (const f of chosen) {
     if (f.fresh) { movers.push(f); continue; }
-    if (f.placed && misfit(f) < 0.45) continue;
+    if (f.placed && misfit(f) < 0.45 && !G.isRanged(s, f)) continue;
     const c = G.moveQuote(s, f, -1, -1);
     if (!f.placed || c <= budget) { if (f.placed) budget -= c; movers.push(f); }
   }
+  // A ship the hunter has the range of must not land back in the same cell.
+  const barred = new Set(((s.wave && s.wave.ranged) || []).map(c => c.shell + ':' + c.cell));
   for (const f of movers) if (f.placed) G.unplace(s, f.uid);
   let n = G.deployed(s).length;
   for (const f of movers) {
     if (n >= G.cap(s)) break;
     const { shell, cells } = want(f);
     for (const c of cells) {
-      if (!G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { n++; break; }
+      if (!barred.has(shell + ':' + c) && !G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { n++; break; }
     }
   }
   if (captions) captions.push('Pickets go low and in front, Lances high behind them, Shades low on the far side, Harriers high on the flank.');
@@ -90,24 +98,28 @@ export function autoPlace(s, approachDir, captions) {
 export const faceDir = s => (s.scanned ? norm(add(BEARINGS[s.wave.approach].dir, scale(G.colonyDir(), 0.6))) : G.colonyDir());
 
 // The Form up button. First press: fill the open slots from the reserve and
-// leave the rest alone. If nobody is waiting, shift veterans that are badly
+// leave the rest alone. It never sends a placed ship to the reserve. With no
+// slot to fill, shift veterans that are badly
 // out of place, as far as Energy allows.
 export function formUp(s) {
-  const dir = faceDir(s), before = JSON.stringify(s.fleet.map(f => f.placed));
+  const dir = faceDir(s), had = G.energyLeft(s), before = JSON.stringify(s.fleet.map(f => f.placed));
   const waiting = s.fleet.filter(f => !f.placed).sort((a, b) => (a.damaged - b.damaged) || HULLS[b.hull].points - HULLS[a.hull].points);
   const open = G.cap(s) - G.deployed(s).length;
   const placed = [];
   if (waiting.length && open > 0) {
     for (const f of waiting.slice(0, open)) {
-      const { shell, cells } = formationCells(f.roles[0], f.roles[0] === 'shade' && s.scanned ? BEARINGS[s.wave.approach].dir : dir);
+      const { shell, cells } = formationCells(f.roles[0], f.power === 'under' ? G.colonyDir() : f.roles[0] === 'shade' && s.scanned ? BEARINGS[s.wave.approach].dir : dir);
       for (const c of cells) if (!G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { placed.push(f); break; }
     }
-    return { placed, moved: 0 };
+    return { placed, moved: 0, spent: had - G.energyLeft(s) };
   }
   const was = new Map(s.fleet.map(f => [f.uid, f.placed && { ...f.placed }]));
-  autoPlace(s, dir);
+  autoPlace(s, dir, null, { keep: true });
+  const size = f => HULLS[f.hull].points, least = G.deployed(s).sort((a, b) => size(a) - size(b))[0];
+  const idle = waiting.find(f => !f.damaged && least && size(f) > size(least));
   const moved = s.fleet.filter(f => f.placed && JSON.stringify(f.placed) !== JSON.stringify(was.get(f.uid)));
-  return { placed: moved, moved: JSON.stringify(s.fleet.map(f => f.placed)) === before ? 0 : moved.length };
+  return { placed: moved, moved: JSON.stringify(s.fleet.map(f => f.placed)) === before ? 0 : moved.length, spent: had - G.energyLeft(s),
+    aimed: G.deployed(s).filter(f => G.isRanged(s, f)), idle, least };
 }
 
 // One whole prep phase for the smart bot. Returns captions for watch mode.
@@ -167,13 +179,16 @@ export function smartPrep(s) {
     let done = false;
     for (const f of s.fleet.slice().sort((a, b) => HULLS[b.hull].points - HULLS[a.hull].points)) {
       if (f.refits.length >= HULLS[f.hull].slots) continue;
-      const fit = FIT_PREF[f.roles[0]].find(k => !f.refits.includes(k) && REFITS[k].cost <= s.flux - 2);
+      const own = SIGNATURES[f.power]; // the matched refit first
+      const fit = [own && own.match, ...FIT_PREF[f.roles[0]]].find(k => k && !f.refits.includes(k) && REFITS[k].cost <= s.flux - 2);
       if (fit) { done = act(G.refit(s, f.uid, fit), 'Refit ' + f.name + ' with a ' + REFITS[fit].name.toLowerCase() + '.'); break; }
     }
     if (!done) break;
   }
   // Face the wave if scanned, else stand over the colony.
   const dir = faceDir(s);
+  // Late Flux: reinforce the colony's defences.
+  for (const d of s.defences) if (!d.reinforced && s.flux >= REINFORCE.cost + 4) act(G.reinforceDefence(s, d.site), 'Reinforce the ' + DEFENCES[d.type].name.toLowerCase() + '.');
   autoPlace(s, dir, cap);
   if (!s.scanned) cap.push('Without a scan, the fleet forms up over the colony.');
   return cap;
