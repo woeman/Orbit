@@ -66,7 +66,7 @@ export const shots = [
   { id: '03-fight', seeds: seeds(11), run: { round: 7 }, at: 'launch', from: 3.1, eyebrow: 'The fight', words: 'Set your fleet, then watch it fight' },
   { id: '04-hunter', seeds: seeds(21), run: { round: 6, prep: false }, do: [{ tap: '#scanBtn', wait: 1800 }], eyebrow: 'The hunter', words: 'It learns from every ship it sees' },
   { id: '05-boss', seeds: seeds(3), run: BELL, at: 'launch', from: 2.2, eyebrow: 'The last wave', words: 'Six bosses, each with its own rule' },
-  { id: '06-iapetus', seeds: seeds(5), run: IAPETUS(2, { route: true, path: ['depot'] }), eyebrow: 'The war for Saturn · Iapetus', words: 'Choose your way. What you lose stays lost.' },
+  { id: '06-iapetus', k: { 'google-phone': 2 }, seeds: seeds(5), run: IAPETUS(2, { route: true, path: ['depot'] }), eyebrow: 'The war for Saturn · Iapetus', words: 'Choose your way. What you lose stays lost.' },
   { id: '07-storm', seeds: seeds(5), run: IAPETUS(3, { path: ['depot', 'shelf'] }), at: 'launch', from: 5.4, eyebrow: 'Living battlefields', words: 'The moon joins the fight' },
   { id: '08-rivals', title: 1, do: [{ eval: 'orbit.Rivals.debug.list().met=1;orbit.Rivals.open()', wait: 900 }], eyebrow: 'Rivals', words: 'Thirteen rivals study how you beat them' },
   { id: '09-ship', apple: 1, seeds: seeds(3), run: { round: 6 }, do: [{ eval: "orbit.openSheet({uid:orbit.app.s.fleet.filter(f=>f.placed).sort((a,b)=>b.refits.length-a.refits.length)[0].uid})", wait: 900 }], eyebrow: 'Refits', words: 'Rebuild your ships between waves' },

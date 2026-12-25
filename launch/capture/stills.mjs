@@ -18,7 +18,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME || '/
 let bad = 0;
 await Promise.all(Array.from({ length: +process.env.JOBS || 4 }, async () => {
   for (let j; (j = jobs.shift());) {
-    const [store, c] = j, { W, H, k } = C.STORES[store], dir = path.join(here, '../store/screenshots', store), raw = path.join(tmp, `${store}-${c.id}.png`);
+    const [store, c] = j, { W, H, k: k0 } = C.STORES[store], k = c.k?.[store] || k0, dir = path.join(here, '../store/screenshots', store), raw = path.join(tmp, `${store}-${c.id}.png`);
     try {
       const head = Math.round(H * 0.15), side = Math.round(W * 0.045), gw = Math.round((W - 2 * side) / k), gh = Math.round((H - head - side) / k);
       await still(c, { w: gw, h: gh, dpr: k }, raw);
