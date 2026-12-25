@@ -79,7 +79,7 @@
     "roles": [
       "shade"
     ],
-    "file": "I should have stopped looking. Hush Fund carried settlements that could not appear on a public ledger. The paying office dissolved with no successor. Radiators fold flat. The paint drinks light until the hull is a gap in a star field. In the vault dark they tick open, then shut, listening for a payment that has not arrived."
+    "file": "Settlement record, withdrawn. Hush Fund carried settlements that could not appear on a public ledger. The paying office dissolved with no successor. Radiators fold flat. The paint drinks light until the hull is a gap in a star field. In the vault dark they tick open, then shut, listening for a payment that has not arrived."
   },
   {
     "id": "clause",
@@ -132,7 +132,7 @@
     "roles": [
       "picket"
     ],
-    "file": "Salvage intake. Unclaimed Freight drifted in with the hold sealed and the claimant window expired. The books show cargo uncollected and the runner returned. The yard has no record of the return. An unbroken customs seal covers a hatch forced from the inside of the seal, not the hull. The ink is still wet enough to mark a glove."
+    "file": "Salvage intake. Unclaimed Freight drifted in with the hold sealed and the claimant window expired. The books show cargo uncollected and the runner returned. The yard has no record of the return. An unbroken customs seal covers a hatch that was forced from inside. The ink is still wet."
   },
   {
     "id": "lantern",
@@ -152,7 +152,7 @@
     "roles": [
       "harrier"
     ],
-    "file": "Beneficiary notice. Widow Clause transferred if the commissioning office ceased. The office ceased. The beneficiary was a legal formula with nowhere to take delivery. The name line on the plate is filled with clause numbers. The plate is warm. Someone, or something, has recently checked that the numbers are still there."
+    "file": "Beneficiary notice. Widow Clause transferred if the commissioning office ceased. The office ceased. The beneficiary was a legal formula with nowhere to take delivery. The name line on the plate is filled with clause numbers. The plate is warm. Something has recently checked that the numbers are still there."
   },
   {
     "id": "ash",
@@ -297,7 +297,7 @@
       "shade",
       "harrier"
     ],
-    "file": "Transcript, incomplete. Closed Session carried minutes from a meeting never minuted. The offices later denied the meeting. If there were no minutes, there had been no courier. A sealed tube runs along the spine, heavier than paper should make it. Tap the tube. It answers with a second tap from inside, delayed by the length of a sentence."
+    "file": "Transcript, incomplete. Closed Session carried minutes from a meeting never minuted. The offices later denied the meeting. If there were no minutes, there had been no courier. A sealed tube runs along the spine, heavier than paper should make it. Knock the tube with a loading arm. It answers with a second knock from inside, delayed by the length of a sentence."
   },
   {
     "id": "paper",
@@ -318,7 +318,7 @@
     "roles": [
       "picket"
     ],
-    "file": "Archive swallow. Contingency was a spare for a disaster plan archived before the keel was laid. A spare for an event official paper no longer expected could not stay a current asset. The stencil still says READY, painted over with ARCHIVE. Under certain vault lights ARCHIVE fails to cover it. READY shows through. The disaster may still be scheduled."
+    "file": "Archive slip. Contingency was a spare for a disaster plan archived before the keel was laid. A spare for an event official paper no longer expected could not stay a current asset. The stencil still says READY, painted over with ARCHIVE. Under certain vault lights ARCHIVE fails to cover it. READY shows through. The disaster may still be scheduled."
   },
   {
     "id": "float",
@@ -348,7 +348,7 @@
     "roles": [
       "harrier"
     ],
-    "file": "Lot unsold, and gone. Forced Sale went to a bidder whose name the clerk left blank. A blank buyer cannot take title, so the house called the lot unsold and the owner called it gone. An auction number is burned into the bow. After each fight the number is one higher. No auction has been held. The old number remains."
+    "file": "Lot unsold, and gone. Forced Sale went to a bidder whose name the clerk left blank. A blank buyer cannot take title, so the house called the lot unsold and the owner called it gone. An auction number is burned into the bow. After each fight a new number is burned beside it, one higher. No auction has been held."
   },
   {
     "id": "receiver",
@@ -379,7 +379,7 @@
     "roles": [
       "lance"
     ],
-    "file": "Instrument matured, unclaimed. Long Bond was collateral for a thirty-year note. Nobody was left to collect. The hull was struck as abandoned security. A maturity date is stencilled on the flank, already past. The morning after, the stencil gained a second date, thirty years on, in the same paint. No painter was in the vault."
+    "file": "Instrument matured, unclaimed. Long Bond was collateral for a thirty-year note. Nobody was left to collect. The hull was struck as abandoned security. A maturity date is stencilled on the flank, already past. The morning after it passed, the stencil gained a second date, thirty years on, in the same paint. No painter was in the vault."
   },
   {
     "id": "sealed",
