@@ -1,7 +1,7 @@
 // Page controller: wires the run state, the battle sim, the 3D view and the HUD.
 import { View } from './render.js';
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, cellPos, dot, dist, lineOfSight } from './geo.js';
-import { HULLS, HULL_ORDER, ROLES, ROLE_ORDER, DOCTRINE, REFITS, REFIT_ORDER, POWERS, DERELICTS, RULES, VAULT_LEVEL_ROUND, repairCost, sendBackRefund, ATTACKS, DEFENCES, DEFENCE_ORDER, REINFORCE, COLONY, PLANS, LEVELS, HUNTER_PATTERNS, HUNTER, PACK, packBonus } from './data.js';
+import { HULLS, HULL_ORDER, ROLES, ROLE_ORDER, DOCTRINE, REFITS, REFIT_ORDER, POWERS, DERELICTS, RULES, VAULT_LEVEL_ROUND, repairCost, sendBackRefund, ATTACKS, DEFENCES, DEFENCE_ORDER, REINFORCE, COLONY, PLANS, LEVELS, HUNTER_PATTERNS, HUNTER, PACK, packBonus, modelKey } from './data.js';
 import { UI_ASSETS } from 'virtual:ui-assets';
 import { DESKS, DESK_ORDER, signatureOf, deskOf, deskCounts, deskTier, attackText, isMatched } from './ships.js';
 import { DESK_CSS, lookOf, showSignature, showStatuses } from './sigfx.js';
@@ -26,7 +26,7 @@ view.buildColony(G.colonyDir(), G.DEFENCE_SITES);
 
 const HULL_CODE = { corvette: 'COR', destroyer: 'DES', cruiser: 'CRU', battleship: 'BAT', titan: 'TIT' };
 const shipPower = s => (s ? POWERS[s.power || s.id] || '' : '');
-const shipThumb = (hull, side = 0) => UI_ASSETS.thumbs[hull + '-' + (side ? 'hunter' : 'armada')] || '';
+const shipThumb = (hull, side = 0, pattern = null) => UI_ASSETS.thumbs[modelKey({ hull, pattern }, side)] || '';
 
 // Short combat callouts & visual styles for every signature power (1970s muted instrument palette).
 const P_COL = {
@@ -360,7 +360,7 @@ function hunterCard(w, i) {
   const roles = w.roles.map(r => ROLES[r].name).join(' / ');
   return `<button class="card hunter-card" data-hunter="${i}">
     <div class="card-pic">
-      <img src="${shipThumb(w.hull, 1)}" alt="Hunter ${esc(HULLS[w.hull].name)}">
+      <img src="${shipThumb(w.hull, 1, w.pattern)}" alt="Hunter ${esc(HULLS[w.hull].name)}">
       ${GROUP_TAG[w.group](w) ? `<span class="card-badge bad">${GROUP_TAG[w.group](w)}</span>` : ''}
     </div>
     <div class="card-body">
@@ -518,7 +518,7 @@ function openSheet(what, quiet) {
     if (!w) return closeSheet();
     const st = shipStats(w, null);
     html += `<div class="sh-top">
-        <img class="sh-thumb" src="${shipThumb(w.hull, 1)}" alt="Hunter ${esc(HULLS[w.hull].name)}">
+        <img class="sh-thumb" src="${shipThumb(w.hull, 1, w.pattern)}" alt="Hunter ${esc(HULLS[w.hull].name)}">
         <div>
           <h2 style="color:var(--warn)">${esc(w.name)}</h2>
           <div class="sub">Hunter ${HULLS[w.hull].name}</div>

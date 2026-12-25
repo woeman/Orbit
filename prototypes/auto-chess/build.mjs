@@ -5,6 +5,9 @@ const here = new URL('.', import.meta.url).pathname;
 
 const HULLS = ['corvette', 'destroyer', 'cruiser', 'battleship', 'titan'];
 const SIDES = ['armada', 'hunter'];
+// Hunter ships with a hull of their own (see HUNTER_MODELS in src/data.js).
+const SPECIALS = ['rasp', 'cantor', 'brood', 'hollow'].map(k => `${k}-hunter`);
+const SHIP_KEYS = [...HULLS.flatMap(h => SIDES.map(s => `${h}-${s}`)), ...SPECIALS];
 const ENV_TEX = {
   moonColor: ['moon-color.jpg', 'image/jpeg'],
   moonNormal: ['moon-normal.jpg', 'image/jpeg'],
@@ -20,14 +23,9 @@ const inlineHulls = {
     b.onResolve({ filter: /^virtual:hull-glbs$/ }, () => ({ path: 'virtual:hull-glbs', namespace: 'hull-glbs' }));
     b.onLoad({ filter: /.*/, namespace: 'hull-glbs' }, () => {
       const map = {};
-      for (const h of HULLS) {
-        for (const s of SIDES) {
-          const key = `${h}-${s}`;
-          const buf = fs.readFileSync(`${here}art/hulls/${key}.glb`);
-          map[key] = buf.toString('base64');
-        }
-      }
-      return { contents: `export const HULL_GLBS = ${JSON.stringify(map)};`, loader: 'js' };
+      for (const key of SHIP_KEYS) map[key] = fs.readFileSync(`${here}art/hulls/${key}.glb`).toString('base64');
+      const refits = fs.readFileSync(`${here}art/refits/refits.glb`).toString('base64');
+      return { contents: `export const HULL_GLBS = ${JSON.stringify(map)}; export const REFIT_GLB = ${JSON.stringify(refits)};`, loader: 'js' };
     });
   },
 };
@@ -53,13 +51,7 @@ const inlineUiAssets = {
     b.onResolve({ filter: /^virtual:ui-assets$/ }, () => ({ path: 'virtual:ui-assets', namespace: 'ui-assets' }));
     b.onLoad({ filter: /.*/, namespace: 'ui-assets' }, () => {
       const thumbs = {};
-      for (const h of HULLS) {
-        for (const s of SIDES) {
-          const key = `${h}-${s}`;
-          const buf = fs.readFileSync(`${here}art/ui/thumbs/${key}.jpg`);
-          thumbs[key] = `data:image/jpeg;base64,${buf.toString('base64')}`;
-        }
-      }
+      for (const key of SHIP_KEYS) thumbs[key] = `data:image/jpeg;base64,${fs.readFileSync(`${here}art/ui/thumbs/${key}.jpg`).toString('base64')}`;
       const titleBuf = fs.readFileSync(`${here}art/ui/title-epic.jpg`);
       const titleBg = `data:image/jpeg;base64,${titleBuf.toString('base64')}`;
       // ChatGPT's paintings for the opening and the two endings.
