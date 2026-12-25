@@ -104,7 +104,7 @@ export const PEOPLE = {
     lose: 'Returned to sender. I will try another address.',
     grudge: 'I have something for {ship}. It needs a signature.',
     callout: 'A second attempt will be made tonight.' },
-  free: { name: 'First Draft', job: 'Held the post before you', paint: '#d9d4c5',
+  free: { name: 'First Draft', job: 'Had the post first', paint: '#d9d4c5',
     way: 'It keeps to no one method. It was the Custodian before you were, and the reason it was replaced has been taken out of the file.',
     meet: 'You sound the way I did.',
     win: 'They kept the wrong version.',

@@ -1,7 +1,7 @@
 // The screens for the reserve list: the ranking, each rival's file, building a
 // fleet, the result, and fleet codes for fighting a friend. main.js calls in here.
 // SHIPPED takes the whole thing out of the game.
-import { HULLS, REFITS, ROLES, ROLE_ORDER } from '../data.js';
+import { HULLS, REFITS, ROLES, ROLE_ORDER, POWERS } from '../data.js';
 import { hashStr, rng } from '../sim.js';
 import { SHIP, BUDGET, SHIPS, turned } from './duel.js';
 import { cellPos } from '../geo.js';
@@ -47,8 +47,8 @@ const pips = n => (n ? `<span class="rv-grudge" aria-label="Grudge ${n} of 3">${
 function row(id) {
   const n = Ladder.rankOf(L, id), a = L.at[id], t = id === YOU ? '' : Ladder.terms(L, id);
   if (id === YOU) return `<div class="rv-row you"><b>${n}</b><i></i><span><strong>You</strong><small>${L.duels ? 'Best place: ' + place(L.best) : 'Not yet tested'}</small></span></div>`;
-  const note = { call: 'Has called you out', climb: 'Within reach', far: 'Out of reach', practice: 'Practice', wait: '' }[t];
-  return `<button class="rv-row ${t}" data-rival="${id}" style="--p:${PEOPLE[id].paint}"><b>${n}</b><i></i><span><strong>${esc(PEOPLE[id].name)}</strong><small>${esc(PEOPLE[id].job)}${a && a.won + a.lost ? ' · you ' + a.lost + ', it ' + a.won : ''}</small></span><em>${pips(a ? a.grudge : 0)}${note}</em></button>`;
+  const slim = t === 'far' || t === 'wait', note = slim ? PEOPLE[id].job : { call: 'Has called you out', climb: 'Within reach', practice: 'Practice' }[t];
+  return `<button class="rv-row ${t}" data-rival="${id}" style="--p:${PEOPLE[id].paint}"><b>${n}</b><i></i><span><strong>${esc(PEOPLE[id].name)}</strong>${slim ? '' : `<small>${esc(PEOPLE[id].job)}${a && a.won + a.lost ? ' · you ' + a.lost + ', it ' + a.won : ''}</small>`}</span><em>${pips(a ? a.grudge : 0)}${esc(note)}</em></button>`;
 }
 export function listScreen() {
   work();
@@ -74,7 +74,7 @@ const shipRow = (x, i) => { const v = SHIP[x.id]; return `<div class="rv-ship"><
 function fileScreen(id) {
   const P = PEOPLE[id], a = Ladder.stand(L, id), t = Ladder.terms(L, id), met = a.won + a.lost > 0;
   const quote = a.grudge ? say(id, 'grudge', a.ship) : met ? say(id, a.lastWon ? 'win' : 'meet') : P.meet;
-  const why = { climb: `Win and you take ${place(Ladder.rankOf(L, id))} place.`, practice: 'Practice: no places change hands.', call: 'It called you out. Lose and it takes your place.', far: `Too far above you. You can challenge minds up to ${REACH} places up.`, wait: `Answer ${nameOf(L.call)} first.` }[t];
+  const why = { climb: `Win and you take ${place(Ladder.rankOf(L, id))} place.`, practice: 'Practice: no places change hands.', call: 'It called you out. Lose and it takes your place.', far: `Too far above you. You can challenge minds up to ${REACH} places up.`, wait: L.call ? `Answer ${nameOf(L.call)} first.` : '' }[t];
   host.showModal(`<div class="rv-file" style="--p:${P.paint}"><div class="eyebrow">${place(Ladder.rankOf(L, id))} place · ${esc(P.job)}</div><h1>${esc(P.name)}</h1>
     <p>${esc(P.way)}</p><p class="voice"><b>${esc(P.name)}</b>${esc(quote)}</p>
     ${a.grudge ? `<div class="rulebox"><b>Grudge ${pips(a.grudge)}</b>It has studied the fleet that beat it. ${esc(a.told ? Ladder.changeText(a.told) : 'It is still working.')}</div>` : ''}
@@ -121,8 +121,10 @@ export const vaultList = (s, l) => l.filter(v => role === 'all' || v.roles.inclu
 export function rivalTab(s) {
   const d = s.duel;
   return `<div class="card intel-card"><div class="card-nm" style="color:${d.paint || 'var(--warn)'}">${esc(d.name)}</div><div class="hl">${d.seen ? 'Its fleet when you last fought.' : d.id ? 'You have not fought it. Its fleet is unknown.' : 'You will see it when it moves.'}</div></div>` +
-    (d.seen || []).map(x => { const v = SHIP[x.id]; return `<div class="card" style="cursor:default"><div class="card-pic"><img src="${host.thumb(v.hull)}" alt="${esc(HULLS[v.hull].name)}"></div><div class="card-body"><div class="card-head"><span class="card-nm">${esc(v.name)}</span></div><div class="card-pwr">${v.roles.map(r => ROLES[r].name).join(' / ')}. ${x.refits.map(k => REFITS[k].name).join(', ')}</div></div></div>`; }).join('');
+    (d.seen || []).map(x => { const v = SHIP[x.id]; return `<div class="card" style="cursor:default"><div class="card-pic"><img src="${host.thumb(v.hull)}" alt="${esc(HULLS[v.hull].name)}"></div><div class="card-body"><div class="card-head"><span class="card-nm">${esc(v.name)}</span></div><div class="card-pwr">${v.roles.map(r => ROLES[r].name).join(' / ')}. ${esc(reword(POWERS[v.power] || ''))}${x.refits.length ? ' Fitted: ' + x.refits.map(k => REFITS[k].name).join(', ') + '.' : ''}</div></div></div>`; }).join('');
 }
+// Ship powers are written about the hunter. In a duel they mean the other fleet.
+export const reword = t => t.replace(/([Hh])unter ship/g, (m, h) => (h === 'H' ? 'Enemy ship' : 'enemy ship')).replace(/\ba enemy ship/gi, m => (m[0] === 'A' ? 'An' : 'an') + ' enemy ship').replace(/the (hunter|wave)\b/g, 'the enemy');
 // Where each of its ships stood last time, for the board.
 export const ghosts = s => (s.phase === 'prep' && s.duel.seen ? s.duel.seen.map((x, i) => ({ key: 'h:g' + i, spec: { ...SHIP[x.id], refits: x.refits, rival: true, paint: s.duel.paint }, side: 1, pos: cellPos(x.shell, turned[x.cell]), hp: 1, maxHp: 1, visible: true, cloaked: true, ghost: true, alive: true, face: null, selected: false })) : []);
 // The left button: a whole fleet when there is none, refits when there is.
@@ -176,10 +178,10 @@ let job = null;
 function work() {
   if (job || !(L.todo || L.pend)) return;
   const t = L.todo; let n = 0, all = 1;
-  if (t) { all = 6 * (1 + Ladder.RIVALS[t.id].books.length + 9 * Ladder.stand(L, t.id).grudge); job = Ladder.study(L, t.id, t.foe); } else job = [][Symbol.iterator]();
+  if (t) { all = 6 * Ladder.tries(L, t.id); job = Ladder.study(L, t.id, t.foe); } else job = [][Symbol.iterator]();
   const tick = () => {
     const t0 = performance.now();
-    if (host.app.battle) return setTimeout(tick, 400); // never during a fight
+    if (host.app.battle && !host.app.battle.over) return setTimeout(tick, 400); // never during a fight
     for (;;) {
       const r = job.next(); n++;
       if (r.done) { done(r.value); return; }

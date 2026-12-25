@@ -9,7 +9,10 @@
 .rv-row em{font:400 11px/1.3 var(--mono);font-style:normal;text-align:right;color:var(--dim);max-width:96px}
 .rv-row.climb em{color:var(--amber)}.rv-row.call em{color:var(--warn)}
 .rv-row.climb{background:#221d15}.rv-row.call{background:#2a1816}
-.rv-row.far{opacity:.62}
+.rv-row.far,.rv-row.wait{min-height:34px;padding-top:3px;padding-bottom:3px}
+.rv-row.far>i,.rv-row.wait>i{height:18px}
+.rv-row.far em,.rv-row.wait em{max-width:150px;font-family:var(--sans)}
+.rv-row.far{opacity:.7}
 .rv-row.you{background:#25291f;box-shadow:inset 3px 0 0 var(--amber)}
 .rv-row.you>b,.rv-row.you strong{color:var(--amber)}
 .rv-grudge{display:block;color:var(--warn);letter-spacing:.12em}

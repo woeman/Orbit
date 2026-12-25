@@ -22,9 +22,9 @@ else {
   pool.forEach((p, i) => { const l = res.slice(i * panel.length, (i + 1) * panel.length); p.rate = l.filter(Boolean).length / l.length; p.day = l.slice(0, 16).filter(Boolean).length / 16; });
   const top = k => Math.max(...pool.filter(p => p.k === k).map(p => p.rate));
   // The Custodian's predecessor holds first place; the rest sit in the order of how good they can get.
-  const order = ['free', ...IDS.filter(k => k !== 'free').sort((a, b) => top(b) - top(a))].reverse(), N = order.length, LOW = 0.2, HIGH = top('free');
+  const order = ['free', ...IDS.filter(k => k !== 'free').sort((a, b) => top(b) - top(a))].reverse(), N = order.length, LOW = 0.06, HIGH = top('free');
   const used = new Map(), rivals = order.map((k, i) => {
-    const want = LOW + (HIGH - LOW) * Math.pow(i / (N - 1), 0.85), mine = pool.filter(p => p.k === k);
+    const want = LOW + (HIGH - LOW) * Math.pow(i / (N - 1), 0.95), mine = pool.filter(p => p.k === k);
     const near = t => mine.slice().sort((a, b) => Math.abs(a.rate - t) - Math.abs(b.rate - t));
     const seat = near(want)[0], same = (a, b) => a.f.filter(x => b.f.some(y => y.id === x.id)).length;
     const next = []; for (const p of near(Math.min(want + 0.12, top(k)))) if (next.length < 2 && p !== seat && [seat, ...next].every(o => same(o, p) <= 4)) next.push(p);

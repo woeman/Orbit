@@ -30,7 +30,7 @@ const view = new View($('view'));
 view.buildColony(G.colonyDir(), G.DEFENCE_SITES);
 
 const HULL_CODE = { corvette: 'COR', destroyer: 'DES', cruiser: 'CRU', battleship: 'BAT', titan: 'TIT' };
-const shipPower = s => (s ? POWERS[s.power || s.id] || '' : '');
+const shipPower = s => { const t = s ? POWERS[s.power || s.id] || '' : ''; return app.s && app.s.duel ? Rivals.reword(t) : t; };
 const shipThumb = (hull, side = 0, pattern = null) => UI_ASSETS.thumbs[modelKey({ hull, pattern }, side)] || '';
 
 // Short combat callouts & visual styles for every signature power (1970s muted instrument palette).
@@ -127,6 +127,7 @@ function toast(msg) {
 function act(res, snd) { toast(res.msg); if (!res.ok) sound.play('deny'); else if (snd) sound.play(snd); refresh(); return res; }
 // A duel borrows the board: no colony, no saving, its own result.
 function startDuel(s) {
+  $('banner').classList.remove('show');
   if (!view.loaded) { closeModal(); view.ready.then(() => startDuel(s)); return; }
   stopWatch(); guide.stop();
   app.s = s; app.mode = 'duel'; setPaused(false); setSpeed(1); app.battle = null; app.sel = null; app.placing = null; app.feed = [];
@@ -543,7 +544,7 @@ function openSheet(what, quiet) {
     if (!w) return closeSheet();
     const st = w.rival && w.st ? w.st : shipStats(w, null);
     html += `<div class="sh-top">
-        <img class="sh-thumb" src="${shipThumb(w.hull, 1, w.pattern)}" alt="${w.rival ? '' : 'Hunter '}${esc(HULLS[w.hull].name)}">
+        <img class="sh-thumb" src="${shipThumb(w.hull, w.rival ? 0 : 1, w.pattern)}" alt="${w.rival ? '' : 'Hunter '}${esc(HULLS[w.hull].name)}">
         <div>
           <h2 style="color:var(--warn)">${esc(w.name)}</h2>
           <div class="sub">${w.rival ? esc(s.duel.name) + ' · ' : 'Hunter '}${HULLS[w.hull].name}</div>
@@ -1176,7 +1177,7 @@ function handleEvents(b) {
       if (!killing.has(u.uid)) blowUp(u);
       if (u.kind === 'colony') pushFeed('Colony fallen', '#e06a5c');
       else if (u.kind === 'defence') pushFeed(esc(u.name) + ' destroyed', '#e06a5c');
-      else pushFeed(u.side ? esc(u.name) + ' down (' + esc(k.name) + ')' : esc(u.name) + ' lost', u.side ? '#95d0c3' : '#e06a5c');
+      else pushFeed(u.side ? (b.duel ? 'Their ' : '') + esc(u.name) + ' down (' + esc(k.name) + ')' : esc(u.name) + ' lost', u.side ? '#95d0c3' : '#e06a5c');
     } else if (e.type === 'spot') {
       const u = by.get(e.uid);
       if (u.firstSeenAt > 2) pushFeed('Contact: ' + esc(u.name), '#eeb366');
@@ -1281,7 +1282,7 @@ function fightTick(dt) {
     if (!app.called && (app.skipped || !view.blast.busy || app.outro > 4)) {
       app.called = true; app.outro = app.skipped ? 1.1 : 0;
       const won = b.result === 'win';
-      banner(b.why, s.duel ? (won ? 'You win' : s.duel.name + ' wins') : won ? 'Wave stopped' : b.colonyFell ? 'The colony is gone' : 'The wave got through', won ? 'win' : 'loss', 1900);
+      banner(b.why, app.s.duel ? (won ? 'You win' : app.s.duel.name + ' wins') : won ? 'Wave stopped' : b.colonyFell ? 'The colony is gone' : 'The wave got through', won ? 'win' : 'loss', 1900);
       sound.play(won ? 'win' : 'lose'); buzz(won ? [30, 50, 30] : 160);
     }
     if (app.called && app.outro > 1.7) { app.resultShown = true; app.called = false; showResult(); }

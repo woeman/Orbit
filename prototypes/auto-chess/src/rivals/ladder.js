@@ -8,7 +8,7 @@ import { vary } from './breed.js';
 // roster.json is written by tools/seat-rivals.mjs, weakest rival first:
 // { id, style, fleet, books: [other fleets it knows], rate }.
 export const RIVALS = Object.fromEntries(ROSTER.rivals.map(x => [x.id, x]));
-export const YOU = 'you', REACH = 3, MAX_GRUDGE = 3;
+export const YOU = 'you', REACH = 3, MAX_GRUDGE = 3, CALL_EVERY = 4;
 const copy = f => f.map(x => ({ id: x.id, refits: x.refits.slice(), shell: x.shell, cell: x.cell }));
 const blank = () => ({ grudge: 0, won: 0, lost: 0, fleet: null, seen: null, told: null });
 
@@ -72,9 +72,9 @@ export function standDown(L) {
   L.call = null; stand(L, id).grudge = 0; moveTo(L, id, rankOf(L));
   return id;
 }
-// After every second duel, the rival below you with the worst grudge may call you out.
+// After every fourth duel, the rival below you with the worst grudge may call you out.
 export function callOut(L) {
-  if (L.call || L.duels % 2) return null;
+  if (L.call || L.duels % CALL_EVERY) return null;
   const me = rankOf(L), l = L.order.slice(me, me + REACH + 1).filter(id => L.at[id] && L.at[id].grudge > 0).sort((a, b) => L.at[b].grudge - L.at[a].grudge);
   return (L.call = l[0] || null);
 }
@@ -91,6 +91,9 @@ export function elsewhere(L, busy) {
 }
 
 // ---------- studying ----------
+// How many fleets it tries: a first grudge is a quick look, a third is an obsession.
+export const tries = (L, id) => 1 + RIVALS[id].books.length + [0, 3, 8, 16][stand(L, id).grudge];
+
 // A beaten rival works on the exact fleet that beat it: its other fleets first,
 // then variations of its own, more of them the worse the grudge. It keeps to its
 // own way of fighting and to the same Flux as everyone. A generator, so the page
@@ -100,10 +103,10 @@ export function* study(L, id, foe) {
   const near = L.order.filter(x => x !== YOU && x !== id).slice(Math.max(0, rankOf(L, id) - 3), rankOf(L, id) + 1).slice(0, 2);
   // Mostly the fleet that beat it, partly its neighbours, so it does not forget how to fight.
   const jobs = [...[1, 2, 3, 4].map(q => [foe, q, 1]), ...near.map(n => [rivalFleet(n, L), 9, 0.5])], total = jobs.reduce((t, j) => t + j[2], 0);
-  const tries = [now, ...R.books.map(copy)];
+  const known = [now, ...R.books.map(copy)], all = tries(L, id);
   let best = now, top = -1;
-  for (let i = 0; i < 1 + R.books.length + 9 * a.grudge; i++) {
-    const f = tries[i] || vary(i % 3 ? best : now, R.style, r, i % 4 ? 1 : 2);
+  for (let i = 0; i < all; i++) {
+    const f = known[i] || vary(i % 3 ? best : now, R.style, r, i % 4 ? 1 : 2);
     let m = 0;
     for (const [e, q, w] of jobs) { m += w * outcome(f, e, hashStr(id + q)); yield; }
     m /= total;
