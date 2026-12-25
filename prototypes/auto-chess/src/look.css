@@ -67,6 +67,22 @@ button:active:not(:disabled){transform:scale(.965)}
 @keyframes drift{from{transform:scale(1)}to{transform:scale(1.09) translateY(-1.5%)}}
 .title-stage::before,.title-stage::after{z-index:1}
 
+/* The painting is the title screen, so let it be seen */
+.title-stage::before{background:linear-gradient(180deg,rgba(14,16,16,.55) 0%,rgba(14,16,16,0) 14%,rgba(14,16,16,0) 26%,rgba(14,16,16,.30) 40%,rgba(14,16,16,.12) 52%,rgba(13,15,15,.80) 68%,rgba(12,14,14,.96) 100%)!important}
+.title-art{background-position:center top;background-size:auto 116%}
+.title-art i{position:absolute;inset:0;background:radial-gradient(circle at 69% 15%,rgba(255,206,140,.34),transparent 17%),radial-gradient(circle at 14% 42%,rgba(255,206,150,.26),transparent 14%),radial-gradient(circle at 27% 16%,rgba(96,190,184,.22),transparent 13%);mix-blend-mode:screen;animation:breathe 9s ease-in-out infinite alternate}
+@keyframes breathe{from{opacity:.25}to{opacity:1}}
+.motes{position:absolute!important;inset:-10%;max-width:none!important;width:auto!important;z-index:1!important;pointer-events:none;opacity:.7;background-image:radial-gradient(1.1px 1.1px at 20% 30%,#eadec6,transparent),radial-gradient(1px 1px at 62% 12%,#eeb366,transparent),radial-gradient(1.4px 1.4px at 82% 64%,#eadec6,transparent),radial-gradient(1px 1px at 38% 78%,#9fc9c4,transparent),radial-gradient(1.2px 1.2px at 8% 88%,#eeb366,transparent);background-size:210px 260px;animation:motes 46s linear infinite}
+@keyframes motes{to{transform:translate3d(-105px,-130px,0)}}
+.title-word{font-size:clamp(68px,20vw,104px)!important;text-shadow:0 0 34px rgba(238,179,102,.30),0 5px 26px rgba(0,0,0,.95)!important}
+
+/* Paintings across the top of the opening and the endings */
+.scene{position:relative;height:172px;margin:-16px -16px 14px;overflow:hidden;border-bottom:1px solid var(--hair2)}
+.scene i{position:absolute;inset:-3%;background-size:cover;background-position:center;animation:pan 26s ease-in-out infinite alternate}
+.scene.eye i{background-position:72% center}.scene.hush i{background-position:60% center}
+.scene::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(14,16,16,.92))}
+@keyframes pan{from{transform:scale(1.02)}to{transform:scale(1.14) translateX(-2.5%)}}
+
 @media (max-width:430px){
   /* Three ships side by side, so an offer can be compared without scrolling */
   #cardsRow,#cards{gap:5px}
@@ -85,5 +101,5 @@ button:active:not(:disabled){transform:scale(.965)}
   .dmgrow{grid-template-columns:112px 1fr 40px 50px}
 }
 @media (max-width:380px){#fightTop .finst{padding:0 6px;font-size:14px}#fightTop #fColony{min-width:84px}}
-@media (min-width:860px){.title-art{inset:0;background-size:auto 108%;background-repeat:no-repeat;animation:none}}
-@media (prefers-reduced-motion:reduce){.title-art,#edge.hot,.beat,.grow{animation:none}}
+@media (min-width:860px){.motes{display:none}.title-art i{display:none}.title-art{inset:0;background-size:auto 108%;background-repeat:no-repeat;animation:none}}
+@media (prefers-reduced-motion:reduce){.title-art,.title-art i,.motes,.scene i,#edge.hot,.beat,.grow{animation:none}}

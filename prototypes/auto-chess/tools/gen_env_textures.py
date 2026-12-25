@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-REPO = Path("/Users/willt/Documents/orbit-gemini")
+REPO = Path(__file__).resolve().parents[3]
 OUT_DIR = REPO / "prototypes/auto-chess/art/env"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 

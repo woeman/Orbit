@@ -185,7 +185,7 @@ function storyOpening(then) {
   const s = app.s;
   if (s.round !== 1 || s.fleet.length || s.history.length) return then();
   const o = Story.opening(s, !records().runs && !isTaught('prologue'));
-  showModal(`<div class="eyebrow">${esc(o.eyebrow)}</div><h1>${esc(o.title)}</h1>
+  showModal(`${scene('room')}<div class="eyebrow">${esc(o.eyebrow)}</div><h1>${esc(o.title)}</h1>
     ${o.text.map(p => `<p class="story">${esc(p)}</p>`).join('')}
     <div class="opts"><button class="primary" id="stGo"><b>${esc(o.button)}</b></button></div>`);
   $('stGo').onclick = () => { teach('prologue'); sound.play('tap'); closeModal(); app.tab = 'vault'; refresh(); then(); };
@@ -212,6 +212,8 @@ function storyMessage() {
     $('stDone').onclick = () => { closeModal(); refresh(); };
   };
 }
+// A painting across the top of a screen that matters.
+const scene = k => `<div class="scene ${k}"><i style="background-image:url('${UI_ASSETS.scenes[k]}')"></i></div>`;
 const said = v => `<p class="voice"><b>${esc(v.name)}</b>${esc(v.text)}</p>`;
 const fileBlock = id => { const f = Story.shipFile(id); return f ? `<details class="file"><summary>Vault file</summary><small>Human paperwork, with the Custodian's notes</small><p>${esc(f)}</p></details>` : ''; };
 
@@ -618,7 +620,7 @@ function titleScreen() {
   closeSheet(); guide.stop();
   sound.setMood('title');
   const saved = loadRun(), rec = records();
-  showModal(`<div class="title-stage"><div class="title-art" style="background-image:url('${UI_ASSETS.titleBg}')"></div>
+  showModal(`<div class="title-stage"><div class="title-art" style="background-image:url('${UI_ASSETS.titleBg}')"><i></i></div><div class="motes"></div>
       <div class="title-top"><span><i class="dot"></i>SATURN SECTOR // ENCELADUS</span><span>DIRECTIVE 01</span></div>
       <div class="title-center">
         <div class="title-word">ORBIT</div>
@@ -1065,6 +1067,7 @@ function launch() {
   view.setDirector(settings.director);
   view.lookAtDir(BEARINGS[w.approach].dir, 0.3, 0.5);
   view.cam.tDist = 6.4;
+  view.arrive(!!w.boss);
   // The wave falls out of transfer orbit, one hull after another.
   r.battle.units.filter(u => u.side === 1 && !u.arriveAt).forEach((u, i) => view.enter(keyOf(u), 'drop', 0.25 + i * 0.09));
   if (w.boss) { Juice.bossOpening(true); banner('Round ' + s.round + ' · main fleet', Replay.openingName(s), 'boss', 2300); sound.play('toll'); app.intro += 0.5; buzz([40, 60, 90]); }
@@ -1251,7 +1254,7 @@ function skipFight() {
 
 function showResult() {
   closeSheet(); app.sel = null; $('toast').style.display = 'none';
-  view.setDirector(false); view.fxRate = 1; view.cam.tDist = 6.6;
+  view.setDirector(false); view.fxRate = 1; view.cam.tDist = 6.6; view.epic.lookAt = 0;
   sound.setMood('prep', app.s.exposure / 100);
   clearPowerTags(); Juice.clearDamage(); Juice.bossOpening(false);
   const s = app.s, b = app.battle;
@@ -1349,7 +1352,7 @@ function endScreen(e) {
   const won = s.over.won;
   const clean = won && e && e.result === 'win';
   const end = Story.ending(s, e);
-  showModal(`<div class="eyebrow">${LEVELS[s.level].name} // seed ${s.seed}${Replay.runLabel(s)}</div>
+  showModal(`${scene(won ? 'hush' : 'eye')}<div class="eyebrow">${LEVELS[s.level].name} // seed ${s.seed}${Replay.runLabel(s)}</div>
     <h1 class="${won ? 'win' : 'loss'}">${clean ? 'The hunter loses the trail' : won ? 'Earth is still hidden' : 'Earth is found'}</h1>
     <p>${esc(s.over.why)}</p>
     ${end.sign ? `<p class="story">${esc(end.sign)}</p>` : ''}<p class="story">${esc(end.text)}</p>${end.lisbon ? `<p class="story">${esc(end.lisbon)}</p>` : ''}
