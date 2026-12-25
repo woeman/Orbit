@@ -2,7 +2,7 @@
 
   python3 -m venv v && v/bin/pip install kokoro-onnx soundfile numpy sherpa-onnx
   v/bin/python tools/voices.py MODELS            only the lines with no recording yet
-  v/bin/python tools/voices.py MODELS --all      everything again, after a change of cast
+  v/bin/python tools/voices.py MODELS --all      every ship again, after a change of cast
   v/bin/python tools/voices.py --from FOLDER     pack recordings made elsewhere (KEY.wav or KEY.mp3)
   add --check to have a speech recogniser read every line back
 
@@ -19,9 +19,10 @@ import numpy as np, soundfile as sf
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 BIN, INDEX = ROOT + '/art/voice/voices.bin', ROOT + '/src/voice/index.json'
 
-# Each voice: a blend of stock voices, and a pace. Ships get faster and lighter
-# as they get smaller. The hunter is two women's voices mixed, one of them close
-# to a whisper, so it belongs to nobody.
+# Each ship voice: a blend of stock voices, and a pace. Ships get faster and
+# lighter as they get smaller. The hunter is acted (ElevenLabs), so it is never
+# recorded here: a new hunter line is listed as missing until its recording is
+# packed with --from.
 CAST = json.load(open(HERE + '/voice-cast.json'))
 RATE = {'hunter': '24k'}  # kbit/s; the ships go through a radio, so they need less
 
@@ -52,8 +53,8 @@ def main():
     arg = sys.argv[1:]; opt = [a for a in arg if a.startswith('--')]; pos = [a for a in arg if not a.startswith('--')]
     lines = json.loads(subprocess.run(['node', HERE + '/voice-script.mjs'], capture_output=True, check=True, text=True).stdout)
     old = {}
-    if os.path.exists(BIN) and '--all' not in opt:
-        raw, idx = open(BIN, 'rb').read(), json.load(open(INDEX)); old = {k: (raw[o:o + n], ms) for k, (o, n, ms) in idx.items()}
+    if os.path.exists(BIN):
+        raw, idx = open(BIN, 'rb').read(), json.load(open(INDEX)); old = {k: (raw[o:o + n], ms) for k, (o, n, ms) in idx.items() if '--all' not in opt or k[0] == 'h'}
     tmp = tempfile.mkdtemp(); got = {}; todo = []
     if '--from' in opt:
         for l in lines:
@@ -63,7 +64,7 @@ def main():
         from kokoro_onnx import Kokoro
         k = Kokoro(pos[0] + '/kokoro-v1.0.onnx', pos[0] + '/voices-v1.0.bin')
         for l in lines:
-            if l['key'] not in old: todo.append((l, *speak(k, l['who'], l['text'])))
+            if l['key'] not in old and not CAST[l['who']].get('acted'): todo.append((l, *speak(k, l['who'], l['text'])))
     def enc(t):
         l, a, sr = t; f = f"{tmp}/{l['key']}.wav"; sf.write(f, a, sr); return l['key'], (mp3(f, l['who']), round(len(a) / sr * 1000))
     with ThreadPoolExecutor(4) as ex: got = dict(ex.map(enc, todo))

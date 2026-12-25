@@ -1,6 +1,6 @@
 # Auto-chess: voices and a score for every moon
 
-Branch `claude/voices-and-score`, 25 Dec 2026, off main d97bcbe. The hunter speaks, ships answer over the radio, and each moon has its own music. Nothing here cost any credits.
+Branch `claude/voices-and-score`, 25 Dec 2026, off main d97bcbe. The hunter speaks, ships answer over the radio, and each moon has its own music. Will chose the hunter's voice from ten auditions; recording it used 178 Creative Claw credits, and the auditions 19. Everything else was free.
 
 ## What you hear
 
@@ -16,14 +16,16 @@ Settings has a Voices slider and a Subtitles switch.
 
 | Who | Voice | Pace |
 | --- | --- | --- |
-| Hunter | Two women's voices mixed, one nearly a whisper, slowed, with the same metallic ring as its guns | slow |
+| Hunter | Acted, in a voice designed for Orbit: low, patient, ageless, with the same metallic ring as its guns | slow |
 | Corvette | Light and quick | fast |
 | Destroyer | Dry and clerical | even |
 | Cruiser | Calm | even |
 | Battleship | Older, unhurried | slow |
 | Titan | The deepest | slowest |
 
-They come from Kokoro, a free speech model (Apache 2.0). The cast is in `tools/voice-cast.json`.
+The ships come from Kokoro, a free speech model (Apache 2.0). The cast is in `tools/voice-cast.json`.
+
+The hunter is ElevenLabs v4 through Creative Claw, where the voice is saved as the Character "The Hunter". Settings: stability 1, similarity 1, the direction `[low, flat voice, very slow and patient]`, an ellipsis between sentences and a blank line between lines. Record about 20 lines at a time (24 credits), because each request rounds up to a whole credit. Cut them apart, play them back at 0.93 speed to match the audition, name each file by its key from `tools/voice-script.mjs`, and pack them with `--from`. `voices.py` never fills in a hunter line with a free voice; it lists it as missing.
 
 ## Where things are
 
@@ -38,8 +40,9 @@ A recording is found by its words. If a line is edited, or a new ship is added, 
 
 ## Checked
 
-- Speech recognition read back 433 of 438 clips. The other five are the hunter saying Write-Off, Sunk Cost, Lien Holder and Amortiser, and the Titan's "One.". The free voice slurs those endings, and re-recording didn't fix it. The words are on screen.
-- 60 lines played through the radio effect over a fight: all understood.
+- Speech recognition read back 171 of the hunter's 174 clips. The other three are "Write-Off" (heard as "right off"), "Bearer Bond" and an extra word after "I remember", which reads correctly in the whole line. For the ships it was 263 of 264; the Titan's "One." was misheard.
+- All 13 hunter lines that name a ship, spliced and played over a fight: understood.
+- 60 lines, before the hunter was recast, played through the radio effect over a fight: all understood.
 - All nine moons and the map: no clipping (peak 0.77 at most), and 87 to 96% of the energy is where a phone speaker can play it.
 - All nine test suites pass, with 10 new checks in `test-voice.mjs`.
 - In a browser at phone size, with no page errors: a saved run and settings from before this branch, continued into the Grave Bell fight; a lost ending on Iapetus; and a won ending with the recordings taken out of the page, where only the subtitles showed.
@@ -51,4 +54,4 @@ Nobody has listened to it by ear, and it hasn't been on a real phone.
 ## To watch
 
 - The recordings add 3.4 MB to the page (14.9 MB in all). They arrive last, after all the art. `RATE` in `tools/voices.py` trades size for quality.
-- Awaiting Will: the cast, the new radio calls and the hunter's new fight lines.
+- Awaiting Will: the ships' voices, the new radio calls and the hunter's new fight lines.
