@@ -12,6 +12,7 @@ const ENV_TEX = {
   rings: ['rings.png', 'image/png'],
   sky: ['sky.jpg', 'image/jpeg'],
   plates: ['plates.jpg', 'image/jpeg'],
+  entity: ['entity.jpg', 'image/jpeg'],
 };
 
 const inlineHulls = {
@@ -60,10 +61,10 @@ const inlineUiAssets = {
           thumbs[key] = `data:image/jpeg;base64,${buf.toString('base64')}`;
         }
       }
-      const titleBuf = fs.readFileSync(`${here}art/ui/title-epic.jpg`);
+      const titleBuf = fs.readFileSync(`${here}art/ui/title-painted.jpg`);
       const titleBg = `data:image/jpeg;base64,${titleBuf.toString('base64')}`;
-      // ChatGPT's paintings for the opening and the two endings.
-      const scenes = Object.fromEntries(Object.entries({ room: 'control-room', hush: 'end-hush', eye: 'end-eye-opens' }).map(([k, f]) => [k, `data:image/jpeg;base64,${fs.readFileSync(`${here}../art/${f}.jpg`).toString('base64')}`]));
+      // The paintings for the opening, the last wave and the two endings.
+      const scenes = Object.fromEntries(['room', 'gate', 'hush', 'eye'].map(k => [k, `data:image/jpeg;base64,${fs.readFileSync(`${here}art/ui/scenes/${k}.jpg`).toString('base64')}`]));
       return { contents: `export const UI_ASSETS = ${JSON.stringify({ thumbs, titleBg, scenes })};`, loader: 'js' };
     });
   },
