@@ -1,0 +1,10 @@
+/* Battlefields. Loaded after replay.css. */
+.doc[data-field]{min-height:30px;height:30px;cursor:pointer}
+#fieldBar{display:none}
+#fieldBar.on{display:flex;justify-content:space-between;align-items:center;gap:9px;margin:5px 8px 0;padding:6px 9px;background:rgba(16,14,14,.88);border:1px solid var(--hair2);border-left:3px solid var(--tint)}
+#fieldBar b{font:700 14px/1 var(--display);letter-spacing:.09em;text-transform:uppercase;color:var(--paper);white-space:nowrap}
+#fieldBar span{font:400 13px/1 var(--mono);color:var(--tint);white-space:nowrap}
+#fieldBar.hot{border-color:var(--tint)}
+#fieldBar.hot span{color:#fff2dc;font-weight:700}
+#fieldTags{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+#fieldTags i{position:absolute;left:0;top:0;padding:3px 5px;background:rgba(14,13,16,.82);border:1px solid var(--tint);font:400 12px/1 var(--mono);font-style:normal;color:var(--paper);white-space:nowrap;transition:opacity .2s}
