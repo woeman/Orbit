@@ -13,7 +13,7 @@ A VAULT OF 45 SHIPS
 Each ship is one of a kind, from corvettes to titans, and each has its own power. Fit them with 12 refits you can see on the hull, and build four kinds of defence on the ice.
 
 LIVING BATTLEFIELDS
-Vents blow, storms cross the ice, debris hides your long guns and a dying station lends you its aim until it goes. Both sides play by the same rule.
+Vents blow, storms cross the ice, debris shelters your long guns and a dying station lends you its aim until it goes. Both sides play by the same rule.
 
 BOSSES WITH THEIR OWN RULES
 The last wave brings a boss with its own rule, entrance and music. A run lasts eight rounds and saves itself as you go.

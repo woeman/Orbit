@@ -18,6 +18,7 @@ node ../store/feature.mjs        # Google Play's banner
 - `--draft` makes a quick rough cut. `--only w-title,w-bell` remakes chosen clips.
 - Clips are kept until the game, the scripts or that cut change, so a second run is quick.
 - `cuts.mjs` is the edit: every shot, its words and its fight. Shots are tied to moments (the launch, a boss's second act, the last kill), not to seconds, and each has spare fights to try. If a balance change moves things, the film looks for the moment again.
+- A shot can start in the campaign (`camp`, `path`, `route`), and `say` plays one of the hunter's recorded lines with its words on screen. `voice.mjs` finds the recording, so the line must exist in the game.
 - `score.mjs` makes the sound from the game's own synth, using what the game really played in each shot.
 - Look at the results afterwards. A script can't tell whether a shot is still a good one.
 
