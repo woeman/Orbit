@@ -11,3 +11,5 @@
 #orders button.live{border-color:var(--cool);box-shadow:inset 0 0 0 1px var(--cool)}
 .has-orders #radio{bottom:calc(166px + var(--safeB))}
 .has-orders #feed{margin-bottom:52px}
+.has-orders #coach.open~#radio{bottom:calc(250px + var(--safeB))}
+#orders{transition:opacity .3s}body:has(#bars.on) #orders{opacity:0;pointer-events:none}

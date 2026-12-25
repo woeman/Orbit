@@ -52,7 +52,7 @@ export class Guide {
       const x0 = Math.max(3, r.left - 4), x1 = Math.min(W - 3, r.right + 4), y0 = Math.max(3, r.top - 4), y1 = Math.min(H - 3, r.bottom + 4);
       Object.assign(ring.style, { display: 'block', left: x0 + 'px', top: y0 + 'px', width: x1 - x0 + 'px', height: y1 - y0 + 'px' });
       // On a sheet or the console, sit above the whole of it rather than on its cards.
-      const sheet = target.closest('#sheet, #tray'), top = sheet ? Math.min(y0, sheet.getBoundingClientRect().top) : y0;
+      const sheet = target.closest('#sheet, #tray') || (target.closest('#fightBar') && shown($('orders')) ? $('orders') : null), top = sheet ? Math.min(y0, sheet.getBoundingClientRect().top) : y0;
       const above = top - bh - 12 > 60 || y0 > H - y1;
       const mid = Math.max(8 + 14, Math.min(W - 22, (x0 + x1) / 2)), left = Math.max(8, Math.min(W - bw - 8, mid - bw / 2));
       box.style.left = left + 'px'; box.style.top = Math.max(8, Math.min(H - bh - 8, above ? Math.max(top - bh - 12, sheet ? 60 : 0) : y1 + 12)) + 'px';

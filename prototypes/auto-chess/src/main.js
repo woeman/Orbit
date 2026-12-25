@@ -1250,8 +1250,8 @@ function handleEvents(b) {
     } else if (e.type === 'listen') {
       const u = by.get(e.uid);
       view.blast.ring(view.blastVec(u.pos), 0xb08acb, 1.5, 1.4, 0.8);
-      app.leak = (app.leak || 0) + e.n; $('fExp').textContent = app.s.exposure + ' +' + app.leak;
-      pushFeed('Listener transmitting: Exposure +' + e.n, '#c9a0e0');
+      app.leak = e.n; $('fExp').textContent = app.s.exposure + ' +' + app.leak;
+      pushFeed('Listener transmitting: Exposure +1', '#c9a0e0');
       if (e.n === 1) { view.interest(u.pos, 1); sound.play('scan'); }
     } else if (e.type === 'colonyFound') {
       pushFeed('Colony sighted by hunter', '#fa9579');
@@ -1385,7 +1385,7 @@ function debrief(e) {
   if (e.colonyFound) notes += `<p style="color:var(--amber)">The hunter sighted the colony. Later waves will target it.</p>`;
 
   if (e.loot) notes += `<p style="color:var(--fog)">Your ships brought home ${e.loot} Flux.</p>`;
-  notes += Replay.reportNote(e) + Fields.report(e);
+  notes += Replay.reportNote(e) + Fields.report(e) + Orders.report(e);
   const n = Story.fieldNotes(s, e);
   if (app.mode === 'play') saveRun(s);
   showModal(`${e.round === lastRound(s) - 1 ? scene('gate') : ''}<div class="eyebrow">Debrief / round ${e.round} of ${lastRound(s)}</div>
@@ -1570,7 +1570,7 @@ const guide = new Guide([
   { id: 'scan', when: () => inPrep() && G.deployed(app.s).length > 0 && noSheet(), at: () => $('scanBtn'), done: () => app.s && (app.s.scanned || app.s.round > 1), ok: 'Not now',
     text: 'A <b>scan</b> spends Energy to show which side the wave comes from, and how. Energy refills every round.' },
   { id: 'launch', when: () => inPrep() && G.deployed(app.s).length > 0 && noSheet(), at: () => $('fightBtn'), done: () => app.s && (app.s.phase !== 'prep' || app.s.round > 1),
-    text: 'When you are happy, <b>launch</b>. Your ships fight by themselves.' },
+    get text() { return 'When you are happy, <b>launch</b>. Your ships fight by themselves' + (app.s && G.ordersOn(app.s) ? ', and Energy you have left pays for orders during the fight.' : '.'); } },
   { id: 'fight', when: () => app.mode === 'play' && app.battle && app.intro <= 0 && !app.battle.over, at: () => document.querySelector('#fightBar .spd'), ok: 'Got it', done: () => app.s && app.s.round > 1,
     text: 'Drag and pinch to look around. Speed it up here, or tap a ship to see how it is doing.' },
   { id: 'orders', when: () => app.mode === 'play' && app.battle && app.battle.orders && app.battle.orders.energy >= ORDER.cost && app.intro <= 0 && !app.battle.over, at: () => document.querySelector('[data-order=guns]'), ok: 'Got it', done: () => app.battle && app.battle.orders && app.battle.orders.used.length > 0,

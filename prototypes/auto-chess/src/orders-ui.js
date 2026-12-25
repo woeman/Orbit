@@ -36,7 +36,11 @@ export function planner(b) { if (h.app.mode !== 'watch') return; const k = advis
 // What an order looks like, from the fight's own event.
 export function show(e, b) {
   const [style, hex, css] = LOOK[e.id];
+  if (e.done != null) return h.feed('Brace kept off ' + e.done + ' damage', css);
   h.feed(ORDERS[e.id].name, css);
   for (const u of b.units) if (u.side === 0 && u.alive && !u.fixed) h.view.powerEffect(style, u.pos, { color: hex, hull: u.hull });
 }
 export const note = `What you do not spend is still there in the fight: each fleet order costs ${ORDER.cost}.`;
+// What each order came to, for the debrief.
+const DID = { guns: n => (n ? `did ${n} damage` : 'found nothing to hit'), brace: n => (n ? `kept off ${n} damage` : 'nothing hit while it held'), dark: n => (n ? `hid ${n} ship${n === 1 ? '' : 's'} the hunter could see` : 'the hunter had no ship in sight to lose') };
+export const report = e => (e.orders ? `<p style="color:var(--fog)">Orders: ${e.orders.map(o => `<b>${ORDERS[o.id].name}</b> ${DID[o.id](o.n)}`).join('; ')}.</p>` : '');

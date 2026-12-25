@@ -567,6 +567,7 @@ export function fire(b, u, e) {
   if (hit) {
     dmg = Math.round(dmg);
     applyDamage(b, u, e, dmg, ev);
+    if (tags.includes('order')) b.orders.did.guns += ev.dmg;
     if (!e.fixed && e.alive) {
       if (st.pin) {
         SIG.hold(b, u, e, st.pin);

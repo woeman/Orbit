@@ -5,7 +5,7 @@
 import { RULES } from './data.js';
 
 const S = s => Math.round(s * RULES.tickHz);
-export const ORDER = { cost: 3, gunsMul: 1.25, braceS: 4, braceCut: 0.6, darkS: 4, wave: 1.04 };
+export const ORDER = { cost: 3, gunsMul: 1.25, braceS: 5, braceCut: 0.5, darkS: 4, wave: 1.04 };
 export const ORDERS = {
   guns: { name: 'All guns', text: `Every ship is ready to fire at once. Its next shot cannot miss through dodging and hits ${Math.round((ORDER.gunsMul - 1) * 100)}% harder.` },
   brace: { name: 'Brace', text: `For ${ORDER.braceS} seconds your ships and the colony take ${Math.round((1 - ORDER.braceCut) * 100)}% less damage.` },
@@ -14,7 +14,7 @@ export const ORDERS = {
 export const ORDER_LIST = Object.keys(ORDERS);
 
 // energy: what the player did not spend before launch.
-export function setup(b, energy) { b.orders = energy == null ? null : { energy, used: [], queue: [], braceUntil: 0 }; }
+export function setup(b, energy) { b.orders = energy == null ? null : { energy, used: [], queue: [], braceUntil: 0, did: { guns: 0, brace: 0, dark: 0 } }; }
 const crew = b => b.units.filter(u => u.side === 0 && u.alive && !u.fixed);
 // Why an order cannot be given now, or null if it can.
 export function closed(b, id) {
@@ -37,16 +37,25 @@ export function give(b, id) {
 
 // Called by sim.js at the start of a tick.
 export function tick(b) {
-  if (!b.orders || !b.orders.queue.length) return;
+  if (!b.orders) return;
+  if (b.orders.braceUntil && b.tick === b.orders.braceUntil) b.events.push({ type: 'order', id: 'brace', done: Math.round(b.orders.did.brace) });
+  if (!b.orders.queue.length) return;
   for (const id of b.orders.queue.splice(0)) {
     if (id === 'guns') for (const u of crew(b)) { u.cooldown = 0; u.volley = true; }
     if (id === 'brace') b.orders.braceUntil = b.tick + S(ORDER.braceS);
-    if (id === 'dark') for (const u of crew(b)) { u.cloakLeft = Math.max(u.cloakLeft, S(ORDER.darkS)); u.cloaked = true; u.revealUntil = 0; }
+    if (id === 'dark') for (const u of crew(b)) {
+      if (!u.cloaked && b.seen[1].has(u.uid)) b.orders.did.dark++; // it was in their sights
+      u.cloakLeft = Math.max(u.cloakLeft, S(ORDER.darkS)); u.cloaked = true; u.revealUntil = 0; }
     b.events.push({ type: 'order', id });
   }
 }
 export const bracing = b => !!b.orders && b.tick < b.orders.braceUntil;
-export const taken = (b, e, dmg) => (e.side === 0 && bracing(b) ? Math.round(dmg * ORDER.braceCut) : dmg);
+export function taken(b, e, dmg) {
+  if (e.side !== 0 || !bracing(b)) return dmg;
+  const cut = Math.round(dmg * ORDER.braceCut);
+  if (!(e.kind === 'colony' && b.colonyDamage >= b.perFight)) b.orders.did.brace += Math.min(e.hp, dmg) - Math.min(e.hp, cut); // sealed bulkheads need no help
+  return cut;
+}
 
 // The planner's own judgement, for watch mode and the balance bots. Call it once a tick.
 export function advise(b) {

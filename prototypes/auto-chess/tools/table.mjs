@@ -97,12 +97,12 @@ function fight(s, orders = []) {
   const b = r.battle, by = new Map(b.units.map(u => [u.uid, u])), fired = new Map();
   p(`-- Fight, round ${s.round}: contact from ${BEARINGS[s.wave.approach].name}`);
   while (!b.over) {
-    for (const o of plan) if (!o.done && b.tick >= o.at * RULES.tickHz) { o.done = true; const r = give(b, o.id); p('  ' + o.at + 's order ' + (r.ok ? ORDERS[o.id].name : 'REFUSED: ' + r.msg) + '. In sight then: ' + b.units.filter(u => u.side === 1 && u.alive && b.seen[0].has(u.uid)).length + ' hunter ships, fleet hull ' + Math.round(b.units.filter(u => u.side === 0 && !u.fixed).reduce((n, u) => n + u.hp, 0))); }
+    for (const o of plan) if (!o.done && b.tick >= o.at * RULES.tickHz) { o.done = true; const r = give(b, o.id); p('  ' + o.at + 's order ' + (r.ok ? ORDERS[o.id].name + '.' : 'REFUSED: ' + r.msg) + ' In sight then: ' + b.units.filter(u => u.side === 1 && u.alive && b.seen[0].has(u.uid)).length + ' hunter ships, fleet hull ' + Math.round(b.units.filter(u => u.side === 0 && !u.fixed).reduce((n, u) => n + u.hp, 0))); }
     step(b);
     const at = (b.tick / RULES.tickHz).toFixed(0) + 's ';
     for (const e of b.events) {
       const u = e.uid != null ? by.get(e.uid) : null;
-      if (e.type === 'destroyed') p('  ' + at + (u.side ? 'KILL ' : 'LOST ') + u.name + ' (by ' + by.get(e.by).name + ')' + (u.side || u.fixed ? '' : ', comes back damaged'));
+      if (e.type === 'destroyed') p('  ' + at + (u.side ? 'KILL ' : 'LOST ') + u.name + ' (by ' + (by.get(e.by) ? by.get(e.by).name : 'the battlefield') + ')' + (u.side || u.fixed ? '' : ', comes back damaged'));
       else if (e.type === 'power' && u) fired.set(u.name, (fired.get(u.name) || 0) + 1);
       else if (e.kind === 'rain') fired.set('Ring rain hits', (fired.get('Ring rain hits') || 0) + 1);
       else if (e.type === 'strange') { const k = { echo: 'is still there:', quiet: 'goes silent:', door: 'the Slow Door opens' }[e.kind] || e.kind; p('  ' + at + k + ' ' + (e.to != null ? by.get(e.to).name : u ? u.name : '')); }
@@ -120,6 +120,7 @@ function fight(s, orders = []) {
   if (entry.burst >= 60) p('  Bursting shells did ' + entry.burst + ' damage to ships standing side by side');
   if (fired.size) p('  Powers that fired: ' + [...fired].map(([n, k]) => n + ' ' + k).join(', '));
   if (entry.razed.length) p('  Defences lost: ' + entry.razed.join(', '));
+  if (entry.orders) p('  Orders: ' + entry.orders.map(o => ORDERS[o.id].name + ' ' + { guns: 'did ' + o.n + ' damage', brace: 'kept off ' + o.n, dark: 'hid ' + o.n + ' ships' }[o.id]).join(', '));
   if (entry.sector) p('  Sector ' + SECTORS[entry.sector.id].name + ': ' + (entry.sector.prize ? 'paid ' + entry.sector.prize : 'no pay'));
   if (entry.boss) p('  ' + (entry.boss.down ? bossEnding(s, entry) : 'The rare boss is still out there.'));
   return { ok: true, msg: '' };
