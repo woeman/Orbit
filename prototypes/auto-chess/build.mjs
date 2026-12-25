@@ -19,13 +19,15 @@ const ENV_TEX = {
   entity: ['entity.jpg', 'image/jpeg'],
 };
 
+// Paintings for the opening, the last wave and the two endings (art/ui/scenes).
+const SCENES = ['room', 'gate', 'hush', 'eye'];
+
 // The heavy art, in the order it should arrive. src/assets.js picks it up.
 async function heavyArt() {
   const env = k => [k, fs.readFileSync(`${here}art/env/${ENV_TEX[k][0]}`)];
-  const file = p => shrinkGlb(fs.readFileSync(here + p));
-  const hulls = await Promise.all(SHIP_KEYS.map(async key => [key, await file(`art/hulls/${key}.glb`)]));
-  const refits = ['refits', await file('art/refits/refits.glb')];
-  return [...Object.keys(ENV_TEX).map(env), ...hulls, refits];
+  const hulls = await Promise.all([...SHIP_KEYS.map(k => [k, `hulls/${k}`]), ['refits', 'refits/refits']].map(async ([k, f]) => [k, await shrinkGlb(fs.readFileSync(`${here}art/${f}.glb`))]));
+  const scenes = SCENES.map(k => ['scene-' + k, fs.readFileSync(`${here}art/ui/scenes/${k}.jpg`)]);
+  return [...scenes, ...Object.keys(ENV_TEX).map(env), ...hulls];
 }
 
 const artKeys = {
@@ -33,7 +35,7 @@ const artKeys = {
   setup(b) {
     b.onResolve({ filter: /^virtual:art-keys$/ }, () => ({ path: 'virtual:art-keys', namespace: 'art-keys' }));
     b.onLoad({ filter: /.*/, namespace: 'art-keys' }, () => ({ loader: 'js', contents:
-      `export const HULL_KEYS = ${JSON.stringify(SHIP_KEYS)};\nexport const ENV_MIME = ${JSON.stringify(Object.fromEntries(Object.entries(ENV_TEX).map(([k, v]) => [k, v[1]])))};` }));
+      `export const SCENE_KEYS = ${JSON.stringify(SCENES)};\nexport const HULL_KEYS = ${JSON.stringify(SHIP_KEYS)};\nexport const ENV_MIME = ${JSON.stringify(Object.fromEntries(Object.entries(ENV_TEX).map(([k, v]) => [k, v[1]])))};` }));
   },
 };
 
@@ -46,9 +48,7 @@ const inlineUiAssets = {
       for (const key of SHIP_KEYS) thumbs[key] = `data:image/jpeg;base64,${fs.readFileSync(`${here}art/ui/thumbs/${key}.jpg`).toString('base64')}`;
       const titleBuf = fs.readFileSync(`${here}art/ui/title-painted.jpg`);
       const titleBg = `data:image/jpeg;base64,${titleBuf.toString('base64')}`;
-      // The paintings for the opening, the last wave and the two endings.
-      const scenes = Object.fromEntries(['room', 'gate', 'hush', 'eye'].map(k => [k, `data:image/jpeg;base64,${fs.readFileSync(`${here}art/ui/scenes/${k}.jpg`).toString('base64')}`]));
-      return { contents: `export const UI_ASSETS = ${JSON.stringify({ thumbs, titleBg, scenes })};`, loader: 'js' };
+      return { contents: `export const UI_ASSETS = ${JSON.stringify({ thumbs, titleBg, scenes: {} })};`, loader: 'js' };
     });
   },
 };

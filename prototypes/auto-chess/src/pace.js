@@ -3,6 +3,13 @@
 // are late, steps back up slowly, and never retries a level that failed.
 const WINDOW = 45, SETTLE = 20;
 
+// Where to begin: one step above what this phone held last time, so a slow phone
+// starts smooth and one that was only hot gets its sharpness back.
+export function startStep(steps, last) {
+  const i = typeof last === 'number' ? steps.findIndex(x => x >= last - 0.01) : -1;
+  return i < 0 ? steps.length - 1 : Math.min(steps.length - 1, i + 1);
+}
+
 export class Pace {
   // steps: pixel ratios to choose from, sharpest last. set(i) applies one.
   constructor(steps, start, set) { this.steps = steps; this.i = start; this.set = set; this.ceil = steps.length - 1; this.best = 16.7; this.good = 0; this.clear(); }

@@ -4,6 +4,19 @@ import * as THREE from 'three';
 
 const TEAL = new THREE.Color(0.10, 0.36, 0.36), BLOOD = new THREE.Color(0.62, 0.07, 0.06);
 
+// The soft light the sky throws on the ice, as a curve in the surface's facing.
+// Fitted to buildSpaceEnvMap in render.js (off by at most 0.004), so the moon,
+// the biggest thing on screen, needs no lookups for it. If that map changes,
+// fit this again or drop the lights_fragment_maps line below.
+const SKYLIGHT = `
+        #ifdef USE_ENVMAP
+        { vec3 w = normalize((vec4(geometryNormal, 0.0) * viewMatrix).xyz);
+          vec3 e = vec3(0.13601, 0.11081, 0.08307) + vec3(-0.02624, -0.01443, -0.00515) * w.x + vec3(0.04633, 0.02480, 0.00880) * w.y + vec3(-0.04228, -0.04570, -0.03716) * w.z
+            + vec3(-0.01867, -0.02042, -0.01793) * w.x * w.y + vec3(-0.04126, -0.03510, -0.02441) * w.y * w.z + vec3(0.02956, 0.02424, 0.01642) * w.x * w.z
+            + vec3(-0.03597, -0.02342, -0.01232) * (w.x * w.x - w.z * w.z) + vec3(-0.03258, -0.01757, -0.00563) * w.y * w.y;
+          iblIrradiance += PI * e * envMapIntensity; radiance += e * envMapIntensity; }
+        #endif`;
+
 const SHADES = 6, SCARS = 6; // ship shadows and burns drawn at once
 export function dressMoon(material, sunDir, saturnDir) {
   const vecs = n => ({ value: Array.from({ length: n }, () => new THREE.Vector4()) });
@@ -16,6 +29,7 @@ export function dressMoon(material, sunDir, saturnDir) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vDir; uniform vec3 uSun, uSaturn, uTeal, uBlood; uniform float uDread, uT, uWaveK;
         uniform vec4 uShade[${SHADES}], uScar[${SCARS}], uWave; uniform int uShades;`)
+      .replace('#include <lights_fragment_maps>', SKYLIGHT)
       .replace('#include <opaque_fragment>', `
         float sun = dot(vDir, uSun), day = smoothstep(-0.12, 0.42, sun);
         // Ships throw soft shadows on the ice.

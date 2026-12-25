@@ -3,6 +3,8 @@ import { View } from './render.js';
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, cellPos, dot, dist, lineOfSight } from './geo.js';
 import { HULLS, HULL_ORDER, ROLES, ROLE_ORDER, DOCTRINE, REFITS, REFIT_ORDER, POWERS, DERELICTS, RULES, VAULT_LEVEL_ROUND, repairCost, sendBackRefund, ATTACKS, DEFENCES, DEFENCE_ORDER, REINFORCE, COLONY, PLANS, LEVELS, HUNTER_PATTERNS, HUNTER, PACK, packBonus, modelKey } from './data.js';
 import { UI_ASSETS } from 'virtual:ui-assets';
+import { SCENE_KEYS } from 'virtual:art-keys';
+import { asset } from './assets.js';
 import { DESKS, DESK_ORDER, signatureOf, deskOf, deskCounts, deskTier, attackText, isMatched } from './ships.js';
 import * as Boss from './replay/boss-fx.js';
 import { DESK_CSS, lookOf, showSignature, showStatuses } from './sigfx.js';
@@ -216,6 +218,8 @@ function storyMessage() {
   };
 }
 // A painting across the top of a screen that matters.
+// They arrive before the ships do, and no run starts until the ships are in.
+for (const k of SCENE_KEYS) asset('scene-' + k).then(b64 => { if (b64) UI_ASSETS.scenes[k] = 'data:image/jpeg;base64,' + b64; });
 const scene = k => `<div class="scene ${k}"><i style="background-image:url('${UI_ASSETS.scenes[k]}')"></i></div>`;
 const said = v => `<p class="voice"><b>${esc(v.name)}</b>${esc(v.text)}</p>`;
 const fileBlock = id => { const f = Story.shipFile(id); return f ? `<details class="file"><summary>Vault file</summary><small>Human paperwork, with the Custodian's notes</small><p>${esc(f)}</p></details>` : ''; };
@@ -1718,7 +1722,7 @@ let insetT = 0, skipOdd = false;
 function loop(now) {
   if (!app.manual) requestAnimationFrame(loop);
   const real = now - app.lastFrame;
-  const hidden = app.mode === 'title' && $('modal').classList.contains('title-mode');
+  const hidden = !view.loaded || (app.mode === 'title' && $('modal').classList.contains('title-mode'));
   const idle = !hidden && app.s && app.s.phase !== 'fight' && now - app.touched > 2500 && !view.blast.busy;
   skipOdd = !skipOdd;
   if (hidden) { app.lastFrame = now; sound.tick(); return; }
