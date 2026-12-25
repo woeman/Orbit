@@ -37,7 +37,7 @@ window.shot = (hull, pattern, side, view, w, h, fits, zoom, bg) => {
 window.HP = HUNTER_PATTERNS;`;
 const virt = { name: 'v', setup(b) {
   b.onResolve({ filter: /^virtual:/ }, a => ({ path: a.path, namespace: 'v' }));
-  b.onLoad({ filter: /.*/, namespace: 'v' }, a => ({ contents: a.path.includes('hull') ? `export const HULL_GLBS=${JSON.stringify(glb)};export const REFIT_GLB=${JSON.stringify(refits)};` : 'export const ENV_TEXTURES={},UI_ASSETS={};', loader: 'js' }));
+  b.onLoad({ filter: /.*/, namespace: 'v' }, a => ({ contents: `export const HULL_KEYS=${JSON.stringify(keys)},ENV_MIME={},UI_ASSETS={};`, loader: 'js' }));
 } };
 const js = (await build({ stdin: { contents: entry, resolveDir: here }, bundle: true, write: false, format: 'iife', plugins: [virt] })).outputFiles[0].text;
 const br = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -45,6 +45,8 @@ const page = await br.newPage({ viewport: { width: 1500, height: 1000 } });
 page.on('pageerror', e => console.error(e.message));
 await page.setContent('<body style="margin:0;background:#0b0910;color:#b9b2a4;font:14px sans-serif"></body>');
 await page.addScriptTag({ content: js });
+// Hand the models over the way the built page does.
+await page.evaluate(art => { for (const [k, b64] of Object.entries(art)) { const el = document.createElement('script'); el.type = 'text/plain'; el.id = 'art-' + k; el.textContent = b64; document.body.append(el); window.orbitAsset(k); } }, { ...glb, refits });
 await page.evaluate(() => window.ready);
 const CLASS = { rasp: 'destroyer', cantor: 'cruiser', brood: 'cruiser', hollow: 'battleship' };
 if (mode === 'thumbs') {

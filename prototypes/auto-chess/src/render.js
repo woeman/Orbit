@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import { dressMoon, skyTint, tagTexture, behindMoon } from './look.js';
 import { Pace } from './pace.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { HULL_GLBS, REFIT_GLB } from 'virtual:hull-glbs';
-import { ENV_TEXTURES } from 'virtual:env-textures';
+import { HULL_KEYS, ENV_MIME } from 'virtual:art-keys';
+import { asset } from './assets.js';
+import { skipDarkLights, joinParts } from './lean.js';
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, MOON_R, dot } from './geo.js';
 import { HULLS, ROLES, modelKey } from './data.js';
 import { Fx } from './fx.js';
@@ -52,13 +53,15 @@ function loadEnvTextures(maxAniso = 4) {
     tex.wrapS = wrapS;
     tex.wrapT = wrapT;
     tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    tex.anisotropy = aniso;
+    // Only the moon is ever seen edge on. The far pictures are always magnified.
+    tex.anisotropy = key.startsWith('moon') ? aniso : 1;
     tex.generateMipmaps = true;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.magFilter = THREE.LinearFilter;
-    img.onload = () => { tex.needsUpdate = true; resolve(); };
+    // Unpacked off to the side first, so showing it doesn't stall a frame.
+    img.onload = () => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => { tex.needsUpdate = true; resolve(); });
     img.onerror = () => resolve();
-    img.src = ENV_TEXTURES[key];
+    asset(key).then(b64 => { if (b64) img.src = `data:${ENV_MIME[key]};base64,${b64}`; else resolve(); });
     map[key] = tex;
   }));
   return { map, ready: Promise.all(promises) };
@@ -165,7 +168,7 @@ export function preloadHulls() {
   if (hullLoadPromise) return hullLoadPromise;
   const loader = new GLTFLoader();
   hullLoadPromise = Promise.all(
-    Object.entries(HULL_GLBS).map(([key, b64]) => new Promise((resolve, reject) => {
+    HULL_KEYS.map(async key => { const b64 = await asset(key); if (b64) await new Promise((resolve, reject) => {
       loader.parse(base64ToArrayBuffer(b64), '', gltf => {
         gltf.scene.traverse(o => {
           if (o.isMesh && o.material) {
@@ -179,12 +182,13 @@ export function preloadHulls() {
         hullTemplates.set(key, gltf.scene);
         resolve();
       }, reject);
-    })).concat(new Promise((resolve, reject) => {
-    loader.parse(base64ToArrayBuffer(REFIT_GLB), '', gltf => {
-      gltf.scene.traverse(o => { if (o.isMesh) { o.material.emissiveIntensity = 1.6; o.material.envMapIntensity = 1.5; o.material.side = THREE.DoubleSide; refitParts.set(o.name, o); } });
-      resolve();
-    }, reject);
-  }))).then(() => { hullsLoaded = true; });
+    }); }).concat((async () => { const b64 = await asset('refits'); if (b64) await new Promise((resolve, reject) => {
+      loader.parse(base64ToArrayBuffer(b64), '', gltf => {
+        gltf.scene.traverse(o => { if (o.isMesh) { o.material.emissiveIntensity = 1.6; o.material.envMapIntensity = 1.5; o.material.side = THREE.DoubleSide; refitParts.set(o.name, o); } });
+        resolve();
+      }, reject);
+    }); })()),
+  ).then(() => { hullsLoaded = true; });
   return hullLoadPromise;
 }
 
@@ -303,8 +307,8 @@ export function buildShip(spec, side) {
     hullRoot.traverse(o => { const j = /^jet_\d+_(\d+)$/.exec(o.name); if (j) own.push([o, j[1] / 1000]); });
     if (!own.length) { const e = hullRoot.getObjectByName('hp_engine'); if (e) own.push([e, WAIST[key][0] * 0.48]); }
     for (const [o, r] of own) o.add(jet(r * muffle));
-    const mat = refits.length ? refitMaterial(side) : null;
-    for (const r of refits) attachRefit(r, key, spec.hull, mat, hullRoot);
+    const mat = refits.length && refitParts.size ? refitMaterial(side) : null;
+    if (mat) { for (const r of refits) attachRefit(r, key, spec.hull, mat, hullRoot); joinParts(hullRoot, { only: [mat], cache: geoCache, key: 'refits|' + key + '|' + refits.join() }); }
     muzzle = hullRoot.getObjectByName('hp_muzzle') || null;
     hullRoot.updateMatrixWorld(true);
     hullRoot.traverse(o => { if (o.userData.jet) { const p = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld); jets.push({ x: p.x, y: p.y, z: p.z, r: o.userData.jet }); } });
@@ -723,6 +727,7 @@ function buildShieldShell(radius) {
 export class View {
   constructor(canvas) {
     this.canvas = canvas;
+    skipDarkLights();
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -755,7 +760,31 @@ export class View {
     this.epic = new Epic(this, SUN_DIR);
     this.epic.adopt(this.blast);
     // Shaders for the big moments are made ready now, not in the middle of one.
-    this.ready = Promise.all([preloadHulls(), env.ready]).then(() => { this.renderer.compile(this.scene, this.camera); });
+    this.loaded = false;
+    this.ready = Promise.all([preloadHulls(), env.ready]).then(() => this.warmUp()).catch(e => console.error(e)).then(() => { this.loaded = true; });
+  }
+
+  // Everything the graphics chip needs, handed over while the title is up.
+  async warmUp() {
+    const rest = () => new Promise(done => setTimeout(done, 0)), seen = new Set();
+    const send = async t => { if (t && t.image && !seen.has(t)) { seen.add(t); this.renderer.initTexture(t); await rest(); } };
+    for (const t of Object.values(this.envTex)) await send(t);
+    const maps = [];
+    for (const tpl of hullTemplates.values()) tpl.traverse(o => { if (o.isMesh) for (const mt of [].concat(o.material)) maps.push(mt.map, mt.emissiveMap); });
+    for (const t of maps) await send(t);
+    // One solid and one cloaked ship a side, with every kind of refit part, kept
+    // so that their shaders are too.
+    const all = ['veil', 'baffle', 'aegis', 'plate'];
+    this.samples = new THREE.Group();
+    for (const side of [0, 1]) for (const see of [false, true]) for (const refits of [[], all]) {
+      const s = buildShip({ hull: 'corvette', refits }, side);
+      if (see) for (const mt of s.userData.look.list) mt.transparent = true;
+      this.samples.add(s);
+    }
+    this.scene.add(this.samples);
+    const done = this.renderer.compileAsync ? this.renderer.compileAsync(this.scene, this.camera) : this.renderer.compile(this.scene, this.camera);
+    this.scene.remove(this.samples);
+    await done;
   }
 
   buildWorld() {
@@ -772,13 +801,14 @@ export class View {
     sc.add(coolShadow);
 
     // Dusty sepia & bruised violet nebula sky sphere (matches ice-shadow.png & saturn-gate.png)
+    // Painted after the solid things, so the sky behind the moon and ships is never worked out.
     const sky = new THREE.Mesh(
       new THREE.SphereGeometry(220, 48, 32),
       new THREE.MeshBasicMaterial({ map: this.envTex.sky, side: THREE.BackSide, depthWrite: false }),
     );
     this.strange = { on: false, k: 0, c: new THREE.Color() };
     this.skyMat = sky.material; skyTint(this.skyMat, 0);
-    sky.renderOrder = -3;
+    sky.renderOrder = 50; // among the solid things; the stars are see-through and still come later
     sc.add(sky);
 
     // Small round multi-size, varied-warmth stars (mostly faint)
@@ -869,7 +899,7 @@ export class View {
           color: C.amber, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false,
         }));
         m.userData = { shell, cell: c.id };
-        m.renderOrder = 2;
+        m.renderOrder = 2; m.matrixAutoUpdate = false;
         this.scene.add(m);
         this.cellMeshes[shell].push(m);
 
@@ -879,7 +909,7 @@ export class View {
           color: C.amber, transparent: true, opacity: 0, depthWrite: false,
         }));
         outline.visible = false;
-        outline.renderOrder = 3;
+        outline.renderOrder = 3; outline.matrixAutoUpdate = false;
         this.scene.add(outline);
         this.cellOutlines[shell].push(outline);
       }
@@ -1039,6 +1069,7 @@ export class View {
             ? (this.shellView === 'both' ? baseOp : baseOp * 1.45)
             : 0.025;
 
+      if (fight && this.boardQuiet) continue; // no cell is lit in a fight
       const meshes = this.cellMeshes[shell];
       const outlines = this.cellOutlines[shell];
       for (let idx = 0; idx < meshes.length; idx++) {
@@ -1084,6 +1115,7 @@ export class View {
         ol.visible = lineOp > 0.001;
       }
     }
+    this.boardQuiet = fight;
   }
 
   // ships: [{ key, spec, side, pos:[x,y,z], face:[x,y,z]|null, hp, maxHp, cloaked, visible, echo, selected, alive, damaged }]
@@ -1438,6 +1470,7 @@ export class View {
     beacon.position.set(-0.024, 0.214, 0.022);
     g.add(beacon);
 
+    joinParts(g, { keep: [beacon] });
     this.scene.add(g);
 
     // Subtle localized warm window bounce on the ice (deliberately faint, never a glowing orb)
@@ -1559,6 +1592,7 @@ export class View {
       eye.position.y = 0.132; g.add(eye);
       g.userData.blink = eye;
     }
+    joinParts(g, { keep: [g.userData.blink], cache: geoCache, key: 'defence|' + type });
     this.scene.add(g);
     return g;
   }
@@ -1799,7 +1833,7 @@ export class View {
     }
     const moonHit = this.raycaster.intersectObject(this.moon)[0];
     const meshes = shells.flatMap(s => this.cellMeshes[s]);
-    meshes.forEach(m => { m.visible = true; });
+    meshes.forEach(m => { m.visible = true; }); this.boardQuiet = false;
     const hits = this.raycaster.intersectObjects(meshes);
     const h = hits.find(x => !moonHit || x.distance < moonHit.distance);
     if (h) return { shell: h.object.userData.shell, cell: h.object.userData.cell };
@@ -1832,6 +1866,9 @@ export class View {
     this.epic.update(dt, ft, this.dreadNow, phase);
     if (this.renderless) return;
     this.epic.render(this.renderer, this.camera);
+    // The bloom pass has just placed everything; once a frame is enough.
+    this.scene.matrixWorldAutoUpdate = !this.epic.on;
     this.renderer.render(this.scene, this.camera);
+    this.scene.matrixWorldAutoUpdate = true;
   }
 }
