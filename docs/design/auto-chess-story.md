@@ -11,7 +11,7 @@ Branch `claude/story-and-dread`, 25 Dec 2026. Words are in `prototypes/auto-ches
 - **Signs.** Each report carries one observation matched to what just happened. Signs never hint at the next wave.
 - **Earth's news.** Grok's 60 headlines run in the reports. Stranger ones take over from Exposure 40.
 - **Vault files.** Grok's ship files, written earlier and never shown, now open from a ship's card.
-- **Endings.** Five kinds, each with a news bulletin and a list of what your choices cost people. A loss starts as ordinary news, then every item ends the same way.
+- **Endings.** Five kinds, each with a news bulletin and a list of what your choices cost people. A loss starts as ordinary news, then the signal drops.
 
 ## Balance
 
@@ -21,7 +21,7 @@ Bot survival on Standard over 200 seeds: 82% without messages, 84% always taking
 
 A separate checker read everything against the bible and tested the signs over 600 bot runs. It found lines that broke human ignorance, and signs that claimed things the fight had not shown. Those were rewritten or limited to fights where they hold. Seven of Grok's ship files had small edits.
 
-One older conflict is left for Will: the hunter speaks in the first person on the prep screen ("I have brought longer guns"). The bible says never to show a message claiming to know the hive's thoughts. That holds only if the hunter counts as part of the hive.
+Will ruled on 25 Dec 2026 that the hunter is separate from the hive, so its first-person lines on the prep screen stand. Three lines that described its ships like the hive's parasites were rewritten. The losing endings used to show people falling into unison, which is what the hive does. They now belong to the hunter: it arrives as one ship, it speaks, and nobody on Earth can agree on what is in the sky.
 
 ## New lore for Will to veto
 
@@ -46,6 +46,7 @@ One older conflict is left for Will: the hunter speaks in the first person on th
 - Wrecks hold a tool for a seven-fingered hand, old repairs made by something with hands, marks like a child's height chart, and a clean cabin-sized space.
 - Every buoy hears the Grave Bell at the same instant.
 - Wreckage drifts into a line.
+- When it wins, it may pass Earth and stop above the Custodian's vault, as if it was hunting the Custodian. Nothing confirms this.
 
 **The Custodian**
 - It has a name that no living person was told, and Earth's last message uses it.

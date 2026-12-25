@@ -4,7 +4,7 @@
 // signs only describe the fight that has just ended.
 import { rng, hashStr } from './sim.js';
 import { REFITS, COLONY, RULES } from './data.js';
-import { PROLOGUE, OPENINGS, DISPATCHES, VOICES, VOICE_SPARE, UNISON, SIGNS, NEWS_UNEASY, NEWS_UNISON, ENDINGS, LISBON_END, VERDICT } from './story-text.js';
+import { PROLOGUE, OPENINGS, DISPATCHES, VOICES, VOICE_SPARE, UNISON, SIGNS, NEWS_UNEASY, NEWS_CUT, ENDINGS, LISBON_END, VERDICT, LAST_WORDS } from './story-text.js';
 import { bossEnding } from './replay/bosses.js';
 import NEWS from '../../../docs/lore/grok/auto-chess/vault-news.json' with { type: 'json' };
 import FILES from '../../../docs/lore/grok/auto-chess/ship-files.json' with { type: 'json' };
@@ -171,7 +171,8 @@ export function ending(s, e) {
     sign: s.wave && s.wave.rare ? bossEnding(s, e) : s.wave && s.wave.boss ? one(SIGNS.bell, r) : '',
     lisbon: met ? LISBON_END[won ? 'won' : 'lost'][met] : '',
     // A win is an ordinary bulletin. A loss starts as one.
-    bulletin: won ? bulletin : bulletin.map(h => h.split('. ')[0].replace(/\.$/, '') + '. ' + NEWS_UNISON),
+    lastWords: won ? '' : one(LAST_WORDS, r),
+    bulletin: won ? bulletin : bulletin.map(h => h.split('. ')[0].replace(/\.$/, '') + '. ' + NEWS_CUT),
     costs: st.costs.slice(), verdict: VERDICT[won ? 'won' : 'lost'],
   };
 }

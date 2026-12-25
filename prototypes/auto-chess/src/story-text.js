@@ -1,8 +1,10 @@
 // Every line of story in the auto-chess game. Words only: src/story.js decides
-// what is shown and when. docs/LORE_BIBLE.md is the source of truth. Three
+// what is shown and when. docs/LORE_BIBLE.md is the source of truth. Four
 // rules are easy to break here:
 //   - nothing may claim to know what the hunter or the hive thinks. Report what
 //     was seen, and leave more than one explanation standing;
+//   - the hunter is not part of the hive (Will, 25 Dec 2026). Its ships are built,
+//     not grown: keep the parasites' black limbs and violet joints off them;
 //   - the armada and the moon are machines only. Nobody is aboard;
 //   - a victory proves that a signal stopped, never that nobody heard it.
 
@@ -95,12 +97,12 @@ export const DISPATCHES = [
         after: 'A permit is found to be missing a page. He buys a football team instead, and is happier.' },
     ] },
   { id: 'husk', from: 'Low orbit · salvage drone', title: 'Still warm',
-    body: 'One wreck has not cooled. It is black glass and thin limbs, with a faint violet light at the joints. Lodged in its side is a tool made for a hand with seven fingers.',
+    body: 'One wreck has not cooled. Its reactor is gone, and one lamp on its bow is still lit. Lodged in its side is a tool made for a hand with seven fingers.',
     options: [
       { label: 'Bring it inside', part: 'coil', colony: -60,
         after: 'The coil at its heart still works. So does something else. Dome four is sealed after the tapping starts, and the tapping stops when the last door is shut.' },
       { label: 'Drop it into Saturn',
-        after: 'It takes nine hours to fall out of sight. The violet light does not go out. It only gets further away.' },
+        after: 'It takes nine hours to fall out of sight. The lamp does not go out. It only gets further away.' },
     ] },
   { id: 'dome', from: 'Enceladus · dome six', title: 'Twenty-one degrees',
     body: 'Dome six is holding itself at twenty-one degrees, with air a person could breathe. No person has ever been on Enceladus. The dome has been doing it since the first night.',
@@ -326,8 +328,8 @@ export const SIGNS = {
     'It was over quickly. They had brought very little. I would like to know why.',
   ],
   any: [
-    'One of the wrecks carries a scale pattern from no world I have on file. Under it is another pattern, older, from a world I do.',
-    'A limb recovered from the debris had been repaired, a long time ago, with great care, by something with hands.',
+    'One of the wrecks is plated in metal from no yard I have on file. Under it is another layer, older, from a yard I do.',
+    'A gun mount recovered from the debris had been repaired, a long time ago, with great care, by something with hands.',
     'Their hulls carry no numbers. I looked for a name and found a row of marks, like a height chart on a door frame.',
   ],
 };
@@ -347,8 +349,9 @@ export const NEWS_UNEASY = [
   'A stadium crowd finishes the anthem early, together. The band catches up.',
   'Lost-property offices are empty. People say they knew where to look.',
 ];
-// Said by every bulletin at once when the run is lost.
-export const NEWS_UNISON = 'Then everybody stops, and looks at the same empty patch of sky.';
+// Cuts into every bulletin when the run is lost. The hive makes people agree;
+// the hunter is something else, so here nobody can.
+export const NEWS_CUT = 'Then the signal drops. When it comes back, nobody can agree on what is in the sky.';
 
 // ---------- the endings ----------
 // Picked by how the run ended. {fleet} is the ship that did the most work.
@@ -373,8 +376,8 @@ export const ENDINGS = {
     'The domes go dark one at a time, in the order they were built. It looks very much as though something is reading the numbers on the doors.',
   ],
   found: [
-    'There is no fleet over Earth and no fire. The lights stay on. The trains run. Eight billion people take the same breath.',
-    'It is early evening in Lisbon. Nobody screams. In every city the arguments stop, a little before the end.',
+    'One ship comes. It stops above Lisbon at dusk and puts its lamps out. By morning there is one above every city that ever built a telescope.',
+    'It passes Earth without slowing. It stops over the far side of the Moon, above a vault that is on no map, and waits for you to say something.',
   ],
 };
 // A last word on Inês Valadares, if the player met her.
@@ -384,10 +387,16 @@ export const LISBON_END = {
     left: 'In Lisbon Inês Valadares takes another plate of Saturn. It is a very good one. There is nothing on it. She looks at it for a long time.',
   },
   lost: {
-    bought: 'In Lisbon the manager of an espresso bar goes out to the street and looks up with all the others. She is the only one who knows where Saturn is.',
-    left: 'In Lisbon Inês Valadares sees it first. For four minutes she is the only person on Earth who knows. Then nobody is the only person.',
+    bought: 'In Lisbon the manager of an espresso bar goes out to the street and points. She is the only one who knows which light is Saturn, and which one is not.',
+    left: 'In Lisbon Inês Valadares gets it on the first plate. It is not a scratch. For four minutes she is the only person on Earth who knows.',
   },
 };
+// The hunter's last words when it wins. It has learned the player, not the plan.
+export const LAST_WORDS = [
+  'You hid them well. You hid them the same way every time.',
+  'I know where they are now. I have known how you think for some time.',
+  'You may stop moving the ships.',
+];
 export const VERDICT = {
   won: 'You can prove that the signal stopped. You cannot prove that nobody heard it.',
   lost: 'You will remember this one. It is 2126 again, and the warning light is blinking.',

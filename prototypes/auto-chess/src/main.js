@@ -1372,7 +1372,7 @@ function endScreen(e) {
   showModal(`${scene(won ? 'hush' : 'eye')}<div class="eyebrow">${LEVELS[s.level].name} // seed ${s.seed}${Replay.runLabel(s)}</div>
     <h1 class="${won ? 'win' : 'loss'}">${clean ? 'The hunter loses the trail' : won ? 'Earth is still hidden' : 'Earth is found'}</h1>
     <p>${esc(s.over.why)}</p>
-    ${end.sign ? `<p class="story">${esc(end.sign)}</p>` : ''}<p class="story">${esc(end.text)}</p>${end.lisbon ? `<p class="story">${esc(end.lisbon)}</p>` : ''}
+    ${end.sign ? `<p class="story">${esc(end.sign)}</p>` : ''}<p class="story">${esc(end.text)}</p>${end.lastWords ? said({ name: 'Hunter', text: end.lastWords }) : ''}${end.lisbon ? `<p class="story">${esc(end.lisbon)}</p>` : ''}
     <div class="sect">${won ? 'The morning news' : 'The last bulletin'}</div>${end.bulletin.map(h => `<p class="news">${esc(h)}</p>`).join('')}
     ${end.costs.length ? `<div class="sect">What it cost them</div>${end.costs.map(c => `<p class="news">${esc(c)}</p>`).join('')}` : ''}
     <p class="planline">${esc(end.verdict)}</p>
