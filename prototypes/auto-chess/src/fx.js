@@ -273,7 +273,7 @@ export class Fx {
   }
 
   // One attack. A: muzzle, aim(): live target point, hit: lands or goes wide.
-  attack(style, A, aim, side, hit, onImpact, { surface = false } = {}) {
+  attack(style, A, aim, side, hit, onImpact, { surface = false, tint = null, single = false } = {}) {
     const B0 = aim(), dir = V().subVectors(B0, A), dist = Math.max(0.05, dir.length()); dir.normalize();
     const cross = V().crossVectors(dir, A).normalize();
     // A miss keeps going past the ship and burns out behind it.
@@ -282,7 +282,7 @@ export class Fx {
       const wide = B0.clone().addScaledVector(cross, rnd(0.09, 0.17) * (Math.random() < 0.5 ? -1 : 1)).addScaledVector(V().copy(A).normalize(), rnd(-0.03, 0.12)).addScaledVector(dir, 0.75);
       target = () => wide;
     }
-    const warm = side ? INK.crimson : INK.amber;
+    const warm = side ? INK.crimson : tint || INK.amber;
     const land = (delay, size, heavy) => this.later(delay, () => {
       if (hit) {
         const p = aim();
@@ -293,7 +293,7 @@ export class Fx {
       onImpact && onImpact(dir);
     });
     if (style === 'corvette' || style === 'flak') {
-      const life = 0.1 + dist * 0.055, n = style === 'flak' ? 4 : 3;
+      const life = 0.1 + dist * 0.055, n = style === 'flak' ? 4 : single ? 1 : 3;
       for (let i = 0; i < n; i++) {
         const off = cross.clone().multiplyScalar((i % 2 ? 1 : -1) * 0.018);
         const from = A.clone().add(off);
@@ -303,7 +303,7 @@ export class Fx {
       land(life + 0.06, 0.055, false);
       this.onSound(style === 'flak' ? 'flak' : 'cannon', A);
     } else if (style === 'destroyer') {
-      const col = side ? INK.rose : INK.teal, life = 0.14 + dist * 0.045;
+      const col = side ? INK.rose : tint || INK.teal, life = 0.14 + dist * 0.045;
       for (let i = 0; i < 3; i++) this.shot(A, target, { life, delay: i * 0.07, col, w: 0.028, len: 0.42 });
       this.muzzle(A, dir, col, 0.13); this.ring(A, col, 0.13, 0.2, 0.5);
       land(life + 0.07, 0.075, false);
@@ -324,7 +324,7 @@ export class Fx {
       for (let i = 0; i < 4; i++) {
         const off = cross.clone().multiplyScalar((i - 1.5) * 0.075), from = A.clone().add(off);
         const tgt = hit ? () => aim().addScaledVector(off, 0.55) : () => target().clone().add(off);
-        this.shot(from, tgt, { life, delay: i * 0.055, col: side ? INK.crimson : INK.ochre, w: 0.032, len: 0.2 });
+        this.shot(from, tgt, { life, delay: i * 0.055, col: side ? INK.crimson : tint || INK.ochre, w: 0.032, len: 0.2 });
         this.later(i * 0.055, () => { this.muzzle(from, dir, warm, 0.2); this.smoke(from.clone().addScaledVector(dir, 0.05), 2, 0.11, 0.9, { alpha: 0.4 }); });
         if (hit && i) this.later(life + i * 0.055, () => this.hit(tgt(), dir, side, 0.09));
       }
@@ -332,7 +332,7 @@ export class Fx {
       this.onKick(0.22, dir); land(life, 0.17, true);
       this.onSound('broadside', A);
     } else if (style === 'titan') {
-      const col = side ? INK.crimson : INK.amber, charge = 0.62;
+      const col = side ? INK.crimson : tint || INK.amber, charge = 0.62;
       this.acts.push({ kind: 'charge', t: 0, life: charge, A: A.clone(), col });
       this.light(A, side ? 0xff4a48 : 0xffb060, 1.6, charge + 0.3);
       this.onSound('charge', A);

@@ -3,6 +3,7 @@
 import { BOARD, LOW, HIGH, BEARINGS, dot } from './geo.js';
 import { HULLS, ROLES, REFITS, VAULT, RULES, DEFENCES, COLONY } from './data.js';
 import { norm, add, scale } from './geo.js';
+import { SIGNATURES, deskOf, deskCounts } from './ships.js';
 import * as G from './game.js';
 import { rng, hashStr } from './sim.js';
 
@@ -35,9 +36,9 @@ function fleetFit(s, v) {
   if (HULLS[v.hull].cost >= 4 && heavy < 2) score += 10;
   if (!s.fleet.some(f => f.id === v.id)) score += 6;
   if (v.roles.length > 1) score += 5;
+  // Two or three from one desk give the fleet a bonus.
+  score += [0, 10, 14, 2, 0, 0, 0][deskCounts(s.fleet.filter(f => f.id !== v.id))[deskOf(v)]] || 0;
   if (v.power === 'escrow' && have.picket) score += 8;
-  if (v.power === 'tally' && have.harrier) score += 8;
-  if (v.power === 'minute' && have.shade) score += 8;
   if (v.power === 'widow' && have.harrier) score += 8;
   if (v.power === 'standing' && (have.lance < 2 || have.picket < 2)) score += 6;
   return score;
@@ -167,7 +168,8 @@ export function smartPrep(s) {
     let done = false;
     for (const f of s.fleet.slice().sort((a, b) => HULLS[b.hull].points - HULLS[a.hull].points)) {
       if (f.refits.length >= HULLS[f.hull].slots) continue;
-      const fit = FIT_PREF[f.roles[0]].find(k => !f.refits.includes(k) && REFITS[k].cost <= s.flux - 2);
+      const own = SIGNATURES[f.power]; // the matched refit first
+      const fit = [own && own.match, ...FIT_PREF[f.roles[0]]].find(k => k && !f.refits.includes(k) && REFITS[k].cost <= s.flux - 2);
       if (fit) { done = act(G.refit(s, f.uid, fit), 'Refit ' + f.name + ' with a ' + REFITS[fit].name.toLowerCase() + '.'); break; }
     }
     if (!done) break;
