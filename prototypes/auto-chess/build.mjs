@@ -20,7 +20,7 @@ const ENV_TEX = {
 };
 
 // Paintings for the opening, the last wave and the two endings (art/ui/scenes).
-const SCENES = ['room', 'gate', 'hush', 'eye'];
+const SCENES = ['room', 'gate', 'hush', 'lisbon'];
 
 // The heavy art, in the order it should arrive. src/assets.js picks it up.
 async function heavyArt() {

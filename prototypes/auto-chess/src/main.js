@@ -1373,7 +1373,7 @@ function endScreen(e) {
   const won = s.over.won;
   const clean = won && e && e.result === 'win';
   const end = Story.ending(s, e);
-  showModal(`${scene(won ? 'hush' : 'eye')}<div class="eyebrow">${LEVELS[s.level].name} // seed ${s.seed}${Replay.runLabel(s)}</div>
+  showModal(`${scene(end.scene)}<div class="eyebrow">${LEVELS[s.level].name} // seed ${s.seed}${Replay.runLabel(s)}</div>
     <h1 class="${won ? 'win' : 'loss'}">${clean ? 'The hunter loses the trail' : won ? 'Earth is still hidden' : 'Earth is found'}</h1>
     <p>${esc(s.over.why)}</p>
     ${end.sign ? `<p class="story">${esc(end.sign)}</p>` : ''}<p class="story">${esc(end.text)}</p>${end.lastWords ? said({ name: 'Hunter', text: end.lastWords }) : ''}${end.lisbon ? `<p class="story">${esc(end.lisbon)}</p>` : ''}

@@ -166,8 +166,12 @@ export function ending(s, e) {
   const met = st.flags.bought ? 'bought' : st.flags.left ? 'left' : null;
   const bag = NEWS.slice(), bulletin = [];
   while (bulletin.length < 3) bulletin.push(bag.splice(Math.floor(r() * bag.length), 1)[0]);
+  const text = one(ENDINGS[kind], r);
   return {
-    kind, text: one(ENDINGS[kind], r),
+    kind, text,
+    // The painting follows the words: the domes fall at Enceladus, and the hunter
+    // stops over Lisbon or over the Custodian's own vault on the Moon.
+    scene: won ? 'hush' : kind === 'colony' ? 'gate' : text.includes('Moon') ? 'room' : 'lisbon',
     sign: s.wave && s.wave.rare ? bossEnding(s, e) : s.wave && s.wave.boss ? one(SIGNS.bell, r) : '',
     lisbon: met ? LISBON_END[won ? 'won' : 'lost'][met] : '',
     // A win is an ordinary bulletin. A loss starts as one.
