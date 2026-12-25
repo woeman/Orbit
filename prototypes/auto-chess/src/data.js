@@ -45,9 +45,9 @@ export const HULL_ORDER = ['corvette', 'destroyer', 'cruiser', 'battleship', 'ti
 // A ship's first role sets its main gun; a second role adds a smaller trait.
 export const ROLES = {
   picket:  { name: 'Picket',  colour: '#e5aa56', blurb: 'Holds low orbit and soaks fire.',
-             gun: { range: 1.35, dmg: 9,  everyS: 1.0 }, hpMul: 1.2 },
+             gun: { range: 1.35, dmg: 8,  everyS: 1.0 }, hpMul: 1.2 },
   lance:   { name: 'Lance',   colour: '#63b4ae', blurb: 'Long guns from high orbit.',
-             gun: { range: 2.3,  dmg: 16, everyS: 1.8 } },
+             gun: { range: 2.3,  dmg: 18, everyS: 1.8 } },
   shade:   { name: 'Shade',   colour: '#b08acb', blurb: 'Starts cloaked; ambushes from the far side.',
              gun: { range: 1.6,  dmg: 14, everyS: 1.4 }, cloakS: 6 },
   harrier: { name: 'Harrier', colour: '#cf743a', blurb: 'Fast flanker that dives on the backline.',
@@ -62,6 +62,11 @@ export const DOCTRINE = {
   shade:   ['', 'cloak lasts 3 s longer', 'cloak lasts 6 s longer, and the first shot from cloak deals +50%'],
   harrier: ['', '+20% speed', '+20% speed, and +25% damage on ships in high orbit'],
 };
+
+// The Pack: Corvettes and Destroyers fight better the more of them there are.
+// From the third one placed, each adds this much hull and damage to all of them.
+export const PACK = { from: 3, step: 0.15, hulls: ['corvette', 'destroyer'] };
+export const packBonus = n => Math.max(0, n - PACK.from + 1) * PACK.step;
 
 // Refits: visible on the hull. One of each per ship.
 export const REFITS = {
@@ -268,7 +273,7 @@ export const PLANS = {
 
 // How hard the hunter pushes. Chosen on the title screen.
 export const LEVELS = {
-  calm:       { name: 'Calm',       wave: 0.8,  flux: 2, mend: 90, lastFight: 300, blurb: 'Smaller waves, 2 more Flux and faster colony repairs. A good first run.' },
+  calm:       { name: 'Calm',       wave: 0.9,   flux: 2, mend: 90, lastFight: 300, blurb: 'Smaller waves, 2 more Flux and faster colony repairs. A good first run.' },
   standard:   { name: 'Standard',   wave: 1,    flux: 0, mend: 60, lastFight: 420, blurb: 'The hunter as designed.' },
   relentless: { name: 'Relentless', wave: 1.09, flux: 0, mend: 30, lastFight: 480, blurb: 'Bigger waves, and the colony barely mends.' },
 };
@@ -281,7 +286,9 @@ export const HUNTER = {
   calm:       { learn: 0.6, rangeFrom: 4, ranged: 1, grudgeFrom: 5, focusFrom: 5, listenLate: 1, listenS: 4.5, listenMax: 4 },
   standard:   { learn: 1,   rangeFrom: 3, ranged: 2, grudgeFrom: 4, focusFrom: 4, listenLate: 0, listenS: 3.5, listenMax: 7 },
   relentless: { learn: 1.2, rangeFrom: 3, ranged: 3, grudgeFrom: 3, focusFrom: 3, listenLate: 0, listenS: 2.8, listenMax: 10 },
-  rangedMul: 1.25,   // hunter fire on a ship still standing in a ranged cell; it cannot be dodged either
+  // Heavy hunter shells burst: ships beside the one they hit take this share too.
+  burst: 0.7, burstHulls: ['cruiser', 'battleship', 'titan'],
+  rangedMul: 1.4,   // hunter fire on a ship still standing in a ranged cell; it cannot be dodged either
   grudgeShare: 0.35, // share of the fleet's damage that makes one ship its favourite
   listenAfterS: 5,   // a Listener is quiet this long
 };
@@ -299,7 +306,7 @@ export const RULES = {
   reserveMax: 3,
   damagedHp: 0.6,
   // Hunter wave size in hull points (Corvette 1, Destroyer 2, Cruiser 3, Battleship 5, Titan 8).
-  waveBudget: [3, 5, 8, 12, 15, 19, 23, 26],
+  waveBudget: [3, 5, 8, 12, 15, 19, 23, 25],
   boss: 8,
   // Shots from the far side: how many, how hard, and how long they stagger the target.
   ambush: { shots: 3, mul: 1.6, shadeMul: 2.2, staggerS: 0.6 },

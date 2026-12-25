@@ -5,7 +5,7 @@ import { BOARD, CELL_COUNT, LOW, HIGH, APPROACH, BEARINGS, dot, scale, norm, add
 import { HULLS, ROLES, ROLE_ORDER, REFITS, REFIT_ORDER, VAULT, DERELICTS, HUNTER_PATTERNS, RULES, HUNTER, VAULT_LEVEL_ROUND,
   MOVE_ENERGY, COLONY, DEFENCES, LEVELS, REINFORCE, fleetCapAt, repairCost, sendBackRefund } from './data.js';
 import { deskOf } from './ships.js';
-import { rng, hashStr, createBattle, roleCounts, tierOf, SURFACE_R } from './sim.js';
+import { rng, hashStr, createBattle, roleCounts, packSize, tierOf, SURFACE_R } from './sim.js';
 import { addMods } from './replay/mods.js';
 import { dailyFor } from './replay/daily.js';
 import { charterOf } from './replay/charters.js';
@@ -119,10 +119,10 @@ export const fleetRoom = s => s.fleet.length < cap(s) + RULES.reserveMax;
 export const levelRound = (s, level) => Math.max(1, VAULT_LEVEL_ROUND[level] - mod(s, 'early'));
 export const vaultOpen = (s, v) => s.round >= levelRound(s, v.level);
 export const occupant = (s, shell, cell) => s.fleet.find(f => f.placed && f.placed.shell === shell && f.placed.cell === cell);
-export function playerRoleCounts(s) { return roleCounts(deployed(s)); }
+export function playerRoleCounts(s) { return { ...roleCounts(deployed(s)), pack: packSize(deployed(s)) }; }
 export function doctrineTiers(s) {
   const c = playerRoleCounts(s), out = {};
-  for (const r in c) out[r] = { count: c[r], tier: tierOf(c[r]) };
+  for (const r of ROLE_ORDER) out[r] = { count: c[r], tier: tierOf(c[r]) };
   return out;
 }
 export function incomePreview(s) {
@@ -447,7 +447,7 @@ export function resolveFight(s, b) {
     loot: b.loot, plan: s.wave.plan,
     fleet: b.units.filter(u => u.side === 0 && !u.fixed).map(u => ({ uid: u.uid, name: u.name, hull: u.hull, dealt: Math.round(u.dealt), kills: u.kills, alive: u.alive })).sort((x, y) => y.dealt - x.dealt),
     raiders: raiders(b), guns: b.units.filter(u => u.kind === 'defence' && u.dealt > 0).map(u => ({ name: u.name, dealt: Math.round(u.dealt), kills: u.kills, alive: u.alive })),
-    approach: s.wave.approach, seconds: Math.round(b.tick / RULES.tickHz), colonyDamage: b.colonyDamage, colonyExp, heard: b.heard,
+    approach: s.wave.approach, seconds: Math.round(b.tick / RULES.tickHz), colonyDamage: b.colonyDamage, colonyExp, heard: b.heard, burst: Math.round(b.burst),
     shielded: b.units.filter(u => u.kind === 'defence' && u.st.shield).reduce((t, u) => t + u.st.shield, 0) - b.shieldLeft, razed,
     colonyFound: !!b.colonySeenNow };
   const sector = settleSector(s, won);

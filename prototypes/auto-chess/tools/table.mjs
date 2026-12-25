@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import * as G from '../src/game.js';
 import { formUp } from '../src/bot.js';
 import { BOARD, LOW, HIGH, BEARINGS, SHELL_NAMES, dot, zoneOf } from '../src/geo.js';
-import { HULLS, ROLES, DOCTRINE, REFITS, REFIT_ORDER, POWERS, RULES, DEFENCES, DEFENCE_ORDER, COLONY, REINFORCE, PLANS, LEVELS, HUNTER_PATTERNS, VAULT_LEVEL_ROUND, sendBackRefund } from '../src/data.js';
+import { HULLS, ROLES, ROLE_ORDER, packBonus, DOCTRINE, REFITS, REFIT_ORDER, POWERS, RULES, DEFENCES, DEFENCE_ORDER, COLONY, REINFORCE, PLANS, LEVELS, HUNTER_PATTERNS, VAULT_LEVEL_ROUND, sendBackRefund } from '../src/data.js';
 import { shipStats, step } from '../src/sim.js';
 import { dispatchFor, answerDispatch } from '../src/story.js';
 import { SECTORS, STRAYS, chooseSector, sectorOf, prizeText } from '../src/replay/sectors.js';
@@ -73,7 +73,8 @@ function look(s) {
   if (s.scanned) wave(s);
   for (const f of s.fleet) if (G.isRanged(s, f)) p(`  RANGED: #${f.uid} ${f.name} stands in a cell the hunter has measured. Fire there cannot be dodged and hits 25% harder. Move it one cell to spoil that.`);
   const c = G.playerRoleCounts(s), t = G.doctrineTiers(s);
-  p('Doctrine: ' + Object.keys(c).map(r => ROLES[r].name + ' ' + c[r] + (t[r].tier ? ' (' + DOCTRINE[r][t[r].tier] + ')' : '')).join(', '));
+  p('Doctrine: ' + ROLE_ORDER.map(r => ROLES[r].name + ' ' + c[r] + (t[r].tier ? ' (' + DOCTRINE[r][t[r].tier] + ')' : '')).join(', '));
+  p('Pack: ' + c.pack + ' Corvettes and Destroyers placed' + (packBonus(c.pack) ? ', each +' + Math.round(100 * packBonus(c.pack)) + '% hull and damage' : ' (bonus starts at 3)'));
   p('Fleet:'); if (!s.fleet.length) p('  none');
   for (const f of s.fleet) p(`  #${f.uid} ${f.name}${f.damaged ? ' [DAMAGED 60% hull, repair ' + G.repairCostOf(f) + ']' : ''} ${f.placed ? SHELL_NAMES[f.placed.shell] + ' cell ' + cellLabel(s, f.placed.cell) : 'RESERVE'}${f.fresh ? '' : ' move ' + G.moveCost(f) + ' Energy'} | refits ${f.refits.length}/${HULLS[f.hull].slots} ${f.refits.map(r => REFITS[r].name).join(', ')} | ${shipLine(f, c)}`);
   if (s.parts.length) p('Spare parts: ' + s.parts.join(', '));
@@ -109,6 +110,7 @@ function fight(s) {
   p('  Damage dealt: ' + entry.fleet.map(x => x.name + ' ' + x.dealt + (x.kills ? ' (' + x.kills + ' kills)' : '') + (x.alive ? '' : ' DAMAGED')).join(', '));
   if (entry.raiders.length) p('  Colony hit by: ' + entry.raiders.map(x => x.n + ' ' + x.name + ' ' + x.dmg).join(', '));
   if (entry.guns.length) p('  Defences dealt: ' + entry.guns.map(x => x.name + ' ' + x.dealt + (x.kills ? ' (' + x.kills + ' kills)' : '')).join(', '));
+  if (entry.burst >= 60) p('  Bursting shells did ' + entry.burst + ' damage to ships standing side by side');
   if (fired.size) p('  Powers that fired: ' + [...fired].map(([n, k]) => n + ' ' + k).join(', '));
   if (entry.razed.length) p('  Defences lost: ' + entry.razed.join(', '));
   if (entry.sector) p('  Sector ' + SECTORS[entry.sector.id].name + ': ' + (entry.sector.prize ? 'paid ' + entry.sector.prize : 'no pay'));

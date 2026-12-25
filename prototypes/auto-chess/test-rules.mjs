@@ -2,9 +2,9 @@
 import * as G from './src/game.js';
 import * as B from './src/bot.js';
 import * as Story from './src/story.js';
-import { runToEnd } from './src/sim.js';
+import { runToEnd, shipStats, createBattle, step } from './src/sim.js';
 import { HULLS, RULES, COLONY, LEVELS, REINFORCE, DEFENCES } from './src/data.js';
-import { LOW, HIGH } from './src/geo.js';
+import { LOW, HIGH, BOARD } from './src/geo.js';
 let bad = 0, n = 0;
 const check = (name, ok, more = '') => { n++; if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (more ? '  (' + more + ')' : '')); };
 const flush = s => { const f = G.startFight(s); runToEnd(f.battle); return G.resolveFight(s, f.battle).entry; };
@@ -40,6 +40,15 @@ const flush = s => { const f = G.startFight(s); runToEnd(f.battle); return G.res
   const f = s.fleet[3]; s.wave.ranged = [{ uid: f.uid, name: f.name, ...f.placed }];
   const r = B.formUp(s);
   check('Form up moves a ranged ship first', !G.isRanged(s, f) && !r.aimed.length && G.energyLeft(s) >= 0, 'Energy left ' + G.energyLeft(s)); }
+
+{ // Small ships fight better together, big ones never get the bonus, and heavy hunter shells burst.
+  const ship = hull => ({ hull, roles: ['lance'], refits: [] }), at = n => shipStats(ship('corvette'), { picket: 0, lance: 0, shade: 0, harrier: 0, pack: n });
+  check('the pack starts at three', at(2).hp === at(0).hp && at(3).hp > at(2).hp && at(6).dmg > at(4).dmg);
+  check('a Titan is not in the pack', shipStats(ship('titan'), { picket: 0, lance: 0, shade: 0, harrier: 0, pack: 6 }).hp === shipStats(ship('titan'), null).hp);
+  const hurt = cells => { let sum = 0; for (let seed = 1; seed <= 12; seed++) { const specs = cells.map((cell, i) => ({ uid: i + 1, side: 0, name: 'S' + i, id: 'x', hull: 'cruiser', roles: ['picket'], refits: [], shell: LOW, cell, hpFrac: 1 }));
+    specs.push({ uid: 100, side: 1, name: 'Bell', hull: 'titan', roles: ['lance'], refits: [], shell: HIGH, cell: cells[0], hpFrac: 1 }); const b = createBattle(specs, seed, { approachDir: BOARD[cells[0]].dir }); for (let i = 0; i < 60; i++) step(b); sum += b.burst; } return sum; };
+  const a = BOARD[20], n = a.neighbours, far = BOARD.filter(c => c.id !== 20 && !n.includes(c.id) && !c.neighbours.some(x => n.includes(x)))[0].id;
+  check('heavy shells burst onto ships side by side', hurt([20, n[0]]) > 0 && hurt([20]) === 0, hurt([20, n[0]]) + ' together'); }
 
 { const seen = new Set(); for (let i = 0; i < 80; i++) { const t = G.newRun(i); t.round = 4; Story.storyOf(t).told = ['dome', 'early', 'pension', 'dish']; seen.add(Story.dispatchFor(t).id); }
   check('messages read lately wait their turn', seen.size > 3 && !['dome', 'early', 'pension', 'dish'].some(x => seen.has(x)), [...seen].join(' ')); }
