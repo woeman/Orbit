@@ -267,7 +267,7 @@ function refresh() {
 
   $('roundV').textContent = s.round + '/' + lastRound(s);
   $('fRound').textContent = s.round + '/' + lastRound(s);
-  $('fExp').textContent = s.exposure; $('fExp').parentNode.classList.toggle('hot', s.exposure >= 60); $('fExp').parentNode.style.display = s.duel ? 'none' : '';
+  $('fExp').textContent = s.exposure + (fight && app.leak ? ' +' + app.leak : ''); $('fExp').parentNode.classList.toggle('hot', s.exposure >= 60); $('fExp').parentNode.style.display = s.duel ? 'none' : '';
   $('fluxV').textContent = s.flux;
   $('expV').textContent = s.exposure;
   $('expBar').style.width = s.exposure + '%';
@@ -505,7 +505,9 @@ function openSheet(what, quiet) {
         </div>
       </div>
       ${powerPlate(f)}${War.risk(s, f)}`;
+    const repair = `<button id="shRepair" ${!f.damaged || s.flux < repairCost(f.hull) ? 'disabled' : ''}><b>Repair <span class="c">${repairCost(f.hull)} Flux</span></b><small>${f.damaged ? 'Restore full hull' : 'Hull is whole'}</small></button>`;
     if (s.phase === 'prep') {
+      if (f.power !== 'freight' && !s.duel && f.damaged) html += '<div class="row">' + repair + '</div>'; // what it needs most comes first
       html += '<div class="row" style="margin:6px 0">';
       const mc = G.moveCost(f), at = f.lastCell;
       const stuck = f.placed && at && at.cell === f.placed.cell && at.shell === f.placed.shell && mc > G.energyLeft(s);
@@ -516,8 +518,6 @@ function openSheet(what, quiet) {
     }
     html += `${signatureBlock(f)}${rolesBlock(f.roles)}${statsGrid(st)}${said({ name: 'It says', text: Story.shipLine(f) })}<div class="note">${esc(f.note || '')}</div>${fileBlock(f.id)}`;
     if (s.phase === 'prep') {
-      const repair = `<button id="shRepair" ${!f.damaged || s.flux < repairCost(f.hull) ? 'disabled' : ''}><b>Repair <span class="c">${repairCost(f.hull)} Flux</span></b><small>${f.damaged ? 'Restore full hull' : 'Hull is whole'}</small></button>`;
-      if (f.power !== 'freight' && !s.duel && f.damaged) html += '<div class="row">' + repair + '</div>'; // what it needs most comes first
       if (f.refits.length) html += '<div class="sect">Fitted</div>' + (s.duel ? '<div class="row">' + f.refits.map(k => `<button data-strip="${k}"><b>Take off ${esc(REFITS[k].name)} <span class="c">+${REFITS[k].cost} Flux</span></b><small>${esc(REFITS[k].blurb)}</small></button>`).join('') + '</div>' : fitChips(f.refits));
       if (f.refits.length < slots) {
         html += '<div class="sect">Refit</div><div class="row">';
@@ -1109,6 +1109,7 @@ function launch() {
   for (const f of s.fleet) if (f.placed) prePos.set(f.uid, cellPos(f.placed.shell, f.placed.cell));
   const r = s.duel ? Rivals.start(s) : G.startFight(s);
   if (!r.ok) { sound.play('deny'); return toast(r.msg); }
+  app.leak = 0;
   app.pend.clear(); app.blown.clear(); app.toldArrive = app.toldHatch = false;
   clearPowerTags();
   app.battle = r.battle; app.acc = 0; app.paused = false; app.resultShown = false; app.feed = []; $('feed').innerHTML = '';
@@ -1227,6 +1228,7 @@ function handleEvents(b) {
     } else if (e.type === 'listen') {
       const u = by.get(e.uid);
       view.blast.ring(view.blastVec(u.pos), 0xb08acb, 1.5, 1.4, 0.8);
+      app.leak = (app.leak || 0) + e.n; $('fExp').textContent = app.s.exposure + ' +' + app.leak;
       pushFeed('Listener transmitting: Exposure +' + e.n, '#c9a0e0');
       if (e.n === 1) { view.interest(u.pos, 1); sound.play('scan'); }
     } else if (e.type === 'colonyFound') {

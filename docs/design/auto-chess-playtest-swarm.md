@@ -46,6 +46,20 @@ Five AI players then tried a pack, a parked giant, Lances, Shades, Calm and the 
 | Sniper (Lances) | 40% | 48% |
 | Dancer (always moving) | 58% | 45% |
 
+## The war version (branch `claude/tonight-test`)
+
+Holds the living battlefields, the rival commanders, the voices and score with the acted hunter, and the Saturn campaign with one playable moon. Seven AI players tried it on the phone page. Fixed from their notes: numbers and shots from one game hanging over the next, the hunter naming ships that were gone, repair hidden at the bottom of a damaged ship's sheet, Exposure missing from fights, a full battlefield card every time (now once, then a short message), a tab row that jumped, and repeated debrief lines.
+
+Runs survived, scripted players, 40 runs each. Hazards alone make runs slightly easier. Rare bosses and strange sectors are what make them harder.
+
+| | Plain | With hazards | With hazards, rare bosses and sectors |
+|---|---|---|---|
+| Calm, careful / casual | 98% / 85% | 100% / 85% | 98% / 75% |
+| Standard, careful / casual | 73% / 30% | 73% / 40% | 63% / 15% |
+| Relentless, careful / casual | 25% / 5% | 35% / 8% | 30% / 0% |
+
+Still open: Flux piles up from the middle of a moon (26 to 41 unspent), the dying station can catch ships that drift into it, the lower rivals can be beaten with a suggested fleet, and three stacked shield domes make the colony very safe.
+
 ## The combined test version (branch `claude/next-test`)
 
 Holds this balance work, the rebuilt hunter ships and refits, the boss fights and music, the phone speed work, the paintings from main and the hunter's own losing ending. Three more AI players checked it. Their main find is also in the live game: a ship destroyed in a fight came back without its hull, showing only its marker. That is fixed. The last-wave boss now has a red ring, and its bar says when it is out of sight.

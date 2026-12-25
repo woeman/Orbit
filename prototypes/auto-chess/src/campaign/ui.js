@@ -37,7 +37,7 @@ export const nameHazards = fn => { hazardOf = fn; };
 export function titleRow() {
   if (!SHIPPED) return '';
   const r = war && loadRun('camp'), at = !war ? 'Iapetus is open. What you lose stays lost'
-    : war.pending ? MOONS[war.pending.moon].name + ' is decided' : r ? MOONS[r.moon].name + ', round ' + r.round + ' of ' + r.camp.rounds : war.over ? 'The last war is over' : war.now ? MOONS[war.now].name + ' is next' : 'Choose the next moon';
+    : war.pending ? MOONS[war.pending.moon].name + ' is decided' : r ? MOONS[r.moon].name + ', round ' + (r.phase === 'route' ? r.round + 1 : r.round) + ' of ' + r.camp.rounds : war.over ? 'The last war is over' : war.now ? MOONS[war.now].name + ' is next' : 'Choose the next moon';
   return `<button id="tWar" class="war-row"><span class="opt-txt"><b>The war for Saturn</b><small>${esc(at)}</small></span><em>${war && !war.over ? 'Continue' : 'Campaign'} →</em></button>`;
 }
 export function bindTitle() { if ($('tWar')) $('tWar').onclick = () => { host.play('tap'); open(); }; }
@@ -106,7 +106,7 @@ function moonPanel(id) {
     if (M.fell) h += line('Lose it', M.fell.name, M.fell.text, 'bad');
     if (other && !rec) h += line('Go to ' + other.name, M.left.name, M.left.text, 'bad');
   }
-  if (war.now === id) h += r ? `<button class="primary" id="wPlay"><b>Continue · round ${r.round} of ${r.camp.rounds} →</b></button>` : `<button class="primary" id="wPlay"><b>Sail for ${esc(M.name)} →</b></button>`;
+  if (war.now === id) h += r ? `<button class="primary" id="wPlay"><b>Continue · round ${r.phase === 'route' ? r.round + 1 : r.round} of ${r.camp.rounds} →</b></button>` : `<button class="primary" id="wPlay"><b>Sail for ${esc(M.name)} →</b></button>`;
   else if (can) h += M.play ? `<button class="primary" id="wSail"><b>Sail for ${esc(M.name)} →</b></button>` : `<button class="primary" disabled><b>Still being built</b></button><p class="dimline">Iapetus is the first moon finished. The fleet waits here, and the war is saved.</p>`;
   if (war.marks.length && (can || war.now === id)) h += `<div class="sect">What the war has left you</div>${war.marks.map(m => line(MOONS[m.moon].name, m.name, m.text, m.good ? 'good' : 'bad')).join('')}`;
   return h;
