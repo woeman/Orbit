@@ -44,7 +44,7 @@ Bots standing in for players climbed for up to 60 duels, four of each kind:
 | Tries 12 changes | 1st, 1st, 2nd, 4th |
 | Tries 12, but rivals never study | 1st every time |
 
-So studying is what makes the top hard. The keen bot won 8 of 48 (17%) of the duels it was called out for when rivals studied, and 26 of 32 (81%) when they did not. These are bots, not people: treat the curve as a first guess.
+So studying is what makes the top hard. The keen bot won 14 of 48 (29%) of the duels it was called out for when rivals studied, and 26 of 32 (81%) when they did not. These are bots, not people: treat the curve as a first guess.
 
 ## New lore for Will to veto
 
