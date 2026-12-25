@@ -44,6 +44,7 @@ function loadEnvTextures(maxAniso = 4) {
     ['rings',      true,  THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping],
     ['sky',        true,  THREE.RepeatWrapping, THREE.ClampToEdgeWrapping],
     ['plates',     true,  THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping],
+    ['entity',     true,  THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping],
   ];
   const promises = specs.map(([key, isColor, wrapS, wrapT]) => new Promise(resolve => {
     const img = new Image();

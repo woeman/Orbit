@@ -26,7 +26,7 @@ export class Epic {
     this.t = 0; this.on = true; this.quad = new THREE.PlaneGeometry(2, 2);
     this.black = new THREE.Mesh(view.moon.geometry, moonGlow(view.envTex.moonColor, view.moonLook));
     this.black.layers.set(GLOW_LAYER); this.scene.add(this.black);
-    this.buildSun(); this.buildPlates(view.envTex.plates); this.buildGeysers(); this.buildGate(); this.buildFlames(); this.buildNovas(); this.buildGlow();
+    this.buildSun(); this.buildPlates(view.envTex.plates, view.envTex.entity); this.buildGeysers(); this.buildGate(); this.buildFlames(); this.buildNovas(); this.buildGlow();
     this.scars = []; this.wave = { t: 9, p: V(), k: 0 };
   }
   // The same thing drawn again for the bloom, with a material of its own.
@@ -65,7 +65,7 @@ export class Epic {
   }
 
   // Far galaxies, and what stands between them once Exposure is high.
-  buildPlates(tex) {
+  buildPlates(tex, entityTex) {
     const at = (dir, size, roll, u0) => {
       const g = new THREE.PlaneGeometry(size, size), m = new THREE.Matrix4(), p = V(...dir).normalize().multiplyScalar(196);
       const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, u0 + uv.getX(i) * 0.5);
@@ -81,24 +81,27 @@ export class Epic {
     const far = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, color: 0x9c93a0, ...add })); far.renderOrder = -2; far.frustumCulled = false;
     this.scene.add(far);
     this.entity = new THREE.Mesh(this.quad, new THREE.ShaderMaterial({ ...PREMUL, side: THREE.DoubleSide,
-      uniforms: { uMap: { value: tex }, uShow: { value: 0 }, uT: { value: 0 }, uRed: { value: 0 } },
+      uniforms: { uMap: { value: entityTex }, uShow: { value: 0 }, uT: { value: 0 }, uRed: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `
         varying vec2 vUv; uniform sampler2D uMap; uniform float uShow, uT, uRed; ${NOISE}
         void main() {
-          vec2 q = vUv + 0.006 * vec2(sin(uT * 0.21 + vUv.y * 5.0), cos(uT * 0.17 + vUv.x * 4.0));
-          vec3 c = pow(texture2D(uMap, vec2(q.x * 0.5, q.y)).rgb, vec3(0.62));
-          // It is never lit all at once: a slow light moves over the bone.
+          vec2 q = clamp(vUv + 0.004 * vec2(sin(uT * 0.21 + vUv.y * 5.0), cos(uT * 0.17 + vUv.x * 4.0)), 0.002, 0.998);
+          vec3 c = texture2D(uMap, vec2(q.x * 0.5, q.y)).rgb;
+          float body = texture2D(uMap, vec2(0.5 + q.x * 0.5, q.y)).r;
+          // A slow light moves over the bone, so it is never lit evenly.
           float n = vnoise(vUv * 3.0 + uT * 0.07) * 0.6 + vnoise(vUv * 7.0 - uT * 0.05) * 0.4;
-          float lit = smoothstep(1.0 - uShow * 0.95, 1.25 - uShow * 0.75, n + 0.25);
-          c *= mix(vec3(0.80, 0.86, 1.0), vec3(1.0, 0.58, 0.50), uRed);
-          float cover = smoothstep(1.0, 0.35, length(vUv * 2.0 - 1.0)) * uShow;
-          gl_FragColor = vec4(c * lit * uShow * 1.1, cover * 0.9); // it stands in front of the stars
+          float lit = mix(0.35, 1.0, smoothstep(0.25, 0.75, n));
+          c *= mix(vec3(0.80, 0.86, 1.0), vec3(1.15, 0.62, 0.52), uRed);
+          // The eye wakes as it comes closer.
+          float eye = smoothstep(0.088, 0.02, distance(q, vec2(0.497, 0.572)));
+          vec3 g = c * lit + eye * smoothstep(0.55, 0.9, uShow) * (dot(c, vec3(0.7)) + 0.05) * vec3(3.0, 1.35, 0.42) * (0.85 + 0.15 * sin(uT * 0.9));
+          gl_FragColor = vec4(g * uShow * 1.15, body * uShow * 0.94); // it stands in front of the stars
         }` }));
     this.entity.renderOrder = -1.5; this.entity.frustumCulled = false; this.entity.visible = false; this.scene.add(this.entity);
     this.look = 0; this.lookAt = 0; this.placeEntity(V(-.75, -.28, -.6));
   }
-  placeEntity(dir) { this.entity.position.copy(dir).normalize().multiplyScalar(185); this.entity.scale.setScalar(56); this.entity.lookAt(0, 0, 0); }
+  placeEntity(dir) { this.entity.position.copy(dir).normalize().multiplyScalar(185); this.entity.scale.setScalar(47); this.entity.lookAt(0, 0, 0); }
 
   // Ice thrown from the southern fractures: fans of streaks that turn to face the lens.
   buildGeysers() {

@@ -1298,7 +1298,7 @@ function debrief(e) {
   notes += Replay.reportNote(e);
   const n = Story.fieldNotes(s, e);
   if (app.mode === 'play') saveRun(s);
-  showModal(`<div class="eyebrow">Debrief / round ${e.round} of ${RULES.rounds}</div>
+  showModal(`${e.round === RULES.rounds - 1 ? scene('gate') : ''}<div class="eyebrow">Debrief / round ${e.round} of ${RULES.rounds}</div>
     <h1 class="${won ? 'win' : 'loss'}">${won ? 'Wave stopped' : 'The wave got through'}</h1>
     <div class="tally">
       <div><b class="${won ? 'cool' : ''}">${e.kills}/${e.waveSize}</b><small>Destroyed</small></div>

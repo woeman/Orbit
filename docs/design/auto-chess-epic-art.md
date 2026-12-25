@@ -1,6 +1,6 @@
 # Auto-chess art pass (claude/epic-art)
 
-25 Dec 2026. Built on the version that went live as c25ab6f. Not merged, not live. Nothing here changes the rules: only what the game looks like.
+25 Dec 2026. The first pass below went live as 9630e0f. Nothing here changes the rules: only what the game looks like.
 
 ## The look in one line
 
@@ -42,3 +42,19 @@ About 16% more work per frame with glow on. The game lowers sharpness first and 
 - `python3 prototypes/auto-chess/tools/gen_epic_textures.py [sky|moon|saturn|plates|title]` makes the pictures in `art/env/` and `art/ui/title-epic.jpg`.
 - `node build.mjs` in `prototypes/auto-chess/` makes the page.
 - Next art from ChatGPT: `docs/art/briefs/auto-chess-epic-prompts.md`.
+
+## Second pass: the paintings (claude/epic-paintings, 25 Dec 2026)
+
+Will asked for drafts from the connected art tools. Canva's free allowance was used up, so these were made with Suno's image tool (Muse Image 2), using credits already in his plan. Two versions of each were made, and four titles.
+
+| Painting | Where it shows |
+|---|---|
+| Title (`art/ui/title-painted.jpg`) | Title screen |
+| The Entity (`art/env/entity.jpg`) | In the sky. Its eye turns to fire in the final fight |
+| `art/ui/scenes/room.jpg` | Opening of a run |
+| `art/ui/scenes/gate.jpg` | Debrief before the last wave |
+| `art/ui/scenes/hush.jpg`, `eye.jpg` | The two endings |
+
+To swap one, put the originals in a folder and run `tools/fit_paintings.py <folder>`, then `node build.mjs`. The Entity's eye position is set in the shader in `src/epic.js`, so check it if that painting changes.
+
+The hunter is not part of the hive, so its ships are painted as built iron machines. **The hunter models in the game still have bone and horns.** Prompt 1 in the ChatGPT brief replaces them.
