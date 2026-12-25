@@ -6,6 +6,12 @@ import { HULLS, ROLES, ROLE_ORDER, REFITS, REFIT_ORDER, VAULT, DERELICTS, HUNTER
   MOVE_ENERGY, COLONY, DEFENCES, PLANS, LEVELS, REINFORCE, patternPoints, fleetCapAt, repairCost, sendBackRefund } from './data.js';
 import { deskOf } from './ships.js';
 import { rng, hashStr, createBattle, roleCounts, tierOf, SURFACE_R } from './sim.js';
+import { addMods } from './replay/mods.js';
+import { dailyFor } from './replay/daily.js';
+import { charterOf } from './replay/charters.js';
+import { BOSSES, rareFor, dressBoss, bossText } from './replay/bosses.js';
+import { offerSectors, settleSector, sectorOf } from './replay/sectors.js';
+import { DOOR, GUEST_UID } from './replay/battle.js';
 import HUNTER_LINES from '../../../docs/lore/grok/auto-chess/hunter-lines.json' with { type: 'json' };
 
 // The colony sits on a hex cell in the northern mid-latitudes, facing Saturn.
@@ -18,7 +24,9 @@ export const colonyDir = () => BOARD[COLONY_CELL].dir;
 const clone = o => JSON.parse(JSON.stringify(o));
 const sub = (seed, ...tags) => hashStr(seed + ':' + tags.join(':'));
 
-export function newRun(seed, level = 'standard') {
+// x: which replay extras this run plays with, or null for a plain run.
+// { b: rare bosses, s: strange sectors, charter: id, daily: 'YYYY-MM-DD' }
+export function newRun(seed, level = 'standard', x = null) {
   const s = {
     seed: seed >>> 0, round: 1, phase: 'prep', level: LEVELS[level] ? level : 'standard', plans: {}, planLog: [], flux: RULES.startFlux + LEVELS[LEVELS[level] ? level : 'standard'].flux, exposure: 0, lastWon: false,
     vault: VAULT.map(v => ({ ...clone(v), refits: [] })),
@@ -28,10 +36,28 @@ export function newRun(seed, level = 'standard') {
     log: [], hunterSaid: [], hunterSubject: null, hunterSubjects: [], lastScanned: false, colonyPatched: false, formations: [],
     offers: [], held: null, offerRoll: 0,
   };
+  if (x) applyExtras(s, x);
   refreshOffers(s);
   buildWave(s);
   return s;
 }
+function applyExtras(s, x) {
+  s.x = { ...x };
+  const m = s.mods = addMods(x.charter && charterOf(x.charter).mods, x.daily && dailyFor(x.daily).twist.mods);
+  s.flux += m.flux || 0;
+  s.exposure += m.exposure || 0;
+  s.colony.hp += m.colony || 0;
+  if (m.known) s.colony.known = true;
+  (m.build || []).forEach(type => s.defences.push({ site: s.defences.length, type }));
+  const r = rng(sub(s.seed, 'gift'));
+  if (m.gift === 'derelict') addDerelict(s, s.derelictsLeft[Math.floor(r() * s.derelictsLeft.length)]);
+  if (m.gift === 'cruiser') {
+    const pool = s.vault.filter(v => v.hull === 'cruiser' && v.level <= 2), v = pool[Math.floor(r() * pool.length)];
+    s.vault = s.vault.filter(y => y !== v);
+    s.fleet.push(shipFrom(s, v));
+  }
+}
+const mod = (s, k) => (s.mods && s.mods[k]) || 0;
 
 export function offeredShips(s) {
   const ids = new Set(s.offers || []);
@@ -86,11 +112,12 @@ export function rerollOffers(s) {
 }
 
 // ---------- queries ----------
-export const cap = s => fleetCapAt(s.round);
+export const cap = s => fleetCapAt(s.round) + mod(s, 'cap');
 export const repairCostOf = f => repairCost(f.hull);
 export const deployed = s => s.fleet.filter(f => f.placed);
 export const fleetRoom = s => s.fleet.length < cap(s) + RULES.reserveMax;
-export const vaultOpen = (s, v) => s.round >= VAULT_LEVEL_ROUND[v.level];
+export const levelRound = (s, level) => Math.max(1, VAULT_LEVEL_ROUND[level] - mod(s, 'early'));
+export const vaultOpen = (s, v) => s.round >= levelRound(s, v.level);
 export const occupant = (s, shell, cell) => s.fleet.find(f => f.placed && f.placed.shell === shell && f.placed.cell === cell);
 export function playerRoleCounts(s) { return roleCounts(deployed(s)); }
 export function doctrineTiers(s) {
@@ -100,7 +127,7 @@ export function doctrineTiers(s) {
 }
 export function incomePreview(s) {
   const interest = Math.min(RULES.interestMax, Math.floor(s.flux / RULES.interestPer));
-  return { base: RULES.income, win: s.lastWon ? RULES.winBonus : 0, interest };
+  return { base: RULES.income + mod(s, 'income'), win: s.lastWon ? RULES.winBonus + mod(s, 'winFlux') : 0, interest };
 }
 
 // Energy refills every round and cannot be banked. Scans and moving ships
@@ -115,7 +142,7 @@ export function energyUsed(s) {
   }
   return used;
 }
-export const energyMax = s => RULES.energy + (s.burned || 0);
+export const energyMax = s => RULES.energy + mod(s, 'energy') + (s.burned || 0);
 export const energyLeft = s => energyMax(s) - energyUsed(s);
 // What a move of this ship to here would cost now (0 if it is new, or going back where it started).
 export function moveQuote(s, f, shell, cell) {
@@ -135,11 +162,21 @@ const fail = msg => ({ ok: false, msg });
 const ok = (msg = '') => ({ ok: true, msg });
 
 // ---------- commands ----------
+function shipFrom(s, v) {
+  return { uid: s.nextUid++, id: v.id, power: v.power || v.id, name: v.name, hull: v.hull, roles: v.roles.slice(), refits: v.refits.slice(),
+    damaged: false, placed: null, note: v.note, arrived: s.round, fresh: true, survived: 0, deployRounds: 0, lastCell: null };
+}
+function addDerelict(s, id) {
+  const d = DERELICTS.find(x => x.id === id);
+  s.derelictsLeft = s.derelictsLeft.filter(x => x !== id);
+  s.fleet.push({ uid: s.nextUid++, id: d.id, power: d.power || d.id, name: d.name, hull: d.hull, roles: d.roles.slice(), refits: [], damaged: d.power !== 'freight',
+    placed: null, derelict: true, note: 'Salvaged. Its last owner is not in any record.', arrived: s.round, fresh: true, survived: 0, deployRounds: 0, lastCell: null });
+}
 export function pull(s, vaultId) {
   if (s.phase !== 'prep') return fail('Not now.');
   const v = s.vault.find(x => x.id === vaultId);
   if (!v) return fail('That ship is not in the vault.');
-  if (!vaultOpen(s, v)) return fail('That vault level opens at round ' + VAULT_LEVEL_ROUND[v.level] + '.');
+  if (!vaultOpen(s, v)) return fail('That vault level opens at round ' + levelRound(s, v.level) + '.');
   if (!(s.offers || []).includes(vaultId) && s.held !== vaultId) return fail('That ship is not on offer this round.');
   const cost = HULLS[v.hull].cost;
   if (s.flux < cost) return fail('Not enough Flux.');
@@ -148,8 +185,7 @@ export function pull(s, vaultId) {
   s.vault = s.vault.filter(x => x !== v);
   s.offers = (s.offers || []).filter(id => id !== vaultId);
   if (s.held === vaultId) s.held = null;
-  const ship = { uid: s.nextUid++, id: v.id, power: v.power || v.id, name: v.name, hull: v.hull, roles: v.roles.slice(), refits: v.refits.slice(),
-    damaged: false, placed: null, note: v.note, arrived: s.round, fresh: true, survived: 0, deployRounds: 0, lastCell: null };
+  const ship = shipFrom(s, v);
   s.fleet.push(ship);
   say(s, ship.name + ' comes through the gate.');
   return { ok: true, msg: ship.name + ' is through.', uid: ship.uid };
@@ -431,9 +467,11 @@ export function buildWave(s) {
   if (h.small >= 2.5) fits.push('flak');
   if (h.seen && h.shade < 0.5 && weights.hollow) weights.hollow *= 1.6; // no Shades means nobody is watching for them
   if (h.harrier >= 1.6) { weights.warden *= 2.2; fits.push('plate'); }
-  let budget = Math.max(2, Math.round(RULES.waveBudget[s.round - 1] * LEVELS[s.level || 'standard'].wave));
+  let budget = Math.max(2, Math.round(RULES.waveBudget[s.round - 1] * LEVELS[s.level || 'standard'].wave * (mod(s, 'wave') || 1)));
   const units = [];
-  if (boss) { units.push('bell'); budget -= HULLS.titan.points; }
+  const rare = boss ? rareFor(s) : null;
+  if (rare) { units.push(BOSSES[rare].pattern, ...BOSSES[rare].escort); budget -= BOSSES[rare].cost; }
+  else if (boss) { units.push('bell'); budget -= HULLS.titan.points; }
   if (weights.lamp >= 2.5 && budget >= 2) { units.push('lamp'); budget -= 2; }
   let guard = 50;
   while (budget > 0 && guard-- > 0) {
@@ -453,6 +491,7 @@ export function buildWave(s) {
     const p = HUNTER_PATTERNS[k];
     return { pattern: k, name: p.name, hull: p.hull, roles: p.roles.slice(), refits: (p.refits || []).slice(), ...(p.siege ? { siege: true } : {}), ...(p.hatch ? { hatch: p.hatch } : {}) };
   });
+  const copied = rare ? dressBoss(s, rare, ships[0]) : null;
   for (let i = 0; i < refitCount; i++) {
     const ship = ships[Math.floor(r() * ships.length)];
     const pool = fits.length && r() < 0.75 ? fits : ['coil', 'plate', 'drive', 'mast'];
@@ -478,6 +517,7 @@ export function buildWave(s) {
   const pincerSet = new Set(split);
   if (how === 'feint') for (const i of order) if (!pincerSet.has(i)) ships[i].arriveS = 6;
   if (how === 'reserve') order.filter((_, j) => j % 3 === 2).forEach(i => { ships[i].arriveS = 9; });
+  if (rare) { pincerSet.delete(0); delete ships[0].arriveS; } // a rare boss leads its wave
   for (const i of order) {
     const dir = BEARINGS[pincerSet.has(i) ? pincer : approach].dir;
     const list = cellsNear(dir);
@@ -492,6 +532,7 @@ export function buildWave(s) {
   const pl = planLine(s); if (pl) lines.push(pl);
   const voice = pickHunterLine(s, h);
   s.wave = { approach, pincer, ships, lines, voice, boss, plan: how };
+  if (rare) { s.wave.rare = rare; s.wave.copied = copied; s.wave.voice = bossText(rare, copied).hunterLine; }
   s.scanned = false;
 }
 
@@ -512,7 +553,11 @@ export function battleSpecs(s) {
   }
   s.wave.ships.forEach((w, i) => {
     specs.push({ uid: 100 + i, side: 1, name: w.name, hull: w.hull, roles: w.roles, refits: w.refits,
-      shell: w.shell, cell: w.cell, hpFrac: 1, group: w.group, pattern: w.pattern, siege: !!w.siege, arriveS: w.arriveS || 0 });
+      shell: w.shell, cell: w.cell, hpFrac: 1, group: w.group, pattern: w.pattern, siege: !!w.siege, arriveS: w.arriveS || 0, ...(w.copyOf != null ? { copyOf: w.copyOf } : {}) });
+    if (w.pattern === 'door') for (let k = 0; k < DOOR.guests; k++) {
+      const p = HUNTER_PATTERNS.splinter;
+      specs.push({ uid: GUEST_UID + k, side: 1, name: p.name, hull: p.hull, roles: p.roles, refits: [], shell: HIGH, cell: w.cell, hpFrac: 1, group: 'main', pattern: 'splinter', guestOf: 100 + i });
+    }
     for (let k = 0; k < (w.hatch || 0); k++) {
       const p = HUNTER_PATTERNS.splinter;
       specs.push({ uid: 150 + i * 2 + k, side: 1, name: p.name, hull: p.hull, roles: p.roles, refits: [], shell: HIGH, cell: w.cell, hpFrac: 1, group: 'main', pattern: 'splinter', hatchOf: 100 + i });
@@ -530,7 +575,7 @@ export function startFight(s) {
   if (s.phase !== 'prep') return fail('Not now.');
   if (!deployed(s).length && !stranded(s)) return fail('Place at least one ship.');
   s.phase = 'fight';
-  const battle = createBattle(battleSpecs(s), sub(s.seed, s.round, 'fight'), { approachDir: BEARINGS[s.wave.approach].dir, colonyKnown: s.colony.known, perFight: s.wave.boss ? LEVELS[s.level || 'standard'].lastFight : COLONY.perFight, focus: s.round >= 4 });
+  const battle = createBattle(battleSpecs(s), sub(s.seed, s.round, 'fight'), { approachDir: BEARINGS[s.wave.approach].dir, colonyKnown: s.colony.known, perFight: s.wave.boss ? LEVELS[s.level || 'standard'].lastFight : COLONY.perFight, focus: s.round >= 4, sector: sectorOf(s) });
   return { ok: true, battle };
 }
 
@@ -611,6 +656,9 @@ export function resolveFight(s, b) {
     approach: s.wave.approach, seconds: Math.round(b.tick / RULES.tickHz), colonyDamage: b.colonyDamage, colonyExp,
     shielded: b.units.filter(u => u.kind === 'defence' && u.st.shield).reduce((t, u) => t + u.st.shield, 0) - b.shieldLeft, razed,
     colonyFound: !!b.colonySeenNow };
+  const sector = settleSector(s, won);
+  if (sector) entry.sector = sector;
+  if (s.wave.rare) entry.boss = { id: s.wave.rare, down: b.units.some(u => u.pattern === BOSSES[s.wave.rare].pattern && !u.alive) };
   s.history.push(entry);
   s.lastWon = won;
   if (s.colony.hp <= 0) { s.phase = 'over'; s.exposure = E.max; s.over = { won: false, why: 'The colony has fallen. Its records lead the hunter to Earth.' }; return { ok: true, entry }; }
@@ -665,12 +713,7 @@ export function pickSalvage(s, i) {
   if (o.kind === 'part') s.parts.push(o.refit);
   else if (o.kind === 'flux') s.flux += o.amount;
   else if (o.kind === 'repair') s.fleet.forEach(f => { f.damaged = false; });
-  else if (o.kind === 'derelict' && fleetRoom(s)) {
-    const d = DERELICTS.find(x => x.id === o.id);
-    s.derelictsLeft = s.derelictsLeft.filter(x => x !== o.id);
-    s.fleet.push({ uid: s.nextUid++, id: d.id, power: d.power || d.id, name: d.name, hull: d.hull, roles: d.roles.slice(), refits: [], damaged: d.power !== 'freight',
-      placed: null, derelict: true, note: 'Salvaged. Its last owner is not in any record.', arrived: s.round, fresh: true, survived: 0, deployRounds: 0, lastCell: null });
-  }
+  else if (o.kind === 'derelict' && fleetRoom(s)) addDerelict(s, o.id);
   nextRound(s);
   return ok(o.title);
 }
@@ -692,6 +735,7 @@ function nextRound(s) {
   s.colony.hp = Math.min(COLONY.hp, s.colony.hp + LEVELS[s.level || 'standard'].mend);
   refreshOffers(s);
   buildWave(s);
+  offerSectors(s);
 }
 
 export function snapshot(s) { return JSON.stringify(s); }
