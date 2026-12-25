@@ -94,8 +94,10 @@ function setTags(f) {
   const off = $('modal').classList.contains('open') || $('sheet').classList.contains('open');
   tags.box.style.display = off ? 'none' : '';
   if (off) return;
+  const shown = []; // a label that would land on an earlier one waits until there is room
   for (const t of tags.list) {
-    const q = h.view.projectPos(t.p), hide = h.behind(t.p);
+    const q = h.view.projectPos(t.p), hide = h.behind(t.p) || shown.some(o => Math.abs(o.x - q.x) < 44 && Math.abs(o.y - q.y) < 22);
+    if (!hide) shown.push(q);
     t.el.style.opacity = hide ? 0 : 1; if (!hide) t.el.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-50%)`;
   }
 }
