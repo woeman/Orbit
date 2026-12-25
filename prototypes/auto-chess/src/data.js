@@ -253,6 +253,9 @@ export const HUNTER_PATTERNS = {
   listener: { name: 'Listener',  hull: 'destroyer',  roles: ['picket'], listens: true, note: 'Holds still behind the moon and transmits. Exposure climbs until it is destroyed.' },
   splinter: { name: 'Splinter',  hull: 'corvette',   roles: ['harrier'] },
 };
+// Patterns with a model of their own; the rest wear their class hull.
+export const HUNTER_MODELS = { rasp: 'rasp', cantor: 'cantor', voice: 'cantor', brood: 'brood', hollow: 'hollow' };
+export const modelKey = (spec, side) => (side ? `${HUNTER_MODELS[spec.pattern] || spec.hull}-hunter` : `${spec.hull}-armada`);
 export const patternPoints = k => HUNTER_PATTERNS[k].points || HULLS[HUNTER_PATTERNS[k].hull].points;
 
 // How the hunter brings a wave in. It scores each plan by how much it hurt,
