@@ -9,7 +9,7 @@ import { rng, hashStr, createBattle, roleCounts, tierOf, SURFACE_R } from './sim
 import { addMods } from './replay/mods.js';
 import { dailyFor } from './replay/daily.js';
 import { charterOf } from './replay/charters.js';
-import { BOSSES } from './replay/bosses.js';
+import { BOSSES, bellTolls } from './replay/bosses.js';
 import { offerSectors, settleSector, sectorOf } from './replay/sectors.js';
 import { DOOR, GUEST_UID } from './replay/battle.js';
 import * as Hunter from './hunter.js';
@@ -349,6 +349,10 @@ export function battleSpecs(s) {
       const p = HUNTER_PATTERNS.splinter;
       specs.push({ uid: GUEST_UID + k, side: 1, name: p.name, hull: p.hull, roles: p.roles, refits: [], shell: HIGH, cell: w.cell, hpFrac: 1, group: 'main', pattern: 'splinter', guestOf: 100 + i });
     }
+    if (w.pattern === 'door') { // and something bigger, once, when it is half broken
+      const p = HUNTER_PATTERNS[DOOR.big];
+      specs.push({ uid: GUEST_UID + DOOR.guests, side: 1, name: p.name, hull: p.hull, roles: p.roles, refits: [], shell: HIGH, cell: w.cell, hpFrac: 1, group: 'main', pattern: DOOR.big, guestOf: 100 + i, big: true });
+    }
     for (let k = 0; k < (w.hatch || 0); k++) {
       const p = HUNTER_PATTERNS.splinter;
       specs.push({ uid: 150 + i * 2 + k, side: 1, name: p.name, hull: p.hull, roles: p.roles, refits: [], shell: HIGH, cell: w.cell, hpFrac: 1, group: 'main', pattern: 'splinter', hatchOf: 100 + i });
@@ -366,7 +370,7 @@ export function startFight(s) {
   if (s.phase !== 'prep') return fail('Not now.');
   if (!deployed(s).length && !stranded(s)) return fail('Place at least one ship.');
   s.phase = 'fight';
-  const battle = createBattle(battleSpecs(s), sub(s.seed, s.round, 'fight'), { approachDir: BEARINGS[s.wave.approach].dir, colonyKnown: s.colony.known, perFight: s.wave.boss ? LEVELS[s.level || 'standard'].lastFight : COLONY.perFight, focus: s.wave.focus ?? (s.round >= 4 ? 0.3 : 0), grudge: s.wave.grudge ? s.wave.grudge.uid : null, listen: HUNTER[s.level || 'standard'], sector: sectorOf(s) });
+  const battle = createBattle(battleSpecs(s), sub(s.seed, s.round, 'fight'), { approachDir: BEARINGS[s.wave.approach].dir, colonyKnown: s.colony.known, perFight: s.wave.boss ? LEVELS[s.level || 'standard'].lastFight : COLONY.perFight, focus: s.wave.focus ?? (s.round >= 4 ? 0.3 : 0), grudge: s.wave.grudge ? s.wave.grudge.uid : null, listen: HUNTER[s.level || 'standard'], sector: sectorOf(s), bell: bellTolls(s) });
   return { ok: true, battle };
 }
 

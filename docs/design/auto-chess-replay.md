@@ -18,12 +18,7 @@ Branch `claude/replay-value`, 25 Dec 2026, built on `claude/swarm-test` (c81a3df
 
 ## Rare bosses
 
-| Boss | Rule |
-| --- | --- |
-| The Choir | Three Voices. Each one alive stops a quarter of the damage the Choir takes. |
-| The Slow Door | No guns. Every 5 s it lets another Splinter through, up to eight. |
-| The Returned | Carries the roles and refits of your hardest hitter. That ship does half damage to it. |
-| The Long Quiet | Arrives cloaked. Every 7 s the nearest ship of yours that it can see cannot fire for 4 s. |
+Each boss now has its own entrance, second act and theme: see [auto-chess-bosses.md](auto-chess-bosses.md).
 
 They use the hunter Titan's model. If Will keeps them, each deserves its own model from ChatGPT.
 
