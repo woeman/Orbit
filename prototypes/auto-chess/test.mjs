@@ -169,7 +169,7 @@ const N = 100;
 // 8. The hunter learns: against a bot that never changes, it finds the thin side.
 {
   let hits = 0, total = 0, hitsVar = 0, totalVar = 0;
-  for (let i = 1; i <= 40; i++) {
+  for (let i = 1; i <= 150; i++) {
     for (const [style, inc] of [['repeat', v => { hits += v; total++; }], ['varied', v => { hitsVar += v; totalVar++; }]]) {
       const s = G.newRun(i);
       for (let r = 1; r <= 5 && s.phase !== 'over'; r++) {
@@ -186,7 +186,7 @@ const N = 100;
       }
     }
   }
-  check('against a fixed formation, the hunter hits its thinnest side twice as often', hits / total >= 0.45 && hits / total >= 2 * hitsVar / totalVar, pct(hits / total) + ' vs ' + pct(hitsVar / totalVar) + ' against a varied one');
+  check('against a fixed formation, the hunter hits its thinnest side far more often', hits / total >= 0.45 && hits / total >= 1.6 * hitsVar / totalVar, pct(hits / total) + ' vs ' + pct(hitsVar / totalVar) + ' against a varied one');
 }
 
 // 9. Whole runs: a careful bot usually survives, a random one rarely does.

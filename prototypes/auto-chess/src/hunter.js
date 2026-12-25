@@ -226,7 +226,7 @@ export function buildWave(s, colonyDir, force) {
   s.wave = { approach, pincer, ships, lines: [], voice: null, boss, plan: how, mind: mind.id, ranged, grudge, focus: s.round >= rule.focusFrom ? g.focus : 0 };
   s.wave.lines = learnedLines(s.memory, s);
   if (rare) { s.wave.rare = rare; s.wave.copied = copied; }
-  s.wave.voice = rare ? bossText(rare, copied).hunterLine : pickVoice(s, h);
+  s.wave.voice = rare ? bossText(rare, copied).hunterLine : pickVoice(s, h, colonyDir);
   s.scanned = false;
 }
 
@@ -244,7 +244,7 @@ export function learnedLines(memory, s) {
     if (w.grudge) lines.push('It remembers what ' + w.grudge.name + ' did. Its guns will look for that ship first.');
     if (memory.length >= 2 && h.nest >= 0.6 && s.round >= PLANS.listen.from) lines.push('Your fleet sits over the colony. It may set a Listener on the side you leave empty.');
   }
-  if (h.hidden >= 0.34 && last.ambushed) lines.push('It has been hit by ships it could not see. It may send a group round the moon.');
+  if (h.hidden >= 0.34 && last.ambushed) lines.push('Ships behind the moon have fired on it before it found them. It may send a group round.');
   if (h.shade >= 1.5 && has('shade')) lines.push('It has seen your Shades. It is learning to look for them.');
   if (h.lance >= 1.6 && has('lance')) lines.push('It has seen your Lances. It is learning to close the distance.');
   else if (h.high >= 0.6 && last.highFrac > 0) lines.push('Your fleet hangs back in high orbit. It is learning to climb.');
@@ -254,7 +254,7 @@ export function learnedLines(memory, s) {
   if (h.harrier >= 1.6 && has('harrier')) lines.push('Your Harriers dive its backline. It is guarding its rear.');
   if (s) { const p = planLine(s); if (p) lines.push(p); }
   // The most useful few, so the record stays short enough to read.
-  return [...lines.slice(0, 5), 'It remembers which side you left thin.'];
+  return lines.length > 2 ? lines.slice(0, 5) : [...lines, 'It remembers which side you left thin.'];
 }
 // What it has learned about its own plans, in plain words.
 function planLine(s) {

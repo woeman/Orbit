@@ -30,7 +30,7 @@ export const DEFENCES = {
   rail:   { name: 'Rail tower',    cost: 5, hp: 120, gun: { range: 2.4, dmg: 22, everyS: 2.6 },
             blurb: 'Slow, heavy, long range. Cracks big hulls.' },
   shield: { name: 'Shield dome',   cost: 3, hp: 140, shield: 160,
-            blurb: 'Soaks the first 160 damage aimed at the colony each fight.' },
+            blurb: 'Takes the first damage aimed at the colony in each fight.' },
   spire:  { name: 'Sensor spire',  cost: 2, hp: 80,  reveal: 2.4, sight: 3.6,
             blurb: 'Sees cloaked ships near the colony and spots the wave early.' },
 };
@@ -270,7 +270,7 @@ export const PLANS = {
 export const LEVELS = {
   calm:       { name: 'Calm',       wave: 0.8,  flux: 2, mend: 90, lastFight: 300, blurb: 'Smaller waves, 2 more Flux and faster colony repairs. A good first run.' },
   standard:   { name: 'Standard',   wave: 1,    flux: 0, mend: 60, lastFight: 420, blurb: 'The hunter as designed.' },
-  relentless: { name: 'Relentless', wave: 1.07, flux: 0, mend: 30, lastFight: 480, blurb: 'Bigger waves, and the colony barely mends.' },
+  relentless: { name: 'Relentless', wave: 1.09, flux: 0, mend: 30, lastFight: 480, blurb: 'Bigger waves, and the colony barely mends.' },
 };
 
 // What the hunter may do with what it learns, by level. Its waves are the same

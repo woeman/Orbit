@@ -32,6 +32,15 @@ const flush = s => { const f = G.startFight(s); runToEnd(f.battle); return G.res
   B.formUp(s);
   check('Form up never benches a placed ship', on.length === 4 && on.every(f => f.placed), on.filter(f => !f.placed).map(f => f.name).join(', ')); }
 
+{ // With one Energy left, Form up spends it on the ship the hunter is aiming at.
+  const s = G.newRun(5); s.flux = 40; s.round = 3;
+  for (const v of G.offeredShips(s).slice(0, 4)) G.pull(s, v.id);
+  s.fleet.forEach((f, i) => { G.place(s, f.uid, LOW, 10 + i); f.fresh = false; f.lastCell = { ...f.placed }; });
+  G.startFight(s); s.phase = 'prep';
+  const f = s.fleet[3]; s.wave.ranged = [{ uid: f.uid, name: f.name, ...f.placed }];
+  const r = B.formUp(s);
+  check('Form up moves a ranged ship first', !G.isRanged(s, f) && !r.aimed.length && G.energyLeft(s) >= 0, 'Energy left ' + G.energyLeft(s)); }
+
 { const seen = new Set(); for (let i = 0; i < 80; i++) { const t = G.newRun(i); t.round = 4; Story.storyOf(t).told = ['dome', 'early', 'pension', 'dish']; seen.add(Story.dispatchFor(t).id); }
   check('messages read lately wait their turn', seen.size > 3 && !['dome', 'early', 'pension', 'dish'].some(x => seen.has(x)), [...seen].join(' ')); }
 

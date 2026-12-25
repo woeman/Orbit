@@ -71,6 +71,9 @@ export function autoPlace(s, approachDir, captions, { keep = false } = {}) {
   // Decide who moves: fresh ships always; veterans if out of place and affordable.
   let budget = G.energyLeft(s);
   const movers = [];
+  // Whoever stands where the hunter is aiming moves first, while there is Energy.
+  const aimed = f => (G.isRanged(s, f) ? 1 : 0);
+  chosen.sort((a, b) => aimed(b) - aimed(a));
   for (const f of chosen) {
     if (f.fresh) { movers.push(f); continue; }
     if (f.placed && misfit(f) < 0.45 && !G.isRanged(s, f)) continue;
@@ -112,8 +115,11 @@ export function formUp(s) {
   }
   const was = new Map(s.fleet.map(f => [f.uid, f.placed && { ...f.placed }]));
   autoPlace(s, dir, null, { keep: true });
+  const size = f => HULLS[f.hull].points, least = G.deployed(s).sort((a, b) => size(a) - size(b))[0];
+  const idle = waiting.find(f => !f.damaged && least && size(f) > size(least));
   const moved = s.fleet.filter(f => f.placed && JSON.stringify(f.placed) !== JSON.stringify(was.get(f.uid)));
-  return { placed: moved, moved: JSON.stringify(s.fleet.map(f => f.placed)) === before ? 0 : moved.length, spent: had - G.energyLeft(s) };
+  return { placed: moved, moved: JSON.stringify(s.fleet.map(f => f.placed)) === before ? 0 : moved.length, spent: had - G.energyLeft(s),
+    aimed: G.deployed(s).filter(f => G.isRanged(s, f)), idle, least };
 }
 
 // One whole prep phase for the smart bot. Returns captions for watch mode.
