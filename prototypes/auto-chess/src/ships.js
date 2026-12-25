@@ -21,7 +21,7 @@ export const DESKS = {
 };
 export const DESK_ORDER = Object.keys(DESKS);
 
-export const MARK_BONUS = 0.15;   // extra damage a marked ship takes
+export const MARK_S = 3;          // how long a mark lasts
 export const LEAK_S = 4;          // how long a leak lasts
 export const MATCH_MUL = 1.5;     // the matched refit makes the attack's effect half as strong again
 
@@ -48,13 +48,13 @@ export const SIGNATURES = {
   bond:      S('treasury', 'Moon piercer', 'Maturity lance', 'line', 0.5, 'spine', 0.84),
   sovereign: S('treasury', 'Flagship', 'Deficit beam', 'chain', 0.25, 'relay', 0.65),
   // Records
-  stamp:     S('records', 'Decoy guard', 'Approval stamp', 'mark', 3, 'mast', 0.6),
-  diligence: S('records', 'Inspector', 'Findings', 'mark', 4, 'mast', 0.84),
+  stamp:     S('records', 'Decoy guard', 'Approval stamp', 'mark', 0.15, 'mast', 0.6),
+  diligence: S('records', 'Inspector', 'Findings', 'mark', 0.2, 'mast', 0.84),
   ledger:    S('records', 'Sleeper', 'Unlisted entry', 'opener', 0.7, 'veil', 0.93),
-  copy:      S('records', 'Double', 'Duplicate', 'burst', 2, 'coil', 0.8),
-  audit:     S('records', 'Night raider', 'Spot check', 'mark', 3, 'veil', 0.85),
-  minute:    S('records', 'Chair', 'Motion carried', 'mark', 4, 'relay', 0.62),
-  consol:    S('records', 'Whole-sky gun', 'Grand total', 'mark', 3, 'relay', 0.63),
+  copy:      S('records', 'Double', 'Duplicate', 'burst', 2, 'mast', 0.8),
+  audit:     S('records', 'Night raider', 'Spot check', 'mark', 0.15, 'veil', 0.9),
+  minute:    S('records', 'Chair', 'Motion carried', 'mark', 0.2, 'relay', 0.62),
+  consol:    S('records', 'Whole-sky gun', 'Grand total', 'mark', 0.15, 'relay', 0.63),
   standing:  S('records', 'Sentry', 'Same time tomorrow', 'far', 0.4, 'spine', 0.92),
   // Counsel
   escrow:    S('counsel', 'Long gun', 'Held in trust', 'jam', 0.25, 'spine', 0.82),
@@ -83,20 +83,20 @@ export const SIGNATURES = {
   bearer:    S('dispatch', 'Lone wolf', 'Payable on sight', 'leak', 4, 'aegis', 0.63),
   blind:     S('dispatch', 'Jammer', 'Rumour mill', 'chain', 0.5, 'flak', 0.81),
   freight:   S('dispatch', 'Hauler', 'Cargo dump', 'leak', 3, 'plate', 0.6),
-  lantern:   S('dispatch', 'Beacon', 'Cold light', 'mark', 3, 'mast', 0.92),
+  lantern:   S('dispatch', 'Beacon', 'Cold light', 'mark', 0.2, 'mast', 0.92),
 };
 
-const pc = x => Math.round(x * 100) + '%';
+const pc = x => Math.round(x * 100 + 1e-6) + '%';
 const sec = x => +x.toFixed(2) + ' s';
 // The attack in one sentence, with the numbers this ship really uses.
 const TEXT = {
-  burst: v => `Fires ${v} quick shots at ${pc(burstShare(v))} damage each, then takes twice as long to reload.`,
+  burst: (v, g) => `Fires ${v} quick shots at ${pc(burstShare(g.v))} damage each, then takes twice as long to reload.`,
   chain: v => `Hits jump to the nearest other ship for ${pc(v)} damage.`,
   splash: v => `Hits burst, dealing ${pc(v)} damage to every ship close by.`,
   line: v => `Shots run on through the target for ${pc(v)} damage to ships behind it.`,
   fan: v => `Also fires at two more ships in range for ${pc(v)} damage.`,
   hold: v => `Hits hold the target in its cell for ${sec(v)}.`,
-  mark: v => `Hits mark the target for ${sec(v)}: it takes ${pc(MARK_BONUS)} more damage.`,
+  mark: v => `Hits mark the target for ${sec(MARK_S)}: your fleet deals ${pc(v)} more damage to it.`,
   jam: v => `Hits jam the target's guns for ${sec(v)}.`,
   leak: v => `Hits open a leak: ${+v.toFixed(1)} damage a second for ${LEAK_S} s.`,
   drain: v => `Repairs itself for ${pc(v)} of the damage it deals.`,
@@ -126,7 +126,7 @@ export function attackValue(ship) {
 }
 export function attackText(ship) {
   const g = signatureOf(ship);
-  return g ? TEXT[g.kind](attackValue(ship)) : '';
+  return g ? TEXT[g.kind](attackValue(ship), g) : '';
 }
 export function deskCounts(ships) {
   const c = Object.fromEntries(DESK_ORDER.map(d => [d, 0]));

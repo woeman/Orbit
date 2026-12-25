@@ -56,6 +56,7 @@ export function shipStats(spec, counts) {
   let dmg = main.gun.dmg * hull.dmgMul;
   if (fit('coil')) dmg *= 1.25;
   if (fit('spine')) dmg *= 1.15;
+  if (fit('grapnel')) dmg *= 1.1;
   const sig = signatureOf(spec);
   if (sig) dmg *= sig.mul;
   let moveS = hull.moveS / (main.speedMul || 1);

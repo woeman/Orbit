@@ -2,7 +2,7 @@
 import { BOARD, LOW, HIGH, dot, lineOfSight, cellPos } from './src/geo.js';
 import { VAULT, DERELICTS, REFITS } from './src/data.js';
 import { SIGNATURES, DESKS, DESK_ORDER, attackText, attackValue, deskOf, deskCounts } from './src/ships.js';
-import { createBattle, step, runToEnd, battleHash } from './src/sim.js';
+import { createBattle, step, runToEnd, battleHash, applyDamage } from './src/sim.js';
 import * as G from './src/game.js';
 
 let pass = 0, failed = 0;
@@ -51,8 +51,9 @@ check('a matched refit makes the effect half as strong again', attackValue({ pow
 { const b = fight([mine(1, 'petty', { shell: HIGH }), foe(100, { hull: 'corvette', roles: ['picket'], hpFrac: 0.05 })]); runToEnd(b); check('Petty Cash brings home 1 Flux if it lives', b.result === 'win' && b.loot === 1, b.loot); }
 { const b = createBattle([mine(1, 'hush'), mine(2, 'arrears', { cell: c2 }), foe(100), col], 4, { approachDir: up }); check('Hush Fund cloaks the ship beside it', U(b, 2).cloaked);
   let shown = 0, shots = 0; run(b, 30, x => { if (x.events.some(e => e.type === 'fire' && e.from === 1)) { shots++; if (!U(x, 1).cloaked && U(x, 1).cloakLeft > 0) shown++; } }); check('and firing does not break its cloak', shots > 0 && shown === 0, shots + ' shots'); }
-{ const taken = pal => { const b = fight([mine(1, 'bearer'), ...(pal ? [mine(2, 'freight', { cell: BOARD[c1].neighbours.find(c => c !== c0) })] : []), foe(100, { hull: 'titan' })]); for (const u of b.units) u.rootedUntil = 9999; U(b, 1).hp = U(b, 1).maxHp = 5000; let d = 0; run(b, 200, x => { for (const e of x.events) if (e.type === 'fire' && e.to === 1 && e.hit) d = Math.max(d, e.dmg); }); return d; };
-  check('Bearer Bond takes a third less while alone', taken(false) > 0 && taken(false) <= taken(true) * 0.72, taken(true) + ' -> ' + taken(false)); }
+{ const taken = cells => { const b = fight([mine(1, 'bearer'), mine(2, 'freight', cells), foe(100)]), ev = {}; applyDamage(b, U(b, 100), U(b, 1), 60, ev); return ev.dmg; };
+  const next = BOARD[c1].neighbours.find(c => c !== c0), away = by([-1, 0, 0])[0];
+  check('Bearer Bond takes a third less while alone', taken({ cell: next }) === 60 && taken({ cell: away }) === 40, taken({ cell: next }) + ' -> ' + taken({ cell: away })); }
 { const b = fight([mine(1, 'minute', { hull: 'titan' }), foe(100, { hull: 'titan' })]); let at = 0; run(b, 100, x => { if (x.events.some(e => e.type === 'sig' && e.kind === 'jam')) at = at || x.tick; }); check('Board Minute jams everything in sight at 10 seconds', at === 100, at / 10 + ' s'); }
 { const anti = by([-1, 0, 0])[0]; const b = fight([mine(1, 'bond', { cell: anti }), foe(100)]); const L = U(b, 1), F = U(b, 100); L.st = { ...L.st, range: 9 }; L.rootedUntil = F.rootedUntil = 999;
   for (let i = 0; i < 60; i++) { b.lastSeen[0].set(100, { pos: F.pos, tick: b.tick }); step(b); }

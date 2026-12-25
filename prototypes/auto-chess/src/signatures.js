@@ -4,7 +4,7 @@
 // Same rule as sim.js: no DOM and no Math.random.
 import { RULES, HULLS } from './data.js';
 import { dist, dot, sub, norm, lineOfSight } from './geo.js';
-import { signatureOf, attackValue, deskCounts, deskTier, burstShare, MARK_BONUS, LEAK_S } from './ships.js';
+import { signatureOf, attackValue, deskCounts, deskTier, burstShare, MARK_S, LEAK_S } from './ships.js';
 import { fire, side, applyDamage, adjacentCells } from './sim.js';
 
 const S = s => Math.round(s * RULES.tickHz);
@@ -28,10 +28,11 @@ export function hold(b, u, e, s) {
   e.rootedUntil = Math.max(e.rootedUntil || 0, b.tick + S(s + (u.side === 0 && b.desk.collections === 2 ? 1 : 0)));
   tell(b, 'hold', u, e);
 }
-export function mark(b, u, e, s) {
+export function mark(b, u, e, more) {
   if (e.fixed) return;
   const fresh = !(e.markedUntil > b.tick);
-  e.markedUntil = Math.max(e.markedUntil || 0, b.tick + S(s * (b.desk.records ? 2 : 1)));
+  e.markBonus = fresh ? more : Math.max(e.markBonus, more);
+  e.markedUntil = b.tick + S(MARK_S * (b.desk.records ? 2 : 1));
   if (fresh) tell(b, 'mark', u, e);
 }
 export function jam(b, u, e, s) {
@@ -69,10 +70,10 @@ export function before(b, u, e, dmg) {
   if (u.fixed) return dmg;
   if (b.desk.treasury) dmg *= 1 + Math.min(b.desk.treasury === 2 ? 0.36 : 0.15, b.fleetKills * (b.desk.treasury === 2 ? 0.06 : 0.03));
   const g = u.sig, v = u.sigV;
-  if (!g || e.fixed) return g && g.kind === 'burst' ? dmg * burstShare(v) : dmg;
+  if (!g || e.fixed) return g && g.kind === 'burst' ? dmg * burstShare(g.v) : dmg;
   const pts = HULLS[e.hull].points;
   switch (g.kind) {
-    case 'burst': return dmg * burstShare(v);
+    case 'burst': return dmg * burstShare(g.v);
     case 'heavy': return (u.shots || 0) % 3 === 2 ? dmg * (1 + v) : dmg;
     case 'finish': return e.hp < e.maxHp / 2 ? dmg * (1 + v) : dmg;
     case 'opener': return e.hp >= e.maxHp ? dmg * (1 + v) : dmg;
@@ -92,7 +93,7 @@ export function taken(b, u, e, dmg) {
     return dmg;
   }
   let k = 1;
-  if (e.markedUntil > b.tick) k += MARK_BONUS;
+  if (e.markedUntil > b.tick) k += e.markBonus;
   if (b.desk.collections && e.rootedUntil > b.tick) k += b.desk.collections === 2 ? 0.3 : 0.15;
   return k === 1 ? dmg : Math.round(dmg * k);
 }
@@ -110,7 +111,7 @@ export function after(b, u, e, dmg) {
   if (u.side !== 0) return;
   const g = u.sig, v = u.sigV;
   if (!u.fixed && !e.fixed) {
-    if (b.desk.records === 2 && !u.firstMark) { u.firstMark = true; if (e.alive) mark(b, u, e, 3); }
+    if (b.desk.records === 2 && !u.firstMark) { u.firstMark = true; if (e.alive) mark(b, u, e, 0.15); }
     if (g) land(b, u, e, dmg, g.kind, v);
   }
   if (!u.fixed && u.power !== 'tally') ninth(b, e);
