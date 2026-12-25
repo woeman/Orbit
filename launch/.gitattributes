@@ -1,0 +1,4 @@
+# Small pictures and app files live in git itself, like the prototypes do, so the app builds from a plain checkout.
+*.png -filter -diff -merge -text
+*.jpg -filter -diff -merge -text
+*.jar -filter -diff -merge -text

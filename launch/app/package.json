@@ -1,0 +1,23 @@
+{
+  "name": "orbit-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Orbit as an iPhone and Android app: the built game page inside a Capacitor shell, fully offline.",
+  "scripts": {
+    "web": "node web.mjs",
+    "sync": "node web.mjs && cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/haptics": "^8.0.3",
+    "@capacitor/ios": "^8.7.2",
+    "@capacitor/preferences": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.5"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.2"
+  }
+}

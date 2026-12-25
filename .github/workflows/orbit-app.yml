@@ -1,0 +1,58 @@
+# Builds the phone apps so we know they still compile. It signs nothing and
+# sends nothing to either store.
+name: Orbit app
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/launch-kit*']
+    paths: ['launch/app/**', '.github/workflows/orbit-app.yml']
+permissions:
+  contents: read
+concurrency:
+  group: orbit-app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci && npm run sync
+        working-directory: launch/app
+      - run: ./gradlew --no-daemon assembleDebug bundleRelease
+        working-directory: launch/app/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orbit-android
+          retention-days: 14
+          path: |
+            launch/app/android/app/build/outputs/apk/debug/*.apk
+            launch/app/android/app/build/outputs/bundle/release/*.aab
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm run sync
+        working-directory: launch/app
+      - run: xcodebuild -version && xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -60
+        shell: bash -eo pipefail {0}
+        working-directory: launch/app/ios/App
+      - name: Open it on a simulated iPhone
+        shell: bash -eo pipefail {0}
+        working-directory: launch/app/ios/App
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'Pro Max' in x['name']][-1])")
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" build/Build/Products/Release-iphonesimulator/App.app
+          xcrun simctl launch "$id" io.github.woeman.orbit
+          sleep 45
+          xcrun simctl io "$id" screenshot orbit-ios.png
+      - uses: actions/upload-artifact@v4
+        with: { name: orbit-ios-screen, retention-days: 14, path: launch/app/ios/App/orbit-ios.png }

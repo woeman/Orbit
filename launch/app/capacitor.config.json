@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.woeman.orbit",
+  "appName": "Orbit",
+  "webDir": "www",
+  "backgroundColor": "#111514",
+  "ios": { "contentInset": "never", "scrollEnabled": false },
+  "android": { "allowMixedContent": false },
+  "plugins": { "SystemBars": { "insetsHandling": "css", "style": "DARK" } }
+}
