@@ -27,7 +27,8 @@ export function dressMoon(material, sunDir) {
 
 // The sky warms from violet dusk to a bruise as Exposure climbs.
 const CALM = new THREE.Color(2.3, 2.15, 2.5), DIRE = new THREE.Color(3.0, 1.35, 1.35);
-export function skyTint(material, dread) { material.color.copy(CALM).lerp(DIRE, dread * dread); }
+// strange: { c: colour, k: how far it has taken over }, set by a strange sector.
+export function skyTint(material, dread, strange) { material.color.copy(CALM).lerp(DIRE, dread * dread); if (strange && strange.k > 0.01) material.color.lerp(strange.c, strange.k); }
 
 // Ship tags: a disc for your ships, a diamond for the hunter's, in role colours
 // with a role letter big enough to read at arm's length.

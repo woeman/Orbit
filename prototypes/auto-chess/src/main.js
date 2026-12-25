@@ -14,6 +14,8 @@ import { Guide } from './guide.js';
 import * as Story from './story.js';
 import * as Juice from './juice.js';
 import { behindMoon } from './look.js';
+import * as Replay from './replay/ui.js';
+import { chooseSector } from './replay/sectors.js';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -141,11 +143,14 @@ function seedFromHash() {
   return m ? +m[1] : (Date.now() % 100000);
 }
 const levelFromHash = () => (location.hash.match(/-(calm|standard|relentless)\b/) || [])[1];
-function startRun(mode, seed, level, saved) {
+// x: the replay extras to play with. Left out, a shared address decides, then Settings.
+function startRun(mode, seed, level, saved, x) {
   stopWatch();
-  app.s = saved || G.newRun(seed ?? seedFromHash(), level || levelFromHash() || settings.level);
+  if (x === undefined) x = seed == null ? Replay.extrasFromHash(location.hash) : undefined;
+  if (x === undefined) x = Replay.freshExtras();
+  app.s = saved || G.newRun(seed ?? seedFromHash(), level || levelFromHash() || settings.level, x);
   app.mode = mode; setPaused(false); setSpeed(mode === 'watch' ? 2 : 1); app.battle = null; app.sel = null; app.placing = null; app.tab = 'vault'; app.feed = [];
-  history.replaceState(null, '', '#seed-' + app.s.seed + (app.s.level === 'standard' ? '' : '-' + app.s.level) + (mode === 'watch' ? '-watch' : ''));
+  history.replaceState(null, '', '#seed-' + app.s.seed + (app.s.level === 'standard' ? '' : '-' + app.s.level) + (mode === 'watch' ? '-watch' : '') + Replay.hashTail(app.s.x));
   closeModal(); closeSheet();
   setGameChrome(true);
   view.cam.tYaw = 0.9; view.cam.tPitch = 0.3;
@@ -154,7 +159,7 @@ function startRun(mode, seed, level, saved) {
   refresh();
   if (mode === 'watch') { guide.stop(); runWatch(); }
   else if (app.s.phase === 'salvage') debrief(app.s.history[app.s.history.length - 1]);
-  else storyOpening(() => { storyMessage(); guide.start(); });
+  else storyOpening(() => { storyMessage(); Replay.between(app.s); guide.start(); });
 }
 
 // ---------- story ----------
@@ -225,13 +230,14 @@ function refresh() {
   if (app.mode === 'play' && (s.phase === 'prep' || s.phase === 'salvage')) saveRun(s);
   let hl = '<b>Hunter</b>' + esc(w.voice || w.lines[0]);
   if (s.scanned) hl = `<b>${esc(PLANS[w.plan].name)}</b>${w.ships.length} ship${w.ships.length === 1 ? '' : 's'}, mainly from ${esc(BEARINGS[w.approach].name)}. ${esc(PLANS[w.plan].text)}`;
-  if (w.boss && !s.scanned) hl = '<b>Hunter</b>Main fleet inbound. The bulkheads will not hold against it.';
+  if (w.rare && !s.scanned) hl = Replay.hunterNote(s);
+  else if (w.boss && !s.scanned) hl = '<b>Hunter</b>Main fleet inbound. The bulkheads will not hold against it.';
   $('hunterLine').innerHTML = hl;
   for (const b of document.querySelectorAll('#lines button')) b.classList.toggle('on', b.dataset.line === app.line);
 
   // Compact doctrine telemetry strip.
   const counts = G.playerRoleCounts(s);
-  $('doctrine').innerHTML = deskStrip(s, true) + ROLE_ORDER.map(r => {
+  $('doctrine').innerHTML = Replay.strip(s) + deskStrip(s, true) + ROLE_ORDER.map(r => {
     const t = tierOf(counts[r]);
     return `<div class="doc t${t}" data-role="${r}"><i style="background:${ROLES[r].colour}"></i>${ROLES[r].name} ${counts[r]}${t ? ' · ' + DOCTRINE[r][t].split(',')[0] : ''}</div>`;
   }).join('') + deskStrip(s, false);
@@ -260,6 +266,7 @@ function refresh() {
   $('formBtn').disabled = s.phase !== 'prep' || !s.fleet.length;
   $('formBtn').classList.toggle('on', s.phase === 'prep' && s.fleet.some(f => !f.placed) && G.deployed(s).length < G.cap(s));
   updateHint();
+  setSky(Replay.tintOf(s));
   view.setApproach(s.scanned || fight ? BEARINGS[w.approach].dir : null, (s.scanned || fight) && w.pincer != null ? BEARINGS[w.pincer].dir : null);
   if (app.sheetFor) openSheet(app.sheetFor, true);
 }
@@ -316,7 +323,7 @@ function vaultCard(v) {
   return `<button class="card ${open ? '' : 'locked'} ${app.sel === 'v' + v.id ? 'sel' : ''}" data-vault="${v.id}">
     <div class="card-pic">
       <img src="${shipThumb(v.hull, 0)}" alt="${esc(HULLS[v.hull].name)}">
-      ${held ? '<span class="card-badge held">Held</span>' : (!open ? `<span class="card-badge">Rnd ${VAULT_LEVEL_ROUND[v.level]}</span>` : '')}
+      ${held ? '<span class="card-badge held">Held</span>' : (!open ? `<span class="card-badge">Rnd ${G.levelRound(app.s, v.level)}</span>` : '')}
       <span class="card-cost">${HULLS[v.hull].cost} Flux</span>
     </div>
     <div class="card-body">
@@ -466,7 +473,7 @@ function openSheet(what, quiet) {
       </div>
       ${powerPlate(v)}
       <div class="row" style="margin:6px 0">
-        <button class="primary" id="shPull" ${!open || s.flux < HULLS[v.hull].cost || s.phase !== 'prep' ? 'disabled' : ''}><b>${open ? 'Pull · ' + HULLS[v.hull].cost + ' Flux →' : 'Opens round ' + VAULT_LEVEL_ROUND[v.level]}</b><small>${G.fleetRoom(s) ? (G.deployed(s).length >= G.cap(s) ? 'Goes to reserve: ' + G.cap(s) + ' already placed' : 'Arrives before the fight') : 'Fleet is full: return a ship first'}</small></button>
+        <button class="primary" id="shPull" ${!open || s.flux < HULLS[v.hull].cost || s.phase !== 'prep' ? 'disabled' : ''}><b>${open ? 'Pull · ' + HULLS[v.hull].cost + ' Flux →' : 'Opens round ' + G.levelRound(s, v.level)}</b><small>${G.fleetRoom(s) ? (G.deployed(s).length >= G.cap(s) ? 'Goes to reserve: ' + G.cap(s) + ' already placed' : 'Arrives before the fight') : 'Fleet is full: return a ship first'}</small></button>
         <button id="shHold" class="${s.held === v.id ? 'on' : ''}" ${s.phase !== 'prep' ? 'disabled' : ''}><b>${s.held === v.id ? 'Held for next round' : 'Hold for next round'}</b><small>Keeps this ship on offer</small></button>
       </div>
       ${signatureBlock(v)}${rolesBlock(v.roles)}${statsGrid(st)}${v.refits.length ? fitChips(v.refits) : ''}<div class="note">${esc(v.note)}</div>${fileBlock(v.id)}`;
@@ -526,6 +533,8 @@ function openSheet(what, quiet) {
       <div class="roleline">${esc(D.blurb)} The bonus helps your whole fleet.</div>
       <div class="power-box"><div class="ey">Bonuses</div><p><b>Two:</b> ${esc(D.tiers[1])}<br><b>Three:</b> ${esc(D.tiers[2])}</p></div>
       <div class="roleline">On offer now: ${G.offeredShips(s).filter(v => deskOf(v) === d).map(v => esc(v.name)).join(', ') || 'none'}.</div>`;
+  } else if (what.strange) {
+    html += Replay.strangeSheet(s, what.strange);
   } else if (what.role) {
     const r = what.role, c = G.playerRoleCounts(s)[r];
     html += `<div class="eyebrow">Fleet doctrine</div><h2 style="color:${ROLES[r].colour}">${ROLES[r].name}</h2><div class="sub">${c} deployed ship${c === 1 ? '' : 's'}</div>
@@ -560,6 +569,7 @@ function showModal(html, { title = false } = {}) {
   const m = $('modal');
   m.classList.toggle('title-mode', !!title);
   $('modalBox').innerHTML = html;
+  $('toast').style.display = 'none'; // never over the words
   m.classList.add('open');
 }
 function closeModal() {
@@ -570,7 +580,7 @@ function closeModal() {
 function titleScreen() {
   app.mode = 'title';
   clearPowerTags();
-  setGameChrome(false);
+  setGameChrome(false); setSky(null);
   closeSheet(); guide.stop();
   sound.setMood('title');
   const saved = loadRun(), rec = records();
@@ -585,6 +595,7 @@ function titleScreen() {
         <p class="lvl-blurb" id="lvlBlurb"></p>
         <div class="opts">
           ${saved ? `<button class="primary" id="tCont"><b>Continue · round ${saved.round} →</b></button><button class="outline" id="tPlay"><b>New run</b></button>` : '<button class="primary" id="tPlay"><b>Play →</b></button>'}
+          ${Replay.titleRow()}
           <div class="trio"><button id="tWatch">Watch</button><button id="tHelp">How to play</button><button id="tSet">Settings</button></div>
         </div>
         <p class="keys">${rec.runs ? `${rec.survived} of ${rec.runs} runs survived${rec.lowExposure != null ? ' · lowest Exposure ' + rec.lowExposure : ' · furthest round ' + rec.bestRound}` : 'Eight waves. One secret. Best with sound.'}</p>
@@ -601,6 +612,7 @@ function titleScreen() {
   if (saved) $('tCont').onclick = () => startRun('play', saved.seed, saved.level, saved);
   $('tPlay').onclick = () => startRun('play', undefined, app.level);
   $('tWatch').onclick = () => startRun('watch', undefined, app.level);
+  Replay.bindTitle();
   $('tHelp').onclick = helpScreen;
   $('tSet').onclick = settingsScreen;
 }
@@ -631,6 +643,7 @@ function settingsScreen() {
     ${row('shake', 'Screen shake', 'Heavy hits rock the view')}
     ${row('story', 'Messages between fights', 'Three choices a run, from Earth and the moon')}
     ${row('numbers', 'Damage numbers', 'Shown over ships as shots land')}
+    ${Replay.settingsRows(row)}
     <div class="setrow"><span><b>Graphics</b><small>Auto lowers the detail if the phone struggles</small></span>
       <div class="levels small">${['auto', 'high', 'low'].map(q => `<button data-quality="${q}" class="${settings.quality === q ? 'on' : ''}">${q}</button>`).join('')}</div></div>
     <div class="opts"><button id="sTips"><span class="opt-txt"><b>Show the tips again</b><small>From the start of your next run</small></span></button><button id="sBack" class="primary"><b>Done</b></button></div>`);
@@ -655,7 +668,7 @@ function menuScreen() {
   if (app.battle && !app.paused) { app.menuPaused = true; setPaused(true); }
   const back = () => { closeModal(); if (app.menuPaused) { app.menuPaused = false; setPaused(false); } };
   if (app.s.phase === 'salvage') return debrief(app.s.history[app.s.history.length - 1]);
-  showModal(`<div class="eyebrow">${LEVELS[app.s.level].name} // seed ${app.s.seed}</div><h1>Paused</h1>
+  showModal(`<div class="eyebrow">${LEVELS[app.s.level].name} // seed ${app.s.seed}${Replay.runLabel(app.s)}</div><h1>Paused</h1>
     <p>Your run is saved at the start of each round${app.mode === 'watch' ? ' once you take over' : ''}. Share the page address to give someone this same run.</p>
     <div class="opts">
       <button class="primary" id="mResume"><b>Resume →</b></button>
@@ -667,7 +680,7 @@ function menuScreen() {
   $('mResume').onclick = back;
   $('mSet').onclick = settingsScreen;
   $('mHelp').onclick = helpScreen;
-  $('mWatch').onclick = () => { back(); if (app.mode === 'watch') { stopWatch(); app.mode = 'play'; refresh(); } else { app.mode = 'watch'; runWatch(); } };
+  $('mWatch').onclick = () => { back(); if (app.mode === 'watch') { stopWatch(); app.mode = 'play'; refresh(); Replay.between(app.s); } else { app.mode = 'watch'; runWatch(); } };
   $('mNew').onclick = () => { stopWatch(); app.menuPaused = false; setPaused(false); app.battle = null; app.s = null; $('feed').innerHTML = ''; history.replaceState(null, '', location.pathname + location.search); titleScreen(); };
 }
 
@@ -1016,8 +1029,8 @@ function launch() {
   view.cam.tDist = 6.4;
   // The wave falls out of transfer orbit, one hull after another.
   r.battle.units.filter(u => u.side === 1 && !u.arriveAt).forEach((u, i) => view.enter(keyOf(u), 'drop', 0.25 + i * 0.09));
-  if (w.boss) { Juice.bossOpening(true); banner('Round ' + s.round + ' · main fleet', 'The Grave Bell', 'boss', 2300); sound.play('toll'); app.intro += 0.5; buzz([40, 60, 90]); }
-  else { banner('Round ' + s.round + ' of ' + RULES.rounds, 'Contact: ' + BEARINGS[w.approach].name, '', 1700); sound.play('alarm'); buzz(30); }
+  if (w.boss) { Juice.bossOpening(true); banner('Round ' + s.round + ' · main fleet', Replay.openingName(s), 'boss', 2300); sound.play('toll'); app.intro += 0.5; buzz([40, 60, 90]); }
+  else { banner(Replay.sectorName(s) || 'Round ' + s.round + ' of ' + RULES.rounds, 'Contact: ' + BEARINGS[w.approach].name, '', 1700); sound.play('alarm'); buzz(30); }
   sound.setMood(w.boss ? 'boss' : 'fight', s.exposure / 100);
   scheduleOpeningPowers(r.battle, prePos);
   refresh();
@@ -1086,13 +1099,15 @@ function handleEvents(b) {
     } else if (e.type === 'sig') {
       const u = by.get(e.uid), t = by.get(e.to);
       if (u.side === 0 || b.seen[0].has(u.uid)) showSignature(view, e.kind, deskOf(u), u.pos, t.pos);
+    } else if (e.type === 'strange') {
+      Replay.fightEvent(e, by, { view, feed: pushFeed, sees: u => u.side === 0 || b.seen[0].has(u.uid), posOf: u => { const p = view.posOf(keyOf(u)); return p ? [p.x, p.y, p.z] : u.pos; } });
     } else if (e.type === 'power') {
       const u = by.get(e.uid), t = e.to != null ? by.get(e.to) : null;
       triggerPowerFx(u, { targetPos: t ? t.pos.slice() : null, targets: e.targets ? e.targets.map(id => by.get(id).pos.slice()) : u.power === 'handshake' ? b.units.filter(o => o.alive && o.side === 0 && !o.fixed).map(o => o.pos.slice()) : null, force: true });
     } else if (e.type === 'arrive') {
       const u = by.get(e.uid);
       view.enter(keyOf(u), 'drop', 0); view.interest(u.pos, 1.2);
-      if (!app.toldArrive) {
+      if (!app.toldArrive && u.guestOf == null) {
         app.toldArrive = true;
         const feint = app.s.wave.plan === 'feint';
         banner(feint ? 'The first ones were decoys' : 'More contacts dropping in', feint ? 'It was a feint' : 'Second wave', 'loss', 1500);
@@ -1161,7 +1176,7 @@ function fightTick(dt) {
     if (app.colHtml !== html) { app.colHtml = html; $('colonyPill').innerHTML = html; }
   }
   // Tug of war: what is left of each side, by hull.
-  const mass = sd => b.units.reduce((n, u) => n + (u.side === sd && !u.kind && !(u.dormant && u.hatchOf) ? Math.max(0, u.hp + (app.pend.get(u.uid) || 0)) : 0), 0);
+  const mass = sd => b.units.reduce((n, u) => n + (u.side === sd && !u.kind && !(u.dormant && (u.hatchOf || u.guestOf)) ? Math.max(0, u.hp + (app.pend.get(u.uid) || 0)) : 0), 0);
   const m0 = mass(0), m1 = mass(1);
   $('tugA').style.transform = `scaleX(${(m0 / Math.max(1, m0 + m1)).toFixed(3)})`;
   const alive = sd => b.units.filter(u => (u.alive || (app.pend.get(u.uid) || 0) > 0) && u.side === sd && !u.kind).length;
@@ -1198,7 +1213,7 @@ function showResult() {
   const res = G.resolveFight(s, b);
   app.battle = null;
   if (app.mode === 'play') {
-    if (s.phase === 'over') { clearRun(); app.rec = recordRun({ won: s.over.won, clean: s.over.won && b.result === 'win', round: s.round, exposure: s.exposure }); }
+    if (s.phase === 'over') { clearRun(s.x && s.x.daily ? 'daily' : 'run'); app.rec = recordRun({ won: s.over.won, clean: s.over.won && b.result === 'win', round: s.round, exposure: s.exposure }); app.extras = Replay.settle(s, { clean: s.over.won && b.result === 'win' }); }
     else saveRun(s);
   }
   if (s.phase === 'over') { stopWatch(); return endScreen(res.entry); }
@@ -1223,6 +1238,7 @@ function debrief(e) {
   if (e.colonyFound) notes += `<p style="color:var(--amber)">The hunter sighted the colony. Later waves will target it.</p>`;
 
   if (e.loot) notes += `<p style="color:var(--fog)">Your ships brought home ${e.loot} Flux.</p>`;
+  notes += Replay.reportNote(e);
   const n = Story.fieldNotes(s, e);
   if (app.mode === 'play') saveRun(s);
   showModal(`<div class="eyebrow">Debrief / round ${e.round} of ${RULES.rounds}</div>
@@ -1261,13 +1277,17 @@ function pickSalvage(i) {
   if (app.mode === 'play') app.tab = s.fleet.length < G.cap(s) + 1 ? 'vault' : 'fleet';
   const mended = s.colony.hp - hpWas;
   toast(`Round ${s.round}: +${inc.base + inc.win + inc.interest} Flux${mended > 0 ? ', domes mend ' + mended : ''}`);
-  const opened = Object.entries(VAULT_LEVEL_ROUND).find(([lv, r2]) => r2 === s.round && +lv > 1);
+  const opened = Object.entries(VAULT_LEVEL_ROUND).find(([lv]) => +lv > 1 && G.levelRound(s, lv) === s.round);
   // Later notes wait their turn, and are dropped if the player has already launched.
-  const later = (ms, msg) => setTimeout(() => { if (app.s === s && s.phase === 'prep') toast(msg); }, ms);
+  const later = (ms, msg) => setTimeout(() => {
+    if (app.s !== s || s.phase !== 'prep') return;
+    if ($('modal').classList.contains('open')) later(1200, msg); else toast(msg);
+  }, ms);
   if (opened) later(2300, 'Bigger ships are coming up in the vault.');
   if (G.cap(s) > G.cap({ ...s, round: s.round - 1 })) later(4500, 'Fleet cap is now ' + G.cap(s) + '.');
   refresh();
   storyMessage();
+  Replay.between(s);
 }
 
 // Each ship's whole run, added up.
@@ -1283,7 +1303,7 @@ function endScreen(e) {
   const won = s.over.won;
   const clean = won && e && e.result === 'win';
   const end = Story.ending(s, e);
-  showModal(`<div class="eyebrow">${LEVELS[s.level].name} // seed ${s.seed}</div>
+  showModal(`<div class="eyebrow">${LEVELS[s.level].name} // seed ${s.seed}${Replay.runLabel(s)}</div>
     <h1 class="${won ? 'win' : 'loss'}">${clean ? 'The hunter loses the trail' : won ? 'Earth is still hidden' : 'Earth is found'}</h1>
     <p>${esc(s.over.why)}</p>
     ${end.sign ? `<p class="story">${esc(end.sign)}</p>` : ''}<p class="story">${esc(end.text)}</p>${end.lisbon ? `<p class="story">${esc(end.lisbon)}</p>` : ''}
@@ -1296,6 +1316,7 @@ function endScreen(e) {
       <div><b class="gold">${s.colony.hp}</b><small>Colony</small></div>
     </div>
     ${app.mode === 'play' && app.rec ? `<p class="planline">${app.rec.survived} of ${app.rec.runs} runs survived${won && app.rec.streak > 1 ? ' · ' + app.rec.streak + ' in a row' : ''}${won && s.exposure === app.rec.lowExposure ? ' · your lowest Exposure yet' : ''}</p>` : ''}
+    ${app.mode === 'play' ? Replay.endBlock(s, app.extras) : ''}
     <div class="sect">Your fleet's damage</div>${damageBars(career(s).slice(0, 6))}
     <div class="sect">Rounds</div>
     <div class="ledger">${s.history.map(h => `<div><span>R${h.round} · ${h.result === 'win' ? 'Stopped' : 'Breach'} · ${esc(BEARINGS[h.approach].name)}</span><span>+${h.exposureDelta}</span></div>`).join('')}</div>
@@ -1307,6 +1328,7 @@ function endScreen(e) {
       <button id="eTitle"><b>Return to title</b></button>
     </div>`);
   Juice.dressReport($('modalBox'), { thumb: shipThumb, onTick: i => sound.play('tick', { step: i }) });
+  Replay.bindEnd(s, app.extras);
   $('eTitle').onclick = () => { app.s = null; history.replaceState(null, '', location.pathname + location.search); titleScreen(); };
   $('eAgain').onclick = () => startRun('play', Date.now() % 100000, s.level);
   if (s.level === 'calm' && won || s.level !== 'calm' && !won) {
@@ -1314,8 +1336,8 @@ function endScreen(e) {
     b.style.display = ''; b.innerHTML = `<b>${won ? 'Step up to' : 'Try'} ${LEVELS[other].name}</b>`;
     b.onclick = () => { settings.level = other; saveSettings(); startRun('play', Date.now() % 100000, other); };
   }
-  $('eSame').onclick = () => startRun('play', s.seed, s.level);
-  $('eWatch').onclick = () => startRun('watch', s.seed, s.level);
+  $('eSame').onclick = () => startRun('play', s.seed, s.level, null, s.x || null);
+  $('eWatch').onclick = () => startRun('watch', s.seed, s.level, null, s.x || null);
 }
 
 // ---------- watch mode ----------
@@ -1329,7 +1351,7 @@ function caption(text) {
   c.innerHTML = `<span class="pl-tag">Planner</span><span class="pl-msg">${esc(text)}</span><button class="take" id="takeOver">Take over</button>`;
   c.style.display = 'flex';
   $('hunterLine').style.display = 'none';
-  $('takeOver').onclick = () => { stopWatch(); app.mode = 'play'; app.speed = 1; setSpeed(1); refresh(); toast('You have the fleet.'); };
+  $('takeOver').onclick = () => { stopWatch(); app.mode = 'play'; app.speed = 1; setSpeed(1); refresh(); toast('You have the fleet.'); Replay.between(app.s); };
 }
 const wait = (ms, token) => new Promise(r => setTimeout(r, ms)).then(() => { if (token.stop) throw new Error('stopped'); });
 async function runWatch() {
@@ -1337,12 +1359,14 @@ async function runWatch() {
   const token = { stop: false };
   app.watch = token;
   const s = app.s;
+  s.helped = true; // a run the planner touched earns nothing
   try {
     closeModal();
     while (s.phase !== 'over') {
       if (s.phase === 'prep') {
         caption('Round ' + s.round + '. ' + (s.wave.voice || s.wave.lines[0]));
         await wait(2600, token);
+        if (s.sector && !s.sector.pick) { const r = chooseSector(s, s.sector.options[0]); caption(r.msg); refresh(); await wait(1900, token); }
         const lines = Bot.smartPrep(s);
         app.tab = 'fleet';
         refresh();
@@ -1509,7 +1533,7 @@ function setupInput() {
     else if (c.dataset.colony) openSheet({ colony: true });
     else if (c.dataset.site) { openSheet({ site: +c.dataset.site }); refresh(); }
   });
-  $('doctrine').addEventListener('click', e => { const d = e.target.closest('.doc'); if (d) openSheet(d.dataset.desk ? { desk: d.dataset.desk } : { role: d.dataset.role }); });
+  $('doctrine').addEventListener('click', e => { const d = e.target.closest('.doc'); if (d) openSheet(d.dataset.strange ? { strange: d.dataset.strange } : d.dataset.desk ? { desk: d.dataset.desk } : { role: d.dataset.role }); });
   $('scanBtn').onclick = () => { const r = act(G.scan(app.s)); if (r.ok) { sound.play('scan'); buzz(20); app.tab = 'hunter'; view.lookAtDir(BEARINGS[app.s.wave.approach].dir, 0.35); refresh(); } };
   $('fightBtn').onclick = launch;
   $('formBtn').onclick = () => {
@@ -1603,6 +1627,13 @@ function frame(dt) {
   mood(dt);
   sound.tick();
 }
+// A strange sector colours the sky and the edge of the screen.
+function setSky(tint) {
+  view.setStrange(tint);
+  const el = $('sky');
+  if (tint) el.style.setProperty('--tint', tint);
+  el.classList.toggle('on', !!tint);
+}
 // The sky, the edge of the screen and the score all follow the danger.
 function mood(dt) {
   const s = app.s, b = app.battle;
@@ -1638,6 +1669,7 @@ window.orbit = {
   showEndScreen: () => app.s && app.s.over && endScreen(app.s.history[app.s.history.length - 1]),
 };
 
+Replay.connect({ app, showModal, closeModal, toast, refresh, startRun, titleScreen, play: (n, o) => sound.play(n, o) });
 view.resize();
 setupInput();
 applySettings();

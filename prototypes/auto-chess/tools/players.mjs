@@ -62,6 +62,7 @@ export function prep(G, s, p) {
     const site = [0, 1, 2, 3, 4, 5].find(k => !s.defences.some(d => d.site === k));
     if (site == null || !G.buildDefence(s, site, t).ok) break;
   }
+  if (G.reinforceDefence) for (const d of s.defences) if (!d.reinforced && s.flux >= 3 + 2 + (1 - p.guard) * 6) G.reinforceDefence(s, d.site);
   for (const part of s.parts.slice()) { const f = s.fleet.find(x => x.refits.length < HULLS[x.hull].slots && !x.refits.includes(part)); if (f) G.refit(s, f.uid, part, { free: true }); }
   const spare = Math.round((1 - p.fit) * 8) + 1;
   for (const f of s.fleet.slice().sort((a, b) => HULLS[b.hull].points - HULLS[a.hull].points)) {
@@ -94,6 +95,7 @@ function arrange(G, s, p, r) {
     if (f.placed) {
       const step = marked(f) && r() < p.dodge, itch = r() < p.restless;
       if (!step && !itch && off(f, f.placed.shell, f.placed.cell) < 0.45) continue;
+      if (step && G.burnFlux && G.energyLeft(s) < G.moveCost(f) && s.flux >= RULES.burnFlux + 2) G.burnFlux(s);
       for (const c of cells(f).slice(0, 8)) if (c !== f.placed.cell && !G.occupant(s, shell, c)) { G.place(s, f.uid, shell, c); break; }
     } else for (const c of cells(f)) if (!G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) break;
   }

@@ -138,7 +138,7 @@ function land(b, u, e, dmg, kind, v) {
       break;
     }
     case 'fan': {
-      const l = foes(b, u, e).filter(o => b.seen[0].has(o.uid) && dist(u.pos, o.pos) <= u.st.range && lineOfSight(u.pos, o.pos)).slice(0, 2);
+      const l = foes(b, u, e).filter(o => b.seen[0].has(o.uid) && dist(u.pos, o.pos) <= u.st.range && (b.glass || lineOfSight(u.pos, o.pos))).slice(0, 2);
       for (const o of l) { tell(b, 'chain', u, o); side(b, u, o, Math.round(dmg * v), 'splash'); }
       break;
     }
@@ -160,7 +160,7 @@ function ninth(b, e) {
   const t = b.units.find(o => o.alive && o.power === 'tally');
   if (!t) return;
   b.fleetHits++;
-  if (b.fleetHits < 9 || !e.alive || e.fixed || !lineOfSight(t.pos, e.pos)) return;
+  if (b.fleetHits < 9 || !e.alive || e.fixed || !(b.glass || lineOfSight(t.pos, e.pos))) return;
   b.fleetHits = 0;
   const wait = t.cooldown;
   t.freeShot = true;
