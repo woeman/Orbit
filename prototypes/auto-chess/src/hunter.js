@@ -213,7 +213,7 @@ export function buildWave(s, colonyDir, force) {
   const apart = new Set(split);
   if (how === 'feint') for (const i of order) if (!apart.has(i)) ships[i].arriveS = Math.round(g.feintS);
   if (how === 'reserve') every.forEach(i => { ships[i].arriveS = Math.round(g.waitS); });
-  if (rare) { apart.delete(0); delete ships[0].arriveS; } // a rare boss leads its wave
+  if (rare) for (let i = 0; i <= BOSSES[rare].escort.length; i++) { apart.delete(i); delete ships[i].arriveS; } // a rare boss leads its wave, and its Voices come with it
   for (const i of order) {
     const dir = BEARINGS[apart.has(i) ? pincer : approach].dir;
     const skip = Math.floor(r() * 2);
@@ -261,7 +261,7 @@ function planLine(s) {
   const best = Object.entries(s.plans).filter(([, p]) => p.score / p.n >= 0.4).sort((a, b) => b[1].score / b[1].n - a[1].score / a[1].n)[0];
   if (!best) return null;
   return { mass: 'Coming in all at once has hurt you.', reserve: 'Its second wave has hurt you.', pincer: 'Its pincer round the far side has hurt you.',
-    feint: 'Its feint has worked on you.', siege: 'Its siege of the colony has hurt you.', listen: 'Its Listener has hurt you.' }[best[0]] + ' It may do that again.';
+    feint: 'Its feint has worked on you.', siege: 'Laying siege has worked on you.', listen: 'Its Listener has hurt you.' }[best[0]] + ' It may do that again.';
 }
 
 // ---------- after a fight ----------

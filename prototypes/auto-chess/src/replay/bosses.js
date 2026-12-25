@@ -9,25 +9,29 @@ export const BOSSES = {
   choir: { pattern: 'choir', escort: ['voice', 'voice', 'voice'], cost: 17,
     title: 'The Choir', eyebrow: 'Four contacts, one signal',
     warn: 'Four contacts are holding one note between them. When a buoy drifts out of range, the note does not get any quieter.',
-    rule: 'Three Voices sing with the Choir. Each one alive stops a quarter of the damage it takes. Break the Voices first.',
+    rule: 'Three Voices sing with the Choir. Each one alive stops a quarter of the damage it takes. Break the Voices first. When the last one falls it sings alone, and fires half as fast again.',
+    act: 'It sings alone', fall: 'The note stops',
     hunterLine: 'Four contacts, one note. The largest is the quietest.',
     end: 'The note stopped when the last hull broke. My recording of it is eleven seconds longer than the battle.' },
   door: { pattern: 'door', escort: [], cost: 13,
     title: 'The Slow Door', eyebrow: 'A contact with nothing behind it',
     warn: 'The largest contact has no far side. Buoys on the other side of it report open space, and a faint light around the edges.',
-    rule: 'It has no guns and a very thick hull. Every 5 seconds it opens and lets another Splinter through. Close it quickly.',
+    rule: 'It has no guns and a very thick hull. Every 5 seconds it opens and lets another Splinter through. At half hull a Spear forces its way out. Close it quickly.',
+    act: 'Something bigger', fall: 'The Door is shut',
     hunterLine: 'A frame with nothing in it. Something is using it.',
     end: 'It folded shut instead of breaking. The buoy closest to it now reports from a place I cannot match to any chart.' },
   returned: { pattern: 'returned', escort: [], cost: 9,
     title: 'The Returned', eyebrow: 'One of your callsigns',
     warn: 'The largest contact is answering to the callsign {ship}. {ship} is in its berth. I have checked twice.',
-    rule: 'It carries the roles and refits of {ship}, your hardest hitter, on a Titan’s hull. {ship} does half damage to it, so bring something else.',
+    rule: 'It carries the roles and refits of {ship}, your hardest hitter, on a Titan’s hull. {ship} does half damage to it, so bring something else. At half hull it appears beside {ship}.',
+    act: 'It found {ship}', fall: 'The callsign is free',
     hunterLine: '{ship} is reporting in from the wrong side of the wave.',
     end: 'The wreck carried a hull number from our own yard. The yard has not cut that number yet.' },
   quiet: { pattern: 'quiet', escort: [], cost: 9,
     title: 'The Long Quiet', eyebrow: 'A gap in the sky',
     warn: 'I cannot show you the largest contact. I can show you where the stars are missing.',
-    rule: 'It arrives cloaked. Every 7 seconds the nearest of your ships it can see goes silent and cannot fire for 4 seconds. Sensor masts and spires find it.',
+    rule: 'It arrives cloaked. Every 7 seconds the nearest of your ships it can see goes silent and cannot fire for 4 seconds. At half hull it cloaks again, and silences two at a time. Sensor masts and spires find it.',
+    act: 'Gone again', fall: 'Sound comes back',
     hunterLine: 'Every buoy on that side is working. None of them is saying anything.',
     end: 'Sound came back to every channel at once. Each ship asked how long it had been, and each gave a different number.' },
 };
@@ -62,10 +66,20 @@ export function dressBoss(s, id, ship) {
   Object.assign(ship, { name: f.name + ', again', roles: f.roles.slice(), refits: f.refits.slice(0, HULLS.titan.slots), copyOf: f.uid });
   return f.name;
 }
+// The Grave Bell leads every last wave that no rare boss does. It is kept out
+// of BOSSES because it is not rare, and it only tolls when bosses are on.
+export const GRAVE_BELL = { pattern: 'bell',
+  title: 'The Grave Bell', eyebrow: 'The largest contact so far',
+  warn: 'The main fleet is keeping time. Each contact fires on its own count, but the counts are drifting together.',
+  rule: 'Every 8 seconds it tolls, and every other hunter ship fires on the stroke. At half hull it tolls every 5 seconds. Break the Bell, or leave it nothing to call.',
+  act: 'Faster now', fall: 'The Bell is broken', hunterLine: '', end: '' };
+export const bossOf = s => (s.wave.rare || (s.wave.boss ? 'bell' : null));
+export const bellTolls = s => !!(s.x && s.x.b && s.wave.boss && !s.wave.rare);
+export const bossDef = id => BOSSES[id] || GRAVE_BELL;
 // The words for a boss, with the copied ship's name in place.
 export function bossText(id, ship) {
-  const fill = t => t.replaceAll('{ship}', ship || 'one of your ships'), b = BOSSES[id];
-  return { title: b.title, eyebrow: b.eyebrow, warn: fill(b.warn), rule: fill(b.rule), hunterLine: fill(b.hunterLine), end: fill(b.end) };
+  const fill = t => t.replaceAll('{ship}', ship || 'one of your ships'), b = bossDef(id);
+  return { title: b.title, eyebrow: b.eyebrow, warn: fill(b.warn), rule: fill(b.rule), act: fill(b.act), fall: b.fall, hunterLine: fill(b.hunterLine), end: fill(b.end) };
 }
 // The last screen's observation, only when the boss was destroyed.
 export const bossEnding = (s, e) => (e && e.boss && e.boss.down ? bossText(e.boss.id, s.wave.copied).end : '');

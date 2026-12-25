@@ -5,11 +5,11 @@ import { BOARD, CELL_COUNT, LOW, HIGH, APPROACH, BEARINGS, dot, scale, norm, add
 import { HULLS, ROLES, ROLE_ORDER, REFITS, REFIT_ORDER, VAULT, DERELICTS, HUNTER_PATTERNS, RULES, HUNTER, VAULT_LEVEL_ROUND,
   MOVE_ENERGY, COLONY, DEFENCES, LEVELS, REINFORCE, fleetCapAt, repairCost, sendBackRefund } from './data.js';
 import { deskOf } from './ships.js';
-import { rng, hashStr, createBattle, roleCounts, tierOf, SURFACE_R } from './sim.js';
+import { rng, hashStr, createBattle, roleCounts, packSize, tierOf, SURFACE_R } from './sim.js';
 import { addMods } from './replay/mods.js';
 import { dailyFor } from './replay/daily.js';
 import { charterOf } from './replay/charters.js';
-import { BOSSES } from './replay/bosses.js';
+import { BOSSES, bellTolls } from './replay/bosses.js';
 import { offerSectors, settleSector, sectorOf } from './replay/sectors.js';
 import { DOOR, GUEST_UID } from './replay/battle.js';
 import * as Hunter from './hunter.js';
@@ -119,10 +119,10 @@ export const fleetRoom = s => s.fleet.length < cap(s) + RULES.reserveMax;
 export const levelRound = (s, level) => Math.max(1, VAULT_LEVEL_ROUND[level] - mod(s, 'early'));
 export const vaultOpen = (s, v) => s.round >= levelRound(s, v.level);
 export const occupant = (s, shell, cell) => s.fleet.find(f => f.placed && f.placed.shell === shell && f.placed.cell === cell);
-export function playerRoleCounts(s) { return roleCounts(deployed(s)); }
+export function playerRoleCounts(s) { return { ...roleCounts(deployed(s)), pack: packSize(deployed(s)) }; }
 export function doctrineTiers(s) {
   const c = playerRoleCounts(s), out = {};
-  for (const r in c) out[r] = { count: c[r], tier: tierOf(c[r]) };
+  for (const r of ROLE_ORDER) out[r] = { count: c[r], tier: tierOf(c[r]) };
   return out;
 }
 export function incomePreview(s) {
@@ -308,10 +308,13 @@ export function scrapDefence(s, site) {
   s.flux += scrapRefund(d);
   return ok(DEFENCES[d.type].name + ' scrapped.');
 }
+// Each patch costs more than the one before it, so damage adds up over a run.
+export const patchCost = s => COLONY.repairCost + COLONY.repairRise * (s.patches || 0);
 export function repairColony(s) {
   if (s.phase !== 'prep' || s.colony.hp >= COLONY.hp) return fail('The colony is whole.');
-  if (s.flux < COLONY.repairCost) return fail('Not enough Flux.');
-  s.flux -= COLONY.repairCost;
+  if (s.flux < patchCost(s)) return fail('Not enough Flux.');
+  s.flux -= patchCost(s);
+  s.patches = (s.patches || 0) + 1;
   s.colony.hp = Math.min(COLONY.hp, s.colony.hp + COLONY.repairPer);
   s.colonyPatched = true;
   return ok('Colony patched.');
@@ -349,6 +352,10 @@ export function battleSpecs(s) {
       const p = HUNTER_PATTERNS.splinter;
       specs.push({ uid: GUEST_UID + k, side: 1, name: p.name, hull: p.hull, roles: p.roles, refits: [], shell: HIGH, cell: w.cell, hpFrac: 1, group: 'main', pattern: 'splinter', guestOf: 100 + i });
     }
+    if (w.pattern === 'door') { // and something bigger, once, when it is half broken
+      const p = HUNTER_PATTERNS[DOOR.big];
+      specs.push({ uid: GUEST_UID + DOOR.guests, side: 1, name: p.name, hull: p.hull, roles: p.roles, refits: [], shell: HIGH, cell: w.cell, hpFrac: 1, group: 'main', pattern: DOOR.big, guestOf: 100 + i, big: true });
+    }
     for (let k = 0; k < (w.hatch || 0); k++) {
       const p = HUNTER_PATTERNS.splinter;
       specs.push({ uid: 150 + i * 2 + k, side: 1, name: p.name, hull: p.hull, roles: p.roles, refits: [], shell: HIGH, cell: w.cell, hpFrac: 1, group: 'main', pattern: 'splinter', hatchOf: 100 + i });
@@ -366,7 +373,7 @@ export function startFight(s) {
   if (s.phase !== 'prep') return fail('Not now.');
   if (!deployed(s).length && !stranded(s)) return fail('Place at least one ship.');
   s.phase = 'fight';
-  const battle = createBattle(battleSpecs(s), sub(s.seed, s.round, 'fight'), { approachDir: BEARINGS[s.wave.approach].dir, colonyKnown: s.colony.known, perFight: s.wave.boss ? LEVELS[s.level || 'standard'].lastFight : COLONY.perFight, focus: s.wave.focus ?? (s.round >= 4 ? 0.3 : 0), grudge: s.wave.grudge ? s.wave.grudge.uid : null, listen: HUNTER[s.level || 'standard'], sector: sectorOf(s) });
+  const battle = createBattle(battleSpecs(s), sub(s.seed, s.round, 'fight'), { approachDir: BEARINGS[s.wave.approach].dir, colonyKnown: s.colony.known, perFight: s.wave.boss ? LEVELS[s.level || 'standard'].lastFight : COLONY.perFight, focus: s.wave.focus ?? (s.round >= 4 ? 0.3 : 0), grudge: s.wave.grudge ? s.wave.grudge.uid : null, listen: HUNTER[s.level || 'standard'], sector: sectorOf(s), bell: bellTolls(s) });
   return { ok: true, battle };
 }
 
@@ -447,7 +454,7 @@ export function resolveFight(s, b) {
     loot: b.loot, plan: s.wave.plan,
     fleet: b.units.filter(u => u.side === 0 && !u.fixed).map(u => ({ uid: u.uid, name: u.name, hull: u.hull, dealt: Math.round(u.dealt), kills: u.kills, alive: u.alive })).sort((x, y) => y.dealt - x.dealt),
     raiders: raiders(b), guns: b.units.filter(u => u.kind === 'defence' && u.dealt > 0).map(u => ({ name: u.name, dealt: Math.round(u.dealt), kills: u.kills, alive: u.alive })),
-    approach: s.wave.approach, seconds: Math.round(b.tick / RULES.tickHz), colonyDamage: b.colonyDamage, colonyExp, heard: b.heard,
+    approach: s.wave.approach, seconds: Math.round(b.tick / RULES.tickHz), colonyDamage: b.colonyDamage, colonyExp, heard: b.heard, burst: Math.round(b.burst),
     shielded: b.units.filter(u => u.kind === 'defence' && u.st.shield).reduce((t, u) => t + u.st.shield, 0) - b.shieldLeft, razed,
     colonyFound: !!b.colonySeenNow };
   const sector = settleSector(s, won);

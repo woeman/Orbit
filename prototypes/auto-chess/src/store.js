@@ -1,7 +1,7 @@
 // What the phone remembers between visits: settings, the run in progress and
 // the records. Every read and write is guarded, because private windows and
 // full phones throw.
-const KEY = { set: 'orbit-ac-settings', run: 'orbit-ac-run', daily: 'orbit-ac-daily', rec: 'orbit-ac-records', tut: 'orbit-ac-taught' };
+const KEY = { set: 'orbit-ac-settings', run: 'orbit-ac-run', daily: 'orbit-ac-daily', sharp: 'orbit-ac-sharp', rec: 'orbit-ac-records', tut: 'orbit-ac-taught' };
 const read = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const drop = k => { try { localStorage.removeItem(k); } catch { /* nothing to forget */ } };
@@ -10,6 +10,9 @@ const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-mo
 export const DEFAULTS = { sfx: 0.8, music: 0.55, buzz: true, director: true, shake: !calm, quality: 'auto', level: 'calm', numbers: true };
 export const settings = { ...DEFAULTS, ...read(KEY.set, {}) };
 export const saveSettings = () => write(KEY.set, settings);
+
+// The sharpness this phone settled on last time (a pixel ratio), so it need not search again.
+export const sharpness = { get: () => read(KEY.sharp, null), set: v => write(KEY.sharp, v) };
 
 // Bump when a saved run from an older build could no longer be played on.
 export const SAVE_VERSION = 2;

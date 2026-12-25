@@ -3,6 +3,13 @@
   "private": true,
   "type": "module",
   "description": "Orbit first playable auto-chess slice. Build: npm install && node build.mjs",
-  "scripts": { "build": "node build.mjs", "test": "node test.mjs && node test-ships.mjs && node test-replay.mjs && node test-hunter.mjs" },
-  "devDependencies": { "esbuild": "0.25.0", "three": "0.187.0" }
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test.mjs && node test-look.mjs && node test-page.mjs && node test-ships.mjs && node test-replay.mjs && node test-hunter.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0",
+    "sharp": "^0.35.6",
+    "three": "0.187.0"
+  }
 }

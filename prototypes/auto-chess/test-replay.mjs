@@ -4,7 +4,7 @@ import * as B from './src/bot.js';
 import { runToEnd, createBattle, step } from './src/sim.js';
 import { HUNTER_PATTERNS, RULES, COLONY, VAULT_LEVEL_ROUND } from './src/data.js';
 import { SECTORS, STRAYS, SECTOR_ROUNDS, chooseSector, sectorOf } from './src/replay/sectors.js';
-import { BOSSES, rareFor, RARE_CHANCE, bossText, hardestHitter } from './src/replay/bosses.js';
+import { BOSSES, rareFor, RARE_CHANCE, bossText, hardestHitter, GRAVE_BELL } from './src/replay/bosses.js';
 import { CHARTERS, charterOf, earned } from './src/replay/charters.js';
 import { TWISTS, dailyFor, dayKey, isDay, score, streak, shareText, MAX_SCORE } from './src/replay/daily.js';
 import { modText } from './src/replay/mods.js';
@@ -83,8 +83,33 @@ for (const id of Object.keys(BOSSES)) {
   while (!b.over) { step(b); for (const e of b.events) { if (e.type === 'strange') ev[e.kind] = (ev[e.kind] || 0) + 1; if (e.type === 'fire' && e.from === me.uid) shots++; } }
   const e = G.resolveFight(s, b).entry;
   check('  and the fight finishes and is recorded', s.phase === 'over' && e.boss && e.boss.id === id && e.boss.down === !me.alive);
-  if (id === 'door') { check('  it never fires, and it lets Splinters in', shots === 0 && ev.door > 0 && b.units.filter(u => u.uid >= GUEST_UID && !u.dormant).length === ev.door, ev.door); }
+  if (id === 'door') { check('  it never fires, and it lets Splinters in', shots === 0 && ev.door > 0 && b.units.filter(u => u.uid >= GUEST_UID && !u.dormant && !u.big).length === ev.door, ev.door); }
   if (id === 'quiet') check('  it silences ships', ev.quiet > 0, ev.quiet);
+}
+// ---------- second acts ----------
+{ const { BELL, SOLO, QUIET } = await import('./src/replay/battle.js');
+  const { bossOf, bellTolls } = await import('./src/replay/bosses.js');
+  // A boss alone against one harmless ship, with its hull set by hand.
+  const act = (pattern, extra = {}, more = [], opts = {}) => { const b = createBattle([ship(1, 0, { hull: 'titan', shell: 1, cell: 20 }), ship(100, 1, { hull: 'titan', shell: 1, cell: 2, pattern, ...extra }), ...more], 5, opts);
+    for (const u of b.units) { u.rootedUntil = 1e9; if (u.uid === 1) u.cooldown = 1e9; } return { b, u: b.units.find(x => x.uid === 100) }; };
+  const run = (b, n) => { const ev = []; for (let i = 0; i < n && !b.over; i++) { step(b); for (const e of b.events) if (e.type === 'strange') ev.push({ ...e, tick: b.tick }); } return ev; };
+  for (const [k, more] of [['door', [ship(300, 1, { guestOf: 100, pattern: 'splinter' }), ship(308, 1, { guestOf: 100, big: true, pattern: 'spear' })]], ['returned', []], ['quiet', []]]) {
+    const { b, u } = act(k, k === 'returned' ? { copyOf: 1 } : {}, more), early = run(b, 10).filter(e => e.kind === 'act').length; u.hp = Math.floor(u.maxHp / 2);
+    const turned = run(b, 30).filter(e => e.kind === 'act');
+    check(BOSSES[k].title + ' changes once, at half hull', !early && turned.length === 1 && u.act === 2);
+    if (k === 'door') check('  and the Spear comes through', b.units.find(o => o.uid === 308).alive);
+    if (k === 'returned') check('  and stands beside the ship it copied, in a cell of its own', b.units[0].shell === u.shell && b.units[0].cell !== u.cell && b.occ.get(u.shell * 64 + u.cell) === 100 && [...b.occ.values()].filter(x => x === 100).length === (u.move ? 2 : 1));
+    if (k === 'quiet') check('  and is cloaked again', u.cloakLeft > (QUIET.hideS - 4) * RULES.tickHz);
+  }
+  { const { b, u } = act('choir', {}, [ship(101, 1, { shell: 1, cell: 9, pattern: 'voice' })]), every = u.st.everyS, early = run(b, 10).length; const v = b.units.find(o => o.uid === 101); v.alive = false;
+    check('the Choir sings alone when its last Voice falls', !early && run(b, 2).some(e => e.kind === 'act') && u.st.everyS === +(every / SOLO.haste).toFixed(2)); }
+  { const { b, u } = act('bell', {}, [ship(101, 1, { shell: 1, cell: 9 })], { bell: true }), o = b.units.find(x => x.uid === 101); let ready = 0; const at = [];
+    for (let i = 0; i < 300; i++) { if (at.length === 2) u.hp = Math.floor(u.maxHp / 2); o.cooldown = 50; step(b); if (b.events.some(e => e.kind === 'toll')) { at.push(b.tick); ready += o.cooldown <= 1; } }
+    check('the Bell tolls, the wave is ready on the stroke, and it speeds up', at[1] - at[0] === BELL.everyS * 10 && at.at(-1) - at.at(-2) === BELL.fastS * 10 && ready === at.length, at.join(' '));
+    const q = act('bell'); q.u.hp = 1; check('with bosses off it never tolls', !run(q.b, 200).length); }
+  { const on = toRound(G.newRun(23, 'standard', { b: 1 }), 8), off = toRound(G.newRun(23, 'standard', null), 8);
+    check('the Bell is announced only when bosses are on', bossOf(on) === 'bell' && bellTolls(on) && bossOf(off) === 'bell' && !bellTolls(off)); }
+  const c = last('choir').wave.ships; check('the Voices arrive with the Choir', c.slice(0, 4).every(w => !w.arriveS && w.group === 'main'));
 }
 { const s = last('returned'), f = hardestHitter(s), w = s.wave.ships[0];
   check('the Returned wears your hardest hitter', w.copyOf === f.uid && w.name.startsWith(f.name) && w.roles.join() === f.roles.join() && f.refits.slice(0, 4).every(r => w.refits.includes(r)), w.name);
@@ -127,7 +152,7 @@ check('a gift ship leaves the vault', (s => !s.vault.some(v => v.id === s.fleet[
   check('a finished daily has a score and a result to share', score(s).total > 0 && /ORBIT daily, 25 December/.test(shareText(s, '2026-12-25', 1)), score(s).total); }
 
 // ---------- words ----------
-{ const words = [...Object.values(SECTORS).flatMap(c => [c.name, c.text, c.rule]), ...Object.values(BOSSES).flatMap(b => [b.title, b.eyebrow, b.warn, b.rule, b.hunterLine, b.end]), ...CHARTERS.flatMap(c => [c.name, c.note, c.how]), ...TWISTS.flatMap(t => [t.name, t.note])].join('\n');
+{ const words = [...Object.values(SECTORS).flatMap(c => [c.name, c.text, c.rule]), ...Object.values(BOSSES).flatMap(b => [b.title, b.eyebrow, b.warn, b.rule, b.hunterLine, b.end, b.act, b.fall]), ...Object.values(GRAVE_BELL), ...CHARTERS.flatMap(c => [c.name, c.note, c.how]), ...TWISTS.flatMap(t => [t.name, t.note])].join('\n');
   check('nothing says someone is aboard, or names the hidden Attention value', !/\b(crew|pilot|captain|sailor|attention)\b/i.test(words));
   check('Australian spelling', !/\b(armor|color|gray|center|defense)\b/i.test(words) && !words.includes('—')); }
 check('every stray and boss is a real pattern', [...Object.values(STRAYS), ...Object.values(BOSSES).flatMap(b => [b.pattern, ...b.escort])].every(k => HUNTER_PATTERNS[k]));

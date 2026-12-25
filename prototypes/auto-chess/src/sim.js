@@ -1,7 +1,7 @@
 // Deterministic battle sim for one auto-chess fight on the hex sphere.
 // 10 ticks a second. No DOM, no Math.random: same input, same fight.
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, lineOfSight, dist, dot, norm, add, scale } from './geo.js';
-import { HULLS, ROLES, RULES, DEFENCES, COLONY, REINFORCE, POWER_PACE, HUNTER } from './data.js';
+import { HULLS, ROLES, RULES, DEFENCES, COLONY, REINFORCE, POWER_PACE, HUNTER, PACK, packBonus } from './data.js';
 import { signatureOf } from './ships.js';
 import * as SIG from './signatures.js';
 import * as STR from './replay/battle.js';
@@ -25,6 +25,7 @@ export function hashStr(s) {
 const TICK = 1 / RULES.tickHz;
 const S = s => Math.round(s * RULES.tickHz);
 
+export const packSize = ships => ships.filter(s => PACK.hulls.includes(s.hull)).length;
 export function roleCounts(units) {
   const c = { picket: 0, lance: 0, shade: 0, harrier: 0 };
   for (const u of units) for (const r of u.roles || []) c[r]++;
@@ -50,11 +51,13 @@ export function shipStats(spec, counts) {
   if (second === 'picket') hp *= 1.2;
   if (fit('plate')) hp *= 1.3;
   if (has('picket')) hp *= [1, 1.15, 1.3][t('picket')];
+  const pack = counts && counts.pack && PACK.hulls.includes(spec.hull) ? 1 + packBonus(counts.pack) : 1;
+  hp *= pack;
   let range = main.gun.range;
   if (second === 'lance') range += 0.3;
   if (fit('spine')) range += 0.5;
   if (has('lance')) range *= [1, 1.15, 1.15][t('lance')];
-  let dmg = main.gun.dmg * hull.dmgMul;
+  let dmg = main.gun.dmg * hull.dmgMul * pack;
   if (fit('coil')) dmg *= 1.25;
   if (fit('spine')) dmg *= 1.15;
   if (fit('grapnel')) dmg *= 1.1;
@@ -105,6 +108,7 @@ export function paced(st, power) {
 export function createBattle(specs, seed, opts = {}) {
   const ships = specs.filter(sp => !sp.kind);
   const counts = [roleCounts(ships.filter(s => s.side === 0)), roleCounts(ships.filter(s => s.side === 1))];
+  counts[0].pack = packSize(ships.filter(s => s.side === 0)); // the hunter's swarms get no such help
   const units = specs.map(spec => {
     if (spec.kind) {
       const st = staticStats(spec);
@@ -130,13 +134,14 @@ export function createBattle(specs, seed, opts = {}) {
     occ: new Map(), seen: [new Set(), new Set()], lastSeen: [new Map(), new Map()], approachDir: opts.approachDir || [1, 0, 0],
     colonyKnown: !!opts.colonyKnown, colonyDamage: 0, colonyFell: false,
     shieldLeft: units.filter(u => u.kind === 'defence' && u.st.shield).reduce((t, u) => t + u.st.shield, 0),
-    perFight: opts.perFight || COLONY.perFight, log: [], loot: 0, focus: +opts.focus || 0, grudge: opts.grudge ?? null, listen: opts.listen || HUNTER.standard, heard: 0,
+    perFight: opts.perFight || COLONY.perFight, log: [], loot: 0, burst: 0, focus: +opts.focus || 0, grudge: opts.grudge ?? null, listen: opts.listen || HUNTER.standard, heard: 0,
   };
   // Ships still to come (a second wave, or a Brood's young) wait outside the fight.
   for (const u of units) if (u.dormant) u.alive = false;
   b.colony = units.find(u => u.kind === 'colony') || null;
   SIG.setup(b);
   applyOpeningPowers(b);
+  b.bell = !!opts.bell;
   STR.setup(b, opts.sector);
   for (const u of units) if (!u.fixed && u.alive) b.occ.set(key(u.shell, u.cell), u.uid);
   // The Underline: armada ships that start on the far side from the wave lie
@@ -568,6 +573,9 @@ export function fire(b, u, e) {
         if (b.seen[u.side].has(o.uid) && (b.glass || lineOfSight(u.pos, o.pos))) side(b, u, o, Math.round(dmg), 'volley');
       }
     }
+    if (u.side === 1 && !e.fixed && HUNTER.burstHulls.includes(u.hull)) {
+      for (const o of b.units) if (o.alive && !o.fixed && o !== e && o.side === e.side && o.shell === e.shell && adjacentCells(o.cell, e.cell)) { const was = o.hp; side(b, u, o, Math.round(dmg * HUNTER.burst), 'splash'); b.burst += was - o.hp; }
+    }
     if (st.pierce) {
       let near = null, nd = 0.9;
       for (const o of b.units) {
@@ -747,7 +755,7 @@ export function step(b) {
   if (b.over) return;
   // With the armada gone the wave makes one pass at the colony, then leaves
   // before anything else can find it.
-  if (b.goneAt && b.tick >= b.goneAt + S(RULES.lastPassS)) end(b, 'loss', 'Your fleet is lost. The wave makes its pass and leaves');
+  if (b.goneAt && b.tick >= b.goneAt + S(RULES.lastPassS)) end(b, 'loss', b.colonyDamage > 0 ? 'Your fleet is lost. The wave makes its pass and leaves' : 'Your fleet is lost, but the colony was not touched');
   else if (b.tick >= b.capTicks) {
     // Time is up. The armada holds if it out-masses what is left of the wave two to one.
     const pts = s => alive[s].reduce((t, u) => t + HULLS[u.hull].points * (u.hp / u.maxHp), 0);

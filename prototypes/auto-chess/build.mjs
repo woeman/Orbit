@@ -1,10 +1,14 @@
 // Builds one self-contained page: node build.mjs (after npm install).
 import { build } from 'esbuild';
 import fs from 'node:fs';
+import { shrinkGlb } from './tools/shrink-glb.mjs';
 const here = new URL('.', import.meta.url).pathname;
 
 const HULLS = ['corvette', 'destroyer', 'cruiser', 'battleship', 'titan'];
 const SIDES = ['armada', 'hunter'];
+// Hunter ships with a hull of their own (see HUNTER_MODELS in src/data.js).
+const SPECIALS = ['rasp', 'cantor', 'brood', 'hollow'].map(k => `${k}-hunter`);
+const SHIP_KEYS = [...HULLS.flatMap(h => SIDES.map(s => `${h}-${s}`)), ...SPECIALS];
 const ENV_TEX = {
   moonColor: ['moon-color.jpg', 'image/jpeg'],
   moonNormal: ['moon-normal.jpg', 'image/jpeg'],
@@ -15,36 +19,23 @@ const ENV_TEX = {
   entity: ['entity.jpg', 'image/jpeg'],
 };
 
-const inlineHulls = {
-  name: 'inline-hulls',
-  setup(b) {
-    b.onResolve({ filter: /^virtual:hull-glbs$/ }, () => ({ path: 'virtual:hull-glbs', namespace: 'hull-glbs' }));
-    b.onLoad({ filter: /.*/, namespace: 'hull-glbs' }, () => {
-      const map = {};
-      for (const h of HULLS) {
-        for (const s of SIDES) {
-          const key = `${h}-${s}`;
-          const buf = fs.readFileSync(`${here}art/hulls/${key}.glb`);
-          map[key] = buf.toString('base64');
-        }
-      }
-      return { contents: `export const HULL_GLBS = ${JSON.stringify(map)};`, loader: 'js' };
-    });
-  },
-};
+// Paintings for the opening, the last wave and the two endings (art/ui/scenes).
+const SCENES = ['room', 'gate', 'hush', 'lisbon'];
 
-const inlineEnvTextures = {
-  name: 'inline-env-textures',
+// The heavy art, in the order it should arrive. src/assets.js picks it up.
+async function heavyArt() {
+  const env = k => [k, fs.readFileSync(`${here}art/env/${ENV_TEX[k][0]}`)];
+  const hulls = await Promise.all([...SHIP_KEYS.map(k => [k, `hulls/${k}`]), ['refits', 'refits/refits']].map(async ([k, f]) => [k, await shrinkGlb(fs.readFileSync(`${here}art/${f}.glb`))]));
+  const scenes = SCENES.map(k => ['scene-' + k, fs.readFileSync(`${here}art/ui/scenes/${k}.jpg`)]);
+  return [...scenes, ...Object.keys(ENV_TEX).map(env), ...hulls];
+}
+
+const artKeys = {
+  name: 'art-keys',
   setup(b) {
-    b.onResolve({ filter: /^virtual:env-textures$/ }, () => ({ path: 'virtual:env-textures', namespace: 'env-textures' }));
-    b.onLoad({ filter: /.*/, namespace: 'env-textures' }, () => {
-      const map = {};
-      for (const [key, [file, mime]] of Object.entries(ENV_TEX)) {
-        const buf = fs.readFileSync(`${here}art/env/${file}`);
-        map[key] = `data:${mime};base64,${buf.toString('base64')}`;
-      }
-      return { contents: `export const ENV_TEXTURES = ${JSON.stringify(map)};`, loader: 'js' };
-    });
+    b.onResolve({ filter: /^virtual:art-keys$/ }, () => ({ path: 'virtual:art-keys', namespace: 'art-keys' }));
+    b.onLoad({ filter: /.*/, namespace: 'art-keys' }, () => ({ loader: 'js', contents:
+      `export const SCENE_KEYS = ${JSON.stringify(SCENES)};\nexport const HULL_KEYS = ${JSON.stringify(SHIP_KEYS)};\nexport const ENV_MIME = ${JSON.stringify(Object.fromEntries(Object.entries(ENV_TEX).map(([k, v]) => [k, v[1]])))};` }));
   },
 };
 
@@ -54,18 +45,10 @@ const inlineUiAssets = {
     b.onResolve({ filter: /^virtual:ui-assets$/ }, () => ({ path: 'virtual:ui-assets', namespace: 'ui-assets' }));
     b.onLoad({ filter: /.*/, namespace: 'ui-assets' }, () => {
       const thumbs = {};
-      for (const h of HULLS) {
-        for (const s of SIDES) {
-          const key = `${h}-${s}`;
-          const buf = fs.readFileSync(`${here}art/ui/thumbs/${key}.jpg`);
-          thumbs[key] = `data:image/jpeg;base64,${buf.toString('base64')}`;
-        }
-      }
+      for (const key of SHIP_KEYS) thumbs[key] = `data:image/jpeg;base64,${fs.readFileSync(`${here}art/ui/thumbs/${key}.jpg`).toString('base64')}`;
       const titleBuf = fs.readFileSync(`${here}art/ui/title-painted.jpg`);
       const titleBg = `data:image/jpeg;base64,${titleBuf.toString('base64')}`;
-      // The paintings for the opening, the last wave and the two endings.
-      const scenes = Object.fromEntries(['room', 'gate', 'hush', 'eye'].map(k => [k, `data:image/jpeg;base64,${fs.readFileSync(`${here}art/ui/scenes/${k}.jpg`).toString('base64')}`]));
-      return { contents: `export const UI_ASSETS = ${JSON.stringify({ thumbs, titleBg, scenes })};`, loader: 'js' };
+      return { contents: `export const UI_ASSETS = ${JSON.stringify({ thumbs, titleBg, scenes: {} })};`, loader: 'js' };
     });
   },
 };
@@ -91,14 +74,16 @@ const out = await build({
   target: 'es2020',
   write: false,
   legalComments: 'none',
-  plugins: [inlineHulls, inlineEnvTextures, inlineUiAssets],
+  plugins: [artKeys, inlineUiAssets],
 });
 const js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const fontsCss = buildFontCss();
+const art = (await heavyArt()).map(([k, buf]) => `<script type="text/plain" id="art-${k}">${buf.toString('base64')}</script><script>window.orbitAsset&&orbitAsset('${k}')</script>`).join('\n');
 const html = fs.readFileSync(here + 'index.src.html', 'utf8')
   .replace('/*FONTS*/', () => fontsCss)
   .replace('</style>', () => fs.readFileSync(here + 'src/look.css', 'utf8') + fs.readFileSync(here + 'src/replay/replay.css', 'utf8') + '</style>')
-  .replace('/*APP*/', () => js);
+  .replace('/*APP*/', () => js)
+  .replace('<!--ART-->', () => art);
 const dest = here + '../orbit-auto-chess.html';
 fs.writeFileSync(dest, html);
 console.log('Built prototypes/orbit-auto-chess.html, ' + (Buffer.byteLength(html) / 1024).toFixed(0) + ' KiB');

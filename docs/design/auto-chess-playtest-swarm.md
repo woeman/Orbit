@@ -23,24 +23,51 @@ Round 1 also had 4,500 runs by scripted strategies. The best simple one survived
 - **The hunter tells the truth:** lines that were false for the player's fleet are gone or have a condition.
 - **Fresh messages:** a new run opens on messages this phone has not shown lately.
 
-## Balance now (scripted players)
+## Several styles worth playing (second swarm, 25 Dec)
 
-| | Survive | Runs |
+On the live game, survival on Standard ran from 0% (a swarm of small ships) to 93% (one big ship parked over the colony). Hull size per berth decided nearly everything. What changed:
+
+- **The pack:** from the third Corvette or Destroyer placed, each one adds 15% hull and damage to all of them.
+- **Bursting shells:** shots from hunter Cruisers, Battleships and Titans do 70% to ships beside the one they hit, in the same orbit.
+- **Ranged fire** hits 40% harder (was 25%). Picket guns do 8 (was 9), Lance guns 18 (was 16).
+- **Patching the colony** costs 1 Flux more each time in a run, so damage adds up.
+- **Waves:** round 5 is 16 points (was 15), the last is 25 (was 26), and Calm waves are 0.9 of Standard (was 0.8).
+
+Five AI players then tried a pack, a parked giant, Lances, Shades, Calm and the phone page. Seven of eight full runs survived, and the parked giant had the only loss. Their notes led to the dearer patches, the stronger round 5, and clearer words for a new ship left out of a full fleet.
+
+| Style, 60 runs each | Live before | Now, Standard |
 |---|---|---|
-| Calm, careful / casual | 100% / 87% | 200 |
-| Standard, careful / casual | 75% / 6% | 300 |
-| Relentless, careful / casual | 33% / 1% | 300 |
+| Parked over the colony | 93% | 75% |
+| Fortress (defences first) | 90% | 78% |
+| Swarm of small ships | 0% | 73% |
+| All-round | 73% | 70% |
+| Ghost (cloak) | 60% | 63% |
+| Diver (Harriers) | 77% | 60% |
+| Sniper (Lances) | 40% | 48% |
+| Dancer (always moving) | 58% | 45% |
 
-Relentless waves went from 1.07 to 1.09 times Standard, which took the careful player from 41% to 33%. Standard, careful, wins by round: 99, 100, 100, 90, 96, 81, 79, 66%. Before the new hunter, rounds 4 to 7 were 99, 98, 92, 85%.
+## The combined test version (branch `claude/next-test`)
+
+Holds this balance work, the rebuilt hunter ships and refits, the boss fights and music, the phone speed work, the paintings from main and the hunter's own losing ending. Three more AI players checked it. Their main find is also in the live game: a ship destroyed in a fight came back without its hull, showing only its marker. That is fixed. The last-wave boss now has a red ring, and its bar says when it is out of sight.
+
+## Balance now (scripted players, 200 runs each)
+
+| | Survive |
+|---|---|
+| Calm, careful / casual | 97% / 85% |
+| Standard, careful / casual | 71% / 21% |
+| Relentless, careful / casual | 30% / 7% |
+
+Standard, careful, wins by round: 100, 100, 100, 90, 90, 74, 75, 66%.
 
 ## Still open
 
-- **Calm is very safe.** Two of four Calm runs in round 3 never had the colony touched. It is the level new players start on.
-- **Reinforced defences plus one big ship over the colony** is still the safest style (95% on Standard in `tools/styles.mjs`).
+- **Snipers and dancers** are still the hardest styles to win with.
+- **Losing a whole fleet** costs little if the colony is not touched, because ships come back damaged.
 - **A bad middle is hard to recover from** on Standard: three wipes in a row usually end the run.
 - **Some messages** have an answer that pays Flux and costs only a line in the ending. That is deliberate, but players who skip the story always take it.
 - Sound by ear, and frame rate on a real phone, are not checked.
 
 ## Tools
 
-`tools/table.mjs` plays a run in text, `tools/finale.mjs` asks whether the last wave matters, and `test-rules.mjs` holds the rules above in place.
+`tools/table.mjs` plays a run in text, `tools/rounds.mjs` and `tools/styles.mjs` compare fleet styles, `tools/finale.mjs` asks whether the last wave matters, and `test-rules.mjs` holds the rules above in place.

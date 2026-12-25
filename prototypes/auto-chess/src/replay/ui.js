@@ -7,7 +7,8 @@ import { LEVELS, RULES } from '../data.js';
 import { dailyFor, dayKey, dayName, isDay, score, streak, shareText, MAX_SCORE } from './daily.js';
 import { modText } from './mods.js';
 import { CHARTERS, charterOf, earned } from './charters.js';
-import { BOSSES, bossText } from './bosses.js';
+import { BOSSES, bossText, bossOf, bellTolls } from './bosses.js';
+import { bossEvent, skyOf } from './boss-fx.js';
 import { SECTORS, STRAYS, chooseSector, sectorOf, prizeText } from './sectors.js';
 import { HUNTER_PATTERNS } from '../data.js';
 import { log, saveLog } from './log.js';
@@ -85,7 +86,7 @@ function logScreen() {
 // ---------- settings ----------
 export const settingsRows = row => {
   const r = [['daily', 'Daily challenge', 'One shared run a day, with a twist'], ['unlocks', 'Charters', 'New ways to start a run, earned by playing'],
-    ['bosses', 'Rare bosses', 'Sometimes the last wave is led by something else'], ['sectors', 'Strange sectors', 'Before rounds 3, 5 and 7, choose the sky you fight under']].filter(x => SHIPPED[x[0]]);
+    ['bosses', 'Rare bosses', 'Sometimes something else leads the last wave. Off also stops the Grave Bell tolling'], ['sectors', 'Strange sectors', 'Before rounds 3, 5 and 7, choose the sky you fight under']].filter(x => SHIPPED[x[0]]);
   return r.length ? `<div class="sect">Replay extras, from your next run</div>${r.map(x => row(...x)).join('')}` : '';
 };
 
@@ -99,10 +100,10 @@ export function told(id) { log.told = [...log.told.filter(x => x !== id), id].sl
 export function between(s) {
   if (host.app.mode !== 'play' || s.phase !== 'prep') return false;
   if (s.sector && !s.sector.pick) { sectorChoice(s); return true; }
-  if (s.wave.rare && !s.bossTold) {
-    const t = bossText(s.wave.rare, s.wave.copied);
+  if ((s.wave.rare || bellTolls(s)) && !s.bossTold) {
+    const t = bossText(bossOf(s), s.wave.copied);
     host.showModal(`<div class="eyebrow">${esc(t.eyebrow)}</div><h1 class="loss">${esc(t.title)}</h1><p class="story">${esc(t.warn)}</p>
-      <div class="rulebox"><b>What it does</b>${esc(t.rule)}</div><p>It leads the last wave in place of the Grave Bell.</p>
+      <div class="rulebox"><b>What it does</b>${esc(t.rule)}</div><p>It leads the last wave${s.wave.rare ? ' in place of the Grave Bell' : ''}.</p>
       <div class="opts"><button class="primary" id="bGo"><b>Ready the fleet →</b></button></div>`);
     host.play('toll');
     $('bGo').onclick = () => { s.bossTold = true; host.closeModal(); host.refresh(); };
@@ -125,28 +126,26 @@ function sectorChoice(s) {
 export const hunterNote = s => (s.wave.rare ? '<b>Hunter</b>' + esc(s.wave.voice) : null);
 export function strip(s) {
   const id = sectorOf(s), out = [];
-  if (s.wave.rare) out.push(`<button class="doc t2" data-strange="boss">${esc(BOSSES[s.wave.rare].title)}</button>`);
+  if (s.wave.rare || bellTolls(s)) out.push(`<button class="doc t2" data-strange="boss">${esc(bossText(bossOf(s)).title)}</button>`);
   if (id) out.push(`<button class="doc t2" data-strange="sector" style="border-color:${SECTORS[id].tint}"><i style="background:${SECTORS[id].tint}"></i>${esc(SECTORS[id].name)}</button>`);
   return out.join('');
 }
 export function strangeSheet(s, what) {
-  if (what === 'boss' && s.wave.rare) { const t = bossText(s.wave.rare, s.wave.copied); return `<div class="eyebrow">${esc(t.eyebrow)}</div><h2 style="color:var(--warn)">${esc(t.title)}</h2><div class="roleline">${esc(t.warn)}</div><div class="rulebox"><b>What it does</b>${esc(t.rule)}</div>`; }
+  if (what === 'boss' && bossOf(s)) { const t = bossText(bossOf(s), s.wave.copied); return `<div class="eyebrow">${esc(t.eyebrow)}</div><h2 style="color:var(--warn)">${esc(t.title)}</h2><div class="roleline">${esc(t.warn)}</div><div class="rulebox"><b>What it does</b>${esc(t.rule)}</div>`; }
   const id = sectorOf(s); if (!id) return '';
   const c = SECTORS[id];
   return `<div class="eyebrow">Strange sector, this fight only</div><h2>${esc(c.name)}</h2><div class="roleline">${esc(c.text)}</div><div class="rulebox"><b>For both sides</b>${esc(c.rule)}</div><div class="roleline">Stop the wave: ${esc(prizeText(s, id))}.</div>`;
 }
-export const tintOf = s => { const id = s && sectorOf(s); return id ? SECTORS[id].tint : null; };
+export const tintOf = s => { const id = s && sectorOf(s); return id ? SECTORS[id].tint : skyOf(s); };
 
 // ---------- the fight ----------
-export const openingName = s => (s.wave.rare ? BOSSES[s.wave.rare].title : 'The Grave Bell');
 export const sectorName = s => { const id = sectorOf(s); return id ? SECTORS[id].name : null; };
 // Shows what a sector or a boss just did. fx: { view, posOf, feed, sees }.
 export function fightEvent(e, by, fx) {
   const u = by.get(e.uid), t = e.to != null ? by.get(e.to) : null, at = x => fx.view.blastVec(fx.posOf(x)), blast = fx.view.blast;
+  if (bossEvent(e, u, t, { ...fx, esc })) return;
   if (e.kind === 'rain') { if (fx.sees(u)) blast.sparks(at(u), null, 5, 0.6, 0xdff2f7, { life: 0.5 }); return; }
-  if (e.kind === 'echo') { fx.feed(esc(u.name) + ' is still there', '#c9afd9'); if (fx.sees(u)) { blast.ring(at(u), 0xb08acb, 0.6, 0.7, 0.9); blast.glow(at(u), 0xb08acb, 0.4, 0.7, 0.8); } return; }
-  if (e.kind === 'quiet') { fx.feed(esc(t.name) + ' goes silent', '#e06a5c'); blast.ring(at(t), 0x5b4a86, 0.5, 1.1, 0.95); return; }
-  if (e.kind === 'door') { fx.feed('The Slow Door opens', '#e06a5c'); if (fx.sees(u)) { blast.ring(at(u), 0xb08acb, 0.8, 0.8, 0.9); blast.glow(at(u), 0xb08acb, 0.5, 0.6, 0.7); } }
+  if (e.kind === 'echo') { fx.feed(esc(u.name) + ' is still there', '#c9afd9'); if (fx.sees(u)) { blast.ring(at(u), 0xb08acb, 0.6, 0.7, 0.9); blast.glow(at(u), 0xb08acb, 0.4, 0.7, 0.8); } }
 }
 
 // ---------- reports ----------
