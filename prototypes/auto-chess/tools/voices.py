@@ -1,13 +1,14 @@
 """Records every spoken line and packs them for the page.
 
-  python3 -m venv v && v/bin/pip install kokoro-onnx soundfile numpy faster-whisper
+  python3 -m venv v && v/bin/pip install kokoro-onnx soundfile numpy sherpa-onnx
   v/bin/python tools/voices.py MODELS            only the lines with no recording yet
   v/bin/python tools/voices.py MODELS --all      everything again, after a change of cast
   v/bin/python tools/voices.py --from FOLDER     pack recordings made elsewhere (KEY.wav or KEY.mp3)
   add --check to have a speech recogniser read every line back
 
 MODELS holds kokoro-v1.0.onnx and voices-v1.0.bin, from the kokoro-onnx releases
-on GitHub. Kokoro is Apache 2.0, runs on an ordinary computer and costs nothing.
+on GitHub, and for --check the
+sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 folder from the sherpa-onnx releases. Kokoro is Apache 2.0, runs on an ordinary computer and costs nothing.
 Writes art/voice/voices.bin (small MP3s end to end) and src/voice/index.json
 (key: [first byte, length, milliseconds]). ffmpeg must be on the path.
 """
@@ -73,17 +74,31 @@ def main():
         idx[l['key']] = [len(out), len(c[0]), c[1]]; out += c[0]
     os.makedirs(os.path.dirname(BIN), exist_ok=True); open(BIN, 'wb').write(out); json.dump(idx, open(INDEX, 'w'), separators=(',', ':'))
     print(f"{len(idx)} lines, {len(got)} new, {sum(v[2] for v in idx.values()) / 1000:.0f} s, {len(out) / 1024:.0f} KiB", 'missing: ' + '; '.join(missing) if missing else '')
-    if '--check' in opt: check(lines, bytes(out), idx, tmp)
+    if '--check' in opt: check(lines, bytes(out), idx, tmp, pos[-1])
 
-def check(lines, raw, idx, tmp):
-    from faster_whisper import WhisperModel
-    m = WhisperModel('small.en', device='cpu', compute_type='int8', cpu_threads=4); bad = 0; import difflib
-    norm = lambda t: re.sub(r'[^a-z0-9 ]', '', t.lower().replace('-', ' ')).split()
-    for l in lines:
-        o, n, _ = idx[l['key']]; f = tmp + '/c.mp3'; open(f, 'wb').write(raw[o:o + n])
-        heard = ' '.join(s.text for s in m.transcribe(f, beam_size=1, without_timestamps=True)[0])
-        r = difflib.SequenceMatcher(None, ' '.join(norm(l['text'])), ' '.join(norm(heard))).ratio()
-        if r < 0.8: bad += 1; print(f"{r:.2f} {l['who']:10} {l['text']!r} heard {heard.strip()!r}")
+def ears(models):
+    import sherpa_onnx
+    f = models + '/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/'
+    m = sherpa_onnx.OfflineRecognizer.from_transducer(encoder=f + 'encoder.int8.onnx', decoder=f + 'decoder.int8.onnx', joiner=f + 'joiner.int8.onnx', tokens=f + 'tokens.txt', num_threads=4, model_type='nemo_transducer')
+    def hear(batch):  # [(samples, rate)] to [text]
+        ss = []
+        for a, sr in batch: s = m.create_stream(); q = np.zeros(sr // 3, np.float32); s.accept_waveform(sr, np.concatenate([q, a, q]).astype(np.float32)); ss.append(s)
+        m.decode_streams(ss); return [s.result.text.strip() for s in ss]
+    return hear
+
+def close(said, heard):
+    import difflib
+    norm = lambda t: ' '.join(re.sub(r'[^a-z0-9 ]', '', t.lower().replace('-', ' ')).split())
+    return difflib.SequenceMatcher(None, norm(said), norm(heard)).ratio()
+
+def check(lines, raw, idx, tmp, models):
+    hear, bad = ears(models), 0
+    lines = sorted(lines, key=lambda l: idx[l['key']][2])  # like lengths together
+    for i in range(0, len(lines), 16):
+        part, clips = lines[i:i + 16], []
+        for l in part: o, n, _ = idx[l['key']]; open(tmp + '/c.mp3', 'wb').write(raw[o:o + n]); clips.append(sf.read(tmp + '/c.mp3', dtype='float32'))
+        for l, got in zip(part, hear(clips)):
+            if close(l['text'], got) < 0.8: bad += 1; print(f"{l['who']:10} {l['text']!r} heard {got!r}")
     print(f'{len(lines) - bad} of {len(lines)} read back correctly')
 
 if __name__ == '__main__': main()
