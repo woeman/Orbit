@@ -219,7 +219,10 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 #fightTop .finst:last-child{border-right:0}
 #fightTop .finst small{font:400 9.5px/1 var(--mono);letter-spacing:.08em;color:var(--dim);text-transform:uppercase}
 #fColony{color:var(--amber)}
-#fColony .sh{color:var(--cool);margin-left:3px;font-size:12px}
+#fColony .sh{color:var(--cool);margin-left:3px;font-size:11px}
+#fightTop .finst#fColony{flex:1.5 1 0;gap:4px}
+@media (max-width:480px){#fColony small{display:none}#fColony::before{content:'';width:8px;height:8px;border-radius:50% 50% 0 0;background:var(--amber);flex:none}}
+#sheet button.sure{border-color:var(--red);color:var(--warn)}
 
 #fightTop #fTug{flex:2 1 0;gap:7px}
 #tallyA{color:var(--cool)}#tallyH{color:var(--red)}
@@ -424,7 +427,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 #sheet h2{margin:0;font:700 22px/1.02 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--paper)}
 #sheet .sub{font:400 10.5px/1.25 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--dim);margin-top:2px}
 #sheet .close{
-  position:absolute;right:8px;top:8px;width:44px;height:44px;min-height:44px;padding:0;
+  position:sticky;float:right;top:-2px;margin:-2px -4px 0 8px;z-index:2;width:44px;height:44px;min-height:44px;padding:0;
   background:var(--panel2);border:1px solid var(--hair);color:var(--paper);font-size:16px;
 }
 
@@ -586,7 +589,7 @@ button.outline:hover:not(:disabled){background:#221f19;border-color:var(--amber)
 .ledger{
   font:400 12px/1.45 var(--mono);color:var(--text);
   border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);
-  margin:8px 0;padding:6px 0;max-height:130px;overflow-y:auto;
+  margin:8px 0;padding:6px 0;
 }
 .ledger div{display:flex;justify-content:space-between;gap:8px;padding:1px 0}
 .ledger .tot{border-top:1px solid #35322b;margin-top:4px;padding-top:4px;color:var(--amber);font-weight:700}

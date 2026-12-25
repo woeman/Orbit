@@ -1,7 +1,7 @@
 // Deterministic battle sim for one auto-chess fight on the hex sphere.
 // 10 ticks a second. No DOM, no Math.random: same input, same fight.
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, lineOfSight, dist, dot, norm, add, scale } from './geo.js';
-import { HULLS, ROLES, RULES, DEFENCES, COLONY } from './data.js';
+import { HULLS, ROLES, RULES, DEFENCES, COLONY, REINFORCE } from './data.js';
 import { signatureOf } from './ships.js';
 import * as SIG from './signatures.js';
 
@@ -86,9 +86,9 @@ export function shipStats(spec, counts) {
 export const SURFACE_R = 1.06;
 export function staticStats(spec) {
   if (spec.kind === 'colony') return { hp: spec.maxHp || COLONY.hp, range: 0, dmg: 0, everyS: 99, moveS: 0, cloakS: 0, evasion: 0, sight: 3.6, reveal: 0, accuracy: 0, flak: false };
-  const d = DEFENCES[spec.type];
-  return { hp: d.hp, range: d.gun ? d.gun.range : 0, dmg: d.gun ? d.gun.dmg : 0, everyS: d.gun ? d.gun.everyS : 99, moveS: 0, cloakS: 0,
-    evasion: 0, sight: d.sight || 3.1, reveal: d.reveal || 0, accuracy: 0.9, flak: !!d.flak, shield: d.shield || 0 };
+  const d = DEFENCES[spec.type], R = spec.reinforced ? REINFORCE : { hp: 1, gun: 1, shield: 1, reach: 1 };
+  return { hp: d.hp * R.hp, range: d.gun ? d.gun.range : 0, dmg: d.gun ? +(d.gun.dmg * R.gun).toFixed(1) : 0, everyS: d.gun ? d.gun.everyS : 99, moveS: 0, cloakS: 0,
+    evasion: 0, sight: (d.sight || 3.1) * (d.reveal ? R.reach : 1), reveal: (d.reveal || 0) * R.reach, accuracy: 0.9, flak: !!d.flak, shield: Math.round((d.shield || 0) * R.shield) };
 }
 
 // side 0 = the armada (player), side 1 = the hunter.
@@ -123,7 +123,7 @@ export function createBattle(specs, seed, opts = {}) {
     occ: new Map(), seen: [new Set(), new Set()], lastSeen: [new Map(), new Map()], approachDir: opts.approachDir || [1, 0, 0],
     colonyKnown: !!opts.colonyKnown, colonyDamage: 0, colonyFell: false,
     shieldLeft: units.filter(u => u.kind === 'defence' && u.st.shield).reduce((t, u) => t + u.st.shield, 0),
-    log: [], loot: 0, focus: !!opts.focus,
+    perFight: opts.perFight || COLONY.perFight, log: [], loot: 0, focus: !!opts.focus,
   };
   // Ships still to come (a second wave, or a Brood's young) wait outside the fight.
   for (const u of units) if (u.dormant) u.alive = false;
@@ -619,8 +619,8 @@ export function applyDamage(b, u, e, dmg, ev) {
     b.shieldLeft -= soak; dmg -= soak; ev.shielded = soak;
     if (dmg <= 0) { ev.dmg = 0; return; }
   }
-  if (e.kind === 'colony' && b.colonyDamage + dmg >= COLONY.perFight) {
-    dmg = Math.max(0, COLONY.perFight - b.colonyDamage);
+  if (e.kind === 'colony' && b.colonyDamage + dmg >= b.perFight) {
+    dmg = Math.max(0, b.perFight - b.colonyDamage);
     if (!b.sealed && e.hp > dmg) { b.sealed = true; b.events.push({ type: 'sealed' }); }
     if (dmg <= 0) { ev.dmg = 0; return; }
   }
@@ -634,7 +634,7 @@ export function applyDamage(b, u, e, dmg, ev) {
     if (!e.graceUntil && dmg >= e.hp) { dmg = Math.max(0, e.hp - 1); e.graceUntil = b.tick + S(3); power(b, e); }
   }
   const real = Math.min(e.hp, dmg);
-  if (e.kind === 'colony') b.colonyDamage += real;
+  if (e.kind === 'colony') { b.colonyDamage += real; u.onColony = (u.onColony || 0) + real; }
   e.hp -= real; ev.dmg = real; u.dealt += real;
   if (e.hp <= 0) {
     e.alive = false; e.hp = 0; ev.killed = true; u.kills++;
@@ -730,7 +730,7 @@ export function step(b) {
   if (b.over) return;
   // With the armada gone the wave makes one pass at the colony, then leaves
   // before anything else can find it.
-  if (b.goneAt && b.tick >= b.goneAt + S(RULES.lastPassS)) end(b, 'loss', 'The armada is wiped out');
+  if (b.goneAt && b.tick >= b.goneAt + S(RULES.lastPassS)) end(b, 'loss', 'Your fleet is wiped out');
   else if (b.tick >= b.capTicks) {
     // Time is up. The armada holds if it out-masses what is left of the wave two to one.
     const pts = s => alive[s].reduce((t, u) => t + HULLS[u.hull].points * (u.hp / u.maxHp), 0);

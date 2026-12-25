@@ -1,7 +1,7 @@
 // Bots that play a run through the same commands as the page. The smart bot
 // drives watch mode and explains each choice in a caption.
 import { BOARD, LOW, HIGH, BEARINGS, dot } from './geo.js';
-import { HULLS, ROLES, REFITS, VAULT, RULES, DEFENCES, COLONY } from './data.js';
+import { HULLS, ROLES, REFITS, VAULT, RULES, DEFENCES, COLONY, REINFORCE } from './data.js';
 import { norm, add, scale } from './geo.js';
 import { SIGNATURES, deskOf, deskCounts } from './ships.js';
 import * as G from './game.js';
@@ -58,7 +58,8 @@ export function formationCells(roleName, approachDir) {
 // biggest hulls first, and only when they are badly out of place.
 export function autoPlace(s, approachDir, captions) {
   // Shades hide from the wave itself, so they take the true approach when it is known.
-  const from = f => (f.roles[0] === 'shade' && s.scanned ? BEARINGS[s.wave.approach].dir : approachDir);
+  // Underwriter's power only works over the colony.
+  const from = f => f.power === 'under' ? G.colonyDir() : (f.roles[0] === 'shade' && s.scanned ? BEARINGS[s.wave.approach].dir : approachDir);
   const want = f => formationCells(f.roles[0], from(f));
   const target = f => ({ picket: 0.95, lance: 0.7, shade: -0.5, harrier: 0.2 }[f.roles[0]]);
   const misfit = f => !f.placed ? 9 : Math.abs(dot(BOARD[f.placed.cell].dir, from(f)) - target(f)) + (f.placed.shell !== want(f).shell ? 0.5 : 0);
@@ -100,7 +101,7 @@ export function formUp(s) {
   const placed = [];
   if (waiting.length && open > 0) {
     for (const f of waiting.slice(0, open)) {
-      const { shell, cells } = formationCells(f.roles[0], f.roles[0] === 'shade' && s.scanned ? BEARINGS[s.wave.approach].dir : dir);
+      const { shell, cells } = formationCells(f.roles[0], f.power === 'under' ? G.colonyDir() : f.roles[0] === 'shade' && s.scanned ? BEARINGS[s.wave.approach].dir : dir);
       for (const c of cells) if (!G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { placed.push(f); break; }
     }
     return { placed, moved: 0 };
@@ -176,6 +177,8 @@ export function smartPrep(s) {
   }
   // Face the wave if scanned, else stand over the colony.
   const dir = faceDir(s);
+  // Late Flux: reinforce the colony's defences.
+  for (const d of s.defences) if (!d.reinforced && s.flux >= REINFORCE.cost + 4) act(G.reinforceDefence(s, d.site), 'Reinforce the ' + DEFENCES[d.type].name.toLowerCase() + '.');
   autoPlace(s, dir, cap);
   if (!s.scanned) cap.push('Without a scan, the fleet forms up over the colony.');
   return cap;

@@ -1,7 +1,7 @@
 // Page controller: wires the run state, the battle sim, the 3D view and the HUD.
 import { View } from './render.js';
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, cellPos, dot, dist, lineOfSight } from './geo.js';
-import { HULLS, HULL_ORDER, ROLES, ROLE_ORDER, DOCTRINE, REFITS, REFIT_ORDER, POWERS, DERELICTS, RULES, VAULT_LEVEL_ROUND, repairCost, sendBackRefund, ATTACKS, DEFENCES, DEFENCE_ORDER, COLONY, PLANS, LEVELS, HUNTER_PATTERNS } from './data.js';
+import { HULLS, HULL_ORDER, ROLES, ROLE_ORDER, DOCTRINE, REFITS, REFIT_ORDER, POWERS, DERELICTS, RULES, VAULT_LEVEL_ROUND, repairCost, sendBackRefund, ATTACKS, DEFENCES, DEFENCE_ORDER, REINFORCE, COLONY, PLANS, LEVELS, HUNTER_PATTERNS } from './data.js';
 import { UI_ASSETS } from 'virtual:ui-assets';
 import { DESKS, DESK_ORDER, signatureOf, deskOf, deskCounts, deskTier, attackText, isMatched } from './ships.js';
 import { DESK_CSS, lookOf, showSignature, showStatuses } from './sigfx.js';
@@ -101,7 +101,7 @@ function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.style.display = 'block';
   // Keep clear of a tip that is showing in the top half.
   const c = $('coach'), low = c.classList.contains('open') && c.getBoundingClientRect().top < window.innerHeight * 0.45;
-  t.style.top = low ? $('tray').getBoundingClientRect().top - t.offsetHeight - 10 + 'px' : $('topHud').offsetHeight + 8 + 'px';
+  t.style.top = low ? $('tray').getBoundingClientRect().top - t.offsetHeight - 10 + 'px' : ($('hint').textContent ? $('hint').getBoundingClientRect().bottom : $('topHud').offsetHeight) + 8 + 'px';
   clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.display = 'none'; }, 2200);
 }
 function act(res, snd) { toast(res.msg); if (!res.ok) sound.play('deny'); else if (snd) sound.play(snd); refresh(); return res; }
@@ -214,7 +214,7 @@ function refresh() {
   $('expBar').style.width = s.exposure + '%';
   $('capV').textContent = G.deployed(s).length + '/' + G.cap(s);
   const en = G.energyLeft(s);
-  $('energyV').textContent = s.phase !== 'prep' ? '–' : en + '/' + RULES.energy;
+  $('energyV').textContent = s.phase !== 'prep' ? '–' : en + '/' + G.energyMax(s);
   $('colonyV').textContent = s.colony.hp;
   $('colonyV').style.color = s.colony.hp < COLONY.hp * 0.35 ? 'var(--warn)' : '';
 
@@ -223,7 +223,7 @@ function refresh() {
   if (app.mode === 'play' && (s.phase === 'prep' || s.phase === 'salvage')) saveRun(s);
   let hl = '<b>Hunter</b>' + esc(w.voice || w.lines[0]);
   if (s.scanned) hl = `<b>${esc(PLANS[w.plan].name)}</b>${w.ships.length} ship${w.ships.length === 1 ? '' : 's'}, mainly from ${esc(BEARINGS[w.approach].name)}. ${esc(PLANS[w.plan].text)}`;
-  if (w.boss && !s.scanned) hl = '<b>Hunter</b>Main fleet inbound. Everything it has learned comes with it.';
+  if (w.boss && !s.scanned) hl = '<b>Hunter</b>Main fleet inbound. The bulkheads will not hold against it.';
   $('hunterLine').innerHTML = hl;
   for (const b of document.querySelectorAll('#lines button')) b.classList.toggle('on', b.dataset.line === app.line);
 
@@ -252,8 +252,9 @@ function refresh() {
   $('scanBtn').textContent = s.scanned ? 'Scanned' : 'Scan · ' + RULES.scanEnergy;
   $('scanBtn').disabled = s.scanned || s.phase !== 'prep' || en < RULES.scanEnergy;
   $('scanBtn').classList.toggle('on', s.scanned);
-  $('fightBtn').disabled = s.phase !== 'prep' || !G.deployed(s).length;
-  $('fightBtn').textContent = s.wave.boss ? 'Final fight →' : 'Launch →';
+  const alone = G.stranded(s);
+  $('fightBtn').disabled = s.phase !== 'prep' || (!G.deployed(s).length && !alone);
+  $('fightBtn').textContent = alone ? 'Hold out alone →' : s.wave.boss ? 'Final fight →' : 'Launch →';
   $('formBtn').disabled = s.phase !== 'prep' || !s.fleet.length;
   $('formBtn').classList.toggle('on', s.phase === 'prep' && s.fleet.some(f => !f.placed) && G.deployed(s).length < G.cap(s));
   updateHint();
@@ -280,7 +281,8 @@ function updateHint() {
     const f = fleetShip(app.placing);
     if (f) {
       const c = G.moveCost(f);
-      h = 'Tap a cell for ' + f.name + ' (' + (lineOf(f.roles[0]) === 'low' ? 'low orbit' : 'high orbit') +
+      if (!f.placed && G.deployed(s).length >= G.cap(s)) h = 'Fleet is full (' + G.cap(s) + '). Tap a ship to swap ' + f.name + ' in';
+      else h = 'Tap a cell for ' + f.name + ' (' + (lineOf(f.roles[0]) === 'low' ? 'low orbit' : 'high orbit') +
         (c ? ' · ' + c + ' Energy' : ' · free') + ')';
     }
   }
@@ -443,7 +445,7 @@ function openSheet(what, quiet) {
         html += '</div>';
       }
       html += '<div class="sect">Yard</div><div class="row">';
-      if (f.damaged) html += `<button id="shRepair" ${s.flux < repairCost(f.hull) ? 'disabled' : ''}><b>Repair <span class="c">${repairCost(f.hull)} Flux</span></b><small>Restore full hull</small></button>`;
+      if (f.power !== 'freight') html += `<button id="shRepair" ${!f.damaged || s.flux < repairCost(f.hull) ? 'disabled' : ''}><b>Repair <span class="c">${repairCost(f.hull)} Flux</span></b><small>${f.damaged ? 'Restore full hull' : 'Hull is whole'}</small></button>`;
       html += `<button id="shSend"><b>${f.derelict ? 'Scuttle' : 'Return to vault'} <span class="c">+${sendBackRefund(f.hull)} Flux</span></b><small>${f.derelict ? 'Gone for good' : 'Keeps its refits'}</small></button></div>`;
     }
   } else if (what.vault) {
@@ -460,7 +462,7 @@ function openSheet(what, quiet) {
       </div>
       ${powerPlate(v)}
       <div class="row" style="margin:6px 0">
-        <button class="primary" id="shPull" ${!open || s.flux < HULLS[v.hull].cost || s.phase !== 'prep' ? 'disabled' : ''}><b>${open ? 'Pull · ' + HULLS[v.hull].cost + ' Flux →' : 'Opens round ' + VAULT_LEVEL_ROUND[v.level]}</b><small>${G.fleetRoom(s) ? 'Arrives before the fight' : 'Fleet is full: return a ship first'}</small></button>
+        <button class="primary" id="shPull" ${!open || s.flux < HULLS[v.hull].cost || s.phase !== 'prep' ? 'disabled' : ''}><b>${open ? 'Pull · ' + HULLS[v.hull].cost + ' Flux →' : 'Opens round ' + VAULT_LEVEL_ROUND[v.level]}</b><small>${G.fleetRoom(s) ? (G.deployed(s).length >= G.cap(s) ? 'Goes to reserve: ' + G.cap(s) + ' already placed' : 'Arrives before the fight') : 'Fleet is full: return a ship first'}</small></button>
         <button id="shHold" class="${s.held === v.id ? 'on' : ''}" ${s.phase !== 'prep' ? 'disabled' : ''}><b>${s.held === v.id ? 'Held for next round' : 'Hold for next round'}</b><small>Keeps this ship on offer</small></button>
       </div>
       ${signatureBlock(v)}${rolesBlock(v.roles)}${statsGrid(st)}${v.refits.length ? fitChips(v.refits) : ''}<div class="note">${esc(v.note)}</div>${fileBlock(v.id)}`;
@@ -482,15 +484,15 @@ function openSheet(what, quiet) {
       <h2 style="color:var(--amber)">The colony</h2>
       <div class="sub">${c.hp}/${COLONY.hp} hull · ${c.known ? 'Known to the hunter' : 'Not yet found by the hunter'}</div>
       <div class="roleline">Domes on the ice holding the records that would lead the hunter to Earth. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure. If it falls, the run is lost.</div>
-      <div class="roleline">Bulkheads seal after ${COLONY.perFight} damage in one fight. The domes mend ${LEVELS[s.level].mend} by themselves each round, and once seen, later waves come straight for them.</div>`;
+      <div class="roleline">Bulkheads seal after ${COLONY.perFight} damage in one fight. The main fleet in round ${RULES.rounds} can break them. The domes mend ${LEVELS[s.level].mend} by themselves each round, and once seen, later waves come straight for them.</div>`;
     if (s.phase === 'prep') html += `<div class="row" style="margin-top:10px"><button class="primary" id="shColRepair" ${c.hp >= COLONY.hp || s.flux < cost ? 'disabled' : ''}><b>Patch domes · ${cost} Flux</b><small>+${COLONY.repairPer} hull</small></button></div>`;
   } else if (what.site != null) {
     const i = what.site, d = s.defences.find(x => x.site === i);
     app.sel = 'd' + i;
     if (d) {
       const D = DEFENCES[d.type];
-      html += `<div class="eyebrow">Colony perimeter · site ${i + 1}</div><h2>${esc(D.name)}</h2><div class="sub">${D.hp} hull</div><div class="roleline">${esc(D.blurb || '')}</div>`;
-      if (s.phase === 'prep') html += `<div class="row" style="margin-top:10px"><button id="shScrap"><b>Scrap battery <span class="c">+${Math.floor(D.cost / 2)} Flux</span></b><small>Frees the site</small></button></div>`;
+      html += `<div class="eyebrow">Colony perimeter · site ${i + 1}</div><h2>${esc(D.name)}</h2><div class="sub">${D.hp * (d.reinforced ? REINFORCE.hp : 1)} hull${d.reinforced ? ' · Reinforced' : ''}</div><div class="roleline">${esc(D.blurb || '')}</div>`;
+      if (s.phase === 'prep') html += `<div class="row" style="margin-top:10px">${d.reinforced ? '' : `<button class="primary" id="shForce" ${s.flux < REINFORCE.cost ? 'disabled' : ''}><b>Reinforce · ${REINFORCE.cost} Flux</b><small>${D.shield ? 'Double hull, shield ' + Math.round(D.shield * REINFORCE.shield) : D.gun ? 'Double hull, 60% more damage' : 'Double hull, sees farther'}</small></button>`}<button id="shScrap"><b>Scrap <span class="c">+${G.scrapRefund(d)} Flux</span></b><small>Frees the site</small></button></div>`;
     } else {
       html += `<div class="eyebrow">Colony perimeter · site ${i + 1}</div><h2>Empty site</h2><div class="sub">Defences remain until destroyed.</div>`;
       if (s.phase === 'prep') {
@@ -507,12 +509,13 @@ function openSheet(what, quiet) {
     const [name, now, text] = {
       round: ['Round', s.round + ' of ' + RULES.rounds, `Survive ${RULES.rounds} waves. The last one is the hunter's main fleet. Bigger ships open in rounds ${VAULT_LEVEL_ROUND[2]} and ${VAULT_LEVEL_ROUND[3]}.`],
       flux: ['Flux', String(s.flux), `Pays for ships, refits, repairs and defences. You get ${inc.base} next round, ${RULES.winBonus} more after a win, and 1 for every ${RULES.interestPer} you save, up to ${RULES.interestMax}.`],
-      energy: ['Energy', G.energyLeft(s) + ' of ' + RULES.energy, `Pays for scans and for moving ships that have already fought. It refills every round and cannot be saved. A new ship's first placement is free.`],
+      energy: ['Energy', G.energyLeft(s) + ' of ' + G.energyMax(s), `Pays for scans and for moving ships that have already fought. It refills every round and cannot be saved. A new ship's first placement is free.`],
       exposure: ['Exposure', s.exposure + ' of 100', `How close the hunter is to finding Earth. At 100 the run is lost. Lost rounds, hunter ships that get away and damage to the colony all add to it. It never goes down.`],
       colony: ['Colony', s.colony.hp + ' of ' + COLONY.hp + ' hull', `If the domes fall, the run is lost. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure. Patch it and build defences in the Colony tab.`],
       fleet: ['Fleet', G.deployed(s).length + ' of ' + G.cap(s) + ' placed', `How many ships can fight this round. The limit grows in rounds 3, 5 and 7. You can keep ${RULES.reserveMax} more in reserve.`],
     }[what.gauge];
-    html += `<div class="eyebrow">Instruments</div><h2>${name}</h2><div class="sub">${now}</div><div class="roleline" style="font-size:14px">${esc(text)}</div>`;
+    const burn = what.gauge === 'energy' && s.phase === 'prep' ? `<div class="row" style="margin-top:10px"><button class="primary" id="shBurn" ${s.flux < RULES.burnFlux || (s.burned || 0) >= RULES.burnMax ? 'disabled' : ''}><b>Burn ${RULES.burnFlux} Flux for 1 Energy</b><small>${RULES.burnMax - (s.burned || 0)} of ${RULES.burnMax} left this round</small></button></div>` : '';
+    html += `<div class="eyebrow">Instruments</div><h2>${name}</h2><div class="sub">${now}</div><div class="roleline" style="font-size:14px">${esc(text)}</div>${burn}`;
   } else if (what.desk) {
     const d = what.desk, D = DESKS[d], c = deskCounts(G.deployed(s))[d];
     html += `<div class="eyebrow">Desk</div><h2 style="color:${DESK_CSS[d]}">${D.name}</h2><div class="sub">${c} deployed ship${c === 1 ? '' : 's'}</div>
@@ -528,15 +531,21 @@ function openSheet(what, quiet) {
   el.innerHTML = html;
   el.classList.add('open');
   $('shClose').onclick = closeSheet;
+  // Things that cannot be undone take a second, separate tap.
+  const sure = (id, fn) => { const b = $(id); if (!b) return; b.onclick = () => {
+    if (b.dataset.sure) { if (performance.now() - b.dataset.sure > 350) fn(); return; }
+    b.dataset.sure = performance.now(); b.classList.add('sure'); b.querySelector('small').textContent = 'Tap again to confirm'; }; };
   const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
   on('shPull', () => { const r = act(G.pull(s, what.vault)); if (r.ok) { const f = fleetShip(r.uid); toast(f.name + ': “' + Story.wakeLine(f) + '”'); sound.play('buy'); buzz(15); app.tab = 'fleet'; app.placing = r.uid; app.line = lineOf(fleetShip(r.uid).roles[0]); app.sel = 'f' + r.uid; closeSheet(); refresh(); } });
   on('shHold', () => act(G.holdOffer(s, what.vault)));
   on('shPlace', () => { app.placing = what.uid; app.line = lineOf(fleetShip(what.uid).roles[0]); closeSheet(); refresh(); });
   on('shBench', () => { act(G.unplace(s, what.uid)); });
   on('shRepair', () => act(G.repair(s, what.uid), 'fit'));
-  on('shSend', () => { act(G.sendBack(s, what.uid)); closeSheet(); });
+  sure('shSend', () => { act(G.sendBack(s, what.uid)); closeSheet(); });
   on('shColRepair', () => act(G.repairColony(s), 'fit'));
-  on('shScrap', () => act(G.scrapDefence(s, what.site)));
+  on('shForce', () => act(G.reinforceDefence(s, what.site), 'fit'));
+  on('shBurn', () => act(G.burnFlux(s), 'fit'));
+  sure('shScrap', () => act(G.scrapDefence(s, what.site)));
   for (const b of el.querySelectorAll('[data-build]')) b.onclick = () => act(G.buildDefence(s, what.site, b.dataset.build), 'fit');
   for (const b of el.querySelectorAll('[data-refit]')) b.onclick = () => act(G.refit(s, what.uid, b.dataset.refit, { free: b.dataset.free === '1' }), 'fit');
 }
@@ -597,7 +606,7 @@ function helpScreen() {
     <li><b>The vault.</b> Every ship is one of a kind with its own signature power. Each round offers 6 ships (every role represented, at least two affordable). Hold one for next round, or spend 1 Flux for a new offer. Bigger ships open in rounds ${VAULT_LEVEL_ROUND[2]} and ${VAULT_LEVEL_ROUND[3]}.</li>
     <li><b>Hulls.</b> Corvette (twin cannons), Destroyer (pulse laser), Cruiser (missile salvo), Battleship (broadside), Titan (spinal beam).</li>
     <li><b>Flux &amp; Energy.</b> Flux pulls ships, fits refits and builds defences. Energy (${RULES.energy}/round, never banked) pays for scans (${RULES.scanEnergy}) and moving veteran ships (1–3 Energy). A new ship's first placement is free.</li>
-    <li><b>The colony.</b> ${COLONY.hp} hull across rounds. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure; if it falls, the run is lost. Its bulkheads seal after ${COLONY.perFight} damage in a fight. Patch it for ${COLONY.repairCost} Flux and build flak, rail towers, shields or sensor spires on the six perimeter sites.</li>
+    <li><b>The colony.</b> ${COLONY.hp} hull across rounds. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure; if it falls, the run is lost. Its bulkheads seal after ${COLONY.perFight} damage in a fight, but not against the last wave. Patch it for ${COLONY.repairCost} Flux and build flak, rail towers, shields or sensor spires on the six perimeter sites.</li>
     <li><b>Orbits.</b> Low orbit is the front line and gets shot first. High orbit fires over it. A ship on the far side of the moon from the wave opens with ${RULES.ambush.shots} ambush shots that hit ${Math.round((RULES.ambush.mul - 1) * 100)}% harder and stagger the target. A Shade's ambush more than doubles.</li>
     <li><b>The hunter &amp; Exposure.</b> It learns only from ships it saw, probes thin sides, and repeats the plans that hurt you: a second wave, a pincer, a feint or a siege. A scan names the plan. At 100 Exposure it has found Earth.</li>
     <li><b>Doctrine.</b> Two or three ships that share a role give each other a bonus. Tap a role above the tabs to see it.</li>
@@ -994,7 +1003,7 @@ function launch() {
   clearPowerTags();
   app.battle = r.battle; app.acc = 0; app.paused = false; app.resultShown = false; app.feed = []; $('feed').innerHTML = '';
   app.intro = app.speed >= 4 ? 0.7 : 1.6; app.outro = 0; app.slow = null; app.skipped = false;
-  app.placing = null; app.sel = null; closeSheet();
+  app.placing = null; app.sel = null; closeSheet(); $('toast').style.display = 'none';
   setPaused(false);
   const w = s.wave;
   view.setDirector(settings.director);
@@ -1175,6 +1184,7 @@ function skipFight() {
 }
 
 function showResult() {
+  closeSheet(); app.sel = null; $('toast').style.display = 'none';
   view.setDirector(false); view.fxRate = 1; view.cam.tDist = 6.6;
   sound.setMood('prep', app.s.exposure / 100);
   clearPowerTags();
@@ -1189,7 +1199,7 @@ function showResult() {
   debrief(res.entry);
 }
 
-const damageBars = list => { const top = Math.max(1, ...list.map(x => x.dealt)); return list.map(x => `<div class="dmgrow ${x.alive ? '' : 'out'}"><span>${esc(x.name)}</span><i><em style="width:${Math.round(100 * x.dealt / top)}%"></em></i><b>${x.dealt}</b>${x.kills ? `<small>${x.kills} down</small>` : '<small></small>'}</div>`).join(''); };
+const damageBars = list => { const top = Math.max(1, ...list.map(x => x.dealt)); return list.map(x => `<div class="dmgrow ${x.alive ? '' : 'out'}"><span>${esc(x.name)}</span><i><em style="width:${Math.round(100 * x.dealt / top)}%"></em></i><b>${x.dealt}</b>${x.kills ? `<small>${x.kills} kill${x.kills === 1 ? '' : 's'}</small>` : '<small></small>'}</div>`).join(''); };
 // The report between rounds. Also what a run saved here comes back to.
 function debrief(e) {
   const s = app.s, won = e.result === 'win';
@@ -1197,16 +1207,16 @@ function debrief(e) {
   const lossBase = s.wave.boss ? RULES.exposure.bossLossBase : RULES.exposure.lossBase;
   const ledger = `<div class="ledger">
     ${!won ? `<div><span>Round lost</span><span>+${lossBase}</span></div>` : ''}
-    ${e.survivorPts ? `<div><span>${won ? 'Escaped hunter hulls' : 'Surviving hunter hulls'} (${e.survivorPts} pts)</span><span>+${e.survivorPts * (won ? RULES.exposure.escapePoint : RULES.exposure.perSurvivorPoint)}</span></div>` : ''}
+    ${e.survivorPts ? `<div><span>${won ? 'Escaped hunter hulls' : 'Surviving hunter hulls'} (${e.survivorPts} point${e.survivorPts === 1 ? '' : 's'})</span><span>+${e.survivorPts * (won ? RULES.exposure.escapePoint : RULES.exposure.perSurvivorPoint)}</span></div>` : ''}
     ${colonyLine}
     <div class="tot"><span>Exposure</span><span>${e.exposure}/100</span></div>
   </div>`;
   let notes = e.lost.length ? `<p>Damaged: <b>${e.lost.map(esc).join(', ')}</b> (60% hull until repaired).</p>` : '<p>No allied hulls lost.</p>';
   if (e.razed.length) notes += `<p style="color:var(--warn)">Surface batteries lost: ${e.razed.map(esc).join(', ')}.</p>`;
+  if (e.colonyDamage && e.raiders && e.raiders.length) notes += `<p style="color:var(--warn)">The colony lost ${e.colonyDamage} hull to ${e.raiders.slice(0, 2).map(r => (r.n > 1 ? r.n + ' ' : 'a ') + esc(r.name) + (r.n > 1 ? 's' : '')).join(' and ')}${e.raiders.length > 2 ? ' and others' : ''}.</p>`;
   if (e.colonyFound) notes += `<p style="color:var(--amber)">The hunter sighted the colony. Later waves will target it.</p>`;
 
   if (e.loot) notes += `<p style="color:var(--fog)">Your ships brought home ${e.loot} Flux.</p>`;
-  if (e.loot) notes += `<p style="color:var(--fog)">Dead Letter brought home ${e.loot} Flux.</p>`;
   const n = Story.fieldNotes(s, e);
   if (app.mode === 'play') saveRun(s);
   showModal(`<div class="eyebrow">Debrief / round ${e.round} of ${RULES.rounds}</div>
@@ -1225,7 +1235,7 @@ function debrief(e) {
       const dpwr = o.kind === 'derelict' ? (POWERS[o.id] || '') : '';
       return `<button class="choice" data-salv="${i}"><i class="radio"></i><span class="opt-txt"><b>${esc(o.title)}</b><small>${esc(o.text)}</small>${dpwr ? `<span class="opt-pwr">${esc(dpwr)}</span>` : ''}</span></button>`;
     }).join('')}</div>
-    <div class="sect">Damage dealt</div>${damageBars(e.fleet || [])}
+    <div class="sect">Damage dealt</div>${damageBars([...(e.fleet || []), ...(e.guns || [])])}
     <div class="sect">Exposure</div>${ledger}
     <div class="sect">Tonight on Earth</div><p class="news">${esc(n.news)}</p>`);
   for (const btn of document.querySelectorAll('[data-salv]')) btn.onclick = () => pickSalvage(+btn.dataset.salv);
@@ -1236,13 +1246,14 @@ const PLAN_PAST = { mass: 'It came all at once.', reserve: 'It held part of the 
 
 function pickSalvage(i) {
   const s = app.s;
-  const inc = G.incomePreview(s);
+  const inc = G.incomePreview(s), hpWas = s.colony.hp;
   const r = G.pickSalvage(s, i);
   if (!r.ok) return toast(r.msg);
   sound.play('fit');
   closeModal();
   if (app.mode === 'play') app.tab = s.fleet.length < G.cap(s) + 1 ? 'vault' : 'fleet';
-  toast(`Round ${s.round}: +${inc.base + inc.win + inc.interest} Flux`);
+  const mended = s.colony.hp - hpWas;
+  toast(`Round ${s.round}: +${inc.base + inc.win + inc.interest} Flux${mended > 0 ? ', domes mend ' + mended : ''}`);
   const opened = Object.entries(VAULT_LEVEL_ROUND).find(([lv, r2]) => r2 === s.round && +lv > 1);
   if (opened) setTimeout(() => toast('Bigger ships are coming up in the vault.'), 2300);
   if (G.cap(s) > G.cap({ ...s, round: s.round - 1 })) setTimeout(() => toast('Fleet cap is now ' + G.cap(s) + '.'), 4500);
@@ -1474,7 +1485,7 @@ function setupInput() {
   });
 
   for (const b of document.querySelectorAll('#lines button')) b.onclick = () => setLine(b.dataset.line);
-  for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => { app.tab = b.dataset.tab; refresh(); };
+  for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => { app.tab = b.dataset.tab; closeSheet(); refresh(); };
   $('rerollBtn').onclick = () => act(G.rerollOffers(app.s), 'buy');
   $('cards').addEventListener('click', e => {
     const c = e.target.closest('.card'); if (!c) return;
@@ -1548,13 +1559,15 @@ function syncView() {
       });
     }
     view.setShellView(app.line);
-    const shieldUp = s.defences.filter(d => d.type === 'shield').length * (DEFENCES.shield.shield || 0);
+    const shieldUp = s.defences.filter(d => d.type === 'shield').reduce((n, d) => n + Math.round(DEFENCES.shield.shield * (d.reinforced ? REINFORCE.shield : 1)), 0);
     view.setColony({ hp: s.colony.hp, maxHp: COLONY.hp, shield: shieldUp, alive: s.colony.hp > 0 });
     view.setDefences(s.defences.map(d => ({ site: d.site, type: d.type, hp: 1, maxHp: 1, alive: true })),
       { markers: s.phase === 'prep' && app.tab === 'colony', selected: app.sel && app.sel[0] === 'd' ? +app.sel.slice(1) : -1 });
     const place = new Set();
     if (app.placing && s.phase === 'prep') {
-      for (const shell of [LOW, HIGH]) for (const c of BOARD) if (!G.occupant(s, shell, c.id)) place.add(shell + ':' + c.id);
+      // With the fleet full, a ship from reserve can only take another's place.
+      const pf = fleetShip(app.placing), fullSwap = !!pf && !pf.placed && G.deployed(s).length >= G.cap(s);
+      for (const shell of [LOW, HIGH]) for (const c of BOARD) if (!!G.occupant(s, shell, c.id) === fullSwap) place.add(shell + ':' + c.id);
     }
     const occupied = new Set();
     for (const f of s.fleet) if (f.placed) occupied.add(f.placed.shell + ':' + f.placed.cell);

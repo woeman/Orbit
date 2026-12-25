@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import * as G from '../src/game.js';
 import { formUp } from '../src/bot.js';
 import { BOARD, LOW, HIGH, BEARINGS, SHELL_NAMES, dot, zoneOf } from '../src/geo.js';
-import { HULLS, ROLES, DOCTRINE, REFITS, REFIT_ORDER, POWERS, RULES, DEFENCES, DEFENCE_ORDER, COLONY, PLANS, LEVELS, HUNTER_PATTERNS, VAULT_LEVEL_ROUND, sendBackRefund } from '../src/data.js';
+import { HULLS, ROLES, DOCTRINE, REFITS, REFIT_ORDER, POWERS, RULES, DEFENCES, DEFENCE_ORDER, COLONY, REINFORCE, PLANS, LEVELS, HUNTER_PATTERNS, VAULT_LEVEL_ROUND, sendBackRefund } from '../src/data.js';
 import { shipStats, step } from '../src/sim.js';
 
 const [file, ...rest] = process.argv.slice(2);
@@ -22,6 +22,8 @@ const HELP = `Commands (separate several with ;):
   place <uid> low|high <cell>    bench <uid>        form              the Form up button: places ships for you
   refit <uid> <refit>    uses a spare part if you have one
   repair <uid> | patch (colony) | build <site 0-5> flak|rail|shield|spire | scrap <site>
+  reinforce <site>       ${REINFORCE.cost} Flux: double hull, stronger gun, shield or sensor
+  burn                   ${RULES.burnFlux} Flux for 1 more Energy this round, up to ${RULES.burnMax} times
   scan                   3 Energy: the wave, its side and its plan
   launch                 fight the round            salvage <1-3>     after a fight`;
 
@@ -30,15 +32,15 @@ function shipLine(f, counts) {
   return `${HULLS[f.hull].name}, ${f.roles.map(r => ROLES[r].name).join('+')} | hull ${st.hp} dmg ${st.dmg} every ${st.everyS}s range ${st.range} dodge ${Math.round(st.evasion * 100)}%${st.cloakS ? ' cloak ' + st.cloakS + 's' : ''} | ${POWERS[f.power || f.id] || ''}`;
 }
 function cellLabel(s, id) {
-  const c = BOARD[id], colony = Math.round(Math.acos(Math.min(1, dot(c.dir, G.colonyDir()))) * 180 / Math.PI);
+  const c = BOARD[id], colony = Math.round(Math.acos(Math.max(-1, Math.min(1, dot(c.dir, G.colonyDir())))) * 180 / Math.PI);
   const z = s.scanned ? ' ' + { front: 'FACING WAVE', flank: 'flank', under: 'FAR SIDE' }[zoneOf(id, BEARINGS[s.wave.approach].dir)] : '';
   return `${id} (lat ${Math.round(c.lat)}, lon ${Math.round(c.lon)}, ${colony}° from colony${z})`;
 }
 function look(s) {
   if (s.phase === 'over') { p(`RUN OVER. ${s.over.won ? 'SURVIVED' : 'LOST'}: ${s.over.why} Rounds: ${s.history.map(h => h.round + ':' + h.result).join(' ')}. Exposure ${s.exposure}, colony ${s.colony.hp}.`); return; }
-  p(`== Round ${s.round}/${RULES.rounds} (${LEVELS[s.level].name}) | Flux ${s.flux} | Energy ${G.energyLeft(s)}/${RULES.energy} | Exposure ${s.exposure}/100 | Colony ${s.colony.hp}/${COLONY.hp}${s.colony.known ? ' (known to hunter)' : ''} | Fleet ${G.deployed(s).length}/${G.cap(s)} placed`);
+  p(`== Round ${s.round}/${RULES.rounds} (${LEVELS[s.level].name}) | Flux ${s.flux} | ${s.phase === 'prep' ? 'Energy ' + G.energyLeft(s) + '/' + G.energyMax(s) + ' | ' : ''} Exposure ${s.exposure}/100 | Colony ${s.colony.hp}/${COLONY.hp}${s.colony.known ? ' (known to hunter)' : ''} | Fleet ${G.deployed(s).length}/${G.cap(s)} placed`);
   if (s.phase === 'salvage') { s.salvage.forEach((o, i) => p(`  Salvage ${i + 1}: ${o.title}. ${o.kind === 'part' ? REFITS[o.refit].blurb + ' ' : ''}${o.text} ${o.kind === 'derelict' ? POWERS[o.id] || '' : ''}`)); return; }
-  p(`Hunter: ${s.wave.boss && !s.scanned ? 'Main fleet inbound. Everything it has learned comes with it.' : s.wave.voice || s.wave.lines[0]}`);
+  p(`Hunter: ${s.wave.boss && !s.scanned ? 'Main fleet inbound. The bulkheads will not hold against it.' : s.wave.voice || s.wave.lines[0]}`);
   if (s.scanned) wave(s);
   const c = G.playerRoleCounts(s), t = G.doctrineTiers(s);
   p('Doctrine: ' + Object.keys(c).map(r => ROLES[r].name + ' ' + c[r] + (t[r].tier ? ' (' + DOCTRINE[r][t[r].tier] + ')' : '')).join(', '));
@@ -46,7 +48,7 @@ function look(s) {
   for (const f of s.fleet) p(`  #${f.uid} ${f.name}${f.damaged ? ' [DAMAGED 60% hull, repair ' + G.repairCostOf(f) + ']' : ''} ${f.placed ? SHELL_NAMES[f.placed.shell] + ' cell ' + cellLabel(s, f.placed.cell) : 'RESERVE'}${f.fresh ? '' : ' move ' + G.moveCost(f) + ' Energy'} | refits ${f.refits.length}/${HULLS[f.hull].slots} ${f.refits.map(r => REFITS[r].name).join(', ')} | ${shipLine(f, c)}`);
   if (s.parts.length) p('Spare parts: ' + s.parts.join(', '));
   p('Vault offers:'); for (const v of G.offeredShips(s)) p(`  ${v.id}: ${v.name} ${HULLS[v.hull].cost} Flux${s.held === v.id ? ' [HELD]' : ''} | ${shipLine(v, null)}`);
-  if (s.defences.length) p('Defences: ' + s.defences.map(d => d.site + ' ' + DEFENCES[d.type].name).join(', '));
+  if (s.defences.length) p('Defences: ' + s.defences.map(d => d.site + ' ' + DEFENCES[d.type].name + (d.reinforced ? ' (reinforced)' : '')).join(', '));
 }
 function wave(s) {
   const w = s.wave;
@@ -63,7 +65,7 @@ function fight(s) {
     for (const e of b.events) {
       const u = e.uid != null ? by.get(e.uid) : null, a = e.from != null ? by.get(e.from) : null;
       if (e.dmg && a) hits.set(a.name, (hits.get(a.name) || 0) + 1);
-      if (e.type === 'destroyed') p('  ' + at + (u.side ? 'KILL ' : 'LOST ') + u.name + ' (by ' + by.get(e.by).name + ')');
+      if (e.type === 'destroyed') p('  ' + at + (u.side ? 'KILL ' : 'LOST ') + u.name + ' (by ' + by.get(e.by).name + ')' + (u.side || u.fixed ? '' : ', comes back damaged'));
       else if (e.type === 'arrive') p('  ' + at + 'late arrival: ' + u.name);
       else if (e.type === 'colonyFound') p('  ' + at + 'the hunter sights the colony');
       else if (e.type === 'sealed') p('  ' + at + 'bulkheads seal, the colony takes no more this fight');
@@ -72,6 +74,8 @@ function fight(s) {
   const { entry } = G.resolveFight(s, b);
   p(`${entry.result === 'win' ? 'WAVE STOPPED' : 'WAVE GOT THROUGH'} after ${entry.seconds}s (${entry.why}). ${entry.kills}/${entry.waveSize} destroyed, colony -${entry.colonyDamage}, Exposure +${entry.exposureDelta} to ${entry.exposure}. Plan was ${PLANS[entry.plan].name}.`);
   p('  Damage dealt: ' + entry.fleet.map(x => x.name + ' ' + x.dealt + (x.kills ? ' (' + x.kills + ' kills)' : '') + (x.alive ? '' : ' DAMAGED')).join(', '));
+  if (entry.raiders.length) p('  Colony hit by: ' + entry.raiders.map(x => x.n + ' ' + x.name + ' ' + x.dmg).join(', '));
+  if (entry.guns.length) p('  Defences dealt: ' + entry.guns.map(x => x.name + ' ' + x.dealt + (x.kills ? ' (' + x.kills + ' kills)' : '')).join(', '));
   if (entry.razed.length) p('  Defences lost: ' + entry.razed.join(', '));
   return { ok: true, msg: '' };
 }
@@ -98,6 +102,8 @@ for (const line of cmds) {
   else if (c === 'patch') r = G.repairColony(s);
   else if (c === 'build') r = G.buildDefence(s, +a, b);
   else if (c === 'scrap') r = G.scrapDefence(s, +a);
+  else if (c === 'burn') r = G.burnFlux(s);
+  else if (c === 'reinforce') r = G.reinforceDefence(s, +a);
   else if (c === 'scan') { r = G.scan(s); if (r.ok) wave(s); }
   else if (c === 'launch') { r = fight(s); if (r.ok) look(s); }
   else if (c === 'salvage') { r = G.pickSalvage(s, +a - 1); if (r.ok) look(s); }

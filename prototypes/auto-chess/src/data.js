@@ -22,6 +22,7 @@ export const MOVE_ENERGY = { corvette: 1, destroyer: 1, cruiser: 2, battleship: 
 // sites round it, paid for with Flux.
 // Bulkheads stop the domes losing more than perFight hull in one fight, so one
 // bad round hurts without ending the run.
+// The last wave breaks the bulkheads: there the limit is the level's lastFight.
 export const COLONY = { hp: 600, repairPer: 150, repairCost: 2, exposurePerDamage: 16, perFight: 240 };
 export const DEFENCES = {
   flak:   { name: 'Flak battery',  cost: 3, hp: 90,  gun: { range: 1.5, dmg: 4,  everyS: 0.6 }, flak: true,
@@ -33,6 +34,8 @@ export const DEFENCES = {
   spire:  { name: 'Sensor spire',  cost: 2, hp: 80,  reveal: 2.4, sight: 3.6,
             blurb: 'Sees cloaked ships near the colony and spots the wave early.' },
 };
+// A defence can be reinforced once: more hull, and a stronger gun, shield or sensor.
+export const REINFORCE = { cost: 3, hp: 2, gun: 1.6, shield: 1.6, reach: 1.25 };
 export const DEFENCE_ORDER = ['flak', 'rail', 'shield', 'spire'];
 
 export const HULL_ORDER = ['corvette', 'destroyer', 'cruiser', 'battleship', 'titan'];
@@ -261,9 +264,9 @@ export const PLANS = {
 
 // How hard the hunter pushes. Chosen on the title screen.
 export const LEVELS = {
-  calm:       { name: 'Calm',       wave: 0.8,  flux: 2, mend: 90, blurb: 'Smaller waves, 2 more Flux and faster colony repairs. A good first run.' },
-  standard:   { name: 'Standard',   wave: 1,    flux: 0, mend: 60, blurb: 'The hunter as designed.' },
-  relentless: { name: 'Relentless', wave: 1.1, flux: 0, mend: 30, blurb: 'Bigger waves, and the colony barely mends.' },
+  calm:       { name: 'Calm',       wave: 0.8,  flux: 2, mend: 90, lastFight: 300, blurb: 'Smaller waves, 2 more Flux and faster colony repairs. A good first run.' },
+  standard:   { name: 'Standard',   wave: 1,    flux: 0, mend: 60, lastFight: 420, blurb: 'The hunter as designed.' },
+  relentless: { name: 'Relentless', wave: 1.1, flux: 0, mend: 30, lastFight: 480, blurb: 'Bigger waves, and the colony barely mends.' },
 };
 
 export const RULES = {
@@ -274,6 +277,7 @@ export const RULES = {
   interestPer: 10, interestMax: 2,
   energy: 6,        // refills every round; unspent Energy is lost
   scanEnergy: 3,
+  burnFlux: 2, burnMax: 3, // Flux for one more Energy, and how many times a round
   fleetCap: { 1: 3, 3: 4, 5: 5, 7: 6 },
   reserveMax: 3,
   damagedHp: 0.6,
@@ -283,7 +287,7 @@ export const RULES = {
   // Shots from the far side: how many, how hard, and how long they stagger the target.
   ambush: { shots: 3, mul: 1.6, shadeMul: 2.2, staggerS: 0.6 },
   lastPassS: 8,     // with the armada gone, the wave gets this long at the colony, then leaves
-  exposure: { lossBase: 7, perSurvivorPoint: 1, bossLossBase: 35, escapePoint: 1, max: 100 },
+  exposure: { lossBase: 7, perSurvivorPoint: 1, bossLossBase: 40, escapePoint: 1, max: 100 },
   fightCapS: 45,
   tickHz: 10,
 };
