@@ -1,0 +1,34 @@
+/* The reserve list. Loaded last. */
+.rv-list{margin:10px 0;border:1px solid var(--hair)}
+.rv-row{display:grid;grid-template-columns:26px 9px 1fr auto;gap:9px;align-items:center;width:100%;min-height:48px;padding:6px 10px 6px 6px;text-align:left;background:#161b1a;border:0;border-bottom:1px solid #2d2c27;color:var(--text)}
+.rv-row:last-child{border-bottom:0}
+.rv-row>b{font:700 19px/1 var(--display);color:var(--dim);text-align:right}
+.rv-row>i{width:9px;height:26px;background:var(--p,var(--paper))}
+.rv-row strong{display:block;font:700 16px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--paper)}
+.rv-row small{display:block;margin-top:2px;font:400 12px/1.2 var(--sans);color:var(--dim)}
+.rv-row em{font:400 11px/1.3 var(--mono);font-style:normal;text-align:right;color:var(--dim);max-width:96px}
+.rv-row.climb em{color:var(--amber)}.rv-row.call em{color:var(--warn)}
+.rv-row.climb{background:#221d15}.rv-row.call{background:#2a1816}
+.rv-row.far{opacity:.62}
+.rv-row.you{background:#25291f;box-shadow:inset 3px 0 0 var(--amber)}
+.rv-row.you>b,.rv-row.you strong{color:var(--amber)}
+.rv-grudge{display:block;color:var(--warn);letter-spacing:.12em}
+.rulebox .rv-grudge{display:inline;margin-left:5px}
+.rv-call{border:1px solid var(--p);border-left-width:4px;background:#1d1715;padding:10px 12px;margin:10px 0}
+.rv-call>b{font:700 18px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--p)}
+.rv-file h1:not(.win):not(.loss){color:var(--p)}
+.rv-ship{display:flex;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid #2d2c27}
+.rv-ship img{width:62px;height:38px;object-fit:cover;flex:none}
+.rv-ship b{display:block;font:700 15px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--paper)}
+.rv-ship small{font:400 12px/1.3 var(--sans);color:var(--dim)}
+.rv-bar{display:block;height:5px;margin-top:7px;background:#0b0c0c;border:1px solid var(--hair2)}
+.rv-bar em{display:block;height:100%;width:0;background:var(--amber);transition:width .2s}
+#modal textarea,#modal #rvName{width:100%;box-sizing:border-box;padding:9px;background:#0f1312;border:1px solid var(--hair);color:var(--paper);font:400 16px/1.35 var(--mono);resize:none;word-break:break-all;-webkit-user-select:text;user-select:text}
+#modal #rvName{width:150px;text-transform:uppercase}
+#modal textarea:focus,#modal #rvName:focus{outline:2px solid var(--amber)}
+/* Building a fleet: no colony, no rounds, no Exposure. */
+.dueling [data-gauge=round],.dueling [data-gauge=energy],.dueling #instEnergy,.dueling #instExp,.dueling #instColony,.dueling #tabs [data-tab=colony],.dueling #fightTop .finst:first-child,.dueling #fColony{display:none}
+#duelRoles{display:none;gap:5px;margin-bottom:5px}
+#duelRoles button{flex:1;min-height:32px;padding:0 4px;background:#161b1a;border:1px solid var(--hair);color:var(--dim);font:700 13px/1 var(--display);letter-spacing:.04em;text-transform:uppercase}
+#duelRoles button.on{border-color:var(--amber);color:var(--amber)}
+body:not(.dueling) #duelRoles{display:none!important}

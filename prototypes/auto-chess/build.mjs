@@ -81,7 +81,7 @@ const fontsCss = buildFontCss();
 const art = (await heavyArt()).map(([k, buf]) => `<script type="text/plain" id="art-${k}">${buf.toString('base64')}</script><script>window.orbitAsset&&orbitAsset('${k}')</script>`).join('\n');
 const html = fs.readFileSync(here + 'index.src.html', 'utf8')
   .replace('/*FONTS*/', () => fontsCss)
-  .replace('</style>', () => fs.readFileSync(here + 'src/look.css', 'utf8') + fs.readFileSync(here + 'src/replay/replay.css', 'utf8') + '</style>')
+  .replace('</style>', () => fs.readFileSync(here + 'src/look.css', 'utf8') + fs.readFileSync(here + 'src/replay/replay.css', 'utf8') + fs.readFileSync(here + 'src/rivals/rivals.css', 'utf8') + '</style>')
   .replace('/*APP*/', () => js)
   .replace('<!--ART-->', () => art);
 const dest = here + '../orbit-auto-chess.html';

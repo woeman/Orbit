@@ -289,6 +289,13 @@ function dressShip(root, side) {
   return { u, list };
 }
 
+// A rival's own colours: its paint over the hull and along the rim.
+function wear(look, css) {
+  const c = new THREE.Color(css);
+  for (const m of look.list) m.color.lerp(c, 0.72);
+  look.u.uRim.value = c.clone().multiplyScalar(0.85);
+}
+
 export function buildShip(spec, side) {
   const root = new THREE.Group();
   const model = new THREE.Group();
@@ -319,6 +326,7 @@ export function buildShip(spec, side) {
   model.scale.setScalar(s);
   root.add(model);
   const look = dressShip(model, side);
+  if (spec.paint) wear(look, spec.paint);
   root.userData = { model, side, muzzle, look, jets, scale: s, span: HULLS[spec.hull].size * SHIP_SCALE, used: [] };
   return root;
 }
@@ -1157,7 +1165,7 @@ export class View {
     for (const s of list) {
       keep.add(s.key);
       let e = this.ships.get(s.key);
-      const sig = modelKey(s.spec, s.side) + '|' + (s.spec.refits || []).join(',') + '|' + s.side + '|' + (hullsLoaded ? 1 : 0);
+      const sig = modelKey(s.spec, s.side) + '|' + (s.spec.refits || []).join(',') + '|' + s.side + '|' + (s.spec.paint || '') + '|' + (hullsLoaded ? 1 : 0);
       // A ship lost in the last fight left its hull to the wreck, so it needs a new one.
       if (!e || e.sig !== sig || (e.dead && s.alive)) {
         if (e) this.removeShip(s.key);
@@ -1301,7 +1309,7 @@ export class View {
         e.obj.rotateZ(-e.roll);
         const ms = D.scale * grow;
         D.model.scale.set(ms / Math.sqrt(stretch), ms / Math.sqrt(stretch), ms * stretch);
-        const hpk = s.hp / s.maxHp, ghost = Math.max(s.cloaked && s.side === 0 ? 1 : 0, gone);
+        const hpk = s.hp / s.maxHp, ghost = Math.max(s.cloaked && (s.side === 0 || s.ghost) ? 1 : 0, gone);
         e.ghost += (ghost - e.ghost) * (1 - Math.exp(-dt * 9));
         if (e.ghost < 0.01) e.ghost = 0;
         const see = e.ghost > 0;
@@ -1563,6 +1571,7 @@ export class View {
     b.fill.material.color.setHex(frac < 0.35 ? C.crimson : b.colour);
     b.bg.visible = b.fill.visible = show;
   }
+  showColony(v) { if (this.colony) this.colony.g.visible = v; }
   setColony(c) { if (this.colony) this.colony.state = c; }
   setDefences(list, { markers = true, selected = -1 } = {}) {
     if (!this.sites) return;
