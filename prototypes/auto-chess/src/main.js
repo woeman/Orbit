@@ -21,6 +21,8 @@ import * as Juice from './juice.js';
 import { behindMoon } from './look.js';
 import * as Replay from './replay/ui.js';
 import { chooseSector } from './replay/sectors.js';
+import * as Radio from './voice/radio.js';
+import { loadVoices } from './voice/speech.js';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -170,6 +172,7 @@ function startRun(mode, seed, level, saved, x) {
   if (!saved && mode === 'play' && !shared && settings.remember !== false) G.meetAgain(app.s, loadNotes());
   // The daily is the same for everyone, so it ignores what this phone has read.
   if (!saved && !(x && x.daily)) Story.storyOf(app.s).told = Replay.toldLately();
+  Radio.stopVoices(); sound.moon(app.s.moon && (app.s.moon.id || app.s.moon));
   app.mode = mode; setPaused(false); setSpeed(mode === 'watch' ? 2 : 1); app.battle = null; app.sel = null; app.placing = null; app.tab = 'vault'; app.feed = [];
   history.replaceState(null, '', '#seed-' + app.s.seed + (app.s.level === 'standard' ? '' : '-' + app.s.level) + (mode === 'watch' ? '-watch' : '') + Replay.hashTail(app.s.x));
   closeModal(); closeSheet();
@@ -597,7 +600,7 @@ function openSheet(what, quiet) {
     if (b.dataset.sure) { if (performance.now() - b.dataset.sure > 350) fn(); return; }
     b.dataset.sure = performance.now(); b.classList.add('sure'); b.querySelector('small').textContent = 'Tap again to confirm'; }; };
   const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
-  on('shPull', () => { const r = act(G.pull(s, what.vault)); if (r.ok) { const f = fleetShip(r.uid); toast(f.name + ': “' + Story.wakeLine(f) + '”'); sound.play('buy'); buzz(15); app.tab = 'fleet'; app.placing = r.uid; app.line = lineOf(fleetShip(r.uid).roles[0]); app.sel = 'f' + r.uid; closeSheet(); refresh(); } });
+  on('shPull', () => { const r = act(G.pull(s, what.vault)); if (r.ok) { const f = fleetShip(r.uid); toast(f.name + ': “' + Story.wakeLine(f) + '”'); sound.play('buy'); Radio.woke(f, Story.wakeLine(f)); buzz(15); app.tab = 'fleet'; app.placing = r.uid; app.line = lineOf(fleetShip(r.uid).roles[0]); app.sel = 'f' + r.uid; closeSheet(); refresh(); } });
   on('shHold', () => act(G.holdOffer(s, what.vault)));
   on('shPlace', () => { app.placing = what.uid; app.line = lineOf(fleetShip(what.uid).roles[0]); closeSheet(); refresh(); });
   on('shBench', () => { act(G.unplace(s, what.uid)); });
@@ -626,7 +629,7 @@ function closeModal() {
 }
 
 function titleScreen() {
-  app.mode = 'title';
+  app.mode = 'title'; Radio.stopVoices();
   clearPowerTags();
   setGameChrome(false); Boss.clearBoss(); setSky(null);
   closeSheet(); guide.stop();
@@ -689,7 +692,7 @@ function settingsScreen() {
   const row = (k, name, note) => `<label class="setrow"><span><b>${name}</b><small>${note}</small></span><input type="checkbox" role="switch" data-set="${k}" ${settings[k] !== false ? 'checked' : ''}></label>`;
   const slide = (k, name) => `<label class="setrow"><span><b>${name}</b></span><input type="range" min="0" max="1" step="0.05" value="${settings[k]}" data-set="${k}" aria-label="${name}"></label>`;
   showModal(`<div class="eyebrow">Ship's systems</div><h1>Settings</h1>
-    ${slide('sfx', 'Effects')}${slide('music', 'Music')}
+    ${slide('sfx', 'Effects')}${slide('music', 'Music')}${Radio.ON ? slide('voice', 'Voices') + row('subtitles', 'Subtitles', 'Shows what is said during a fight') : ''}
     ${navigator.vibrate ? row('buzz', 'Vibration', 'A short buzz on big hits') : ''}
     ${row('director', 'Fight camera', 'Follows the action until you drag')}
     ${row('shake', 'Screen shake', 'Heavy hits rock the view')}
@@ -712,7 +715,7 @@ function settingsScreen() {
   $('sBack').onclick = () => { if (app.s) menuScreen(); else titleScreen(); };
 }
 function applySettings() {
-  sound.volumes(settings.sfx, settings.music);
+  sound.volumes(settings.sfx, settings.music, settings.voice);
   view.shakeMul = settings.shake ? 1 : 0;
   view.setQuality(settings.quality);
   if (!settings.director) view.setDirector(false); else if (app.battle) view.setDirector(true);
@@ -1115,6 +1118,7 @@ function handleEvents(b) {
   const by = new Map(b.units.map(u => [u.uid, u]));
   const killing = new Set();
   for (const e of b.events) {
+    Radio.heard(e, by);
     if (e.type === 'fire' || e.type === 'pierce' || e.type === 'splash' || e.type === 'volley' || e.type === 'reflect' || e.type === 'leak') {
       const a = by.get(e.from), t = by.get(e.to);
       const seenA = a.side === 0 || b.seen[0].has(a.uid);
@@ -1256,7 +1260,7 @@ function fightTick(dt) {
       app.called = true; app.outro = app.skipped ? 1.1 : 0;
       const won = b.result === 'win';
       banner(b.why, won ? 'Wave stopped' : b.colonyFell ? 'The colony is gone' : 'The wave got through', won ? 'win' : 'loss', 1900);
-      sound.play(won ? 'win' : 'lose'); buzz(won ? [30, 50, 30] : 160);
+      sound.play(won ? 'win' : 'lose'); Radio.over(b); buzz(won ? [30, 50, 30] : 160);
     }
     if (app.called && app.outro > 1.7) { app.resultShown = true; app.called = false; showResult(); }
   }
@@ -1330,6 +1334,7 @@ function debrief(e) {
     <div class="sect">Damage dealt</div>${damageBars([...(e.fleet || []), ...(e.guns || [])])}
     <div class="sect">Exposure</div>${ledger}
     <div class="sect">Tonight on Earth</div><p class="news">${esc(n.news)}</p>`);
+  Radio.report(n.voices, s);
   Juice.dressReport($('modalBox'), { salvage: s.salvage, thumb: shipThumb, onTick: i => sound.play('tick', { step: i }) });
   for (const btn of document.querySelectorAll('[data-salv]')) btn.onclick = () => pickSalvage(+btn.dataset.salv);
   refresh();
@@ -1397,6 +1402,7 @@ function endScreen(e) {
       <button id="eWatch"><b>Watch planner play this seed</b></button>
       <button id="eTitle"><b>Return to title</b></button>
     </div>`);
+  Radio.lastWords(end.lastWords);
   Juice.dressReport($('modalBox'), { thumb: shipThumb, onTick: i => sound.play('tick', { step: i }) });
   Replay.bindEnd(s, app.extras);
   $('eTitle').onclick = () => { app.s = null; history.replaceState(null, '', location.pathname + location.search); titleScreen(); };
@@ -1699,6 +1705,7 @@ function frame(dt) {
   view.frame(dt, app.s ? app.s.phase : 'title');
   updatePowerTags(dt * (view.fxRate || 0));
   mood(dt);
+  Radio.frame(dt);
   sound.tick();
 }
 // A strange sector colours the sky and the edge of the screen.
@@ -1736,7 +1743,7 @@ function loop(now) {
 // Debug and test hooks.
 window.orbit = {
   app, G, Bot, view, startRun, launch, skipFight, refresh, step, openSheet,
-  triggerPowerFx, sound, frame, insets, guide, settings, debrief,
+  triggerPowerFx, sound, Radio, frame, insets, guide, settings, debrief,
   // Tests stop the clock and draw only the frames they want.
   stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); syncView(); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
   showCaption: caption,
@@ -1745,6 +1752,8 @@ window.orbit = {
 
 Boss.connectBoss({ view, banner, buzz, slowMo, keyOf, setSky, bars: on => Juice.bossOpening(on), left: u => u.hp + (app.pend.get(u.uid) || 0),
   posOf: u => { const p = view.posOf(keyOf(u)); return p ? [p.x, p.y, p.z] : u.pos; } });
+Radio.connectRadio({ app, settings, ear: earAt, modalOpen: () => $('modal').classList.contains('open') });
+asset('voices').then(loadVoices);
 Replay.connect({ app, showModal, closeModal, toast, refresh, startRun, titleScreen, play: (n, o) => sound.play(n, o) });
 view.resize();
 setupInput();

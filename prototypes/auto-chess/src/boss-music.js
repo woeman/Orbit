@@ -112,7 +112,7 @@ export function bossMusic({ ctx, bus, room, noise, tone, hiss, bell }) {
     release(o, t) { const d = place(o, 1); for (const [m, k] of [[0, 0], [7, 0.12], [12, 0.24], [16, 0.5]]) sing(d, st(m), t + k, 3 - k, 0.3, { bright: 0.4, a: 0.3 }); bell(d, st(12), t, 2.6, 0.1); },
   });
   return {
-    voices, S,
+    voices, S, sing,
     set(id) { S.id = THEMES[id] ? id : 'bell'; S.act = 1; S.voices = 3; S.hush = 0; },
     step: (n, t, heat) => THEMES[S.id](n, t, 0.5 + 0.5 * heat),
     chords: () => CHORDS[S.id] || null, level: () => LEVEL[S.id],

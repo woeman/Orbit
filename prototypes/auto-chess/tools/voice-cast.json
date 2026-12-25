@@ -1,0 +1,8 @@
+{
+  "hunter": { "mix": { "bf_isabella": 0.6, "af_nicole": 0.4 }, "pace": 0.84 },
+  "corvette": { "mix": { "bf_lily": 1 }, "pace": 1.12 },
+  "destroyer": { "mix": { "bm_daniel": 1 }, "pace": 1.03 },
+  "cruiser": { "mix": { "bf_emma": 1 }, "pace": 0.96 },
+  "battleship": { "mix": { "bm_george": 1 }, "pace": 0.9 },
+  "titan": { "mix": { "bm_lewis": 0.65, "am_onyx": 0.35 }, "pace": 0.78 }
+}
