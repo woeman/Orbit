@@ -6,13 +6,12 @@ const here = new URL('.', import.meta.url).pathname;
 const HULLS = ['corvette', 'destroyer', 'cruiser', 'battleship', 'titan'];
 const SIDES = ['armada', 'hunter'];
 const ENV_TEX = {
-  enceladusColor: ['enceladus-color.jpg', 'image/jpeg'],
-  enceladusBump: ['enceladus-bump.jpg', 'image/jpeg'],
-  enceladusNormal: ['enceladus-normal.jpg', 'image/jpeg'],
-  enceladusRough: ['enceladus-rough.jpg', 'image/jpeg'],
-  saturnColor: ['saturn-color.jpg', 'image/jpeg'],
-  saturnRing: ['saturn-ring.png', 'image/png'],
-  nebulaSky: ['nebula-sky.jpg', 'image/jpeg'],
+  moonColor: ['moon-color.jpg', 'image/jpeg'],
+  moonNormal: ['moon-normal.jpg', 'image/jpeg'],
+  saturn: ['saturn.jpg', 'image/jpeg'],
+  rings: ['rings.png', 'image/png'],
+  sky: ['sky.jpg', 'image/jpeg'],
+  plates: ['plates.jpg', 'image/jpeg'],
 };
 
 const inlineHulls = {
@@ -61,9 +60,11 @@ const inlineUiAssets = {
           thumbs[key] = `data:image/jpeg;base64,${buf.toString('base64')}`;
         }
       }
-      const titleBuf = fs.readFileSync(`${here}art/ui/title-bg.jpg`);
+      const titleBuf = fs.readFileSync(`${here}art/ui/title-epic.jpg`);
       const titleBg = `data:image/jpeg;base64,${titleBuf.toString('base64')}`;
-      return { contents: `export const UI_ASSETS = ${JSON.stringify({ thumbs, titleBg })};`, loader: 'js' };
+      // ChatGPT's paintings for the opening and the two endings.
+      const scenes = Object.fromEntries(Object.entries({ room: 'control-room', hush: 'end-hush', eye: 'end-eye-opens' }).map(([k, f]) => [k, `data:image/jpeg;base64,${fs.readFileSync(`${here}../art/${f}.jpg`).toString('base64')}`]));
+      return { contents: `export const UI_ASSETS = ${JSON.stringify({ thumbs, titleBg, scenes })};`, loader: 'js' };
     });
   },
 };

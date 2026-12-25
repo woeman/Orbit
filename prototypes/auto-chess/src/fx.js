@@ -370,7 +370,7 @@ export class Fx {
       this.later(n * gap + 0.12, () => {
         blast(p, 1, 20 + rank * 5);
         this.ring(p, INK.hot, r * 4.6, 0.7, 0.55); this.ring(p, col, r * 6.4, 1.2, 0.34);
-        this.light(p, side ? 0xff5a4c : 0xffa050, 5 + rank * 1.5, 1.1); this.onKick(rank === 4 ? 1 : 0.7);
+        this.light(p, side ? 0xff5a4c : 0xffa050, 2.2 + rank * 0.8, 1.1); this.onKick(rank === 4 ? 1 : 0.7);
         this.onSound(rank === 4 ? 'boomTitan' : 'boomBig', p, side);
       });
       this.later(n * gap + 0.42, () => blast(near(0.4), 0.55, 6));
