@@ -15,11 +15,15 @@ const ENV_TEX = {
   plates: ['plates.jpg', 'image/jpeg'],
 };
 
+// Paintings for the opening and the two endings. They ride with the heavy art.
+const SCENES = { room: 'control-room', hush: 'end-hush', eye: 'end-eye-opens' };
+
 // The heavy art, in the order it should arrive. src/assets.js picks it up.
 async function heavyArt() {
   const env = k => [k, fs.readFileSync(`${here}art/env/${ENV_TEX[k][0]}`)];
   const hulls = await Promise.all(SIDES.flatMap(s => HULLS.map(async h => [`${h}-${s}`, await shrinkGlb(fs.readFileSync(`${here}art/hulls/${h}-${s}.glb`))])));
-  return [...Object.keys(ENV_TEX).map(env), ...hulls];
+  const scenes = Object.entries(SCENES).map(([k, f]) => ['scene-' + k, fs.readFileSync(`${here}../art/${f}.jpg`)]);
+  return [...scenes, ...Object.keys(ENV_TEX).map(env), ...hulls];
 }
 
 const artKeys = {
@@ -27,7 +31,7 @@ const artKeys = {
   setup(b) {
     b.onResolve({ filter: /^virtual:art-keys$/ }, () => ({ path: 'virtual:art-keys', namespace: 'art-keys' }));
     b.onLoad({ filter: /.*/, namespace: 'art-keys' }, () => ({ loader: 'js', contents:
-      `export const HULL_KEYS = ${JSON.stringify(SIDES.flatMap(s => HULLS.map(h => `${h}-${s}`)))};\nexport const ENV_MIME = ${JSON.stringify(Object.fromEntries(Object.entries(ENV_TEX).map(([k, v]) => [k, v[1]])))};` }));
+      `export const SCENE_KEYS = ${JSON.stringify(Object.keys(SCENES))};\nexport const HULL_KEYS = ${JSON.stringify(SIDES.flatMap(s => HULLS.map(h => `${h}-${s}`)))};\nexport const ENV_MIME = ${JSON.stringify(Object.fromEntries(Object.entries(ENV_TEX).map(([k, v]) => [k, v[1]])))};` }));
   },
 };
 
@@ -46,9 +50,7 @@ const inlineUiAssets = {
       }
       const titleBuf = fs.readFileSync(`${here}art/ui/title-epic.jpg`);
       const titleBg = `data:image/jpeg;base64,${titleBuf.toString('base64')}`;
-      // ChatGPT's paintings for the opening and the two endings.
-      const scenes = Object.fromEntries(Object.entries({ room: 'control-room', hush: 'end-hush', eye: 'end-eye-opens' }).map(([k, f]) => [k, `data:image/jpeg;base64,${fs.readFileSync(`${here}../art/${f}.jpg`).toString('base64')}`]));
-      return { contents: `export const UI_ASSETS = ${JSON.stringify({ thumbs, titleBg, scenes })};`, loader: 'js' };
+      return { contents: `export const UI_ASSETS = ${JSON.stringify({ thumbs, titleBg, scenes: {} })};`, loader: 'js' };
     });
   },
 };
