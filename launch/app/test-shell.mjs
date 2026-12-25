@@ -28,6 +28,8 @@ await Promise.all([(async () => {
   await tap(p, '#sPrivacy'); check('Settings opens the privacy policy', /does not collect/.test(await p.textContent('#orbit-privacy')));
   await p.evaluate(() => __back()); check('back closes the policy', !await p.$('#orbit-privacy'));
   await p.evaluate(() => __back()); await p.waitForSelector('#modal.title-mode'); check('back leaves Settings for the title', true);
+  await tap(p, '#tRivals'); await tap(p, '#rvGo'); await p.waitForSelector('.rv-list'); await p.evaluate(() => __back()); await p.waitForSelector('#modal.title-mode'); check('back leaves the rivals for the title', true);
+  await tap(p, '#tWar'); await tap(p, '#wGo'); await p.waitForSelector('#war.open .moon'); await p.evaluate(() => __back()); await p.waitForSelector('#modal.open.title-mode'); check('back leaves the war map for the title', !await p.$('#war.open'));
   await p.evaluate(() => __back()); check('back on the title leaves the app', await has(p, 'leave'));
   await p.evaluate(() => navigator.vibrate(120)); await p.waitForTimeout(80); check('a long buzz is a heavy tap', await has(p, 'buzz', 'HEAVY'));
   await p.evaluate(() => { localStorage.setItem('orbit-ac-records', '{"test":1}'); document.dispatchEvent(new Event('visibilitychange')); });

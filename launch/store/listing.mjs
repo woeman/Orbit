@@ -7,13 +7,22 @@ A MOON, NOT A BOARD
 Ships fly in low and high orbit and pass out of sight behind the moon. Strike from the far side and your first shots hit harder. Your enemy can do the same to you.
 
 A HUNTER THAT TAKES NOTES
-One hunter leads every wave. It remembers the ships it has seen, leans on the plans that hurt you, and carries what it learnt into your next run. You can make it forget. It is never told what you are about to do.
+One hunter leads every wave. It remembers the ships it has seen, leans on the plans that hurt you, and carries what it learnt into your next run. It will tell you so, out loud. You can make it forget.
 
 A VAULT OF 45 SHIPS
 Each ship is one of a kind, from corvettes to titans, and each has its own power. Fit them with 12 refits you can see on the hull, and build four kinds of defence on the ice.
 
-EIGHT ROUNDS TO HOLD
-The last wave brings one of five bosses, each with its own rule, entrance and music. A run fits in a break, and it saves itself after every round.
+LIVING BATTLEFIELDS
+Vents blow, storms cross the ice, debris hides your long guns and a dying station lends you its aim until it goes. Both sides play by the same rule.
+
+BOSSES WITH THEIR OWN RULES
+The last wave brings a boss with its own rule, entrance and music. A run lasts eight rounds and saves itself as you go.
+
+TAKE THE WAR TO IAPETUS
+Choose your way across a moon that is black on one side and white on the other. Hold it, half hold it or lose it. A damaged ship destroyed there does not come back.
+
+THIRTEEN RIVALS
+Climb a list of rival commanders, each with its own way of fighting. Beat one and it studies the fleet that beat it. Swap fleet codes to fight a friend's fleet.
 
 REASONS TO COME BACK
 • A daily challenge with a new twist
@@ -35,9 +44,9 @@ export const listing = {
     description: [about, 4000],
     reviewNotes: [`Orbit is a complete single-player strategy game. It needs no account and no internet connection. All of the game, its art and its sound are inside the app.
 
-To see the main parts quickly: open the app, start a run on Calm, follow the tips to pull a ship from the vault and place it, then press Launch. Fights can be sped up or skipped. Settings has the privacy policy and a button that wipes what the hunter has learnt.
+To see the main parts quickly: open the app, start a run on Calm, follow the tips to pull a ship from the vault and place it, then press Launch. Fights can be sped up or skipped. The title screen also opens the campaign on Iapetus, the daily challenge and the rival commanders. Settings has the privacy policy and a button that wipes what the hunter has learnt.
 
-The hunter that learns is a set of plain rules and saved counts on the device. The app does not use or contact any AI service.`, 4000],
+The hunter and the rivals are plain rules and saved counts on the device. The voices are recordings stored in the app. The app does not use or contact any AI service.`, 4000],
   },
   google: {
     name: ['Orbit: Enceladus', 30],

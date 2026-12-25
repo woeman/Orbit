@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { hunterLine } from './voice.mjs';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright');
 const game = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../prototypes/auto-chess');
 const { build } = createRequire(game + '/package.json')('esbuild');
@@ -12,10 +13,15 @@ const JINGLES = new Set(['win', 'lose', 'tick']); // they belong to the debrief,
 export async function score(cuts, dir, wav) {
   const events = []; let at = 0;
   for (const c of cuts) {
-    const add = (file, off, keep = 99) => { for (const [t, kind, ...a] of JSON.parse(fs.readFileSync(path.join(dir, file + '.json'))).heard) if (kind === 'play' && !JINGLES.has(a[0]) && t < keep) events.push([at + off + t, 'play', ...a]); };
+    const add = (file, off, keep = 99) => { for (const [t, kind, ...a] of JSON.parse(fs.readFileSync(path.join(dir, file + '.json'))).heard) {
+      if (kind === 'play' && !JINGLES.has(a[0]) && t < keep) events.push([at + off + t, 'play', ...a]);
+      if (kind === 'say' && c.radio && t + a[2] < c.len + 0.4) events.push([at + off + t, 'say', a[0], a[1]]); // no line is cut off by the next shot
+    } };
+    for (const [t, text] of c.say || []) events.push([at + t, 'say', [hunterLine(text).mp3], { hunter: true, vol: 1.15 }]);
     if (c.phones) for (const [id, off] of c.phones) add(id, off, c.len - off); else add(c.id, 0);
     if (c.score) {
-      const { mood, heat, boss, wait, act, calmAt, toll } = c.score;
+      const { mood, heat, boss, wait, act, calmAt, toll, moon } = c.score;
+      if (moon) events.push([at, 'moon', moon]);
       if (mood) events.push([at, 'mood', mood]);
       if (heat != null) events.push([at, 'heat', heat]);
       if (boss) events.push([at, 'boss', boss, wait]);
@@ -33,12 +39,13 @@ export async function score(cuts, dir, wav) {
     const R = 48000, STEP = 0.02, c = new OfflineAudioContext(2, Math.ceil(R * N), R), s = A.makeSound(c, { sfx: 0.62, music: 0.62 });
     // The synth keeps quiet while its clock is stopped. Here it is stopped at every step, on purpose.
     Object.defineProperty(c, 'state', { value: 'running' });
+    const voices = new Map(); for (const e of events) if (e[1] === 'say') for (const m of e[2]) if (!voices.has(m)) voices.set(m, await c.decodeAudioData(Uint8Array.from(atob(m), x => x.charCodeAt(0)).buffer));
     let i = 0, heat = 0.3;
     s.start(); s.setMood('title');
     for (let k = 1; k * STEP < N; k++) c.suspend(k * STEP).then(() => {
       const t = k * STEP;
       for (; i < events.length && events[i][0] <= t; i++) { const [, kind, a, b] = events[i];
-        if (kind === 'play') s.play(a, b); else if (kind === 'mood') s.setMood(a, 0.6); else if (kind === 'boss') s.setBoss(a, b, 0.6); else if (kind === 'cue') s.cue(a); else if (kind === 'heat') heat = a; }
+        if (kind === 'play') s.play(a, b); else if (kind === 'mood') s.setMood(a, 0.6); else if (kind === 'boss') s.setBoss(a, b, 0.6); else if (kind === 'cue') s.cue(a); else if (kind === 'heat') heat = a; else if (kind === 'moon') s.setMoon(a); else if (kind === 'say') s.speech.play(a.map(m => voices.get(m)), b); }
       s.setHeat(heat); if (k % 5 === 0) s.tick(); c.resume();
     });
     const b = await c.startRendering(), L = b.getChannelData(0), Q = b.getChannelData(1), out = new Int16Array(L.length * 2);

@@ -29,6 +29,8 @@
       let at = 0; list.forEach((n, i) => { if (i % 2 === 0) setTimeout(() => quiet(P.Haptics.impact({ style })), at); at += n; }); return true; };
     try { Object.defineProperty(navigator, 'vibrate', { value: buzz, configurable: true }); } catch { /* keep the browser's */ }
   }
+  // An address inside the app opens nothing on a friend's phone, so only the fleet code itself is offered.
+  if (native) document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '#rvLink{display:none!important}'; document.head.append(s); });
   if (P.StatusBar) quiet(P.StatusBar.hide());
 
   // Android's back button closes what is open, then asks for the menu. On the title it leaves.
@@ -39,9 +41,10 @@
     const modal = $('modal');
     if (open('modal')) {
       if (modal.classList.contains('title-mode')) return quiet(P.App.minimizeApp());
-      const back = $('sBack') || $('mResume') || $('hBack'); if (back) back.click();
+      const back = $('sBack') || $('mResume') || $('hBack') || $('rvBack') || $('rvRes'); if (back) back.click();
       return; // a choice that has to be made stays up
     }
+    if (open('war')) return $('wBack') && $('wBack').click(); // the campaign's maps
     const menu = [$('fightMenuBtn'), $('menuBtn')].find(b => b && b.getClientRects().length); if (menu) menu.click();
   });
 

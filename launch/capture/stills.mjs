@@ -1,6 +1,6 @@
 // Makes the store screenshots: node stills.mjs [store,store] [shot,shot]
 // Each is a real screen of the game under one line of words. They go to
-// launch/store/screenshots/<store>/ as PNGs with no transparency.
+// launch/store/screenshots/<store>/ as JPEGs, which both stores accept.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url), { chromium } = require(process.e
 const here = path.dirname(fileURLToPath(import.meta.url)), sharp = createRequire(path.join(here, '../../prototypes/auto-chess/package.json'))('sharp');
 const pick = (i, all) => (process.argv[i] && process.argv[i] !== 'all' ? process.argv[i].split(',') : all);
 const stores = pick(2, Object.keys(C.STORES)), ids = pick(3, C.shots.map(s => s.id)), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'stills-'));
-const jobs = stores.flatMap(s => C.shots.filter(c => ids.includes(c.id)).map(c => [s, c]));
+const jobs = stores.flatMap(s => C.shots.filter(c => ids.includes(c.id) && (!c.apple || s.startsWith('apple'))).map(c => [s, c]));
 const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox', '--force-color-profile=srgb'] });
 let bad = 0;
 await Promise.all(Array.from({ length: +process.env.JOBS || 4 }, async () => {

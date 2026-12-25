@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { openStage } from './stage.mjs';
+import { hunterLine } from './voice.mjs';
 export const FPS = 30;
 const DT = 1000 / FPS, LAUNCHED = 9; // frames between the planning screen opening and the launch
 
@@ -24,8 +25,10 @@ const CSS = `
 #cut-words.top{justify-content:flex-start;padding-top:64px;background:linear-gradient(to bottom,rgba(6,8,9,.88),rgba(6,8,9,.6) 130px,transparent 230px)}
 #cut-words b{font:700 var(--fs)/1.08 OrbitDisplay,sans-serif;letter-spacing:.045em;text-transform:uppercase;max-width:88vw;text-wrap:balance}
 #cut-words small{font:400 calc(var(--fs)*.34)/1.4 OrbitMono,monospace;letter-spacing:.12em;color:#e6a64c;text-transform:uppercase;margin-bottom:.5em}
+#cut-say{position:fixed;left:0;right:0;bottom:6.5vh;z-index:99999;text-align:center;color:#f0a08c;opacity:0;pointer-events:none;font:400 calc(var(--fs)*.52)/1.35 OrbitMono,monospace;text-shadow:0 0 8px #000,0 0 18px #000,0 1px 2px #000;text-wrap:balance;padding:0 6vw}
+#cut-say.top{top:64px;bottom:auto}
 #cut-black{position:fixed;inset:0;z-index:99998;background:#000;opacity:0;pointer-events:none}
-body.nohud .hud,body.nohud #feed,body.nohud #powerTags,body.nohud #toast,body.nohud #coach,body.nohud #strip,body.nohud #dmg,body.nohud .dmg{visibility:hidden!important}
+body.nohud .hud,body.nohud #feed,body.nohud #powerTags,body.nohud #toast,body.nohud #coach,body.nohud #strip,body.nohud #dmg,body.nohud .dmg,body.nohud #radio,body.nohud #fieldBar,body.nohud #fieldTags{visibility:hidden!important}
 body.nobanner #banner{visibility:hidden!important}`;
 
 const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
@@ -107,8 +110,9 @@ async function film(st, cut, seed, out, hit) {
     Object.assign(window.__look, { clean: !!c.clean, orbit: c.orbit || 0, zoom: c.zoom });
     const w = document.createElement('div'); w.id = 'cut-words'; w.className = c.words && c.words.at || 'low'; w.innerHTML = c.words ? (c.words.small ? `<small>${c.words.small}</small>` : '') + `<b>${c.words.text}</b>` : '';
     if (c.words && c.words.size) w.style.setProperty('--fs', `calc(var(--fs0,${getComputedStyle(document.documentElement).getPropertyValue('--fs')})*${c.words.size})`);
-    const b = document.createElement('div'); b.id = 'cut-black'; document.body.append(b, w);
-  }, { ...cut, zoom: z(0) });
+    const b = document.createElement('div'); b.id = 'cut-black'; const y = document.createElement('div'); y.id = 'cut-say'; y.className = c.tall ? 'top' : ''; document.body.append(b, w, y);
+  }, { ...cut, zoom: z(0), tall: st.page.viewportSize().height > st.page.viewportSize().width });
+  await st.page.evaluate(on => { window.orbit.settings.subtitles = on; }, !!cut.radio);
   if (cut.bare) await st.page.addStyleTag({ content: '.title-foot,.title-top{visibility:hidden!important}@media(min-width:860px){.title-art{inset:0!important;background-size:112% auto!important;background-position:50% 2%!important}.title-stage::before{background:linear-gradient(180deg,rgba(14,16,16,.15),rgba(14,16,16,.35) 55%,rgba(12,14,14,.85))!important}.title-stage::after{display:none!important}.title-center{position:absolute!important;left:0;right:0;max-width:none!important;top:46%;margin:0!important}.title-word{font-size:128px!important}}' });
   const lead = Math.min(from - i, 45); // let the camera settle at the new zoom before the first frame
   for (; i < from - lead; i++) await st.step(DT, false);
@@ -124,7 +128,9 @@ async function film(st, cut, seed, out, hit) {
     for (const a of actions) if (!a.done && t >= (a.t || 0)) { a.done = true; await doStep(st, a); }
     const words = w ? Math.min(ease((t - (w.in ?? 0.25)) / 0.35), ease(((w.out ?? end - 0.15) - t) / 0.3)) : 0;
     const black = Math.max(fin ? 1 - ease(t / fin) : 0, fout ? ease((t - (end - fout)) / (fout - 0.04)) : 0);
-    await st.page.evaluate(([o, b, zoom]) => { document.getElementById('cut-words').style.opacity = o; document.getElementById('cut-black').style.opacity = b; window.__look.zoom = zoom; }, [words, black, z(t / end)]);
+    // What the hunter says over the cut, in writing.
+    const line = (cut.say || []).map(([at, text]) => ({ text, a: Math.min(ease((t - at) / 0.2), ease((at + hunterLine(text).secs + 0.35 - t) / 0.3)) })).find(l => l.a > 0) || { text: '', a: 0 };
+    await st.page.evaluate(([o, b, zoom, line]) => { const y = document.getElementById('cut-say'); if (line.text) y.textContent = line.text; y.style.opacity = line.a; document.getElementById('cut-words').style.opacity = o; document.getElementById('cut-black').style.opacity = b; window.__look.zoom = zoom; }, [words, black, z(t / end), line]);
     await st.step(DT);
     const jpg = await st.page.screenshot({ type: 'jpeg', quality: 95, animations: 'allow', caret: 'initial' });
     if (k === Math.floor(n * 0.5)) fs.writeFileSync(file + '.jpg', jpg);
