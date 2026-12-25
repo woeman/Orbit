@@ -7,8 +7,9 @@ import * as G from './game.js';
 import * as Bot from './bot.js';
 import { step, shipStats, roleCounts, tierOf } from './sim.js';
 import { sound } from './audio.js';
-import { settings, saveSettings, saveRun, loadRun, clearRun, records, recordRun } from './store.js';
+import { settings, saveSettings, saveRun, loadRun, clearRun, records, recordRun, isTaught, teach } from './store.js';
 import { Guide } from './guide.js';
+import * as Story from './story.js';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -149,17 +150,44 @@ function startRun(mode, seed, level, saved) {
   refresh();
   if (mode === 'watch') { guide.stop(); runWatch(); }
   else if (app.s.phase === 'salvage') debrief(app.s.history[app.s.history.length - 1]);
-  else { guide.start(); if (!guide.on) hintFirst(); }
+  else storyOpening(() => { guide.start(); storyMessage(); });
 }
-function hintFirst() {
-  if (app.s.round === 1 && !app.s.fleet.length) {
-    showModal(`<div class="eyebrow">Round 1 of ${RULES.rounds}</div>
-      <h1>The vault is open</h1>
-      <p>Pull one-off ships from the vault, station them round Enceladus and keep the colony standing while Exposure stays under 100.</p>
-      <div class="opts"><button class="primary" id="mOk"><b>Open the vault →</b></button></div>`);
-    $('mOk').onclick = () => { closeModal(); app.tab = 'vault'; refresh(); };
-  }
+
+// ---------- story ----------
+// A new run opens on something the Custodian remembers: the whole prologue the
+// first time, one line of another ending after that.
+function storyOpening(then) {
+  const s = app.s;
+  if (s.round !== 1 || s.fleet.length || s.history.length) return then();
+  const o = Story.opening(s, !records().runs && !isTaught('prologue'));
+  showModal(`<div class="eyebrow">${esc(o.eyebrow)}</div><h1>${esc(o.title)}</h1>
+    ${o.text.map(p => `<p class="story">${esc(p)}</p>`).join('')}
+    <div class="opts"><button class="primary" id="stGo"><b>${esc(o.button)}</b></button></div>`);
+  $('stGo').onclick = () => { teach('prologue'); sound.play('tap'); closeModal(); app.tab = 'vault'; refresh(); then(); };
 }
+// A message between fights. It waits for an answer.
+function storyMessage() {
+  const s = app.s;
+  if (app.mode !== 'play' || settings.story === false) return;
+  const d = Story.dispatchFor(s);
+  if (!d) return;
+  saveRun(s);
+  showModal(`<div class="eyebrow">${esc(d.from)}</div><h1>${esc(d.title)}</h1>
+    <p class="story">${esc(d.body)}</p>
+    <div class="opts">${d.options.map((o, i) => `<button class="choice" data-answer="${i}" ${o.can ? '' : 'disabled'}><span class="opt-txt"><b>${esc(o.label)}</b><small>${esc(o.effect)}</small></span></button>`).join('')}</div>`);
+  for (const b of document.querySelectorAll('[data-answer]')) b.onclick = () => {
+    const r = Story.answerDispatch(s, +b.dataset.answer);
+    if (!r.ok) { sound.play('deny'); return toast(r.msg); }
+    sound.play('tap');
+    refresh();
+    showModal(`<div class="eyebrow">${esc(d.from)}</div><h1>${esc(d.title)}</h1>
+      <p class="story">${esc(r.after)}</p><p class="planline">${esc(r.effect)}</p>
+      <div class="opts"><button class="primary" id="stDone"><b>Back to the fleet →</b></button></div>`);
+    $('stDone').onclick = () => { closeModal(); refresh(); };
+  };
+}
+const said = v => `<p class="voice"><b>${esc(v.name)}</b>${esc(v.text)}</p>`;
+const fileBlock = id => { const f = Story.shipFile(id); return f ? `<details class="file"><summary>Vault file</summary><small>Human paperwork, with the Custodian's notes</small><p>${esc(f)}</p></details>` : ''; };
 
 // ---------- HUD ----------
 function refresh() {
@@ -377,7 +405,7 @@ function openSheet(what, quiet) {
       if (f.placed) html += `<button id="shBench"><b>Pull to reserve</b><small>Sits this fight out</small></button>`;
       html += '</div>';
     }
-    html += `${attackLine(f.hull)}${rolesBlock(f.roles)}${statsGrid(st)}<div class="note">${esc(f.note || '')}</div>`;
+    html += `${attackLine(f.hull)}${rolesBlock(f.roles)}${statsGrid(st)}${said({ name: 'It says', text: Story.shipLine(f) })}<div class="note">${esc(f.note || '')}</div>${fileBlock(f.id)}`;
     if (s.phase === 'prep') {
       if (f.refits.length) html += '<div class="sect">Fitted</div>' + fitChips(f.refits);
       if (f.refits.length < slots) {
@@ -411,7 +439,7 @@ function openSheet(what, quiet) {
         <button class="primary" id="shPull" ${!open || s.flux < HULLS[v.hull].cost || s.phase !== 'prep' ? 'disabled' : ''}><b>${open ? 'Pull · ' + HULLS[v.hull].cost + ' Flux →' : 'Opens round ' + VAULT_LEVEL_ROUND[v.level]}</b><small>${G.fleetRoom(s) ? 'Arrives before the fight' : 'Fleet is full: return a ship first'}</small></button>
         <button id="shHold" class="${s.held === v.id ? 'on' : ''}" ${s.phase !== 'prep' ? 'disabled' : ''}><b>${s.held === v.id ? 'Held for next round' : 'Hold for next round'}</b><small>Keeps this ship on offer</small></button>
       </div>
-      ${attackLine(v.hull)}${rolesBlock(v.roles)}${statsGrid(st)}${v.refits.length ? fitChips(v.refits) : ''}<div class="note">${esc(v.note)}</div>`;
+      ${attackLine(v.hull)}${rolesBlock(v.roles)}${statsGrid(st)}${v.refits.length ? fitChips(v.refits) : ''}<div class="note">${esc(v.note)}</div>${fileBlock(v.id)}`;
   } else if (what.hunter != null) {
     const w = app.battle ? app.battle.units.find(u => u.uid === what.hunter) : s.wave.ships[what.hunter];
     if (!w) return closeSheet();
@@ -471,7 +499,7 @@ function openSheet(what, quiet) {
   el.classList.add('open');
   $('shClose').onclick = closeSheet;
   const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
-  on('shPull', () => { const r = act(G.pull(s, what.vault)); if (r.ok) { sound.play('buy'); buzz(15); app.tab = 'fleet'; app.placing = r.uid; app.line = lineOf(fleetShip(r.uid).roles[0]); app.sel = 'f' + r.uid; closeSheet(); refresh(); } });
+  on('shPull', () => { const r = act(G.pull(s, what.vault)); if (r.ok) { const f = fleetShip(r.uid); toast(f.name + ': “' + Story.wakeLine(f) + '”'); sound.play('buy'); buzz(15); app.tab = 'fleet'; app.placing = r.uid; app.line = lineOf(fleetShip(r.uid).roles[0]); app.sel = 'f' + r.uid; closeSheet(); refresh(); } });
   on('shHold', () => act(G.holdOffer(s, what.vault)));
   on('shPlace', () => { app.placing = what.uid; app.line = lineOf(fleetShip(what.uid).roles[0]); closeSheet(); refresh(); });
   on('shBench', () => { act(G.unplace(s, what.uid)); });
@@ -549,13 +577,14 @@ function helpScreen() {
 }
 
 function settingsScreen() {
-  const row = (k, name, note) => `<label class="setrow"><span><b>${name}</b><small>${note}</small></span><input type="checkbox" role="switch" data-set="${k}" ${settings[k] ? 'checked' : ''}></label>`;
+  const row = (k, name, note) => `<label class="setrow"><span><b>${name}</b><small>${note}</small></span><input type="checkbox" role="switch" data-set="${k}" ${settings[k] !== false ? 'checked' : ''}></label>`;
   const slide = (k, name) => `<label class="setrow"><span><b>${name}</b></span><input type="range" min="0" max="1" step="0.05" value="${settings[k]}" data-set="${k}" aria-label="${name}"></label>`;
   showModal(`<div class="eyebrow">Ship's systems</div><h1>Settings</h1>
     ${slide('sfx', 'Effects')}${slide('music', 'Music')}
     ${navigator.vibrate ? row('buzz', 'Vibration', 'A short buzz on big hits') : ''}
     ${row('director', 'Fight camera', 'Follows the action until you drag')}
     ${row('shake', 'Screen shake', 'Heavy hits rock the view')}
+    ${row('story', 'Messages between fights', 'Three choices a run, from Earth and the moon')}
     <div class="setrow"><span><b>Graphics</b><small>Auto lowers the detail if the phone struggles</small></span>
       <div class="levels small">${['auto', 'high', 'low'].map(q => `<button data-quality="${q}" class="${settings.quality === q ? 'on' : ''}">${q}</button>`).join('')}</div></div>
     <div class="opts"><button id="sTips"><span class="opt-txt"><b>Show the tips again</b><small>From the start of your next run</small></span></button><button id="sBack" class="primary"><b>Done</b></button></div>`);
@@ -1146,6 +1175,8 @@ function debrief(e) {
   if (e.colonyFound) notes += `<p style="color:var(--amber)">The hunter sighted the colony. Later waves will target it.</p>`;
 
   if (e.loot) notes += `<p style="color:var(--fog)">Dead Letter brought home ${e.loot} Flux.</p>`;
+  const n = Story.fieldNotes(s, e);
+  if (app.mode === 'play') saveRun(s);
   showModal(`<div class="eyebrow">Debrief / round ${e.round} of ${RULES.rounds}</div>
     <h1 class="${won ? 'win' : 'loss'}">${won ? 'Wave stopped' : 'The wave got through'}</h1>
     <div class="tally">
@@ -1156,13 +1187,15 @@ function debrief(e) {
     </div>
     <p class="planline">${esc(PLAN_PAST[e.plan] || '')}</p>
     ${notes}
+    ${n.sign ? `<div class="sect">Observation</div><p class="story">${esc(n.sign)}</p>` : ''}${n.voices.map(said).join('')}
     <div class="sect">Salvage · take one</div>
     <div class="opts">${s.salvage.map((o, i) => {
       const dpwr = o.kind === 'derelict' ? (POWERS[o.id] || '') : '';
       return `<button class="choice" data-salv="${i}"><i class="radio"></i><span class="opt-txt"><b>${esc(o.title)}</b><small>${esc(o.text)}</small>${dpwr ? `<span class="opt-pwr">${esc(dpwr)}</span>` : ''}</span></button>`;
     }).join('')}</div>
     <div class="sect">Damage dealt</div>${damageBars(e.fleet || [])}
-    <div class="sect">Exposure</div>${ledger}`);
+    <div class="sect">Exposure</div>${ledger}
+    <div class="sect">Tonight on Earth</div><p class="news">${esc(n.news)}</p>`);
   for (const btn of document.querySelectorAll('[data-salv]')) btn.onclick = () => pickSalvage(+btn.dataset.salv);
   refresh();
 }
@@ -1182,6 +1215,7 @@ function pickSalvage(i) {
   if (opened) setTimeout(() => toast('Bigger ships are coming up in the vault.'), 2300);
   if (G.cap(s) > G.cap({ ...s, round: s.round - 1 })) setTimeout(() => toast('Fleet cap is now ' + G.cap(s) + '.'), 4500);
   refresh();
+  storyMessage();
 }
 
 // Each ship's whole run, added up.
@@ -1196,9 +1230,14 @@ function endScreen(e) {
   const wins = s.history.filter(h => h.result === 'win').length;
   const won = s.over.won;
   const clean = won && e && e.result === 'win';
+  const end = Story.ending(s, e);
   showModal(`<div class="eyebrow">${LEVELS[s.level].name} // seed ${s.seed}</div>
     <h1 class="${won ? 'win' : 'loss'}">${clean ? 'The hunter loses the trail' : won ? 'Earth is still hidden' : 'Earth is found'}</h1>
     <p>${esc(s.over.why)}</p>
+    ${end.sign ? `<p class="story">${esc(end.sign)}</p>` : ''}<p class="story">${esc(end.text)}</p>${end.lisbon ? `<p class="story">${esc(end.lisbon)}</p>` : ''}
+    <div class="sect">${won ? 'The morning news' : 'The last bulletin'}</div>${end.bulletin.map(h => `<p class="news">${esc(h)}</p>`).join('')}
+    ${end.costs.length ? `<div class="sect">What it cost them</div>${end.costs.map(c => `<p class="news">${esc(c)}</p>`).join('')}` : ''}
+    <p class="planline">${esc(end.verdict)}</p>
     <div class="tally">
       <div><b class="${won ? 'cool' : 'warn'}">${wins}/${s.history.length}</b><small>Waves stopped</small></div>
       <div><b class="${s.exposure >= 100 ? 'warn' : ''}">${s.exposure}/100</b><small>Exposure</small></div>
