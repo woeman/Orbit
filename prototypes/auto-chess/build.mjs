@@ -95,6 +95,7 @@ const js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const fontsCss = buildFontCss();
 const html = fs.readFileSync(here + 'index.src.html', 'utf8')
   .replace('/*FONTS*/', () => fontsCss)
+  .replace('</style>', () => fs.readFileSync(here + 'src/look.css', 'utf8') + '</style>')
   .replace('/*APP*/', () => js);
 const dest = here + '../orbit-auto-chess.html';
 fs.writeFileSync(dest, html);

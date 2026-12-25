@@ -288,7 +288,7 @@ export class Fx {
         const p = aim();
         this.hit(p, dir, side, size, { heavy });
         if (surface) this.frost(p, heavy ? 1.1 : 0.4);
-        this.onSound(heavy ? 'hitHeavy' : 'hit', p);
+        this.onSound(heavy ? 'hitHeavy' : 'hit', p, side);
       }
       onImpact && onImpact(dir);
     });
@@ -301,13 +301,13 @@ export class Fx {
         this.later(i * 0.06, () => this.muzzle(from, dir, warm, 0.07));
       }
       land(life + 0.06, 0.055, false);
-      this.onSound(style === 'flak' ? 'flak' : 'cannon', A);
+      this.onSound(style === 'flak' ? 'flak' : 'cannon', A, side);
     } else if (style === 'destroyer') {
       const col = side ? INK.rose : INK.teal, life = 0.14 + dist * 0.045;
       for (let i = 0; i < 3; i++) this.shot(A, target, { life, delay: i * 0.07, col, w: 0.028, len: 0.42 });
       this.muzzle(A, dir, col, 0.13); this.ring(A, col, 0.13, 0.2, 0.5);
       land(life + 0.07, 0.075, false);
-      this.onSound('laser', A);
+      this.onSound('laser', A, side);
     } else if (style === 'cruiser') {
       const lift = V().copy(A).add(B0).normalize(), life = 0.62 + dist * 0.08;
       for (let i = 0; i < 4; i++) {
@@ -318,7 +318,7 @@ export class Fx {
         if (hit && i) this.later(life + i * 0.11, () => { const p = aim().addScaledVector(onSphere(V()), 0.05); this.hit(p, dir, side, 0.06); });
       }
       land(life + 0.02, 0.11, true);
-      this.onSound('missile', A);
+      this.onSound('missile', A, side);
     } else if (style === 'battleship') {
       const life = 0.26 + dist * 0.07;
       for (let i = 0; i < 4; i++) {
@@ -330,21 +330,21 @@ export class Fx {
       }
       this.light(A, side ? 0xff6a5a : 0xffb060, 1.3, 0.25);
       this.onKick(0.22, dir); land(life, 0.17, true);
-      this.onSound('broadside', A);
+      this.onSound('broadside', A, side);
     } else if (style === 'titan') {
       const col = side ? INK.crimson : INK.amber, charge = 0.62;
       this.acts.push({ kind: 'charge', t: 0, life: charge, A: A.clone(), col });
       this.light(A, side ? 0xff4a48 : 0xffb060, 1.6, charge + 0.3);
-      this.onSound('charge', A);
+      this.onSound('charge', A, side);
       this.beam(A.clone(), target, { delay: charge, life: 0.75, col, w: 0.11 });
-      this.later(charge, () => { this.onKick(0.65, dir); this.onSound('beam', A); this.glow(A, col, 0.5, 0.5, 0.8); });
+      this.later(charge, () => { this.onKick(0.65, dir); this.onSound('beam', A, side); this.glow(A, col, 0.5, 0.5, 0.8); });
       land(charge + 0.03, 0.26, true);
       if (hit) for (let i = 1; i < 6; i++) this.later(charge + i * 0.1, () => { const p = aim().addScaledVector(onSphere(V()), 0.09); this.hit(p, dir, side, 0.1); if (surface) this.frost(p, 0.6); });
     } else if (style === 'rail') {
       this.beam(A.clone(), target, { life: 0.34, col: INK.teal, w: 0.03 });
       this.muzzle(A, dir, INK.ice, 0.22); this.ring(A, INK.teal, 0.3, 0.3, 0.6);
       land(0.02, 0.13, true); this.onKick(0.07, dir);
-      this.onSound('rail', A);
+      this.onSound('rail', A, side);
     } else land(0.1, 0.06, false);
   }
 
@@ -371,7 +371,7 @@ export class Fx {
         blast(p, 1, 20 + rank * 5);
         this.ring(p, INK.hot, r * 4.6, 0.7, 0.55); this.ring(p, col, r * 6.4, 1.2, 0.34);
         this.light(p, side ? 0xff5a4c : 0xffa050, 5 + rank * 1.5, 1.1); this.onKick(rank === 4 ? 1 : 0.7);
-        this.onSound(rank === 4 ? 'boomTitan' : 'boomBig', p);
+        this.onSound(rank === 4 ? 'boomTitan' : 'boomBig', p, side);
       });
       this.later(n * gap + 0.42, () => blast(near(0.4), 0.55, 6));
     } else {
@@ -379,7 +379,7 @@ export class Fx {
       this.ring(p, col, r * 3.4, 0.5, 0.42);
       this.light(p, side ? 0xff5a4c : 0xffa050, 1.6 + rank * 1.2, 0.6); this.onKick(0.14 + rank * 0.13);
       if (rank === 2) { this.later(0.2, () => { blast(near(0.5), 0.55, 4); this.onKick(0.2); }); }
-      this.onSound(rank === 2 ? 'boom' : 'boomSmall', p);
+      this.onSound(rank === 2 ? 'boom' : 'boomSmall', p, side);
     }
     if (surface) this.frost(p, 1.6);
   }

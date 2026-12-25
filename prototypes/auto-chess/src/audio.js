@@ -14,8 +14,29 @@ export function makeSound(ctx, { sfx = 0.8, music = 0.55 } = {}) {
   const ceil = ctx.createWaveShaper(), curve = new Float32Array(1025);
   for (let i = 0; i < 1025; i++) { const x = i / 512 - 1, m = Math.abs(x); curve[i] = Math.sign(x) * (m < 0.6 ? m : 0.6 + 0.34 * Math.tanh((m - 0.6) / 0.34)); }
   ceil.curve = curve; top.connect(ceil); ceil.connect(ctx.destination);
-  const sfxBus = ctx.createGain(); sfxBus.gain.value = sfx * LOUD; sfxBus.connect(out);
-  const musBus = ctx.createGain(); musBus.gain.value = music; musBus.connect(out);
+  // Everything meets here first. A phone speaker plays almost nothing under
+  // 220 Hz, so the deep end is held back a little and its overtones, which a
+  // phone can play, are added. The ear fills the missing bass back in.
+  const pre = ctx.createGain(), floor = ctx.createBiquadFilter(), shelf = ctx.createBiquadFilter(), harsh = ctx.createBiquadFilter();
+  floor.type = 'highpass'; floor.frequency.value = 32;
+  shelf.type = 'lowshelf'; shelf.frequency.value = 130; shelf.gain.value = -7;
+  harsh.type = 'peaking'; harsh.frequency.value = 4600; harsh.Q.value = 0.9; harsh.gain.value = -3;
+  pre.connect(floor); floor.connect(shelf); shelf.connect(harsh); harsh.connect(out);
+  const deep = ctx.createBiquadFilter(), push = ctx.createGain(), bend = ctx.createWaveShaper(), hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), over = ctx.createGain();
+  deep.type = 'lowpass'; deep.frequency.value = 210; push.gain.value = 3.2;
+  const bc = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; bc[i] = Math.tanh(2.4 * x + 0.5) - Math.tanh(0.5) + 0.25 * Math.sin(x * 9); }
+  bend.curve = bc; hp.type = 'highpass'; hp.frequency.value = 230; hp.Q.value = 0.8; lp.type = 'lowpass'; lp.frequency.value = 1500; over.gain.value = 0.42;
+  pre.connect(deep); deep.connect(push); push.connect(bend); bend.connect(hp); hp.connect(lp); lp.connect(over); over.connect(out);
+
+  const sfxBus = ctx.createGain(); sfxBus.gain.value = sfx * LOUD; sfxBus.connect(pre);
+  // The score steps aside for the biggest blasts.
+  const duck = ctx.createGain(); duck.connect(pre);
+  const musBus = ctx.createGain(); musBus.gain.value = music; musBus.connect(duck);
+  const DUCK = { boom: 0.6, boomBig: 0.3, boomTitan: 0.12, beam: 0.55, toll: 0.4, lose: 0.4, win: 0.5 };
+  function dip(name, t) {
+    const d = DUCK[name]; if (!d) return;
+    duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(d, t, 0.03); duck.gain.setTargetAtTime(1, t + 0.35 + (1 - d) * 0.9, 0.5);
+  }
 
   // Two seconds of noise, shared by everything.
   const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -25,7 +46,7 @@ export function makeSound(ctx, { sfx = 0.8, music = 0.55 } = {}) {
   { const n = Math.floor(ctx.sampleRate * 2.6), ir = ctx.createBuffer(2, n, ctx.sampleRate); let s = 99991;
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { s = (s * 16807) % 2147483647; const k = i / n; lp += ((s / 1073741823.5 - 1) - lp) * (0.5 - 0.42 * k); d[i] = lp * Math.pow(1 - k, 2.6); } }
     room.buffer = ir; }
-  const wet = ctx.createGain(); wet.gain.value = 0.5; room.connect(wet); wet.connect(out);
+  const wet = ctx.createGain(); wet.gain.value = 0.5; room.connect(wet); wet.connect(pre);
 
   const env = (g, t, a, peak, d, end = 0.0001) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(end, t + a + d); };
 
@@ -33,7 +54,13 @@ export function makeSound(ctx, { sfx = 0.8, music = 0.55 } = {}) {
   function place(o = {}, send = 0) {
     const g = ctx.createGain(); g.gain.value = (o.vol ?? 1) * (o.far ? 0.5 : 1);
     let head = g;
-    if (o.far) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 620; f.connect(g); head = f; }
+    // Hunter fire comes through something: a hollow, tuned resonance yours lacks.
+    if (o.foe) {
+      const n = ctx.createBiquadFilter(), c = ctx.createDelay(0.05), fb = ctx.createGain(), m = ctx.createGain();
+      n.type = 'peaking'; n.frequency.value = 311; n.Q.value = 3; n.gain.value = 9; c.delayTime.value = 0.0129; fb.gain.value = 0.55; m.gain.value = 0.7;
+      n.connect(g); n.connect(c); c.connect(fb); fb.connect(c); c.connect(m); m.connect(g); head = n;
+    }
+    if (o.far) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 620; f.connect(head); head = f; }
     const p = ctx.createStereoPanner(); p.pan.value = Math.max(-0.8, Math.min(0.8, o.pan || 0)); g.connect(p); p.connect(sfxBus);
     if (send) { const s = ctx.createGain(); s.gain.value = send * sfxBus.gain.value * 0.6; g.connect(s); s.connect(room); }
     return head;
@@ -73,6 +100,9 @@ export function makeSound(ctx, { sfx = 0.8, music = 0.55 } = {}) {
     tap(o, t) { const d = place(o); hiss(d, 'bandpass', 2500, 1700, 3, t, 0.022, 0.16); tone(d, 'triangle', 520, 380, t, 0.025, 0.08); },
     buy(o, t) { const d = place(o); hiss(d, 'bandpass', 1200, 750, 2, t, 0.045, 0.24); tone(d, 'triangle', 392, 390, t, 0.1, 0.12); tone(d, 'triangle', 587, 585, t + 0.07, 0.17, 0.12); },
     fit(o, t) { const d = place(o, 0.1); for (const k of [0, 0.075, 0.14]) { hiss(d, 'bandpass', 3000, 1300, 5, t + k, 0.04, 0.24); tone(d, 'square', 150, 88, t + k, 0.035, 0.07); } bell(d, 659, t + 0.17, 0.45, 0.045); },
+    tick(o, t) { const d = place(o), f = [392, 440, 523.3, 587.3][(o.step || 0) % 4]; hiss(d, 'bandpass', 2300, 1500, 3, t, 0.02, 0.14); tone(d, 'triangle', f, f, t, 0.13, 0.11); tone(d, 'sine', f * 2, f * 2, t, 0.09, 0.04); },
+    tab(o, t) { const d = place(o); hiss(d, 'bandpass', 1500, 900, 2.5, t, 0.03, 0.2); tone(d, 'triangle', 294, 262, t, 0.045, 0.1); },
+    heart(o, t) { const d = place(o); for (const [k, v] of [[0, 1], [0.19, 0.62]]) { tone(d, 'sine', 96, 44, t + k, 0.17, 0.42 * v); tone(d, 'triangle', 262, 131, t + k, 0.1, 0.11 * v); hiss(d, 'lowpass', 700, 180, 0.8, t + k, 0.06, 0.12 * v); } },
     deny(o, t) { const d = place(o); tone(d, 'square', 125, 118, t, 0.09, 0.13); tone(d, 'square', 105, 99, t + 0.11, 0.12, 0.13); },
     alarm(o, t) { const d = place(o, 0.5); for (let i = 0; i < 2; i++) { tone(d, 'sawtooth', 146, 138, t + i * 0.44, 0.34, 0.1, { a: 0.05 }); tone(d, 'sawtooth', 155, 147, t + i * 0.44, 0.34, 0.085, { a: 0.05 }); } tone(d, 'sine', 58, 39, t, 1.1, 0.5); },
     lost(o, t) { const d = place(o, 0.4); tone(d, 'triangle', 330, 233, t, 0.42, 0.15, { a: 0.02 }); tone(d, 'sine', 165, 110, t, 0.5, 0.18, { a: 0.02 }); },
@@ -86,7 +116,7 @@ export function makeSound(ctx, { sfx = 0.8, music = 0.55 } = {}) {
     const v = V[name]; if (!v || ctx.state === 'suspended') return;
     const t = now() + 0.005;
     if (t - (last[name] ?? -9) < (GAP[name] ?? 0.04)) return;
-    last[name] = t; v(o, t);
+    last[name] = t; dip(name, t); v(o, t);
   }
 
   // ---- score ----
@@ -94,6 +124,7 @@ export function makeSound(ctx, { sfx = 0.8, music = 0.55 } = {}) {
   const drone = ctx.createGain(), low = ctx.createBiquadFilter(); drone.gain.value = 0.0001; low.type = 'lowpass'; low.frequency.value = 240; low.Q.value = 2.5;
   low.connect(drone); drone.connect(musBus); { const s = ctx.createGain(); s.gain.value = 0.3; drone.connect(s); s.connect(room); }
   const tense = ctx.createGain(); tense.gain.value = 0; tense.connect(low);
+  const choir = ctx.createGain(); choir.gain.value = 0.0001; let reed = null, chord = 0, nextChord = 0, peril = 0, nextHeart = 0;
   let started = false, mood = 'title', heat = 0, dread = 0, nextBeat = 0, beat = 0, nextNote = 0, seed = 5;
   const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   function start() {
@@ -107,10 +138,21 @@ export function makeSound(ctx, { sfx = 0.8, music = 0.55 } = {}) {
     for (const [f, v, w] of [[146.8, 0.10, 0.071], [220, 0.085, 0.053], [293.2, 0.05, 0.037], [294.4, 0.05, 0.043]]) {
       const g = ctx.createGain(), m = ctx.createOscillator(), mg = ctx.createGain(); g.gain.value = v; m.frequency.value = w; mg.gain.value = v * 0.8; m.connect(mg); mg.connect(g.gain); m.start(t); g.connect(air); osc(f, 'triangle', 1, g);
     }
+    // Voices with no mouths: a reedy chord through two moving vowels, right
+    // where a phone speaker is strongest.
+    choir.gain.setValueAtTime(0.0001, t); choir.gain.linearRampToValueAtTime(0.5, t + 7); choir.connect(musBus); { const s = ctx.createGain(); s.gain.value = 0.7; choir.connect(s); s.connect(room); }
+    const reeds = ctx.createGain(); reeds.gain.value = 0.16;
+    reed = [146.8, 220.2, 293.1].map((f, i) => { const o = ctx.createOscillator(), v = ctx.createOscillator(), vg = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = f; v.frequency.value = 0.17 + i * 0.06; vg.gain.value = f * 0.004; v.connect(vg); vg.connect(o.frequency); o.connect(reeds); o.start(t); v.start(t); return o; });
+    for (const [f0, sweep, rate, q, vol] of [[430, 130, 0.031, 6, 1], [860, 240, 0.047, 8, 0.6]]) {
+      const b = ctx.createBiquadFilter(), l = ctx.createOscillator(), d = ctx.createGain(), g = ctx.createGain(); b.type = 'bandpass'; b.frequency.value = f0; b.Q.value = q; l.frequency.value = rate; d.gain.value = sweep; g.gain.value = vol;
+      l.connect(d); d.connect(b.frequency); l.start(t); reeds.connect(b); b.connect(g); g.connect(choir);
+    }
     const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.045; lg.gain.value = 85; lfo.connect(lg); lg.connect(low.frequency); lfo.start(t);
     drone.gain.setValueAtTime(0.0001, t); drone.gain.linearRampToValueAtTime(0.42, t + 5);
-    nextBeat = t + 0.5; nextNote = t + 2.5;
+    nextBeat = t + 0.5; nextNote = t + 2.5; nextChord = t + 11;
   }
+  // Three slow chords. The last leans on the flat second and never quite resolves.
+  const CHORDS = [[146.8, 220.2, 293.1], [155.6, 233.1, 293.7], [130.8, 196, 311.1], [146.8, 207.7, 293.1]];
   const SCALE = [146.8, 155.6, 174.6, 196, 220, 233.1, 261.6, 293.7];
   // Call often (each frame is fine): books the next half second of the score.
   function tick() {
@@ -118,6 +160,12 @@ export function makeSound(ctx, { sfx = 0.8, music = 0.55 } = {}) {
     const t = now(), fight = mood === 'fight' || mood === 'boss';
     if (nextBeat < t - 1) nextBeat = t + 0.05; // back from the background
     if (nextNote < t - 1) nextNote = t + 1;
+    if (nextChord < t) {
+      nextChord = t + (fight ? 7.4 : 13); chord = (chord + 1) % (dread > 0.35 || fight ? 4 : 3);
+      reed.forEach((o, i) => o.frequency.setTargetAtTime(CHORDS[chord][i], t, fight ? 0.5 : 1.8));
+    }
+    // A pulse you notice only when things go badly.
+    if (peril > 0.05 && nextHeart < t + 0.1) { const at = Math.max(nextHeart, t + 0.02); V.heart({ vol: 0.35 + 0.65 * peril }, at); nextHeart = at + 1.25 - 0.45 * peril; }
     while (nextBeat < t + 0.4) {
       const step = mood === 'boss' ? 0.4 : 0.46;
       if (fight) {
@@ -128,6 +176,7 @@ export function makeSound(ctx, { sfx = 0.8, music = 0.55 } = {}) {
         const n = SCALE[line[beat % 8]] / 2;
         const g = ctx.createBiquadFilter(); g.type = 'lowpass'; g.frequency.value = 260 + 680 * heat; g.connect(musBus);
         tone(g, 'sawtooth', n, n, at, 0.2, 0.1 + 0.07 * heat, { a: 0.008 });
+        tone(musBus, 'triangle', n * 4, n * 4, at, 0.16, 0.018 + 0.03 * heat, { a: 0.006 });
         if (mood === 'boss' && beat % 16 === 0) bell(room, 73.4, at, 3.6, 0.26);
       }
       beat++; nextBeat += step;
@@ -142,9 +191,10 @@ export function makeSound(ctx, { sfx = 0.8, music = 0.55 } = {}) {
     mood = m; dread = d; const t = now(), fight = m === 'fight' || m === 'boss';
     tense.gain.cancelScheduledValues(t); tense.gain.setTargetAtTime(fight ? 0.85 : 0.65 * Math.max(0, d - 0.35), t, 1.4);
     low.Q.setTargetAtTime(fight ? 4 : 2.5, t, 1);
+    if (started) choir.gain.setTargetAtTime(fight ? 0.3 : 0.5 + 0.25 * d, t, 1.5);
   }
   function setHeat(h) { heat += (h - heat) * 0.05; }
-  return { ctx, play, start, tick, setMood, setHeat, names: Object.keys(V),
+  return { ctx, play, start, tick, setMood, setHeat, setDanger(k) { peril = k; }, names: Object.keys(V),
     setVolumes(s, m) { sfxBus.gain.setTargetAtTime(s * LOUD, now(), 0.05); musBus.gain.setTargetAtTime(m, now(), 0.15); },
     // For the offline check only: play a voice at an exact time.
     at(name, t, o = {}) { V[name](o, t); } };
@@ -163,6 +213,7 @@ export const sound = {
   },
   play(n, o) { if (this.s && this.vol.sfx > 0) this.s.play(n, o); },
   setMood(m, d) { this.mood = [m, d]; if (this.s) this.s.setMood(m, d); },
+  danger(k) { if (this.s) this.s.setDanger(k); },
   heat(h) { if (this.s) this.s.setHeat(h); },
   tick() { if (this.s && this.vol.music > 0 && this.s.ctx.state === 'running') this.s.tick(); },
   volumes(sfx, music) { this.vol = { sfx, music }; if (this.s) this.s.setVolumes(sfx, music); },
