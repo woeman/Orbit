@@ -1,6 +1,7 @@
 // Rules added after the AI playtests: node test-rules.mjs
 import * as G from './src/game.js';
 import * as B from './src/bot.js';
+import * as Story from './src/story.js';
 import { runToEnd } from './src/sim.js';
 import { HULLS, RULES, COLONY, LEVELS, REINFORCE, DEFENCES } from './src/data.js';
 import { LOW, HIGH } from './src/geo.js';
@@ -23,6 +24,16 @@ const flush = s => { const f = G.startFight(s); runToEnd(f.battle); return G.res
   check('a full fleet refuses an empty cell', !G.place(s, four[3], LOW, 9).ok);
   const r = G.place(s, four[3], LOW, 1);
   check('a ship from reserve can take a place, and says who left', r.ok && /reserve/.test(r.msg) && !s.fleet[0].placed && G.deployed(s).length === 3, r.msg); }
+
+{ // Form up once swapped a damaged Titan out for a derelict and spent Energy doing it.
+  const s = G.newRun(5); s.flux = 40; s.round = 3;
+  for (const v of G.offeredShips(s).slice(0, 5)) G.pull(s, v.id);
+  const on = s.fleet.slice(0, G.cap(s)); on.forEach((f, i) => G.place(s, f.uid, LOW, 10 + i)); on[0].damaged = true;
+  B.formUp(s);
+  check('Form up never benches a placed ship', on.length === 4 && on.every(f => f.placed), on.filter(f => !f.placed).map(f => f.name).join(', ')); }
+
+{ const seen = new Set(); for (let i = 0; i < 80; i++) { const t = G.newRun(i); t.round = 4; Story.storyOf(t).told = ['dome', 'early', 'pension', 'dish']; seen.add(Story.dispatchFor(t).id); }
+  check('messages read lately wait their turn', seen.size > 3 && !['dome', 'early', 'pension', 'dish'].some(x => seen.has(x)), [...seen].join(' ')); }
 
 { const s = G.newRun(5); s.flux = 20;
   const start = s.flux; for (let i = 0; i < 5; i++) G.burnFlux(s);

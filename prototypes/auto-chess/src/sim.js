@@ -1,7 +1,7 @@
 // Deterministic battle sim for one auto-chess fight on the hex sphere.
 // 10 ticks a second. No DOM, no Math.random: same input, same fight.
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, lineOfSight, dist, dot, norm, add, scale } from './geo.js';
-import { HULLS, ROLES, RULES, DEFENCES, COLONY, REINFORCE } from './data.js';
+import { HULLS, ROLES, RULES, DEFENCES, COLONY, REINFORCE, POWER_PACE } from './data.js';
 import { signatureOf } from './ships.js';
 import * as SIG from './signatures.js';
 import * as STR from './replay/battle.js';
@@ -90,6 +90,12 @@ export function staticStats(spec) {
   const d = DEFENCES[spec.type], R = spec.reinforced ? REINFORCE : { hp: 1, gun: 1, shield: 1, reach: 1 };
   return { hp: d.hp * R.hp, range: d.gun ? d.gun.range : 0, dmg: d.gun ? +(d.gun.dmg * R.gun).toFixed(1) : 0, everyS: d.gun ? d.gun.everyS : 99, moveS: 0, cloakS: 0,
     evasion: 0, sight: (d.sight || 3.1) * (d.reveal ? R.reach : 1), reveal: (d.reveal || 0) * R.reach, accuracy: 0.9, flak: !!d.flak, shield: Math.round((d.shield || 0) * R.shield) };
+}
+
+// The same stats with a slowing power counted in.
+export function paced(st, power) {
+  const p = POWER_PACE[power];
+  return p ? { ...st, moveS: +(st.moveS * (p.move || 1)).toFixed(2), everyS: +(st.everyS * p.every).toFixed(2) } : st;
 }
 
 // side 0 = the armada (player), side 1 = the hunter.
@@ -218,9 +224,8 @@ function applyOpeningPowers(b) {
         if (o.shell === u.shell && adjacentCells(o.cell, u.cell)) { o.maxHp += 20; o.hp += 20; }
       }
     }
-    if (u.power === 'consol') u.st = { ...u.st, everyS: +(u.st.everyS * 3.5).toFixed(2) };
+    if (POWER_PACE[u.power]) u.st = paced(u.st, u.power);
     if (u.power === 'sovereign') {
-      u.st = { ...u.st, moveS: +(u.st.moveS * 2).toFixed(2), everyS: +(u.st.everyS * 1.8).toFixed(2) };
       for (const o of b.units) {
         if (!o.alive || o.fixed || o.side !== 0 || o === u) continue;
         o.maxHp += 60; o.hp += 60;
@@ -729,11 +734,11 @@ export function step(b) {
     for (const u of toCome) u.arriveAt = Math.min(u.arriveAt, b.tick + S(1));
   } else if (!alive[1].length) end(b, 'win', 'The wave is destroyed');
   else if (b.colonyFell) end(b, 'loss', 'The domes are dark');
-  else if (!alive[0].length && !b.goneAt) b.goneAt = b.tick;
+  else if (!alive[0].length && !b.goneAt) { b.goneAt = b.tick; b.events.push({ type: 'lastPass' }); }
   if (b.over) return;
   // With the armada gone the wave makes one pass at the colony, then leaves
   // before anything else can find it.
-  if (b.goneAt && b.tick >= b.goneAt + S(RULES.lastPassS)) end(b, 'loss', 'Your fleet is wiped out');
+  if (b.goneAt && b.tick >= b.goneAt + S(RULES.lastPassS)) end(b, 'loss', 'Your fleet is lost. The wave makes its pass and leaves');
   else if (b.tick >= b.capTicks) {
     // Time is up. The armada holds if it out-masses what is left of the wave two to one.
     const pts = s => alive[s].reduce((t, u) => t + HULLS[u.hull].points * (u.hp / u.maxHp), 0);

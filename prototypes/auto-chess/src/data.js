@@ -36,6 +36,8 @@ export const DEFENCES = {
 };
 // A defence can be reinforced once: more hull, and a stronger gun, shield or sensor.
 export const REINFORCE = { cost: 3, hp: 2, gun: 1.6, shield: 1.6, reach: 1.25 };
+// Powers that slow the ship that has them, so the card and the fight agree.
+export const POWER_PACE = { consol: { every: 3.5 }, sovereign: { every: 1.8, move: 2 } };
 export const DEFENCE_ORDER = ['flak', 'rail', 'shield', 'spire'];
 
 export const HULL_ORDER = ['corvette', 'destroyer', 'cruiser', 'battleship', 'titan'];

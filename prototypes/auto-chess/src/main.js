@@ -7,7 +7,7 @@ import { DESKS, DESK_ORDER, signatureOf, deskOf, deskCounts, deskTier, attackTex
 import { DESK_CSS, lookOf, showSignature, showStatuses } from './sigfx.js';
 import * as G from './game.js';
 import * as Bot from './bot.js';
-import { step, shipStats, roleCounts, tierOf } from './sim.js';
+import { step, shipStats, staticStats, paced, roleCounts, tierOf } from './sim.js';
 import { sound } from './audio.js';
 import { settings, saveSettings, saveRun, loadRun, clearRun, records, recordRun, isTaught, teach } from './store.js';
 import { Guide } from './guide.js';
@@ -100,12 +100,21 @@ function roleChips(roles) {
 function fitChips(fits) {
   return fits && fits.length ? '<div class="fits">' + fits.map(f => `<span class="fit">${esc(REFITS[f].name)}</span>`).join('') + '</div>' : '';
 }
+// Puts the toast in the first spot that is clear of a tip. A tip that has no
+// room to spare wins, and the toast goes.
+function placeToast() {
+  const t = $('toast'), c = $('coach'), h = t.offsetHeight;
+  if (!h) return;
+  const tip = c.classList.contains('open') ? c.getBoundingClientRect() : null;
+  const spots = [($('hint').textContent ? $('hint').getBoundingClientRect().bottom : $('topHud').offsetHeight) + 8, $('tray').getBoundingClientRect().top - h - 10];
+  if (tip) spots.push(tip.bottom + 10, tip.top - h - 10);
+  const y = spots.find(y => y > 50 && y + h < window.innerHeight - 50 && (!tip || y > tip.bottom + 4 || y + h < tip.top - 4));
+  if (y === undefined) t.style.display = 'none'; else t.style.top = y + 'px';
+}
 function toast(msg) {
   if (!msg) return;
   const t = $('toast'); t.textContent = msg; t.style.display = 'block';
-  // Keep clear of a tip that is showing in the top half.
-  const c = $('coach'), low = c.classList.contains('open') && c.getBoundingClientRect().top < window.innerHeight * 0.45;
-  t.style.top = low ? $('tray').getBoundingClientRect().top - t.offsetHeight - 10 + 'px' : ($('hint').textContent ? $('hint').getBoundingClientRect().bottom : $('topHud').offsetHeight) + 8 + 'px';
+  placeToast();
   clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.display = 'none'; }, 2200);
 }
 function act(res, snd) { toast(res.msg); if (!res.ok) sound.play('deny'); else if (snd) sound.play(snd); refresh(); return res; }
@@ -149,6 +158,8 @@ function startRun(mode, seed, level, saved, x) {
   if (x === undefined) x = seed == null ? Replay.extrasFromHash(location.hash) : undefined;
   if (x === undefined) x = Replay.freshExtras();
   app.s = saved || G.newRun(seed ?? seedFromHash(), level || levelFromHash() || settings.level, x);
+  // The daily is the same for everyone, so it ignores what this phone has read.
+  if (!saved && !(x && x.daily)) Story.storyOf(app.s).told = Replay.toldLately();
   app.mode = mode; setPaused(false); setSpeed(mode === 'watch' ? 2 : 1); app.battle = null; app.sel = null; app.placing = null; app.tab = 'vault'; app.feed = [];
   history.replaceState(null, '', '#seed-' + app.s.seed + (app.s.level === 'standard' ? '' : '-' + app.s.level) + (mode === 'watch' ? '-watch' : '') + Replay.hashTail(app.s.x));
   closeModal(); closeSheet();
@@ -180,10 +191,11 @@ function storyMessage() {
   if (app.mode !== 'play' || settings.story === false) return;
   const d = Story.dispatchFor(s);
   if (!d) return;
+  Replay.told(d.id);
   saveRun(s);
   showModal(`<div class="eyebrow">${esc(d.from)}</div><h1>${esc(d.title)}</h1>
     <p class="story">${esc(d.body)}</p>
-    <div class="opts">${d.options.map((o, i) => `<button class="choice" data-answer="${i}" ${o.can ? '' : 'disabled'}><span class="opt-txt"><b>${esc(o.label)}</b><small>${esc(o.effect)}</small></span></button>`).join('')}</div>`);
+    <div class="opts">${d.options.map((o, i) => `<button class="choice" data-answer="${i}" ${o.can ? '' : 'disabled'}><span class="opt-txt"><b>${esc(o.label)}</b><small>${esc(o.effect)}${o.why ? ' · ' + esc(o.why) : ''}</small></span></button>`).join('')}</div>`);
   for (const b of document.querySelectorAll('[data-answer]')) b.onclick = () => {
     const r = Story.answerDispatch(s, +b.dataset.answer);
     if (!r.ok) { sound.play('deny'); return toast(r.msg); }
@@ -413,8 +425,21 @@ function rolesBlock(roles) {
   return roles.map((r, i) => `<div class="roleline"><b style="color:${ROLES[r].colour}">${ROLES[r].name}</b>${i ? ' (second role)' : ''}: ${esc(ROLES[r].blurb)}${r === 'harrier' ? ' Ignores the low-orbit screen.' : ''}</div>`).join('');
 }
 
+// Where a heavy last round's Exposure came from, for the final screen.
+function lastSplit(s) {
+  const h = s.history[s.history.length - 1];
+  if (!h || h.result === 'win' || h.exposureDelta < 15) return '';
+  const base = h.round === RULES.boss ? RULES.exposure.bossLossBase : RULES.exposure.lossBase;
+  return `<div class="split"><span>Last round: ${base} for the breach, ${h.survivorPts * RULES.exposure.perSurvivorPoint} for hunter ships still flying, ${h.colonyExp} for colony damage</span></div>`;
+}
+// A defence in numbers, the same ones the fight uses.
+function defenceLine(type, reinforced) {
+  const st = staticStats({ kind: 'defence', type, reinforced });
+  return [st.hp + ' hull', st.dmg && st.dmg + ' damage every ' + st.everyS + 's, range ' + st.range, st.shield && 'soaks ' + st.shield, st.reveal && 'sees cloaks to ' + +st.reveal.toFixed(1)].filter(Boolean).join(' · ');
+}
 function openSheet(what, quiet) {
   const s = app.s, el = $('sheet');
+  if (JSON.stringify(app.sheetFor) !== JSON.stringify(what)) { el.scrollTop = 0; if (!quiet) $('toast').style.display = 'none'; }
   app.sheetFor = what;
   const inFight = s.phase === 'fight';
   el.classList.toggle('fight-sheet', inFight);
@@ -423,7 +448,7 @@ function openSheet(what, quiet) {
     const f = fleetShip(what.uid);
     if (!f) return closeSheet();
     const bu = app.battle ? app.battle.units.find(u => u.uid === f.uid && !u.kind) : null;
-    const st = bu ? bu.st : shipStats(f, G.playerRoleCounts(s));
+    const st = bu ? bu.st : paced(shipStats(f, G.playerRoleCounts(s)), f.power);
     const slots = HULLS[f.hull].slots;
     const hpSub = bu ? ` · ${Math.max(0, Math.round(bu.hp))}/${bu.maxHp} hull` : (f.damaged ? ' · <span style="color:var(--warn)">Damaged (60% hull)</span>' : '');
     html += `<div class="sh-top">
@@ -462,7 +487,7 @@ function openSheet(what, quiet) {
   } else if (what.vault) {
     const v = s.vault.find(x => x.id === what.vault);
     if (!v) return closeSheet();
-    const st = shipStats(v, null);
+    const st = paced(shipStats(v, null), v.power || v.id);
     const open = G.vaultOpen(s, v);
     html += `<div class="sh-top">
         <img class="sh-thumb" src="${shipThumb(v.hull, 0)}" alt="${esc(HULLS[v.hull].name)}">
@@ -502,7 +527,7 @@ function openSheet(what, quiet) {
     app.sel = 'd' + i;
     if (d) {
       const D = DEFENCES[d.type];
-      html += `<div class="eyebrow">Colony perimeter · site ${i + 1}</div><h2>${esc(D.name)}</h2><div class="sub">${D.hp * (d.reinforced ? REINFORCE.hp : 1)} hull${d.reinforced ? ' · Reinforced' : ''}</div><div class="roleline">${esc(D.blurb || '')}</div>`;
+      html += `<div class="eyebrow">Colony perimeter · site ${i + 1}</div><h2>${esc(D.name)}</h2><div class="sub">${defenceLine(d.type, d.reinforced)}${d.reinforced ? ' · Reinforced' : ''}</div><div class="roleline">${esc(D.blurb || '')}</div>`;
       if (s.phase === 'prep') html += `<div class="row" style="margin-top:10px">${d.reinforced ? '' : `<button class="primary" id="shForce" ${s.flux < REINFORCE.cost ? 'disabled' : ''}><b>Reinforce · ${REINFORCE.cost} Flux</b><small>${D.shield ? 'Double hull, shield ' + Math.round(D.shield * REINFORCE.shield) : D.gun ? 'Double hull, 60% more damage' : 'Double hull, sees farther'}</small></button>`}<button id="shScrap"><b>Scrap <span class="c">+${G.scrapRefund(d)} Flux</span></b><small>Frees the site</small></button></div>`;
     } else {
       html += `<div class="eyebrow">Colony perimeter · site ${i + 1}</div><h2>Empty site</h2><div class="sub">Defences remain until destroyed.</div>`;
@@ -510,7 +535,7 @@ function openSheet(what, quiet) {
         html += '<div class="row" style="margin-top:8px">';
         for (const k of DEFENCE_ORDER) {
           const D = DEFENCES[k];
-          html += `<button data-build="${k}" ${s.flux < D.cost ? 'disabled' : ''}><b>${esc(D.name)} <span class="c">${D.cost} Flux</span></b><small>${esc(D.blurb || '')}</small></button>`;
+          html += `<button data-build="${k}" ${s.flux < D.cost ? 'disabled' : ''}><b>${esc(D.name)} <span class="c">${D.cost} Flux</span></b><small>${esc(D.blurb || '')}</small><small>${defenceLine(k)}</small></button>`;
         }
         html += '</div>';
       }
@@ -521,7 +546,7 @@ function openSheet(what, quiet) {
       round: ['Round', s.round + ' of ' + RULES.rounds, `Survive ${RULES.rounds} waves. The last one is the hunter's main fleet. Bigger ships open in rounds ${VAULT_LEVEL_ROUND[2]} and ${VAULT_LEVEL_ROUND[3]}.`],
       flux: ['Flux', String(s.flux), `Pays for ships, refits, repairs and defences. You get ${inc.base} next round, ${RULES.winBonus} more after a win, and 1 for every ${RULES.interestPer} you save, up to ${RULES.interestMax}.`],
       energy: ['Energy', G.energyLeft(s) + ' of ' + G.energyMax(s), `Pays for scans and for moving ships that have already fought. It refills every round and cannot be saved. A new ship's first placement is free.`],
-      exposure: ['Exposure', s.exposure + ' of 100', `How close the hunter is to finding Earth. At 100 the run is lost. Lost rounds, hunter ships that get away and damage to the colony all add to it. It never goes down.`],
+      exposure: ['Exposure', s.exposure + ' of 100', `How close the hunter is to finding Earth. At 100 the run is lost. A wave that gets through adds ${RULES.exposure.lossBase}, or ${RULES.exposure.bossLossBase} for the last one. Hunter ships that get away and damage to the colony add more.`],
       colony: ['Colony', s.colony.hp + ' of ' + COLONY.hp + ' hull', `If the domes fall, the run is lost. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure. Patch it and build defences in the Colony tab.`],
       fleet: ['Fleet', G.deployed(s).length + ' of ' + G.cap(s) + ' placed', `How many ships can fight this round. The limit grows in rounds 3, 5 and 7. You can keep ${RULES.reserveMax} more in reserve.`],
     }[what.gauge];
@@ -1116,6 +1141,8 @@ function handleEvents(b) {
     } else if (e.type === 'hatch') {
       view.enter(keyOf(by.get(e.uid)), 'drop', 0);
       if (!app.toldHatch) { app.toldHatch = true; pushFeed('The Brood splits', '#e06a5c'); }
+    } else if (e.type === 'lastPass') {
+      banner('Every ship is lost', `${RULES.lastPassS} seconds until the wave leaves`, 'loss', 2400);
     } else if (e.type === 'sealed') {
       pushFeed('Bulkheads sealed: the domes hold', '#eeb366');
     } else if (e.type === 'colonyFound') {
@@ -1319,7 +1346,7 @@ function endScreen(e) {
     ${app.mode === 'play' ? Replay.endBlock(s, app.extras) : ''}
     <div class="sect">Your fleet's damage</div>${damageBars(career(s).slice(0, 6))}
     <div class="sect">Rounds</div>
-    <div class="ledger">${s.history.map(h => `<div><span>R${h.round} · ${h.result === 'win' ? 'Stopped' : 'Breach'} · ${esc(BEARINGS[h.approach].name)}</span><span>+${h.exposureDelta}</span></div>`).join('')}</div>
+    <div class="ledger">${s.history.map(h => `<div><span>R${h.round} · ${h.result === 'win' ? 'Stopped' : 'Breach'} · ${esc(BEARINGS[h.approach].name)}</span><span>+${h.exposureDelta}</span></div>`).join('')}${lastSplit(s)}</div>
     <div class="opts">
       <button class="primary" id="eAgain"><b>Play again →</b></button>
       <button class="outline" id="eLevel" style="display:none"></button>
@@ -1424,7 +1451,7 @@ const guide = new Guide([
     text: 'The <b>hunter</b> learns from every ship it sees. This is what it thinks it knows about you.' },
   { id: 'ambush', when: () => inPrep() && app.s.round > 1 && noSheet() && app.s.fleet.some(f => f.roles.includes('shade')), ok: 'Got it',
     text: 'You have a <b>Shade</b>. Scan, then hide it on the far side of the moon from the wave: its first shots there hit more than twice as hard.' },
-]);
+], placeToast);
 
 // ---------- input ----------
 function onTap(x, y) {
@@ -1541,7 +1568,7 @@ function setupInput() {
     app.placing = null;
     r.placed.forEach((f, i) => { view.enter('a:' + f.uid, 'gate', i * 0.14); });
     if (r.placed.length) { sound.play('gate'); buzz(20); }
-    toast(r.placed.length ? (r.moved ? 'Formation adjusted.' : r.placed.length === 1 ? r.placed[0].name + ' takes station.' : r.placed.length + ' ships take station.') : 'Already in formation.');
+    toast(r.placed.length ? (r.moved ? r.moved + (r.moved === 1 ? ' ship shifts' : ' ships shift') + ' position' + (r.spent > 0 ? ' for ' + r.spent + ' Energy.' : '.') : r.placed.length === 1 ? r.placed[0].name + ' takes station.' : r.placed.length + ' ships take station.') : 'Already in formation.');
     app.tab = 'fleet'; refresh();
   };
   for (const g of document.querySelectorAll('[data-gauge]')) g.onclick = () => { if (app.s && app.s.phase === 'prep') { sound.play('tap'); openSheet({ gauge: g.dataset.gauge }); } };

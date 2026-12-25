@@ -49,7 +49,7 @@ function waiting(s) {
   const d = dispatchFor(s);
   if (d) {
     p(`MESSAGE from ${d.from}: ${d.title}. ${d.body}`);
-    d.options.forEach((o, i) => p(`  answer ${i + 1}: ${o.label} (${o.effect})${o.can ? '' : ' [cannot]'}`));
+    d.options.forEach((o, i) => p(`  answer ${i + 1}: ${o.label} (${o.effect})${o.can ? '' : ' [closed: ' + o.why + ']'}`));
     return 'Answer the message first.';
   }
   if (s.sector && !s.sector.pick) {
@@ -67,7 +67,7 @@ function waiting(s) {
 function look(s) {
   if (s.phase === 'over') { p(`RUN OVER. ${s.over.won ? 'SURVIVED' : 'LOST'}: ${s.over.why} Rounds: ${s.history.map(h => h.round + ':' + h.result).join(' ')}. Exposure ${s.exposure}, colony ${s.colony.hp}.`); return; }
   p(`== Round ${s.round}/${RULES.rounds} (${LEVELS[s.level].name}) | Flux ${s.flux} | ${s.phase === 'prep' ? 'Energy ' + G.energyLeft(s) + '/' + G.energyMax(s) + ' | ' : ''} Exposure ${s.exposure}/100 | Colony ${s.colony.hp}/${COLONY.hp}${s.colony.known ? ' (known to hunter)' : ''} | Fleet ${G.deployed(s).length}/${G.cap(s)} placed`);
-  if (s.phase === 'salvage') { s.salvage.forEach((o, i) => p(`  Salvage ${i + 1}: ${o.title}. ${o.kind === 'part' ? REFITS[o.refit].blurb + ' ' : ''}${o.text} ${o.kind === 'derelict' ? POWERS[o.id] || '' : ''}`)); return; }
+  if (s.phase === 'salvage') { s.salvage.forEach((o, i) => p(`  Salvage ${i + 1}: ${o.title}. ${o.text} ${o.kind === 'derelict' ? POWERS[o.id] || '' : ''}`)); return; }
   if (sectorOf(s)) p(`Sector: ${SECTORS[sectorOf(s)].name}. ${SECTORS[sectorOf(s)].rule} Stop the wave: ${prizeText(s, sectorOf(s))}`);
   p(`Hunter: ${s.wave.boss && !s.scanned ? 'Main fleet inbound. The bulkheads will not hold against it.' : s.wave.voice || s.wave.lines[0]}`);
   if (s.scanned) wave(s);
@@ -86,15 +86,18 @@ function wave(s) {
 }
 function fight(s) {
   const r = G.startFight(s); if (!r.ok) return r;
-  const b = r.battle, by = new Map(b.units.map(u => [u.uid, u])), hits = new Map();
+  const b = r.battle, by = new Map(b.units.map(u => [u.uid, u])), fired = new Map();
   p(`-- Fight, round ${s.round}: contact from ${BEARINGS[s.wave.approach].name}`);
   while (!b.over) {
     step(b);
     const at = (b.tick / RULES.tickHz).toFixed(0) + 's ';
     for (const e of b.events) {
-      const u = e.uid != null ? by.get(e.uid) : null, a = e.from != null ? by.get(e.from) : null;
-      if (e.dmg && a) hits.set(a.name, (hits.get(a.name) || 0) + 1);
+      const u = e.uid != null ? by.get(e.uid) : null;
       if (e.type === 'destroyed') p('  ' + at + (u.side ? 'KILL ' : 'LOST ') + u.name + ' (by ' + by.get(e.by).name + ')' + (u.side || u.fixed ? '' : ', comes back damaged'));
+      else if (e.type === 'power' && u) fired.set(u.name, (fired.get(u.name) || 0) + 1);
+      else if (e.kind === 'rain') fired.set('Ring rain hits', (fired.get('Ring rain hits') || 0) + 1);
+      else if (e.type === 'strange') { const k = { echo: 'is still there:', quiet: 'goes silent:', door: 'the Slow Door opens' }[e.kind] || e.kind; p('  ' + at + k + ' ' + (e.to != null ? by.get(e.to).name : u ? u.name : '')); }
+      else if (e.type === 'lastPass') p('  ' + at + 'fleet lost: the wave has ' + RULES.lastPassS + 's at the colony, then leaves');
       else if (e.type === 'arrive') p('  ' + at + 'late arrival: ' + u.name);
       else if (e.type === 'colonyFound') p('  ' + at + 'the hunter sights the colony');
       else if (e.type === 'sealed') p('  ' + at + 'bulkheads seal, the colony takes no more this fight');
@@ -105,6 +108,7 @@ function fight(s) {
   p('  Damage dealt: ' + entry.fleet.map(x => x.name + ' ' + x.dealt + (x.kills ? ' (' + x.kills + ' kills)' : '') + (x.alive ? '' : ' DAMAGED')).join(', '));
   if (entry.raiders.length) p('  Colony hit by: ' + entry.raiders.map(x => x.n + ' ' + x.name + ' ' + x.dmg).join(', '));
   if (entry.guns.length) p('  Defences dealt: ' + entry.guns.map(x => x.name + ' ' + x.dealt + (x.kills ? ' (' + x.kills + ' kills)' : '')).join(', '));
+  if (fired.size) p('  Powers that fired: ' + [...fired].map(([n, k]) => n + ' ' + k).join(', '));
   if (entry.razed.length) p('  Defences lost: ' + entry.razed.join(', '));
   if (entry.sector) p('  Sector ' + SECTORS[entry.sector.id].name + ': ' + (entry.sector.prize ? 'paid ' + entry.sector.prize : 'no pay'));
   if (entry.boss) p('  ' + (entry.boss.down ? bossEnding(s, entry) : 'The rare boss is still out there.'));
@@ -139,7 +143,7 @@ for (const line of cmds) {
   else if (c === 'send') r = G.sendBack(s, +a);
   else if (c === 'place') r = G.place(s, +a, b === 'low' ? LOW : HIGH, +d);
   else if (c === 'bench') r = G.unplace(s, +a);
-  else if (c === 'form') { const q = formUp(s); r = { ok: true, msg: q.placed.length ? q.placed.length + ' ships take station.' : 'Already in formation.' }; }
+  else if (c === 'form') { const q = formUp(s); r = { ok: true, msg: q.placed.length ? q.placed.length + (q.placed.length === 1 ? ' ship' : ' ships') + ' in place' + (q.spent > 0 ? ' for ' + q.spent + ' Energy.' : '.') : 'Already in formation.' }; }
   else if (c === 'refit') r = G.refit(s, +a, b, { free: s.parts.includes(b) });
   else if (c === 'repair') r = G.repair(s, +a);
   else if (c === 'patch') r = G.repairColony(s);

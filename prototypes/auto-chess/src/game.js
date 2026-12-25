@@ -180,7 +180,7 @@ export function pull(s, vaultId) {
   if (!(s.offers || []).includes(vaultId) && s.held !== vaultId) return fail('That ship is not on offer this round.');
   const cost = HULLS[v.hull].cost;
   if (s.flux < cost) return fail('Not enough Flux.');
-  if (!fleetRoom(s)) return fail('The fleet is full. Send a ship back first.');
+  if (!fleetRoom(s)) return fail('You have ' + s.fleet.length + ' ships, counting the reserve. That is the most you can keep, so send one back first.');
   s.flux -= cost;
   s.vault = s.vault.filter(x => x !== v);
   s.offers = (s.offers || []).filter(id => id !== vaultId);
