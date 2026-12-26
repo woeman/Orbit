@@ -28,6 +28,7 @@ for (const k of ['map', 'iapetus-stage', ...Object.keys(MOONS)]) asset('war-' + 
   PIC[k] = `data:image/${k === 'map' || k.endsWith('stage') ? 'jpeg' : 'webp'};base64,` + b64;
   if (el) for (const i of el.querySelectorAll(`[data-pic="${k}"]`)) i.src = PIC[k];
 });
+export const painting = k => PIC[k] || null;
 const pic = k => `<img data-pic="${k}" alt="" src="${PIC[k] || 'data:,'}" draggable="false">`;
 // A hazard on the battlefield, by id. A build that has them gives its names here.
 let hazardOf = () => null;

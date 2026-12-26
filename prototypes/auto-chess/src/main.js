@@ -1,4 +1,5 @@
 // Page controller: wires the run state, the battle sim, the 3D view and the HUD.
+import './watch/guard.js'; // first, so the show (?watch=1) never sees a saved game
 import { View } from './render.js';
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, cellPos, dot, dist, lineOfSight } from './geo.js';
 import { HULLS, HULL_ORDER, ROLES, ROLE_ORDER, DOCTRINE, REFITS, REFIT_ORDER, POWERS, DERELICTS, RULES, VAULT_LEVEL_ROUND, repairCost, sendBackRefund, ATTACKS, DEFENCES, DEFENCE_ORDER, REINFORCE, COLONY, PLANS, LEVELS, HUNTER_PATTERNS, HUNTER, PACK, packBonus, modelKey, lastRound } from './data.js';
@@ -32,6 +33,9 @@ import { loadVoices } from './voice/speech.js';
 import * as War from './campaign/ui.js';
 import * as Intro from './intro/film.js';
 import { setMoon } from './campaign/view.js';
+import * as Show from './watch/show.js';
+import { Pace } from './pace.js';
+import ROSTER from './rivals/roster.json';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1830,7 +1834,7 @@ function loop(now) {
   app.lastFrame = now;
   if ((insetT += real) > 200) { insetT = 0; insets(); guide.tick(); }
   if (!idle) view.watchSpeed(real);
-  frame(Math.min(0.1, real / 1000));
+  if (Show.wanted) Show.frame(Math.min(0.1, real / 1000), frame); else frame(Math.min(0.1, real / 1000));
 }
 
 // Debug and test hooks.
@@ -1860,6 +1864,7 @@ setupInput();
 applySettings();
 $('boot').classList.add('under'); // behind the title until the art is in
 view.ready.then(() => $('boot').remove());
-if (location.hash.includes('watch')) startRun('watch');
+if (Show.wanted) Show.begin({ app, view, settings, sound, launch, refresh, closeModal, setSpeed, setPaused, sweepSky, War, Intro, Bot, Pace, roster: ROSTER, painting: k => (k === 'title' ? UI_ASSETS.titleBg : UI_ASSETS.scenes[k] || War.painting(k)), sectorName: s => Replay.sectorName(s), fieldName: s => Fields.fieldName(s) });
+else if (location.hash.includes('watch')) startRun('watch');
 else { titleScreen(); Rivals.fromHash(location.hash); }
 requestAnimationFrame(loop);
