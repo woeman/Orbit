@@ -11,9 +11,12 @@ export const STYLES = {
     chapters: [
       { title: 'The way in', scenes: [{ film: true }, { seed: [6, 1, 7], from: 1, to: 3, who: 'smart' }] },
       { title: 'The place takes sides', scenes: [{ paint: 'room', title: 'The place takes sides' }, { seed: [6, 4], from: 4, to: 6, who: 'smart', brief: true }] },
-      { title: 'The last wave', scenes: [{ paint: 'gate', title: 'The last wave' }, { seed: [4], from: 7, to: 8, who: 'smart', brief: true }] },
+      { title: 'The last wave', scenes: [{ paint: 'gate', title: 'The last wave' }, { seed: [4], from: 7, who: 'smart', sights: [{ k: 'wide', s: 8, yaw: 0.35, pitch: 0.12, dist: 5.6, turn: 0.035, fov: 46, eye: 0.95 }] }, { seed: [4], from: 7, to: 8, who: 'smart', brief: true }] },
       { title: 'Iapetus, black and white', scenes: [{ paint: 'map', title: 'Iapetus', at: [50, 30], from: 1.02, to: 1.12 }, { moon: 'iapetus', seed: [3], from: 1, to: 6, who: 'smart', route: { 1: 'plain', 2: 'wreck', 3: 'yard', 4: 'gap', 5: 'lamp' } }] },
       { title: 'Four strange bosses', scenes: [boss('door', [1]), boss('returned', [6]), boss('quiet', [5])] },
+      { title: 'Strange skies', scenes: [{ seed: 1, from: 5, to: 5, who: 'smart' }, { seed: 3, from: 5, to: 5, who: 'smart', brief: true }, { seed: 11, from: 7, to: 7, who: 'smart', brief: true }] },
+      { title: 'Small ships, many of them', scenes: [{ seed: 6, from: 4, to: 7, who: 'pack', level: 'calm', brief: true }] },
+      { title: 'A bad day', scenes: [{ paint: 'iapetus-stage', title: 'A bad day', at: [50, 40] }, { seed: 9, from: 7, to: 8, who: 'smart', brief: true }] },
       { title: 'A duel', scenes: [{ paint: 'title', title: 'A duel', at: [50, 22] }, { duel: ['giants', 'collections'], seed: 5 }, { duel: ['wall', 'guns'], seed: 9 }] },
       { title: 'Nobody noticed', scenes: [{ paint: 'hush', s: 5 }, { paint: 'lisbon', s: 6, title: 'Nobody noticed' }] },
     ],
@@ -41,3 +44,10 @@ export const STYLES = {
 };
 // One take of a style: where a scene has several seeds, this picks one.
 export const scenesOf = (st, r) => st.chapters.map(c => ({ ...c, scenes: c.scenes.map(x => ({ ...x, seed: Array.isArray(x.seed) ? pick(x.seed, r) : x.seed })) }));
+// A short name for a scene as a style plays it, to look its length up by, and the list of all of them.
+export const nameOf = (sc, st) => { let n = 5381; const t = JSON.stringify({ sc, sp: st.speed, n: st.ships }); for (let i = 0; i < t.length; i++) n = ((n * 33) ^ t.charCodeAt(i)) >>> 0; return n.toString(36); };
+export function every() {
+  const m = new Map();
+  for (const st of Object.values(STYLES)) for (const c of st.chapters) for (const x of c.scenes) for (const seed of [].concat(x.seed ?? null)) { const sc = { ...x }; if (seed != null) sc.seed = seed; m.set(nameOf(sc, st), [sc, st]); }
+  return [...m];
+}

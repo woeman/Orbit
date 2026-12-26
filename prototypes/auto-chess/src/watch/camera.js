@@ -47,8 +47,12 @@ export class Camera {
       this.pos.lerp(o.pos, k); this.look.lerp(o.look, j); this.up.lerp(o.up, k).normalize(); this.fov += (o.fov - this.fov) * k;
       if (this.pos.length() < SAFE) this.pos.setLength(SAFE);
     }
-    const c = this.view.camera;
-    c.position.copy(this.pos); c.up.copy(this.up); c.lookAt(this.look); c.up.set(0, 1, 0);
+    // Nor inside anybody's hull: it steers round them, and comes back slowly.
+    let want = V();
+    for (const e of this.view.ships.values()) if (e.obj.visible && !e.dead) { const r = HULLS[e.state.spec.hull].size * SHIP_SCALE * 0.95 + 0.06, d = this.pos.clone().sub(e.obj.position), n = d.length(); if (n < r) want.addScaledVector(d.divideScalar(n || 1), r - n); }
+    this.dodge = this.t <= dt ? want : (this.dodge || V()).lerp(want, 1 - Math.exp(-dt * (want.lengthSq() > this.dodge.lengthSq() ? 9 : 1.5)));
+    const at = this.pos.clone().add(this.dodge), c = this.view.camera;
+    c.position.copy(at); c.up.copy(this.up); c.lookAt(this.look); c.up.set(0, 1, 0);
     const tr = this.view.trauma ** 2 * this.view.shakeMul;
     if (tr > 0.0004) { const t = this.view.time * 27; c.rotateX(tr * 0.012 * Math.sin(t)); c.rotateY(tr * 0.012 * Math.sin(t * 1.3 + 2)); c.rotateZ(tr * 0.014 * Math.sin(t * 0.8 + 4)); }
     c.fov = this.fov * (c.aspect < 1 ? 1.35 : 1); c.clearViewOffset(); c.updateProjectionMatrix();
@@ -134,7 +138,7 @@ export const across = (view, a, b, { d = 1.5, h = 0.35, fov = 40, sign = 1, turn
   };
 };
 // From beside the colony, up at the sky.
-export const ground = (view, dir, toward, { h = 0.1, back = 0.42, fov = 50, turn = 0.02 } = {}) => (t, o) => {
+export const ground = (view, dir, toward, { h = 0.14, back = 0.66, fov = 44, turn = 0.02 } = {}) => (t, o) => {
   const c = V(...dir).normalize(), d = V(...toward).addScaledVector(c, -V(...toward).dot(c)).normalize().applyAxisAngle(c, turn * t - 0.2);
   o.pos.copy(c).addScaledVector(d, -back).setLength(MOON_R + h); o.look.copy(c).multiplyScalar(MOON_R + 0.16).addScaledVector(d, 0.35).addScaledVector(c, 0.12); o.up.copy(c); o.fov = fov;
 };

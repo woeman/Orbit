@@ -7,7 +7,7 @@
 // playing, which rounds are worth seeing, and where to stand.
 import { WANTED, query } from './guard.js';
 import { Camera, wide, saturn, skim, beauty, chase, duel, across, ground, canSee, SATURN } from './camera.js';
-import { STYLES, scenesOf } from './program.js';
+import { STYLES, scenesOf, nameOf, every } from './program.js';
 import TIMES from './times.json';
 import * as P from './players.js';
 import * as G from '../game.js';
@@ -90,7 +90,7 @@ async function deal(sc) {
   const a = h.app; let s;
   if (sc.duel) {
     const [us, them] = sc.duel.map(id => h.roster.rivals.find(r => r.id === id)), who = PEOPLE[them.style];
-    s = Draft.newDraft(us.fleet, { id: them.id, name: who.name, theirs: them.fleet, seen: them.fleet, paint: who.paint, grudge: 0 }, sc.seed);
+    s = Draft.newDraft(us.fleet, { id: them.id, name: who.name, style: them.style, theirs: them.fleet, seen: them.fleet, paint: who.paint, grudge: 0 }, sc.seed);
   } else {
     const x = { b: 1, s: 1, f: 1, o: 1, ...(sc.x || {}) };
     if (sc.moon) { const w = War.newWar(sc.seed, sc.level || 'standard'); s = G.newRun(War.seedFor(w, sc.moon), w.level, { ...War.runExtras(w, sc.moon), o: 1 }); }
@@ -122,8 +122,8 @@ function establish(s) {
   ][n];
 }
 async function prepare(s, sc, first) {
-  const v = h.view, had = new Set(s.fleet.filter(f => f.placed).map(f => f.uid));
-  P.prep(s, sc.who, sc.sector);
+  const v = h.view, had = new Set(s.duel ? [] : s.fleet.filter(f => f.placed).map(f => f.uid));
+  if (!s.duel) P.prep(s, sc.who, sc.sector); // a duel is fought with a fleet already chosen
   const fresh = s.fleet.filter(f => f.placed && !had.has(f.uid)).sort((a, b) => HULLS[b.hull].points - HULLS[a.hull].points);
   h.app.tab = 'fleet';
   // New ships stay the other side of the gate until the camera gets to them.
@@ -131,8 +131,8 @@ async function prepare(s, sc, first) {
   h.refresh();
   const [fn, long] = establish(s); cam.set(fn, { clean: true });
   if (el.dark.style.opacity !== '0') fade(0, 0.7);
-  const place = s.camp ? h.War.siteName(s) : s.sector && s.sector.pick !== 'none' && h.sectorName(s) || (s.field && h.fieldName(s));
-  if (place) { await sleep(0.9); words(place); await sleep(long - 1.4); words(''); await sleep(0.45); } else await sleep(first ? long : long * 0.8);
+  const place = s.duel ? s.duel.name : s.camp ? h.War.siteName(s) : s.sector && s.sector.pick !== 'none' && h.sectorName(s) || (s.field && h.fieldName(s));
+  if (place) { await sleep(0.9); words(place, s.duel ? PEOPLE[s.duel.style].job : ''); await sleep(long - 1.4); words(''); await sleep(0.45); } else await sleep(first ? long : long * 0.8);
   const show = fresh.slice(0, style.ships ?? (first ? 3 : 2));
   fresh.slice(show.length).forEach((f, i) => v.enter('a:' + f.uid, 'gate', 0.3 * i));
   for (const [i, f] of show.entries()) {
@@ -198,7 +198,8 @@ function after(b) { // the smoke clears
   if (b.result === 'win' && alive && rnd() < 0.6) cam.set(beauty(h.view, key(alive), { a: 0.5, turn: 0.14, r: 2.3, h: 0.5, side: -0.3 }), { clean: true });
   else cam.set(wide({ yaw: yawOf(G.colonyDir()) + 0.6, pitch: 0.25, dist: 5.4, turn: 0.05, push: 0.12, side: 0.3 }), { clean: true });
 }
-async function fight(s) {
+async function fight(s, first) {
+  document.body.classList.toggle('tv-hush', !first); // the same announcement once a scene is plenty
   D = { boss: !!(s.wave && s.wave.boss), t: 0, shot: 0, next: 0, i: Math.floor(rnd() * 7), sign: rnd() < 0.5 ? 1 : -1, last: '', seen: {}, done: false };
   cam.free(); h.view.cam.dist = h.view.cam.tDist; h.launch();
   if (!h.app.battle) throw new Error('the fight would not start');
@@ -215,7 +216,7 @@ async function play(sc) {
   const s = await deal(sc);
   for (let first = true; ; first = false) {
     await prepare(s, sc, first && !sc.brief);
-    await fight(s);
+    await fight(s, first);
     if (sc.duel || s.phase === 'over' || s.history.length >= sc.to) break;
     if (s.phase === 'salvage') G.pickSalvage(s, h.Bot.smartSalvageIndex(s));
     if (s.phase === 'route') { await fade(1, 0.5); G.takeRoute(s, sc.route[s.round]); if (s.phase === 'salvage') G.pickSalvage(s, 0); }
@@ -237,24 +238,26 @@ async function sights(sc) {
   for (const x of sc.sights) {
     const f = ships[(x.ship || 0) % ships.length], K = 'a:' + f.uid, o = { ...x };
     const fn = { saturn: () => saturn(o), skim: () => skim({ to: c, ...o }), wide: () => wide(o), ground: () => ground(v, c, o.toward || [0.9, 0.2, 0.3], o), beauty: () => beauty(v, K, o), chase: () => chase(v, K, o) }[x.k]();
-    cam.set(fn, { clean: true }); state.shots++;
+    cam.set(fn, { clean: true }); state.shots++; v.epic.lookAt = x.eye || 0; if (x.eye) v.epic.look = x.eye * 0.5;
     if (+el.dark.style.opacity > 0) await fade(0, 1.1);
     if (x.say) { words(x.say === 'name' ? f.name : x.say, x.say === 'name' ? HULLS[f.hull].name : ''); }
     await sleep(x.s || 7); words('');
     if (x.dip !== false) await fade(1, 0.7);
   }
-  cam.free(); h.app.s = null; clearBoard();
+  v.epic.lookAt = 0; cam.free(); h.app.s = null; clearBoard();
 }
 
 // ---------- the running order ----------
+// How long each scene lasts, measured once (tools/watch-times.mjs) and looked up here.
+const lasts = sc => TIMES[nameOf(sc, style)] || 45;
+const TAIL = 4.7;
 async function run() {
   const chapters = scenesOf(style, rnd), only = +query.get('chapter') || 0, list = only ? [chapters[Math.min(chapters.length, only) - 1]] : chapters;
-  const secs = Math.round(list.reduce((n, c) => n + (TIMES[state.style] && TIMES[state.style][chapters.indexOf(c)] || 120), 0));
-  send('ready', { style: state.style, seconds: secs });
+  const secs = Math.round(list.reduce((n, c) => n + c.scenes.reduce((m, x) => m + lasts(x), 0), TAIL));
+  send('ready', { style: state.style, seconds: secs }); state.seconds = secs;
   for (const [i, c] of list.entries()) {
-    state.chapter = c.title; send('chapter', { title: c.title }); const t0 = clock;
-    for (const sc of c.scenes) await play(sc);
-    (state.times ||= []).push([chapters.indexOf(c), +(clock - t0).toFixed(1)]);
+    state.chapter = c.title; send('chapter', { title: c.title }); 
+    for (const sc of c.scenes) { const t0 = clock; await play(sc); (state.times ||= {})[nameOf(sc, style)] = +(clock - t0).toFixed(1); }
     if (i === list.length - 1) break;
   }
   // Hold on Saturn.
@@ -275,7 +278,11 @@ export async function begin(host) {
     if (!TV) { const leave = e => { if (e.isTrusted !== false) { e.preventDefault(); e.stopImmediatePropagation(); location.href = location.pathname; } }; for (const t of ['keydown', 'pointerdown']) window.addEventListener(t, leave, true); }
     else for (const t of ['keydown', 'pointerdown', 'click', 'wheel', 'touchstart']) window.addEventListener(t, e => { e.stopImmediatePropagation(); }, true);
     window.addEventListener('webglcontextlost', () => fail(new Error('the graphics stopped')), true);
-    await view.ready; sharpen(view); h.applySettings = null;
+    await view.ready; sharpen(view);
+    if (query.has('scene')) { // one scene alone, to time it
+      const all = every(), one = all[+query.get('scene')]; state.scenes = all.length; if (!one) { over = state.ended = true; return; }
+      style = one[1][1]; state.times = {}; send('ready', {}); play(one[1][0]).then(() => { state.times[one[0]] = +clock.toFixed(1); over = state.ended = true; }).catch(fail); return;
+    }
     run().catch(fail);
   } catch (e) { fail(e); }
 }

@@ -18,3 +18,4 @@
 #tvWords b{display:block;font:700 clamp(24px,2.7vw,54px)/1.05 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--paper);text-shadow:0 1px 14px #000,0 0 3px #000}
 #tvWords small{display:block;margin-top:5px;font:400 clamp(12px,1vw,20px)/1.2 var(--mono);letter-spacing:.08em;color:var(--amber);text-shadow:0 1px 8px #000}
 #tvWords small:empty{display:none}
+.tv-hush #banner:not(.boss):not(.win):not(.loss){display:none}
