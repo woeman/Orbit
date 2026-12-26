@@ -468,7 +468,7 @@ function signatureBlock(ship) {
   const D = DESKS[g.desk], n = deskCounts(G.deployed(app.s).filter(f => f.id !== ship.id))[g.desk] + 1;
   return `<div class="roleline"><b style="color:var(--amber)">${esc(g.name)}.</b> ${esc(attackText(ship))}</div>
     <div class="roleline"><b style="color:var(--amber)">Matched refit: ${esc(REFITS[g.match].name)}.</b> ${isMatched(ship) ? 'Fitted, and counted above.' : esc(REFITS[g.match].blurb) + ' On this ship it also lifts the attack: ' + esc(attackText({ ...ship, refits: [g.match] }))}</div>
-    <div class="roleline"><b style="color:${DESK_CSS[g.desk]}">${D.name} desk</b>, ${Math.min(n, 3)} of 3 with this ship.<br><span class="${n === 2 ? 'lit' : ''}">Two: ${esc(D.tiers[1])}.</span><br><span class="${n >= 3 ? 'lit' : ''}">Three: ${esc(D.tiers[2])}.</span></div>`;
+    <div class="roleline"><b style="color:${DESK_CSS[g.desk]}">${D.name} desk</b>, ${n} ${n === 1 ? 'ship' : 'ships'} counting this one.<br><span class="${n === 2 ? 'lit' : ''}">Two: ${esc(D.tiers[1])}.</span><br><span class="${n >= 3 ? 'lit' : ''}">Three: ${esc(D.tiers[2])}.</span></div>`;
 }
 function statsGrid(st) {
   return `<div class="stats-grid">
@@ -659,7 +659,7 @@ function openSheet(what, quiet) {
   on('shForce', () => act(G.reinforceDefence(s, what.site), 'fit'));
   on('shBurn', () => act(G.burnFlux(s), 'fit'));
   sure('shScrap', () => act(G.scrapDefence(s, what.site)));
-  for (const b of el.querySelectorAll('[data-back]')) b.onclick = () => act(pledgeOn(s, +b.dataset.back), 'fit');
+  for (const b of el.querySelectorAll('[data-back]')) b.onclick = () => act(pledgeOn(s, +b.dataset.back, b.dataset.deed), 'fit');
   for (const b of el.querySelectorAll('[data-unpledge]')) b.onclick = () => act(pledgeOff(s));
   for (const b of el.querySelectorAll('[data-build]')) b.onclick = () => act(G.buildDefence(s, what.site, b.dataset.build), 'fit');
   for (const b of el.querySelectorAll('[data-strip]')) b.onclick = () => act(Rivals.strip(s, what.uid, b.dataset.strip), 'fit');
@@ -1586,7 +1586,7 @@ const guide = new Guide([
     text: 'Drag and pinch to look around. Speed it up here, or tap a ship to see how it is doing.' },
   { id: 'orders', when: () => app.mode === 'play' && app.battle && app.battle.orders && app.battle.orders.energy >= ORDER.cost && app.intro <= 0 && !app.battle.over, at: () => document.querySelector('[data-order=guns]'), ok: 'Got it', done: () => app.battle && app.battle.orders && app.battle.orders.used.length > 0,
     text: 'Energy you saved pays for <b>orders</b>. Give one when it counts, or pause first and think.' },
-  { id: 'salvage', when: () => app.s && app.mode === 'play' && app.s.phase === 'salvage' && !!document.querySelector('[data-salv]'), at: () => document.querySelector('[data-salv]'), done: () => app.s && app.s.round > 1,
+  { id: 'salvage', when: () => app.s && app.mode === 'play' && app.s.phase === 'salvage' && !!document.querySelector('[data-salv]'), at: () => document.querySelector('[data-salv]'), ok: 'Got it', done: () => app.s && app.s.round > 1,
     text: 'After each fight, <b>take one</b> piece of salvage. Spare parts fit any ship with a free slot.' },
   { id: 'exposure', when: () => inPrep() && app.s.round > 1 && noSheet(), at: () => $('instExp'), ok: 'Got it',
     text: '<b>Exposure</b> is the one to watch. At 100 the hunter has found Earth. Tap any number up here to see what it means.' },

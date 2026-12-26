@@ -9,4 +9,5 @@
 .card-pic .card-cost.mv{top:auto;bottom:4px}
 /* A locked charter still has to be readable: it says how to earn it. */
 #modal .opts button.choice:disabled{opacity:.72}
-#sheet .row+.hl{margin:7px 0 10px;font:400 13px/1.35 var(--sans);color:var(--fog)}
+#sheet .row button.on{border-color:var(--amber)}
+#sheet .row+.hl,#sheet h2+.hl{margin:7px 0 10px;font:400 13px/1.35 var(--sans);color:var(--fog)}

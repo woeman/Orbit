@@ -13,3 +13,4 @@
 .has-orders #feed{margin-bottom:52px}
 .has-orders #coach.open~#radio{bottom:calc(250px + var(--safeB))}
 #orders{transition:opacity .3s}body:has(#bars.on) #orders{opacity:0;pointer-events:none}
+#orders span small{font-size:9.5px;white-space:nowrap;color:var(--text)}

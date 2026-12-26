@@ -180,7 +180,7 @@ export function smartPrep(s) {
   }
   // Back last fight's best ship, if there is a pledge to make.
   const pick = Pledge.advise(s);
-  if (pick != null) { const r = Pledge.back(s, pick); act(r, r.msg); }
+  if (pick) { const r = Pledge.back(s, pick.uid, pick.deed); act(r, r.msg); }
   // Fit spare parts, then buy refits but keep 2 Flux toward interest.
   for (const part of s.parts.slice()) {
     const f = s.fleet.filter(x => x.refits.length < HULLS[x.hull].slots && !x.refits.includes(part))

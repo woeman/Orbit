@@ -32,7 +32,7 @@ const HELP = `Commands (separate several with ;):
   refit <uid> <refit>    uses a spare part if you have one
   repair <uid> | patch (colony) | build <site 0-5> flak|rail|shield|spire | scrap <site>
   reinforce <site>       ${REINFORCE.cost} Flux: double hull, stronger gun, shield or sensor
-  pledge <uid|off>       stake Flux on one placed ship doing this round's deed (look shows it), or take it back
+  pledge <uid|off> <deed> stake Flux on one placed ship doing one of the round's two deeds (look shows them), or take it back
   burn                   ${RULES.burnFlux} Flux for 1 more Energy this round, up to ${RULES.burnMax} times
   scan                   3 Energy: the wave, its side and its plan
   launch [orders]        fight the round. Orders are paid with leftover Energy, ${ORDER.cost} each, once a fight, at a second you
@@ -85,7 +85,10 @@ function look(s) {
   p('Fleet:'); if (!s.fleet.length) p('  none');
   for (const f of s.fleet) p(`  #${f.uid} ${f.name}${f.damaged ? ' [DAMAGED 60% hull, repair ' + G.repairCostOf(f) + ']' : ''} ${f.placed ? SHELL_NAMES[f.placed.shell] + ' cell ' + cellLabel(s, f.placed.cell) : 'RESERVE'}${f.fresh ? '' : ' move ' + G.moveCost(f) + ' Energy'} | refits ${f.refits.length}/${HULLS[f.hull].slots} ${f.refits.map(r => REFITS[r].name).join(', ')} | ${shipLine(f, c)}`);
   if (s.parts.length) p('Spare parts: ' + s.parts.join(', '));
-  if (Pledge.pledgesOn(s) && !s.wave.boss) p(`Pledge this round: ${Pledge.DEEDS[Pledge.deedOf(s)].name}. If the ship does it and the wave is stopped, the stake comes back and it gets ${Pledge.PRIZE} (up to twice). If not, the stake is gone. ${s.pledge ? 'PLEDGED ' + s.pledge.stake + ' Flux on #' + s.pledge.uid : G.deployed(s).map(f => '#' + f.uid + ' for ' + Pledge.stakeOf(f) + ' Flux must ' + Pledge.DEEDS[Pledge.deedOf(s)].text(f)).join('; ')}`);
+  if (Pledge.pledgesOn(s) && !s.wave.boss) {
+    p(`Pledge (optional, one a round): if the ship does the deed and the wave is stopped, the stake comes back and it gets ${Pledge.PRIZE} (up to twice). If not, the stake is gone.${s.pledge ? ' PLEDGED ' + s.pledge.stake + ' Flux on #' + s.pledge.uid + ', ' + s.pledge.deed : ''}`);
+    for (const d of Pledge.deedsOf(s)) p(`  ${d}: ${Pledge.DEEDS[d].name}. ` + (G.deployed(s).map(f => '#' + f.uid + ' for ' + Pledge.stakeOf(s, f) + ' Flux: ' + Pledge.DEEDS[d].text(f) + ' ' + Pledge.placedFor(s, f, d, G.approachDirOf(s))).join('; ') || Pledge.DEEDS[d].text({ hull: 'corvette' })));
+  }
   p('Form up would cost ' + formCost(s) + ' Energy.');
   p('Vault offers:'); for (const v of G.offeredShips(s)) p(`  ${v.id}: ${v.name} ${HULLS[v.hull].cost} Flux${s.held === v.id ? ' [HELD]' : ''} | ${shipLine(v, null)}`);
   if (s.defences.length) p('Defences: ' + s.defences.map(d => d.site + ' ' + DEFENCES[d.type].name + (d.reinforced ? ' (reinforced)' : '')).join(', '));
@@ -168,7 +171,7 @@ for (const line of cmds) {
   else if (c === 'scrap') r = G.scrapDefence(s, +a);
   else if (c === 'burn') r = G.burnFlux(s);
   else if (c === 'reinforce') r = G.reinforceDefence(s, +a);
-  else if (c === 'pledge') r = a === 'off' ? Pledge.drop(s) : Pledge.back(s, +a);
+  else if (c === 'pledge') r = a === 'off' ? Pledge.drop(s) : Pledge.back(s, +a, b);
   else if (c === 'scan') { r = G.scan(s); if (r.ok) wave(s); }
   else if (c === 'launch') { r = fight(s, line.split(/\s+/).slice(1)); if (r.ok) look(s); }
   else if (c === 'salvage') { r = G.pickSalvage(s, +a - 1); if (r.ok && !waiting(s)) look(s); }
