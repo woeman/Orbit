@@ -1,7 +1,7 @@
 // Deterministic battle sim for one auto-chess fight on the hex sphere.
 // 10 ticks a second. No DOM, no Math.random: same input, same fight.
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, lineOfSight, dist, dot, norm, add, scale } from './geo.js';
-import { HULLS, ROLES, RULES, DEFENCES, COLONY, REINFORCE, POWER_PACE, HUNTER, PACK, packBonus, STRIPE, MARK } from './data.js';
+import { HULLS, ROLES, RULES, DEFENCES, COLONY, REINFORCE, POWER_PACE, HUNTER, PACK, packBonus, STRIPE } from './data.js';
 import { signatureOf } from './ships.js';
 import * as SIG from './signatures.js';
 import * as STR from './replay/battle.js';
@@ -55,7 +55,7 @@ export function shipStats(spec, counts) {
   if (fit('plate')) hp *= 1.3;
   if (has('picket')) hp *= [1, 1.15, 1.3][t('picket')];
   const pack = counts && counts.pack && PACK.hulls.includes(spec.hull) ? 1 + packBonus(counts.pack) : 1;
-  const stripes = (1 + STRIPE * (spec.rank || 0)) * (1 + MARK * (spec.marks || 0)); // earned in the campaign, kept for the war
+  const stripes = 1 + STRIPE * (spec.rank || 0); // earned in the campaign, kept for the war
   hp *= pack * stripes;
   let range = main.gun.range;
   if (second === 'lance') range += 0.3;
@@ -674,7 +674,7 @@ export function applyDamage(b, u, e, dmg, ev) {
   if (e.kind === 'colony') { b.colonyDamage += real; u.onColony = (u.onColony || 0) + real; }
   e.hp -= real; ev.dmg = real; u.dealt += real;
   if (e.hp <= 0 && !STR.spared(b, e)) {
-    e.alive = false; e.hp = 0; ev.killed = true; u.kills++; if (u.side === 0 && b.firstKill == null) b.firstKill = u.uid;
+    e.alive = false; e.hp = 0; ev.killed = true; u.kills++;
     if (!e.fixed) b.occ.delete(key(e.shell, e.cell));
     if (e.move) b.occ.delete(key(e.move.toShell, e.move.toCell));
     if (e.kind === 'colony') b.colonyFell = true;

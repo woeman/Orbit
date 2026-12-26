@@ -36,3 +36,35 @@ Energy left unspent at launch pays for orders during the fight, 3 Energy each, e
 **Still open:** the Consolidated Statement Titan carried several runs almost alone; Form up spends Energy that a player may have wanted for an order; a countdown to the Grave Bell's toll would let players time Brace.
 
 **Not checked:** a real phone, sound by ear, the Brace change to 50% for 5 seconds by an AI player (bots only).
+
+## 27 December 2026 (branch `claude/nightly-2026-12-27`)
+
+Eight AI player sessions: four on the live game (four text runs, one phone run, the Iapetus campaign and a duel), then four on the bold idea (four text runs, two phone runs).
+
+**Fixed**
+
+- **Form up** shows what it will cost in Energy ("Form up · 3"). Three players lost the Energy they had saved for orders to it without warning.
+- The order row says each order costs 3, and the manual says there are none in the war for Saturn.
+- A duel is fought over Enceladus. It used the last moon on screen, so Iapetus after a campaign.
+- Ship cards: the move cost no longer covers "Damaged", and "Hurt · Reserve" fits its card.
+- Tips: a tip with nothing to point at sits below the orbit buttons, and the salvage tip can be closed.
+- A message that gives colony hull says how much it would really add, or that the colony is already whole. So does Patch.
+- "Collections desk, 3 of 3 with this ship" was wrong with more than three. It now gives the count.
+- The dying station "took 0 hull from the wave" read as damage to the station. It now says who it damaged.
+- Locked charters are bright enough to read.
+- `tools/table.mjs`: storm cells and times, Form up's price, and orders that were never given.
+
+**The bold idea, taken out: pledges**
+
+Stake Flux on one ship doing one deed in the next fight. If it did and the wave was stopped, the stake came back and the ship got +15% hull and damage for the run.
+
+- **Version 1** (`f94258e`): one deed a round. Both players said change it: first blood was a coin flip, and the stake was too small to matter.
+- **Version 2** (`ff84489`): two deeds to choose from, two of them about where a ship starts, and stakes that grew. Both players said change it again.
+- **Why it came out:** it paid the player who was already winning (11 of 13 kept, two easy wins) and drained the one who was losing (0 of 6 kept, 16 Flux). It rarely changed where ships went. It did not help the real complaint, that rounds 5 to 7 can be too safe.
+- Worth keeping in mind: all four liked watching one named ship during a fight.
+
+**Balance:** unchanged. Standard with orders, 240 seeds: 70% careful, 23% casual.
+
+**Reported, not changed:** Final Notice and the free Widow Clause often do most of the damage. Rounds 5 to 7 were too safe for four players and hard for three. All guns is weak next to Brace. The last bulletin repeating one sentence is deliberate.
+
+**Not checked:** a real phone, sound by ear.

@@ -15,7 +15,6 @@ import { DOOR, GUEST_UID } from './replay/battle.js';
 import { openField } from './fields/fields.js';
 import * as Hunter from './hunter.js';
 import { ORDER } from './orders.js';
-import * as Pledge from './pledge.js';
 import * as Duel from './rivals/draft.js'; // only used when s.duel is set
 import * as Camp from './campaign/run.js';
 
@@ -261,7 +260,6 @@ export function repair(s, uid) {
 export function sendBack(s, uid) {
   const f = s.fleet.find(x => x.uid === uid);
   if (!f || s.phase !== 'prep') return fail('Not now.');
-  if (s.pledge && s.pledge.uid === uid) Pledge.drop(s);
   if (s.duel) { Duel.giveBack(s, f); return ok(f.name + ' goes back to the vault.'); }
   s.fleet = s.fleet.filter(x => x !== f);
   s.flux += sendBackRefund(f.hull);
@@ -354,7 +352,7 @@ export function battleSpecs(s) {
   for (const f of deployed(s)) {
     specs.push({ uid: f.uid, side: 0, id: f.id, power: f.power || f.id, name: f.name, hull: f.hull, roles: f.roles, refits: f.refits,
       shell: f.placed.shell, cell: f.placed.cell, hpFrac: f.power === 'freight' ? 1 : (f.damaged ? RULES.damagedHp : 1),
-      survived: f.survived || 0, deployRounds: f.deployRounds || 0, lastCell: f.lastCell || null, ranged: isRanged(s, f), ...(f.rank ? { rank: f.rank } : {}), ...(f.marks ? { marks: f.marks } : {}) });
+      survived: f.survived || 0, deployRounds: f.deployRounds || 0, lastCell: f.lastCell || null, ranged: isRanged(s, f), ...(f.rank ? { rank: f.rank } : {}) });
   }
   s.wave.ships.forEach((w, i) => {
     specs.push({ uid: 100 + i, side: 1, name: w.name, hull: w.hull, roles: w.roles, refits: w.refits,
@@ -385,7 +383,6 @@ export const ordersOn = s => !!(s.x && s.x.o);
 export function startFight(s) {
   if (s.phase !== 'prep') return fail('Not now.');
   if (!deployed(s).length && !stranded(s)) return fail('Place at least one ship.');
-  Pledge.check(s);
   const saved = Math.max(0, energyLeft(s));
   s.phase = 'fight';
   const battle = createBattle(battleSpecs(s), sub(s.seed, s.round, 'fight'), { approachDir: BEARINGS[s.wave.approach].dir, colonyKnown: s.colony.known, perFight: s.wave.boss ? LEVELS[s.level || 'standard'].lastFight : COLONY.perFight, focus: s.wave.focus ?? (s.round >= 4 ? 0.3 : 0), grudge: s.wave.grudge ? s.wave.grudge.uid : null, listen: HUNTER[s.level || 'standard'], sector: sectorOf(s), field: s.field || null, bell: bellTolls(s), moon: s.moon, orders: ordersOn(s) ? saved : null });
@@ -477,8 +474,6 @@ export function resolveFight(s, b) {
     colonyFound: !!b.colonySeenNow };
   if (b.orders && b.orders.used.length) entry.orders = b.orders.used.map(id => ({ id, n: Math.round(b.orders.did[id] || 0) }));
   if (s.field) entry.field = { id: s.field.id, hurt: b.fieldHurt.map(Math.round), kills: b.fieldKills, ...(s.field.id === 'storm' ? { caught: b.fieldMet.map(x => x.size) } : {}) };
-  const pledge = Pledge.settle(s, b);
-  if (pledge) entry.pledge = pledge;
   const sector = settleSector(s, won);
   if (sector) entry.sector = sector;
   if (s.wave.rare) entry.boss = { id: s.wave.rare, down: b.units.some(u => u.pattern === bossDef(s.wave.rare).pattern && !u.alive) };

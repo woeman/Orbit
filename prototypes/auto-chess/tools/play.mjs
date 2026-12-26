@@ -5,7 +5,7 @@ import { runToEnd, step } from '../src/sim.js';
 import { advise, give } from '../src/orders.js';
 // Fight to the end, with the planner giving orders if the run has them.
 export function fightOut(b) { while (!b.over) { const id = advise(b); if (id) give(b, id); step(b); } return b; }
-export function playRun(seed, style, level, x = process.env.ORDERS || process.env.PLEDGES ? { ...(process.env.ORDERS ? { o: 1 } : {}), ...(process.env.PLEDGES ? { p: 1 } : {}) } : null) {
+export function playRun(seed, style, level, x = process.env.ORDERS ? { o: 1 } : null) {
   const s = G.newRun(seed, level, x);
   const rounds = [];
   while (s.phase !== 'over') {

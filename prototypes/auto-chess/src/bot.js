@@ -1,6 +1,5 @@
 // Bots that play a run through the same commands as the page. The smart bot
 // drives watch mode and explains each choice in a caption.
-import * as Pledge from './pledge.js';
 import { BOARD, LOW, HIGH, BEARINGS, dot } from './geo.js';
 import { HULLS, ROLES, REFITS, VAULT, RULES, DEFENCES, COLONY, REINFORCE } from './data.js';
 import { norm, add, scale } from './geo.js';
@@ -178,9 +177,6 @@ export function smartPrep(s) {
     const site = [0, 1, 2, 3, 4, 5].find(i => !s.defences.some(d => d.site === i));
     if (site != null) act(G.buildDefence(s, site, type), 'Build a ' + DEFENCES[type].name.toLowerCase() + ' by the colony for ' + DEFENCES[type].cost + ' Flux.');
   }
-  // Back last fight's best ship, if there is a pledge to make.
-  const pick = Pledge.advise(s);
-  if (pick) { const r = Pledge.back(s, pick.uid, pick.deed); act(r, r.msg); }
   // Fit spare parts, then buy refits but keep 2 Flux toward interest.
   for (const part of s.parts.slice()) {
     const f = s.fleet.filter(x => x.refits.length < HULLS[x.hull].slots && !x.refits.includes(part))

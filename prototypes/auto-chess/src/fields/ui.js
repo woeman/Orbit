@@ -45,7 +45,7 @@ export function report(e) {
   const [us, them] = e.field.hurt;
   if (e.field.id === 'storm') return `<p style="color:var(--fog)">${esc(d.name)}: guns inside it took three times as long to reload.${e.field.caught ? ' It passed over ' + e.field.caught[0] + ' of yours and ' + e.field.caught[1] + ' of the wave.' : ''}</p>`;
   if (!us && !them) return `<p style="color:var(--fog)">${esc(d.name)}: nobody was caught in it.</p>`;
-  return `<p style="color:var(--fog)">${esc(d.name)}: took ${them} hull from the wave and ${us} from your fleet.</p>`;
+  return `<p style="color:var(--fog)">${esc(d.name)}: did ${them} damage to the wave and ${us} to your fleet.</p>`;
 }
 
 // ---------- every frame ----------
