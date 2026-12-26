@@ -322,6 +322,7 @@ export const RULES = {
 
 // Each stripe a ship earns in the campaign: more hull and damage.
 export const STRIPE = 0.08, STRIPES_MAX = 3;
+export const MARK = 0.15, MARKS_MAX = 2; // earned by keeping a pledge, see pledge.js
 // The round a run ends on: eight, unless a campaign moon says otherwise.
 export const lastRound = s => (s.camp ? s.camp.rounds : RULES.rounds);
 export const repairCost = hull => Math.ceil(HULLS[hull].cost / 3);

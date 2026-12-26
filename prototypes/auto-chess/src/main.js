@@ -26,6 +26,8 @@ import { FIELDS } from './fields/fields.js';
 import * as Rivals from './rivals/ui.js';
 import { chooseSector, sectorOf } from './replay/sectors.js';
 import * as Orders from './orders-ui.js';
+import * as Pledge from './pledge-ui.js';
+import { back as pledgeOn, drop as pledgeOff } from './pledge.js';
 import { ORDER, ORDERS, ORDER_LIST } from './orders.js';
 import * as Radio from './voice/radio.js';
 import { loadVoices } from './voice/speech.js';
@@ -139,6 +141,7 @@ function act(res, snd) { toast(res.msg); if (!res.ok) sound.play('deny'); else i
 function startDuel(s) {
   $('banner').classList.remove('show');
   if (!view.loaded) { closeModal(); view.ready.then(() => startDuel(s)); return; }
+  if (!War.ready(null, () => startDuel(s))) return; // duels are fought over Enceladus, whatever was on screen last
   stopWatch(); guide.stop();
   app.s = s; app.mode = 'duel'; setPaused(false); setSpeed(1); app.battle = null; app.sel = null; app.placing = null; app.feed = [];
   app.tab = s.fleet.length ? 'fleet' : 'vault'; app.line = 'both';
@@ -295,7 +298,7 @@ function refresh() {
 
   // Compact doctrine telemetry strip.
   const counts = G.playerRoleCounts(s);
-  $('doctrine').innerHTML = (counts.pack > 1 ? `<div class="doc t${packBonus(counts.pack) ? 2 : 0}" data-pack="1"><i style="background:var(--paper)"></i>Pack ${counts.pack}${packBonus(counts.pack) ? ' · +' + Math.round(100 * packBonus(counts.pack)) + '%' : ''}</div>` : '') + Fields.strip(s) + Replay.strip(s) + deskStrip(s, true) + ROLE_ORDER.map(r => {
+  $('doctrine').innerHTML = Pledge.strip(s) + (counts.pack > 1 ? `<div class="doc t${packBonus(counts.pack) ? 2 : 0}" data-pack="1"><i style="background:var(--paper)"></i>Pack ${counts.pack}${packBonus(counts.pack) ? ' · +' + Math.round(100 * packBonus(counts.pack)) + '%' : ''}</div>` : '') + Fields.strip(s) + Replay.strip(s) + deskStrip(s, true) + ROLE_ORDER.map(r => {
     const t = tierOf(counts[r]);
     return `<div class="doc t${t}" data-role="${r}"><i style="background:${ROLES[r].colour}"></i>${ROLES[r].name} ${counts[r]}${t ? ' · ' + DOCTRINE[r][t].split(',')[0] : ''}</div>`;
   }).join('') + deskStrip(s, false);
@@ -321,6 +324,8 @@ function refresh() {
   const alone = G.stranded(s);
   $('fightBtn').disabled = s.phase !== 'prep' || (!G.deployed(s).length && !alone);
   $('fightBtn').textContent = alone ? 'Hold out alone →' : s.wave.boss ? 'Final fight →' : 'Launch →';
+  const fc = Bot.formCost(s);
+  $('formBtn').innerHTML = 'Form up' + (fc > 0 ? ` · ${fc}` : ''); $('formBtn').setAttribute('aria-label', 'Form up' + (fc > 0 ? ', costs ' + fc + ' Energy' : ''));
   $('formBtn').disabled = s.phase !== 'prep' || !s.fleet.length;
   $('formBtn').classList.toggle('on', s.phase === 'prep' && s.fleet.some(f => !f.placed) && G.deployed(s).length < G.cap(s));
   updateHint();
@@ -367,12 +372,12 @@ function shipCard(f) {
   return `<button class="card ${app.sel === 'f' + f.uid || app.placing === f.uid ? 'sel' : ''}" data-uid="${f.uid}">
     <div class="card-pic">
       <img src="${shipThumb(f.hull, 0)}" alt="${esc(HULLS[f.hull].name)}">
-      <span class="card-badge ${badgeCls}">${badgeTxt}${War.stripes(f)}</span>
-      ${!f.fresh && f.placed ? `<span class="card-cost" style="color:var(--cool)">Move ${G.moveCost(f)}</span>` : ''}
+      <span class="card-badge ${badgeCls}">${badgeTxt}${War.stripes(f)}${Pledge.marks(f)}</span>
+      ${!f.fresh && f.placed ? `<span class="card-cost mv" style="color:var(--cool)">Move ${G.moveCost(f)}</span>` : ''}
     </div>
     <div class="card-body">
       <div class="card-head"><span class="card-nm">${esc(f.name)}</span><span class="card-cls">${HULL_CODE[f.hull]}</span></div>
-      ${deskTag(f)}<div class="card-pwr">${esc(pwr)}</div>
+      ${Pledge.pledged(app.s, f) ? '<div class="card-desk pledged">◆ Pledged</div>' : deskTag(f)}<div class="card-pwr">${esc(pwr)}</div>
     </div>
   </button>`;
 }
@@ -510,7 +515,7 @@ function openSheet(what, quiet) {
     html += `<div class="sh-top">
         <img class="sh-thumb" src="${shipThumb(f.hull, 0)}" alt="${esc(HULLS[f.hull].name)}">
         <div>
-          <h2>${esc(f.name)}${War.stripes(f)}</h2>
+          <h2>${esc(f.name)}${War.stripes(f)}${Pledge.marks(f)}</h2>
           <div class="sub">${signatureOf(f) ? signatureOf(f).job + ' · ' : ''}${HULLS[f.hull].name}${f.derelict ? ' · Derelict' : ''} · ${f.refits.length}/${slots} refits${hpSub}</div>
         </div>
       </div>
@@ -524,9 +529,9 @@ function openSheet(what, quiet) {
       if (G.isRanged(s, f)) html += `</div><div class="note" style="color:var(--warn)">The hunter has the range of this cell. Its fire here cannot be dodged and hits ${Math.round((HUNTER.rangedMul - 1) * 100)}% harder.</div><div class="row">`;
       html += `<button class="primary" id="shPlace" ${stuck ? 'disabled' : ''}><b>${f.placed ? 'Move ship' : 'Place on sphere'} · ${mc ? mc + ' Energy' : 'Free'}</b><small>${lineOf(f.roles[0]) === 'low' ? 'Best in low orbit' : 'Best in high orbit'}${f.fresh ? ' · First placement is free' : ''}</small></button>`;
       if (f.placed) html += `<button id="shBench"><b>Pull to reserve</b><small>Sits this fight out</small></button>`;
-      html += '</div>';
+      html += '</div>' + Pledge.row(s, f);
     }
-    html += `${signatureBlock(f)}${rolesBlock(f.roles)}${statsGrid(st)}${said({ name: 'It says', text: Story.shipLine(f) })}<div class="note">${esc(f.note || '')}</div>${fileBlock(f.id)}`;
+    html += `${Pledge.marksLine(f)}${signatureBlock(f)}${rolesBlock(f.roles)}${statsGrid(st)}${said({ name: 'It says', text: Story.shipLine(f) })}<div class="note">${esc(f.note || '')}</div>${fileBlock(f.id)}`;
     if (s.phase === 'prep') {
       if (f.refits.length) html += '<div class="sect">Fitted</div>' + (s.duel ? '<div class="row">' + f.refits.map(k => `<button data-strip="${k}"><b>Take off ${esc(REFITS[k].name)} <span class="c">+${REFITS[k].cost} Flux</span></b><small>${esc(REFITS[k].blurb)}</small></button>`).join('') + '</div>' : fitChips(f.refits));
       if (f.refits.length < slots) {
@@ -581,7 +586,7 @@ function openSheet(what, quiet) {
       <div class="sub">${c.hp}/${COLONY.hp} hull · ${c.known ? 'Known to the hunter' : 'Not yet found by the hunter'}</div>
       <div class="roleline">Domes on the ice holding the records that would lead the hunter to Earth. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure. ${s.camp ? 'If it falls, the moon falls with it.' : 'If it falls, the run is lost.'}</div>
       <div class="roleline">Bulkheads seal after ${COLONY.perFight} damage in one fight. The main fleet in round ${lastRound(s)} can break them. The domes mend ${LEVELS[s.level].mend} by themselves each round, and once seen, later waves come straight for them.</div>`;
-    if (s.phase === 'prep') html += `<div class="row" style="margin-top:10px"><button class="primary" id="shColRepair" ${c.hp >= COLONY.hp || s.flux < cost ? 'disabled' : ''}><b>Patch domes · ${cost} Flux</b><small>+${COLONY.repairPer} hull</small></button></div>`;
+    if (s.phase === 'prep') html += `<div class="row" style="margin-top:10px"><button class="primary" id="shColRepair" ${c.hp >= COLONY.hp || s.flux < cost ? 'disabled' : ''}><b>Patch domes · ${cost} Flux</b><small>+${Math.min(COLONY.repairPer, COLONY.hp - c.hp) || COLONY.repairPer} hull</small></button></div>`;
   } else if (what.site != null) {
     const i = what.site, d = s.defences.find(x => x.site === i);
     app.sel = 'd' + i;
@@ -623,6 +628,9 @@ function openSheet(what, quiet) {
     html += `<div class="eyebrow">Small ships</div><h2>The pack</h2><div class="sub">${n} small ship${n === 1 ? '' : 's'} deployed</div>
       <div class="roleline">Small hulls fight better together. The bonus is for Corvettes and Destroyers only.</div>
       <div class="power-box"><div class="ey">More hull and damage for each of them</div><p>${[3, 4, 5, 6].map(k => `<b>${k} ships:</b> +${Math.round(100 * packBonus(k))}%`).join('<br>')}</p></div>`;
+  } else if (what.pledge) {
+    if (s.phase !== 'prep') return closeSheet();
+    html += Pledge.sheet(s);
   } else if (what.field) {
     html += Fields.sheet(s);
   } else if (what.strange) {
@@ -651,6 +659,8 @@ function openSheet(what, quiet) {
   on('shForce', () => act(G.reinforceDefence(s, what.site), 'fit'));
   on('shBurn', () => act(G.burnFlux(s), 'fit'));
   sure('shScrap', () => act(G.scrapDefence(s, what.site)));
+  for (const b of el.querySelectorAll('[data-back]')) b.onclick = () => act(pledgeOn(s, +b.dataset.back), 'fit');
+  for (const b of el.querySelectorAll('[data-unpledge]')) b.onclick = () => act(pledgeOff(s));
   for (const b of el.querySelectorAll('[data-build]')) b.onclick = () => act(G.buildDefence(s, what.site, b.dataset.build), 'fit');
   for (const b of el.querySelectorAll('[data-strip]')) b.onclick = () => act(Rivals.strip(s, what.uid, b.dataset.strip), 'fit');
   for (const b of el.querySelectorAll('[data-refit]')) b.onclick = () => act(G.refit(s, what.uid, b.dataset.refit, { free: b.dataset.free === '1' }), 'fit');
@@ -722,7 +732,8 @@ function helpScreen() {
     <li><b>Listeners.</b> A Listener sits on the side you leave empty and never moves. It adds Exposure until it is destroyed, so keep something fast on the far side.</li>
     <li><b>Bursting shells.</b> Shots from hunter Cruisers, Battleships and Titans burst. Ships in the same orbit, in the cells beside the one they hit, take ${Math.round(HUNTER.burst * 100)}% of the damage too, so leave gaps.</li>
     <li><b>The pack.</b> From the third Corvette or Destroyer you place, each one adds another ${Math.round(PACK.step * 100)}% hull and damage to every Corvette and Destroyer you have placed. Small ships are cheap, and a full pack can match a fleet of giants.</li>
-    ${Replay.on('orders') ? `<li><b>Fleet orders.</b> Energy you do not spend before a launch is still there in the fight. Each order costs ${ORDER.cost} and can be given once a fight, even while paused. ${ORDER_LIST.map(k => ORDERS[k].name + ': ' + ORDERS[k].text).join(' ')}</li>` : ''}
+    ${Replay.on('orders') ? `<li><b>Fleet orders.</b> Energy you do not spend before a launch is still there in the fight. Each order costs ${ORDER.cost} and can be given once a fight, even while paused. There are none in the war for Saturn. ${ORDER_LIST.map(k => ORDERS[k].name + ': ' + ORDERS[k].text).join(' ')}</li>` : ''}
+    ${Replay.on('pledges') ? Pledge.HELP : ''}
     <li><b>Doctrine.</b> Two or three ships that share a role give each other a bonus. Tap a role above the tabs to see it.</li>
     <li><b>Desks.</b> Every ship also answers to a desk, such as Collections or Records. Two or three ships from one desk give your whole fleet a bonus.</li>
     <li><b>Matched refits.</b> Each ship has its own attack, and one refit that makes it half as strong again.</li>
@@ -1385,7 +1396,7 @@ function debrief(e) {
   if (e.colonyFound) notes += `<p style="color:var(--amber)">The hunter sighted the colony. Later waves will target it.</p>`;
 
   if (e.loot) notes += `<p style="color:var(--fog)">Your ships brought home ${e.loot} Flux.</p>`;
-  notes += Replay.reportNote(e) + Fields.report(e) + Orders.report(e);
+  notes += Replay.reportNote(e) + Fields.report(e) + Orders.report(e) + Pledge.report(e);
   const n = Story.fieldNotes(s, e);
   if (app.mode === 'play') saveRun(s);
   showModal(`${e.round === lastRound(s) - 1 ? scene('gate') : ''}<div class="eyebrow">Debrief / round ${e.round} of ${lastRound(s)}</div>
@@ -1566,7 +1577,7 @@ const guide = new Guide([
   { id: 'place', when: () => inPrep() && app.s.fleet.length > 0 && noSheet(), done: () => app.s && G.deployed(app.s).length > 0,
     text: 'Drag to turn the moon, then <b>tap a lit cell</b> to station your ship. The amber glow is the colony you are guarding.' },
   { id: 'form', when: () => inPrep() && G.deployed(app.s).length > 0 && noSheet(), at: () => (app.s.fleet.some(f => !f.placed) ? $('formBtn') : document.querySelector('#tabs [data-tab=vault]')),
-    done: () => app.s && (G.deployed(app.s).length > 1 || app.s.round > 1), ok: 'Got it', text: 'Two ships beat one. Pull another, then tap <b>Form up</b> and it finds its own place.' },
+    done: () => app.s && (G.deployed(app.s).length > 1 || app.s.round > 1), ok: 'Got it', text: 'Two ships beat one. Pull another, then tap <b>Form up</b> and it finds its own place. Later on, moving ships that have fought costs Energy, and the button shows how much.' },
   { id: 'scan', when: () => inPrep() && G.deployed(app.s).length > 0 && noSheet(), at: () => $('scanBtn'), done: () => app.s && (app.s.scanned || app.s.round > 1), ok: 'Not now',
     text: 'A <b>scan</b> spends Energy to show which side the wave comes from, and how. Energy refills every round.' },
   { id: 'launch', when: () => inPrep() && G.deployed(app.s).length > 0 && noSheet(), at: () => $('fightBtn'), done: () => app.s && (app.s.phase !== 'prep' || app.s.round > 1),
@@ -1585,6 +1596,8 @@ const guide = new Guide([
     text: 'The <b>colony</b> takes six defences. A flak battery and a shield dome go a long way.' },
   { id: 'hunter', when: () => inPrep() && app.s.round > 2 && noSheet(), at: () => document.querySelector('#tabs [data-tab=hunter]'), ok: 'Got it',
     text: 'The <b>hunter</b> learns from every ship it sees. This is what it thinks it knows about you.' },
+  { id: 'pledge', when: () => inPrep() && app.s.round > 1 && noSheet() && !!document.querySelector('#doctrine [data-pledge]'), at: () => document.querySelector('#doctrine [data-pledge]'), ok: 'Got it', done: () => app.s && !!app.s.pledge,
+    text: 'Sure of a ship? <b>Pledge</b> Flux that it will do one deed in the next fight. If it does, it comes back stronger for good.' },
   { id: 'ranged', when: () => inPrep() && noSheet() && app.s.fleet.some(f => G.isRanged(app.s, f)), at: () => document.querySelector('#tabs [data-tab=fleet]'), ok: 'Got it',
     text: 'The hunter has the range of a <b>red cell</b>, because a ship stood there for two fights. Move that ship one cell and the aim is wasted.' },
   { id: 'ambush', when: () => inPrep() && app.s.round > 1 && noSheet() && app.s.fleet.some(f => f.roles.includes('shade')), ok: 'Got it',
@@ -1701,7 +1714,7 @@ function setupInput() {
     else if (c.dataset.colony) openSheet({ colony: true });
     else if (c.dataset.site) { openSheet({ site: +c.dataset.site }); refresh(); }
   });
-  $('doctrine').addEventListener('click', e => { const d = e.target.closest('.doc'); if (d) openSheet(d.dataset.pack ? { pack: 1 } : d.dataset.field ? { field: 1 } : d.dataset.strange ? { strange: d.dataset.strange } : d.dataset.desk ? { desk: d.dataset.desk } : { role: d.dataset.role }); });
+  $('doctrine').addEventListener('click', e => { const d = e.target.closest('.doc'); if (d) openSheet(d.dataset.pledge ? { pledge: 1 } : d.dataset.pack ? { pack: 1 } : d.dataset.field ? { field: 1 } : d.dataset.strange ? { strange: d.dataset.strange } : d.dataset.desk ? { desk: d.dataset.desk } : { role: d.dataset.role }); });
   $('scanBtn').onclick = () => { if (app.s.duel) return Rivals.help(app.s); const r = act(G.scan(app.s)); if (r.ok) { sound.play('scan'); buzz(20); app.tab = 'hunter'; view.lookAtDir(BEARINGS[app.s.wave.approach].dir, 0.35); refresh(); } };
   $('fightBtn').onclick = launch;
   $('formBtn').onclick = () => {
@@ -1792,7 +1805,7 @@ function insets() {
 }
 function frame(dt) {
   if (app.s && app.s.phase === 'fight') fightTick(dt); else view.fxRate = 1;
-  Orders.frame();
+  Orders.frame(); Pledge.frame(app, pushFeed, n => sound.play(n));
   syncView();
   Intro.frame(dt, dt * view.fxRate);
   view.frame(dt, app.s ? app.s.phase : 'title');
@@ -1838,7 +1851,7 @@ window.orbit = {
   app, G, Bot, Rivals, view, startRun, launch, skipFight, refresh, step, openSheet,
   triggerPowerFx, sound, Radio, Intro, setMoon, frame, insets, guide, settings, debrief,
   // Tests stop the clock and draw only the frames they want.
-  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); Orders.frame(); syncView(); Intro.frame(dt / 1000, dt / 1000 * view.fxRate); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); Radio.frame(dt / 1000); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
+  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); Orders.frame(); Pledge.frame(app, pushFeed, n => sound.play(n)); syncView(); Intro.frame(dt / 1000, dt / 1000 * view.fxRate); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); Radio.frame(dt / 1000); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
   showCaption: caption,
   showEndScreen: () => app.s && app.s.over && endScreen(app.s.history[app.s.history.length - 1]),
 };

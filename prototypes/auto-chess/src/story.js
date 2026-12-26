@@ -72,13 +72,15 @@ export function dispatchFor(s) {
   if (!d) { st.dispatch = null; return null; }
   const fill = t => t.replace('{a}', st.dispatch.a).replace('{b}', st.dispatch.b);
   return { id: d.id, from: d.from, title: d.title, body: fill(d.body),
-    options: d.options.map(o => ({ label: o.label, effect: effectText(o), can: canAnswer(s, o), why: whyNot(s, o) })) };
+    options: d.options.map(o => ({ label: o.label, effect: effectText(o, s), can: canAnswer(s, o), why: whyNot(s, o) })) };
 }
 // What an answer does, in words made from its numbers.
-export function effectText(o) {
+// With the run given, a gift of hull says what it would really add.
+export function effectText(o, s) {
   const parts = [], sign = n => (n > 0 ? '+' : '−') + Math.abs(n);
   if (o.flux) parts.push(sign(o.flux) + ' Flux');
-  if (o.colony) parts.push(sign(o.colony) + ' colony hull');
+  const gain = s && o.colony > 0 ? Math.min(o.colony, COLONY.hp - s.colony.hp) : o.colony;
+  if (gain) parts.push(sign(gain) + ' colony hull'); else if (o.colony) parts.push('The colony is already whole');
   if (o.part) parts.push('Spare part: ' + REFITS[o.part].name);
   if (o.exposure) parts.push(sign(o.exposure) + ' Exposure');
   return parts.join(' · ') || 'Changes nothing you can count';
@@ -99,6 +101,7 @@ function whyNot(s, o) {
 export function answerDispatch(s, i) {
   const st = storyOf(s), d = st.dispatch && findDispatch(st.dispatch.id), o = d && d.options[i];
   if (!o || s.phase !== 'prep' || !canAnswer(s, o)) return { ok: false, msg: 'You cannot do that now.' };
+  const effect = effectText(o, s);
   s.flux += o.flux || 0;
   s.exposure += o.exposure || 0;
   s.colony.hp = Math.min(COLONY.hp, s.colony.hp + (o.colony || 0));
@@ -106,7 +109,7 @@ export function answerDispatch(s, i) {
   if (o.flag) st.flags[o.flag] = true;
   if (o.cost) st.costs.push(o.cost);
   st.dispatch = null;
-  return { ok: true, msg: '', after: o.after, effect: effectText(o) };
+  return { ok: true, msg: '', after: o.after, effect };
 }
 
 // ---------- the ships ----------
