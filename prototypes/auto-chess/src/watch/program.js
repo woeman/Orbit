@@ -37,7 +37,7 @@ export const STYLES = {
         { k: 'beauty', s: 8, ship: 0, a: 0.6, turn: 0.13, r: 1.5, side: -0.3, say: 'name' }, { k: 'ground', s: 8 }, { k: 'chase', s: 8, ship: 1, side: 0.6, h: 0.35 },
         { k: 'wide', s: 8, yaw: 2.6, pitch: -0.5, dist: 3.4, turn: 0.07, side: 0.5, fov: 44 }, { k: 'beauty', s: 8, ship: 2, a: 2.6, turn: -0.12, r: 1.7, h: 0.1, side: 0.3, say: 'name' }] },
       { moon: 'iapetus', seed: [3], from: 4, who: 'smart', route: { 1: 'plain', 2: 'wreck', 3: 'yard' }, sights: [
-        { k: 'wide', s: 9, yaw: -0.9, pitch: 0.15, dist: 4.4, turn: 0.07, side: -0.7, fov: 40, say: 'Iapetus' }, { k: 'skim', s: 9, from: [-0.6, 0.1, 0.7], to: [0.8, 0.1, 0.5], h: 0.15, speed: 0.09 },
+        { k: 'wide', s: 9, yaw: -1.9, pitch: 0.12, dist: 4.4, turn: 0.07, side: -0.7, fov: 40, say: 'Iapetus' }, { k: 'skim', s: 9, from: [-0.95, 0.12, -0.35], to: [-0.4, 0.3, 0.9], h: 0.2, speed: 0.09 },
         { k: 'chase', s: 8, ship: 0, side: -0.5, h: 0.4 }, { k: 'saturn', s: 9, dist: 8, fov: 40, off: 0.2 }] },
       { paint: 'lisbon', s: 7, title: 'Earth, asleep' }] }],
   },

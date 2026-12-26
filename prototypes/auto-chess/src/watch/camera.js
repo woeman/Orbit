@@ -51,7 +51,7 @@ export class Camera {
     let want = V();
     for (const e of this.view.ships.values()) if (e.obj.visible && !e.dead) { const r = HULLS[e.state.spec.hull].size * SHIP_SCALE * 0.95 + 0.06, d = this.pos.clone().sub(e.obj.position), n = d.length(); if (n < r) want.addScaledVector(d.divideScalar(n || 1), r - n); }
     this.dodge = this.t <= dt ? want : (this.dodge || V()).lerp(want, 1 - Math.exp(-dt * (want.lengthSq() > this.dodge.lengthSq() ? 9 : 1.5)));
-    const at = this.pos.clone().add(this.dodge), c = this.view.camera;
+    const at = this.pos.clone().add(this.dodge), c = this.view.camera; if (at.length() < SAFE) at.setLength(SAFE);
     c.position.copy(at); c.up.copy(this.up); c.lookAt(this.look); c.up.set(0, 1, 0);
     const tr = this.view.trauma ** 2 * this.view.shakeMul;
     if (tr > 0.0004) { const t = this.view.time * 27; c.rotateX(tr * 0.012 * Math.sin(t)); c.rotateY(tr * 0.012 * Math.sin(t * 1.3 + 2)); c.rotateZ(tr * 0.014 * Math.sin(t * 0.8 + 4)); }
@@ -91,7 +91,7 @@ export const saturn = ({ dist = 8, fov = 30, slide = 0.012, off = 0.16, high = 0
 // Low over the ice, with the horizon ahead.
 export const skim = ({ from, to, h = 0.13, speed = 0.09, lookUp = 0.1, fov = 52, roll = 0 }) => (t, o) => {
   const a = V(...from).normalize(), b = V(...to), axis = a.clone().cross(b).normalize(), p = a.clone().applyAxisAngle(axis, speed * t), ahead = p.clone().applyAxisAngle(axis, 0.55);
-  o.pos.copy(p).multiplyScalar(MOON_R + h); o.look.copy(ahead).multiplyScalar(MOON_R + h * (1 + lookUp * 8)); o.up.copy(p).applyAxisAngle(ahead.clone().sub(p).normalize(), roll); o.fov = fov;
+  o.pos.copy(p).multiplyScalar(MOON_R + h); o.look.copy(ahead).multiplyScalar(MOON_R + h * (0.6 + lookUp)); o.up.copy(p).applyAxisAngle(ahead.clone().sub(p).normalize(), roll); o.fov = fov;
 };
 // Which of two sides of a thing the sun is on.
 const lit = (dir, sign) => (dir.dot(SUN) * sign < -0.15 ? -sign : sign);

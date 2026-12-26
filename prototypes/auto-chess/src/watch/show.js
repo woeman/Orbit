@@ -52,12 +52,13 @@ export function frame(dt, draw) {
   if (RATE === 1) tick(dt, draw); else step(dt * RATE, dt);
 }
 // Plays on for some seconds and draws only the last frame. For tests.
-async function step(s, dt = 1 / 30) {
+async function step(s, dt = 1 / 30, show = true) {
   busy = true;
-  for (let t = 0; t < s && !over; t += dt) { h.view.renderless = t + dt < s; tick(dt, painter); for (let i = 0; i < 6; i++) await null; }
+  const n = Math.max(1, Math.round(s / dt)); dt = s / n;
+  for (let i = 1; i <= n && !over; i++) { h.view.renderless = !show || i < n; tick(dt, painter); for (let j = 0; j < 6; j++) await null; }
   h.view.renderless = false; busy = false;
 }
-state.step = async (s, dt) => { h.app.manual = true; for (let t = 0; t < s && !over; t += 0.5) { await step(Math.min(0.5, s - t), dt); await new Promise(r => setTimeout(r, 0)); } };
+state.step = async (s, dt) => { h.app.manual = true; for (let t = 0; t < s && !over; t += 0.5) { await step(Math.min(0.5, s - t), dt, t + 0.5 >= s); await new Promise(r => setTimeout(r, 0)); } };
 
 // ---------- words and pictures over the board ----------
 function furnish() {
