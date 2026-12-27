@@ -139,6 +139,7 @@ function act(res, snd) { toast(res.msg); if (!res.ok) sound.play('deny'); else i
 function startDuel(s) {
   $('banner').classList.remove('show');
   if (!view.loaded) { closeModal(); view.ready.then(() => startDuel(s)); return; }
+  if (!War.ready(null, () => startDuel(s))) return; // duels are fought over Enceladus, whatever was on screen last
   stopWatch(); guide.stop();
   app.s = s; app.mode = 'duel'; setPaused(false); setSpeed(1); app.battle = null; app.sel = null; app.placing = null; app.feed = [];
   app.tab = s.fleet.length ? 'fleet' : 'vault'; app.line = 'both';
@@ -321,6 +322,8 @@ function refresh() {
   const alone = G.stranded(s);
   $('fightBtn').disabled = s.phase !== 'prep' || (!G.deployed(s).length && !alone);
   $('fightBtn').textContent = alone ? 'Hold out alone →' : s.wave.boss ? 'Final fight →' : 'Launch →';
+  const fc = Bot.formCost(s);
+  $('formBtn').innerHTML = 'Form up' + (fc > 0 ? ` · ${fc}` : ''); $('formBtn').setAttribute('aria-label', 'Form up' + (fc > 0 ? ', costs ' + fc + ' Energy' : ''));
   $('formBtn').disabled = s.phase !== 'prep' || !s.fleet.length;
   $('formBtn').classList.toggle('on', s.phase === 'prep' && s.fleet.some(f => !f.placed) && G.deployed(s).length < G.cap(s));
   updateHint();
@@ -362,13 +365,13 @@ function shipCard(f) {
   const where = f.placed ? (f.placed.shell === LOW ? 'Low' : 'High') : 'Reserve';
   const ranged = G.isRanged(app.s, f);
   const badgeCls = ranged || f.damaged ? 'bad' : f.placed ? (f.placed.shell === LOW ? 'low' : 'high') : '';
-  const badgeTxt = ranged ? (f.damaged ? 'Ranged, hurt' : 'Ranged · ' + where) : f.damaged ? 'Damaged · ' + where : where;
+  const badgeTxt = ranged ? (f.damaged ? 'Ranged, hurt' : 'Ranged · ' + where) : f.damaged ? (f.placed ? 'Damaged · ' : 'Hurt · ') + where : where;
   const pwr = shipPower(f) || ATTACKS[f.hull].name;
   return `<button class="card ${app.sel === 'f' + f.uid || app.placing === f.uid ? 'sel' : ''}" data-uid="${f.uid}">
     <div class="card-pic">
       <img src="${shipThumb(f.hull, 0)}" alt="${esc(HULLS[f.hull].name)}">
       <span class="card-badge ${badgeCls}">${badgeTxt}${War.stripes(f)}</span>
-      ${!f.fresh && f.placed ? `<span class="card-cost" style="color:var(--cool)">Move ${G.moveCost(f)}</span>` : ''}
+      ${!f.fresh && f.placed ? `<span class="card-cost mv" style="color:var(--cool)">Move ${G.moveCost(f)}</span>` : ''}
     </div>
     <div class="card-body">
       <div class="card-head"><span class="card-nm">${esc(f.name)}</span><span class="card-cls">${HULL_CODE[f.hull]}</span></div>
@@ -463,7 +466,7 @@ function signatureBlock(ship) {
   const D = DESKS[g.desk], n = deskCounts(G.deployed(app.s).filter(f => f.id !== ship.id))[g.desk] + 1;
   return `<div class="roleline"><b style="color:var(--amber)">${esc(g.name)}.</b> ${esc(attackText(ship))}</div>
     <div class="roleline"><b style="color:var(--amber)">Matched refit: ${esc(REFITS[g.match].name)}.</b> ${isMatched(ship) ? 'Fitted, and counted above.' : esc(REFITS[g.match].blurb) + ' On this ship it also lifts the attack: ' + esc(attackText({ ...ship, refits: [g.match] }))}</div>
-    <div class="roleline"><b style="color:${DESK_CSS[g.desk]}">${D.name} desk</b>, ${Math.min(n, 3)} of 3 with this ship.<br><span class="${n === 2 ? 'lit' : ''}">Two: ${esc(D.tiers[1])}.</span><br><span class="${n >= 3 ? 'lit' : ''}">Three: ${esc(D.tiers[2])}.</span></div>`;
+    <div class="roleline"><b style="color:${DESK_CSS[g.desk]}">${D.name} desk</b>, ${n} ${n === 1 ? 'ship' : 'ships'} counting this one.<br><span class="${n === 2 ? 'lit' : ''}">Two: ${esc(D.tiers[1])}.</span><br><span class="${n >= 3 ? 'lit' : ''}">Three: ${esc(D.tiers[2])}.</span></div>`;
 }
 function statsGrid(st) {
   return `<div class="stats-grid">
@@ -581,7 +584,7 @@ function openSheet(what, quiet) {
       <div class="sub">${c.hp}/${COLONY.hp} hull · ${c.known ? 'Known to the hunter' : 'Not yet found by the hunter'}</div>
       <div class="roleline">Domes on the ice holding the records that would lead the hunter to Earth. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure. ${s.camp ? 'If it falls, the moon falls with it.' : 'If it falls, the run is lost.'}</div>
       <div class="roleline">Bulkheads seal after ${COLONY.perFight} damage in one fight. The main fleet in round ${lastRound(s)} can break them. The domes mend ${LEVELS[s.level].mend} by themselves each round, and once seen, later waves come straight for them.</div>`;
-    if (s.phase === 'prep') html += `<div class="row" style="margin-top:10px"><button class="primary" id="shColRepair" ${c.hp >= COLONY.hp || s.flux < cost ? 'disabled' : ''}><b>Patch domes · ${cost} Flux</b><small>+${COLONY.repairPer} hull</small></button></div>`;
+    if (s.phase === 'prep') html += `<div class="row" style="margin-top:10px"><button class="primary" id="shColRepair" ${c.hp >= COLONY.hp || s.flux < cost ? 'disabled' : ''}><b>Patch domes · ${cost} Flux</b><small>+${Math.min(COLONY.repairPer, COLONY.hp - c.hp) || COLONY.repairPer} hull</small></button></div>`;
   } else if (what.site != null) {
     const i = what.site, d = s.defences.find(x => x.site === i);
     app.sel = 'd' + i;
@@ -722,7 +725,7 @@ function helpScreen() {
     <li><b>Listeners.</b> A Listener sits on the side you leave empty and never moves. It adds Exposure until it is destroyed, so keep something fast on the far side.</li>
     <li><b>Bursting shells.</b> Shots from hunter Cruisers, Battleships and Titans burst. Ships in the same orbit, in the cells beside the one they hit, take ${Math.round(HUNTER.burst * 100)}% of the damage too, so leave gaps.</li>
     <li><b>The pack.</b> From the third Corvette or Destroyer you place, each one adds another ${Math.round(PACK.step * 100)}% hull and damage to every Corvette and Destroyer you have placed. Small ships are cheap, and a full pack can match a fleet of giants.</li>
-    ${Replay.on('orders') ? `<li><b>Fleet orders.</b> Energy you do not spend before a launch is still there in the fight. Each order costs ${ORDER.cost} and can be given once a fight, even while paused. ${ORDER_LIST.map(k => ORDERS[k].name + ': ' + ORDERS[k].text).join(' ')}</li>` : ''}
+    ${Replay.on('orders') ? `<li><b>Fleet orders.</b> Energy you do not spend before a launch is still there in the fight. Each order costs ${ORDER.cost} and can be given once a fight, even while paused. There are none in the war for Saturn. ${ORDER_LIST.map(k => ORDERS[k].name + ': ' + ORDERS[k].text).join(' ')}</li>` : ''}
     <li><b>Doctrine.</b> Two or three ships that share a role give each other a bonus. Tap a role above the tabs to see it.</li>
     <li><b>Desks.</b> Every ship also answers to a desk, such as Collections or Records. Two or three ships from one desk give your whole fleet a bonus.</li>
     <li><b>Matched refits.</b> Each ship has its own attack, and one refit that makes it half as strong again.</li>
@@ -1566,7 +1569,7 @@ const guide = new Guide([
   { id: 'place', when: () => inPrep() && app.s.fleet.length > 0 && noSheet(), done: () => app.s && G.deployed(app.s).length > 0,
     text: 'Drag to turn the moon, then <b>tap a lit cell</b> to station your ship. The amber glow is the colony you are guarding.' },
   { id: 'form', when: () => inPrep() && G.deployed(app.s).length > 0 && noSheet(), at: () => (app.s.fleet.some(f => !f.placed) ? $('formBtn') : document.querySelector('#tabs [data-tab=vault]')),
-    done: () => app.s && (G.deployed(app.s).length > 1 || app.s.round > 1), ok: 'Got it', text: 'Two ships beat one. Pull another, then tap <b>Form up</b> and it finds its own place.' },
+    done: () => app.s && (G.deployed(app.s).length > 1 || app.s.round > 1), ok: 'Got it', text: 'Two ships beat one. Pull another, then tap <b>Form up</b> and it finds its own place. Later on, moving ships that have fought costs Energy, and the button shows how much.' },
   { id: 'scan', when: () => inPrep() && G.deployed(app.s).length > 0 && noSheet(), at: () => $('scanBtn'), done: () => app.s && (app.s.scanned || app.s.round > 1), ok: 'Not now',
     text: 'A <b>scan</b> spends Energy to show which side the wave comes from, and how. Energy refills every round.' },
   { id: 'launch', when: () => inPrep() && G.deployed(app.s).length > 0 && noSheet(), at: () => $('fightBtn'), done: () => app.s && (app.s.phase !== 'prep' || app.s.round > 1),
@@ -1575,7 +1578,7 @@ const guide = new Guide([
     text: 'Drag and pinch to look around. Speed it up here, or tap a ship to see how it is doing.' },
   { id: 'orders', when: () => app.mode === 'play' && app.battle && app.battle.orders && app.battle.orders.energy >= ORDER.cost && app.intro <= 0 && !app.battle.over, at: () => document.querySelector('[data-order=guns]'), ok: 'Got it', done: () => app.battle && app.battle.orders && app.battle.orders.used.length > 0,
     text: 'Energy you saved pays for <b>orders</b>. Give one when it counts, or pause first and think.' },
-  { id: 'salvage', when: () => app.s && app.mode === 'play' && app.s.phase === 'salvage' && !!document.querySelector('[data-salv]'), at: () => document.querySelector('[data-salv]'), done: () => app.s && app.s.round > 1,
+  { id: 'salvage', when: () => app.s && app.mode === 'play' && app.s.phase === 'salvage' && !!document.querySelector('[data-salv]'), at: () => document.querySelector('[data-salv]'), ok: 'Got it', done: () => app.s && app.s.round > 1,
     text: 'After each fight, <b>take one</b> piece of salvage. Spare parts fit any ship with a free slot.' },
   { id: 'exposure', when: () => inPrep() && app.s.round > 1 && noSheet(), at: () => $('instExp'), ok: 'Got it',
     text: '<b>Exposure</b> is the one to watch. At 100 the hunter has found Earth. Tap any number up here to see what it means.' },

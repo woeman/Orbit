@@ -4,11 +4,11 @@
 //   node tools/table.mjs <save.json> "pull escrow; form; launch"
 import fs from 'node:fs';
 import * as G from '../src/game.js';
-import { formUp } from '../src/bot.js';
+import { formUp, formCost } from '../src/bot.js';
 import { BOARD, LOW, HIGH, BEARINGS, SHELL_NAMES, dot, zoneOf } from '../src/geo.js';
 import { HULLS, ROLES, ROLE_ORDER, packBonus, DOCTRINE, REFITS, REFIT_ORDER, POWERS, RULES, DEFENCES, DEFENCE_ORDER, COLONY, REINFORCE, PLANS, LEVELS, HUNTER_PATTERNS, VAULT_LEVEL_ROUND, sendBackRefund } from '../src/data.js';
 import { shipStats, step } from '../src/sim.js';
-import { FIELDS } from '../src/fields/fields.js';
+import { FIELDS, cellNote } from '../src/fields/fields.js';
 import { ORDERS, ORDER, ORDER_LIST, give } from '../src/orders.js';
 import { dispatchFor, answerDispatch } from '../src/story.js';
 import { SECTORS, STRAYS, chooseSector, sectorOf, prizeText } from '../src/replay/sectors.js';
@@ -73,7 +73,7 @@ function look(s) {
   p(`== Round ${s.round}/${RULES.rounds} (${LEVELS[s.level].name}) | Flux ${s.flux} | ${s.phase === 'prep' ? 'Energy ' + G.energyLeft(s) + '/' + G.energyMax(s) + ' | ' : ''} Exposure ${s.exposure}/100 | Colony ${s.colony.hp}/${COLONY.hp}, mends ${LEVELS[s.level].mend} a round${s.colony.known ? ' (known to hunter)' : ''} | Fleet ${G.deployed(s).length}/${G.cap(s)} placed`);
   if (s.phase === 'salvage') { s.salvage.forEach((o, i) => p(`  Salvage ${i + 1}: ${o.title}. ${o.text} ${o.kind === 'derelict' ? POWERS[o.id] || '' : ''}`)); return; }
   if (sectorOf(s)) p(`Sector: ${SECTORS[sectorOf(s)].name}. ${SECTORS[sectorOf(s)].rule} Stop the wave: ${prizeText(s, sectorOf(s))}`);
-  if (s.field) p(`Battlefield: ${FIELDS[s.field.id].name}. ${FIELDS[s.field.id].rule} ${FIELDS[s.field.id].plan} Cells: ${(s.field.cells || []).join(', ')}`);
+  if (s.field) p(`Battlefield: ${FIELDS[s.field.id].name}. ${FIELDS[s.field.id].rule} ${FIELDS[s.field.id].plan} Cells: ${(s.field.cells || BOARD.filter(c => cellNote(s.field, LOW, c.id)).map(c => c.id + ' (' + cellNote(s.field, LOW, c.id) + ')')).join(', ')}`);
   p(`Hunter: ${s.wave.boss && !s.scanned ? 'Main fleet inbound. The bulkheads will be slow to close.' : s.wave.voice || s.wave.lines[0]}`);
   if (s.scanned) wave(s);
   for (const f of s.fleet) if (G.isRanged(s, f)) p(`  RANGED: #${f.uid} ${f.name} stands in a cell the hunter has measured. Fire there cannot be dodged and hits 40% harder. Move it one cell to spoil that.`);
@@ -83,6 +83,7 @@ function look(s) {
   p('Fleet:'); if (!s.fleet.length) p('  none');
   for (const f of s.fleet) p(`  #${f.uid} ${f.name}${f.damaged ? ' [DAMAGED 60% hull, repair ' + G.repairCostOf(f) + ']' : ''} ${f.placed ? SHELL_NAMES[f.placed.shell] + ' cell ' + cellLabel(s, f.placed.cell) : 'RESERVE'}${f.fresh ? '' : ' move ' + G.moveCost(f) + ' Energy'} | refits ${f.refits.length}/${HULLS[f.hull].slots} ${f.refits.map(r => REFITS[r].name).join(', ')} | ${shipLine(f, c)}`);
   if (s.parts.length) p('Spare parts: ' + s.parts.join(', '));
+  p('Form up would cost ' + formCost(s) + ' Energy.');
   p('Vault offers:'); for (const v of G.offeredShips(s)) p(`  ${v.id}: ${v.name} ${HULLS[v.hull].cost} Flux${s.held === v.id ? ' [HELD]' : ''} | ${shipLine(v, null)}`);
   if (s.defences.length) p('Defences: ' + s.defences.map(d => d.site + ' ' + DEFENCES[d.type].name + (d.reinforced ? ' (reinforced)' : '')).join(', '));
 }
@@ -121,6 +122,7 @@ function fight(s, orders = []) {
   if (fired.size) p('  Powers that fired: ' + [...fired].map(([n, k]) => n + ' ' + k).join(', '));
   if (entry.razed.length) p('  Defences lost: ' + entry.razed.join(', '));
   if (entry.orders) p('  Orders: ' + entry.orders.map(o => ORDERS[o.id].name + ' ' + { guns: 'did ' + o.n + ' damage', brace: 'kept off ' + o.n, dark: 'hid ' + o.n + ' ships' }[o.id]).join(', '));
+  for (const o of plan) if (!o.done) p('  Order ' + o.id + ' was never given: the fight ended first');
   if (entry.sector) p('  Sector ' + SECTORS[entry.sector.id].name + ': ' + (entry.sector.prize ? 'paid ' + entry.sector.prize : 'no pay'));
   if (entry.boss) p('  ' + (entry.boss.down ? bossEnding(s, entry) : 'The rare boss is still out there.'));
   return { ok: true, msg: '' };

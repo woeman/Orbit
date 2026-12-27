@@ -24,7 +24,7 @@ export function frame() {
   if (now === sig) return;
   sig = now; document.body.classList.toggle('has-orders', on);
   if (!on) return;
-  el.firstChild.innerHTML = `<b>${o.energy}</b>Energy`;
+  el.firstChild.innerHTML = `<b>${o.energy}</b>Energy<small>${ORDER.cost} each</small>`;
   for (const x of el.querySelectorAll('[data-order]')) {
     const k = x.dataset.order, spent = o.used.includes(k);
     x.classList.toggle('no', !!closed(b, k)); x.classList.toggle('live', k === 'brace' && bracing(b));

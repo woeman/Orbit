@@ -60,7 +60,7 @@ export class Guide {
       box.dataset.dir = above ? 'down' : 'up';
     } else {
       ring.style.display = 'none';
-      box.style.left = (W - bw) / 2 + 'px'; box.style.top = Math.max(8, Math.round(H * 0.16), $('hint').textContent ? $('hint').getBoundingClientRect().bottom + 8 : 0) + 'px'; box.dataset.dir = 'none';
+      box.style.left = (W - bw) / 2 + 'px'; box.style.top = Math.max(8, Math.round(H * 0.16), shown($('lines')) ? $('lines').getBoundingClientRect().bottom + 8 : 0, $('hint').textContent ? $('hint').getBoundingClientRect().bottom + 8 : 0) + 'px'; box.dataset.dir = 'none';
     }
     this.onMove();
   }

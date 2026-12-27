@@ -125,6 +125,12 @@ export function formUp(s) {
     aimed: G.deployed(s).filter(f => G.isRanged(s, f)), idle, least };
 }
 
+// What Form up would cost right now, for its button. Works on a copy.
+export function formCost(s) {
+  if (s.phase !== 'prep' || s.duel) return 0;
+  return formUp({ ...s, fleet: s.fleet.map(f => ({ ...f, placed: f.placed && { ...f.placed } })) }).spent;
+}
+
 // One whole prep phase for the smart bot. Returns captions for watch mode.
 export function smartPrep(s) {
   const cap = [];

@@ -104,3 +104,7 @@ button:active:not(:disabled){transform:scale(.965)}
 @media (max-width:380px){#fightTop .finst{padding:0 6px;font-size:14px}#fightTop #fColony{min-width:84px}}
 @media (min-width:860px){.motes{display:none}.title-art i{display:none}.title-art{inset:0;background-size:52% auto;background-repeat:no-repeat;background-position:50% 0;animation:none}}
 @media (prefers-reduced-motion:reduce){.title-art,.title-art i,.motes,.scene i,#edge.hot,.beat,.grow{animation:none}}
+/* Move cost sits at the foot of the picture, clear of the badge above it. */
+.card-pic .card-cost.mv{top:auto;bottom:4px}
+/* A locked charter still has to be readable: it says how to earn it. */
+#modal .opts button.choice:disabled{opacity:.72}
