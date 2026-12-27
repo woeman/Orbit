@@ -275,6 +275,9 @@ export const PLANS = {
   listen:  { name: 'Listening post', from: 3, text: 'A Listener sits on the side you leave empty and transmits. Exposure climbs until something destroys it.' },
 };
 
+// The same words, true of this wave: most sieges bring no Rasps.
+export const planText = w => (w.plan === 'siege' && !w.ships.some(x => x.pattern === 'rasp') ? 'Its heavy guns come straight for the colony.' : PLANS[w.plan].text);
+
 // How hard the hunter pushes. Chosen on the title screen.
 export const LEVELS = {
   calm:       { name: 'Calm',       wave: 0.9,   flux: 2, mend: 90, lastFight: 300, blurb: 'Smaller waves, 2 more Flux and faster colony repairs. A good first run.' },

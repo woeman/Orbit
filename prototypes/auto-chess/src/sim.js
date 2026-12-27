@@ -8,6 +8,7 @@ import * as STR from './replay/battle.js';
 import * as FIELD from './fields/battle.js';
 import * as MOON from './campaign/rules.js';
 import * as ORD from './orders.js';
+import * as AGAIN from './again.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -397,6 +398,7 @@ function pickTarget(b, u, cands) {
     else if (role === 'shade') s = e.hp / e.maxHp * 2 + d * 0.5;
     if (e.power === 'leader') s -= 1.5;
     if (u.side === 1 && e.uid === b.grudge) s -= 1.2;
+    if (u.again) s -= AGAIN.pull(u, e);
     if (onIt) { s -= b.focus * Math.min(3, onIt(e.uid)); if (e.hp <= u.st.dmg) s -= 0.5; }
     if (u.target === e.uid) s -= 0.4; // stick to a target
     if (s < bs) { bs = s; best = e; }
@@ -642,6 +644,7 @@ export function side(b, u, e, dmg, type) {
 
 export function applyDamage(b, u, e, dmg, ev) {
   dmg = ORD.taken(b, e, dmg);
+  if (e.again) dmg = AGAIN.taken(u, e, dmg);
   if (!e.fixed) dmg = SIG.soak(e, SIG.taken(b, u, e, STR.taken(b, u, e, dmg)));
   if (e.kind === 'colony') {
     const guard = b.units.find(o => o.alive && o.power === 'under' && o.shell === LOW && dot(BOARD[o.cell].dir, colonyDirOf(b)) > 0.7);
@@ -673,6 +676,7 @@ export function applyDamage(b, u, e, dmg, ev) {
   const real = Math.min(e.hp, dmg);
   if (e.kind === 'colony') { b.colonyDamage += real; u.onColony = (u.onColony || 0) + real; }
   e.hp -= real; ev.dmg = real; u.dealt += real;
+  if (e.side === 1 && !e.fixed) AGAIN.hurt(e, u, real);
   if (e.hp <= 0 && !STR.spared(b, e)) {
     e.alive = false; e.hp = 0; ev.killed = true; u.kills++;
     if (!e.fixed) b.occ.delete(key(e.shell, e.cell));
