@@ -6,8 +6,8 @@ import fs from 'node:fs';
 import * as G from '../src/game.js';
 import { formUp, formCost } from '../src/bot.js';
 import { BOARD, LOW, HIGH, BEARINGS, SHELL_NAMES, dot, zoneOf } from '../src/geo.js';
-import { HULLS, ROLES, ROLE_ORDER, packBonus, DOCTRINE, REFITS, REFIT_ORDER, POWERS, RULES, DEFENCES, DEFENCE_ORDER, COLONY, REINFORCE, PLANS, LEVELS, HUNTER_PATTERNS, VAULT_LEVEL_ROUND, sendBackRefund } from '../src/data.js';
-import { shipStats, step } from '../src/sim.js';
+import { HULLS, ROLES, ROLE_ORDER, packBonus, DOCTRINE, REFITS, REFIT_ORDER, POWERS, RULES, DEFENCES, DEFENCE_ORDER, COLONY, REINFORCE, PLANS, planText, LEVELS, HUNTER_PATTERNS, VAULT_LEVEL_ROUND, sendBackRefund } from '../src/data.js';
+import { shipStats, paced, step } from '../src/sim.js';
 import { FIELDS, cellNote } from '../src/fields/fields.js';
 import { ORDERS, ORDER, ORDER_LIST, give } from '../src/orders.js';
 import { dispatchFor, answerDispatch } from '../src/story.js';
@@ -39,7 +39,7 @@ const HELP = `Commands (separate several with ;):
   answer <1-3>           reply to a message         sector <name|none>  cross a strange sector, or don't`;
 
 function shipLine(f, counts) {
-  const st = shipStats(f, counts);
+  const st = paced(shipStats(f, counts), f.power || f.id);
   return `${HULLS[f.hull].name}, ${f.roles.map(r => ROLES[r].name).join('+')} | hull ${st.hp} dmg ${st.dmg} every ${st.everyS}s range ${st.range} dodge ${Math.round(st.evasion * 100)}%${st.cloakS ? ' cloak ' + st.cloakS + 's' : ''} | ${POWERS[f.power || f.id] || ''}`;
 }
 function cellLabel(s, id) {
@@ -70,11 +70,11 @@ function waiting(s) {
 }
 function look(s) {
   if (s.phase === 'over') { p(`RUN OVER. ${s.over.won ? 'SURVIVED' : 'LOST'}: ${s.over.why} Rounds: ${s.history.map(h => h.round + ':' + h.result).join(' ')}. Exposure ${s.exposure}, colony ${s.colony.hp}.`); return; }
-  p(`== Round ${s.round}/${RULES.rounds} (${LEVELS[s.level].name}) | Flux ${s.flux} | ${s.phase === 'prep' ? 'Energy ' + G.energyLeft(s) + '/' + G.energyMax(s) + ' | ' : ''} Exposure ${s.exposure}/100 | Colony ${s.colony.hp}/${COLONY.hp}, mends ${LEVELS[s.level].mend} a round${s.colony.known ? ' (known to hunter)' : ''} | Fleet ${G.deployed(s).length}/${G.cap(s)} placed`);
+  p(`== Round ${s.round}/${RULES.rounds} (${LEVELS[s.level].name}) | Flux ${s.flux} | ${s.phase === 'prep' ? 'Energy ' + G.energyLeft(s) + '/' + G.energyMax(s) + ' | ' : ''} Exposure ${s.exposure}/100 | Colony ${s.colony.hp}/${COLONY.hp}, mends ${LEVELS[s.level].mend} a round, patch costs ${G.patchCost(s)}${s.colony.known ? ' (known to hunter)' : ''} | Fleet ${G.deployed(s).length}/${G.cap(s)} placed`);
   if (s.phase === 'salvage') { s.salvage.forEach((o, i) => p(`  Salvage ${i + 1}: ${o.title}. ${o.text} ${o.kind === 'derelict' ? POWERS[o.id] || '' : ''}`)); return; }
   if (sectorOf(s)) p(`Sector: ${SECTORS[sectorOf(s)].name}. ${SECTORS[sectorOf(s)].rule} Stop the wave: ${prizeText(s, sectorOf(s))}`);
   if (s.field) p(`Battlefield: ${FIELDS[s.field.id].name}. ${FIELDS[s.field.id].rule} ${FIELDS[s.field.id].plan} Cells: ${(s.field.cells || BOARD.filter(c => cellNote(s.field, LOW, c.id)).map(c => c.id + ' (' + cellNote(s.field, LOW, c.id) + ')')).join(', ')}`);
-  p(`Hunter: ${s.wave.boss && !s.scanned ? 'Main fleet inbound. The bulkheads will be slow to close.' : s.wave.voice || s.wave.lines[0]}`);
+  p(`Hunter: ${s.wave.boss && !s.scanned ? 'Main fleet inbound. If it gets through, that alone adds ' + G.lossBase(s, true) + ' Exposure.' : s.wave.voice || s.wave.lines[0]}`);
   if (s.scanned) wave(s);
   for (const f of s.fleet) if (G.isRanged(s, f)) p(`  RANGED: #${f.uid} ${f.name} stands in a cell the hunter has measured. Fire there cannot be dodged and hits 40% harder. Move it one cell to spoil that.`);
   const c = G.playerRoleCounts(s), t = G.doctrineTiers(s);
@@ -89,7 +89,7 @@ function look(s) {
 }
 function wave(s) {
   const w = s.wave;
-  p(`SCAN: ${PLANS[w.plan].name}. ${PLANS[w.plan].text} ${w.ships.length} ships, mainly from ${BEARINGS[w.approach].name}${w.pincer != null ? ', others from ' + BEARINGS[w.pincer].name : ''}`);
+  p(`SCAN: ${PLANS[w.plan].name}. ${planText(w)} ${w.ships.length} ships, mainly from ${BEARINGS[w.approach].name}${w.pincer != null ? ', others from ' + BEARINGS[w.pincer].name : ''}`);
   for (const x of w.ships) p(`  ${x.name}: ${HULLS[x.hull].name} ${x.roles.map(r => ROLES[r].name).join('+')}${x.group !== 'main' ? ' [' + x.group + ']' : ''}${x.refits.length ? ' {' + x.refits.map(r => REFITS[r].name).join(', ') + '}' : ''} ${(HUNTER_PATTERNS[x.pattern] || {}).note || ''}`);
 }
 function fight(s, orders = []) {
@@ -114,7 +114,7 @@ function fight(s, orders = []) {
     }
   }
   const { entry } = G.resolveFight(s, b);
-  p(`${entry.result === 'win' ? 'WAVE STOPPED' : 'WAVE GOT THROUGH'} after ${entry.seconds}s (${entry.why}). ${entry.kills}/${entry.waveSize} destroyed, colony -${entry.colonyDamage}, ${entry.heard ? 'Listener signalled ' + entry.heard + ' times, ' : ''}Exposure +${entry.exposureDelta} to ${entry.exposure}. Plan was ${PLANS[entry.plan].name}.`);
+  p(`${entry.result === 'win' ? 'WAVE STOPPED' : 'WAVE GOT THROUGH'} after ${entry.seconds}s (${entry.why}). ${entry.kills}/${entry.waveSize} destroyed, colony -${entry.colonyDamage}, ${entry.heard ? 'Listener signalled ' + entry.heard + ' times, ' : ''}Exposure +${entry.gained}, now ${entry.exposure} of 100.${entry.shielded ? ' Shield domes soaked ' + entry.shielded + '.' : ''} Plan was ${PLANS[entry.plan].name}.`);
   p('  Damage dealt: ' + entry.fleet.map(x => x.name + ' ' + x.dealt + (x.kills ? ' (' + x.kills + ' kills)' : '') + (x.alive ? '' : ' DAMAGED')).join(', '));
   if (entry.raiders.length) p('  Colony hit by: ' + entry.raiders.map(x => x.n + ' ' + x.name + ' ' + x.dmg).join(', '));
   if (entry.guns.length) p('  Defences dealt: ' + entry.guns.map(x => x.name + ' ' + x.dealt + (x.kills ? ' (' + x.kills + ' kills)' : '')).join(', '));

@@ -68,3 +68,36 @@ Stake Flux on one ship doing one deed in the next fight. If it did and the wave 
 **Reported, not changed:** Final Notice and the free Widow Clause often do most of the damage. Rounds 5 to 7 were too safe for four players and hard for three. All guns is weak next to Brace. The last bulletin repeating one sentence is deliberate.
 
 **Not checked:** a real phone, sound by ear.
+
+## 28 December 2026 (branch `claude/nightly-2026-12-28`)
+
+Eleven AI player sessions: three on the live game (four text runs, one phone run on Calm), then eight on the bold idea across four versions.
+
+**Fixed**
+
+- First-run fight tips no longer sit over the menu, the settings or a ship's sheet.
+- A ship's sheet no longer hides the order buttons during a fight, and its hull number now moves with the fight.
+- A siege said its Rasps come for the colony even when it had none (123 of 185 sieges checked). It now describes the wave that is coming.
+- "It will come in blind" was shown when the hunter already knew where the colony was.
+- The last round's hunter line and the rare boss card now say how much Exposure a breach alone adds.
+- The final list of rounds shows the Exposure really added, and says that it stops at 100.
+- The Battlefields setting says that Calm has them only in rounds 4 and 6. The Returned's card says that it may carry more than its ship does.
+- `tools/table.mjs`: ship numbers match the page, plus the price of a patch and what the shield domes soaked. `tools/play.mjs` and `sweep.mjs` take `X=<letters>` to choose the extras, such as `X=o` for orders.
+- `test-nightly.mjs` covers the siege words, the known colony and the Exposure list.
+
+**The bold idea, taken out: Recurring Charge**
+
+The first big hunter ship destroyed from round 3 on came back every round, hardened against the ship that had hurt it most, and hunted that ship.
+
+- **Version 1** (`ac7d198`): three players said change it. Nobody noticed it in a fight.
+- **Versions 2 and 3** (not kept as commits): a name tag, a red line to its target, a late drop straight above it. Two phone players said keep, three others said change.
+- **Version 4** (`f09058c`): its first shot could not be dodged and hit twice as hard. Both deciding players said change it: it died every round and hardly ever cost them a ship.
+- **Tally:** 2 keep, 8 change, 0 remove. The rule set before version 4 was that both deciding players had to say keep.
+- **Balance with version 4 on:** 72% careful, 18% casual, against 70% and 23% without it. It hurt casual play more than careful play.
+- **Worth keeping in mind:** several players changed how they guarded a ship or timed Brace because of it, and the entrance was the best moment for two of them. A single returning ship can't threaten a full fleet unless it can really destroy its target.
+
+**Balance:** unchanged. Standard with orders, 240 seeds: 70% careful, 23% casual.
+
+**Reported, not changed:** rounds 1 and 2 are dull, and 5 and 6 too safe on Calm. Flux piles up in the middle of a run (39 unspent once). A ship that moves by itself can drift onto a vent and be lost. A ship's badge can sit on the hunter's message box on a phone. Tapping a storm cell shows its times, which reads like a move that worked.
+
+**Not checked:** a real phone, sound by ear.

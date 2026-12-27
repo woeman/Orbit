@@ -236,6 +236,7 @@ const list = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and
 // Every line here must be true of the fleet it last fought.
 export function learnedLines(memory, s) {
   const h = habits(memory), last = memory[memory.length - 1], lines = [];
+  if (!last && s && s.colony.known) return [(s.dossier ? 'It kept notes from last time. It has not seen this fleet yet, but' : 'It has never seen your fleet, but') + ' it already knows where the colony is.'];
   if (!last) return [s && s.dossier ? 'It kept notes from last time. It has not seen this fleet yet.' : 'It has never seen your fleet. It will come in blind.'];
   const has = r => (last.had ? last.had[r] : last.roles[r]) >= 1;
   if (s) {

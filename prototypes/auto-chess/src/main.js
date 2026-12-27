@@ -1,7 +1,7 @@
 // Page controller: wires the run state, the battle sim, the 3D view and the HUD.
 import { View } from './render.js';
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, cellPos, dot, dist, lineOfSight } from './geo.js';
-import { HULLS, HULL_ORDER, ROLES, ROLE_ORDER, DOCTRINE, REFITS, REFIT_ORDER, POWERS, DERELICTS, RULES, VAULT_LEVEL_ROUND, repairCost, sendBackRefund, ATTACKS, DEFENCES, DEFENCE_ORDER, REINFORCE, COLONY, PLANS, LEVELS, HUNTER_PATTERNS, HUNTER, PACK, packBonus, modelKey, lastRound } from './data.js';
+import { HULLS, HULL_ORDER, ROLES, ROLE_ORDER, DOCTRINE, REFITS, REFIT_ORDER, POWERS, DERELICTS, RULES, VAULT_LEVEL_ROUND, repairCost, sendBackRefund, ATTACKS, DEFENCES, DEFENCE_ORDER, REINFORCE, COLONY, PLANS, planText, LEVELS, HUNTER_PATTERNS, HUNTER, PACK, packBonus, modelKey, lastRound } from './data.js';
 import { UI_ASSETS } from 'virtual:ui-assets';
 import { SCENE_KEYS } from 'virtual:art-keys';
 import { asset } from './assets.js';
@@ -288,9 +288,9 @@ function refresh() {
   const w = s.wave;
   if (app.mode === 'play' && ['prep', 'salvage', 'route'].includes(s.phase)) saveRun(s);
   let hl = '<b>Hunter</b>' + esc(w.voice || w.lines[0]);
-  if (s.scanned) hl = `<b>${esc(PLANS[w.plan].name)}</b>${w.ships.length} ship${w.ships.length === 1 ? '' : 's'}, mainly from ${esc(BEARINGS[w.approach].name)}. ${esc(PLANS[w.plan].text)}`;
+  if (s.scanned) hl = `<b>${esc(PLANS[w.plan].name)}</b>${w.ships.length} ship${w.ships.length === 1 ? '' : 's'}, mainly from ${esc(BEARINGS[w.approach].name)}. ${esc(planText(w))}`;
   if (w.rare && !s.scanned) hl = Replay.hunterNote(s);
-  else if (w.boss && !s.scanned) hl = '<b>Hunter</b>Main fleet inbound. The bulkheads will be slow to close.';
+  else if (w.boss && !s.scanned) hl = '<b>Hunter</b>Main fleet inbound. If it gets through, that alone adds ' + G.lossBase(s, true) + ' Exposure.';
   $('hunterLine').innerHTML = hl;
   for (const b of document.querySelectorAll('#lines button')) b.classList.toggle('on', b.dataset.line === app.line);
 
@@ -489,7 +489,7 @@ function lastSplit(s) {
   const h = s.history[s.history.length - 1];
   if (!h || h.result === 'win' || h.exposureDelta < 15) return '';
   const base = G.lossBase(s, h.round === lastRound(s));
-  return `<div class="split"><span>Last round: ${base} for the breach, ${h.survivorPts * RULES.exposure.perSurvivorPoint} for hunter ships still flying, ${h.colonyExp} for colony damage${h.heard ? ', ' + h.heard + ' for the Listener' : ''}</span></div>`;
+  return `<div class="split"><span>Last round: ${base} for the breach, ${h.survivorPts * RULES.exposure.perSurvivorPoint} for hunter ships still flying, ${h.colonyExp} for colony damage${h.heard ? ', ' + h.heard + ' for the Listener' : ''}${h.gained < h.exposureDelta ? '. It stops at ' + RULES.exposure.max : ''}</span></div>`;
 }
 // A defence in numbers, the same ones the fight uses.
 function defenceLine(type, reinforced) {
@@ -509,7 +509,7 @@ function openSheet(what, quiet) {
     const bu = app.battle ? app.battle.units.find(u => u.uid === f.uid && !u.kind) : null;
     const st = bu ? bu.st : paced(shipStats(f, G.playerRoleCounts(s)), f.power);
     const slots = HULLS[f.hull].slots;
-    const hpSub = bu ? ` · ${Math.max(0, Math.round(bu.hp))}/${bu.maxHp} hull` : (f.damaged ? ' · <span style="color:var(--warn)">Damaged (60% hull)</span>' : '');
+    const hpSub = bu ? ` · <span id="shHull">${Math.max(0, Math.round(bu.hp))}/${bu.maxHp}</span> hull` : (f.damaged ? ' · <span style="color:var(--warn)">Damaged (60% hull)</span>' : '');
     html += `<div class="sh-top">
         <img class="sh-thumb" src="${shipThumb(f.hull, 0)}" alt="${esc(HULLS[f.hull].name)}">
         <div>
@@ -1308,6 +1308,7 @@ function fightTick(dt) {
     }
   }
   Boss.bossFrame(dt * view.fxRate);
+  if (app.sheetFor && app.sheetFor.uid) { const u = b.units.find(x => x.uid === app.sheetFor.uid); if (u && $('shHull')) setText('shHull', Math.max(0, Math.round(u.hp)) + '/' + u.maxHp); }
   sound.heat(app.paused ? 0 : Math.min(1, 0.25 + view.dir.heat));
   const t = Math.max(0, RULES.fightCapS - Math.floor(b.tick / RULES.tickHz));
   setText('clock', '0:' + String(t).padStart(2, '0'));
@@ -1481,7 +1482,7 @@ function endScreen(e) {
     ${app.mode === 'play' ? Replay.endBlock(s, app.extras) : ''}
     <div class="sect">Your fleet's damage</div>${damageBars(career(s).slice(0, 6))}
     <div class="sect">Rounds</div>
-    <div class="ledger">${s.history.map(h => `<div><span>R${h.round} · ${h.result === 'win' ? 'Stopped' : 'Breach'} · ${esc(BEARINGS[h.approach].name)}</span><span>+${h.exposureDelta}</span></div>`).join('')}${lastSplit(s)}</div>
+    <div class="ledger">${s.history.map(h => `<div><span>R${h.round} · ${h.result === 'win' ? 'Stopped' : 'Breach'} · ${esc(BEARINGS[h.approach].name)}</span><span>+${h.gained ?? h.exposureDelta}</span></div>`).join('')}${lastSplit(s)}</div>
     <div class="opts">
       <button class="primary" id="eAgain"><b>Play again →</b></button>
       <button class="outline" id="eLevel" style="display:none"></button>
@@ -1561,6 +1562,8 @@ async function runWatch() {
 // ---------- the guided first run ----------
 const inPrep = () => app.s && app.mode === 'play' && app.s.phase === 'prep' && !$('modal').classList.contains('open');
 const noSheet = () => !$('sheet').classList.contains('open');
+// A fight on screen with nothing over it.
+const fightClear = () => app.mode === 'play' && app.battle && app.intro <= 0 && !app.battle.over && noSheet() && !$('modal').classList.contains('open');
 const guide = new Guide([
   { id: 'vault', when: () => inPrep() && noSheet(), at: () => { if (app.tab !== 'vault') { app.tab = 'vault'; refresh(); } return document.querySelector('#cards .card'); },
     done: () => app.s && (app.s.fleet.length > 0 || !noSheet()), text: '<b>The vault.</b> Every ship is one of a kind. Tap one to see what it does.' },
@@ -1574,9 +1577,9 @@ const guide = new Guide([
     text: 'A <b>scan</b> spends Energy to show which side the wave comes from, and how. Energy refills every round.' },
   { id: 'launch', when: () => inPrep() && G.deployed(app.s).length > 0 && noSheet(), at: () => $('fightBtn'), done: () => app.s && (app.s.phase !== 'prep' || app.s.round > 1),
     get text() { return 'When you are happy, <b>launch</b>. Your ships fight by themselves' + (app.s && G.ordersOn(app.s) ? ', and Energy you have left pays for orders during the fight.' : '.'); } },
-  { id: 'fight', when: () => app.mode === 'play' && app.battle && app.intro <= 0 && !app.battle.over, at: () => document.querySelector('#fightBar .spd'), ok: 'Got it', done: () => app.s && app.s.round > 1,
+  { id: 'fight', when: () => fightClear(), at: () => document.querySelector('#fightBar .spd'), ok: 'Got it', done: () => app.s && app.s.round > 1,
     text: 'Drag and pinch to look around. Speed it up here, or tap a ship to see how it is doing.' },
-  { id: 'orders', when: () => app.mode === 'play' && app.battle && app.battle.orders && app.battle.orders.energy >= ORDER.cost && app.intro <= 0 && !app.battle.over, at: () => document.querySelector('[data-order=guns]'), ok: 'Got it', done: () => app.battle && app.battle.orders && app.battle.orders.used.length > 0,
+  { id: 'orders', when: () => fightClear() && app.battle.orders && app.battle.orders.energy >= ORDER.cost, at: () => document.querySelector('[data-order=guns]'), ok: 'Got it', done: () => app.battle && app.battle.orders && app.battle.orders.used.length > 0,
     text: 'Energy you saved pays for <b>orders</b>. Give one when it counts, or pause first and think.' },
   { id: 'salvage', when: () => app.s && app.mode === 'play' && app.s.phase === 'salvage' && !!document.querySelector('[data-salv]'), at: () => document.querySelector('[data-salv]'), ok: 'Got it', done: () => app.s && app.s.round > 1,
     text: 'After each fight, <b>take one</b> piece of salvage. Spare parts fit any ship with a free slot.' },

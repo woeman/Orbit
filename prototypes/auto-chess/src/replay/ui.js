@@ -13,6 +13,7 @@ import { SECTORS, STRAYS, chooseSector, sectorOf, prizeText } from './sectors.js
 import { HUNTER_PATTERNS } from '../data.js';
 import { log, saveLog } from './log.js';
 import * as War from '../campaign/ui.js';
+import { lossBase } from '../game.js';
 
 export const SHIPPED = { daily: true, unlocks: true, bosses: true, sectors: true, fields: true, orders: true };
 export const on = k => SHIPPED[k] && settings[k] !== false;
@@ -87,7 +88,7 @@ function logScreen() {
 // ---------- settings ----------
 export const settingsRows = row => {
   const r = [['daily', 'Daily challenge', 'One shared run a day, with a twist'], ['unlocks', 'Charters', 'New ways to start a run, earned by playing'],
-    ['bosses', 'Rare bosses', 'Sometimes something else leads the last wave. Off also stops the Grave Bell tolling'], ['sectors', 'Strange sectors', 'Before rounds 3, 5 and 7, choose the sky you fight under'], ['fields', 'Battlefields', 'In rounds 2, 4 and 6 the moon takes part: vents, storms, debris or a dying station'], ['orders', 'Fleet orders', 'Energy you save before a launch pays for orders during the fight. Later waves are slightly bigger. Not in the war for Saturn']].filter(x => SHIPPED[x[0]]);
+    ['bosses', 'Rare bosses', 'Sometimes something else leads the last wave. Off also stops the Grave Bell tolling'], ['sectors', 'Strange sectors', 'Before rounds 3, 5 and 7, choose the sky you fight under'], ['fields', 'Battlefields', 'In rounds 2, 4 and 6 (only 4 and 6 on Calm) the moon takes part: vents, storms, debris or a dying station'], ['orders', 'Fleet orders', 'Energy you save before a launch pays for orders during the fight. Later waves are slightly bigger. Not in the war for Saturn']].filter(x => SHIPPED[x[0]]);
   return r.length ? `<div class="sect">Replay extras, from your next run</div>${r.map(x => row(...x)).join('')}` : '';
 };
 
@@ -104,7 +105,7 @@ export function between(s) {
   if ((s.wave.rare || bellTolls(s)) && !s.bossTold) {
     const t = bossText(bossOf(s), s.wave.copied);
     host.showModal(`<div class="eyebrow">${esc(t.eyebrow)}</div><h1 class="loss">${esc(t.title)}</h1><p class="story">${esc(t.warn)}</p>
-      <div class="rulebox"><b>What it does</b>${esc(t.rule)}</div><p>It leads the last wave${s.wave.rare && !s.camp ? ' in place of the Grave Bell' : ''}.</p>
+      <div class="rulebox"><b>What it does</b>${esc(t.rule)}</div><p>It leads the last wave${s.wave.rare && !s.camp ? ' in place of the Grave Bell' : ''}. If that wave gets through, it adds ${lossBase(s, true)} Exposure before anything else is counted.</p>
       <div class="opts"><button class="primary" id="bGo"><b>Ready the fleet →</b></button></div>`);
     host.play('toll');
     $('bGo').onclick = () => { s.bossTold = true; host.closeModal(); host.refresh(); };
