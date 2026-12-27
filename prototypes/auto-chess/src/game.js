@@ -437,6 +437,7 @@ export function resolveFight(s, b) {
   // Every hit on the colony tells the hunter something about where we came from.
   const colonyExp = Math.floor(b.colonyDamage / COLONY.exposurePerDamage);
   delta += colonyExp + b.heard;
+  const was = s.exposure;
   s.exposure = Math.min(E.max, s.exposure + delta);
   s.colony.hp = Math.max(0, b.colonyHp);
   const lost = [], razed = [], gone = [];
@@ -465,7 +466,7 @@ export function resolveFight(s, b) {
   s.lastMind = s.wave.mind; s.lastRanged = s.wave.ranged || [];
   s.planLog.push(s.wave.plan);
   s.formations = (s.formations || []).concat(formationKey(s));
-  const entry = { round: s.round, result: b.result, why: b.why, exposureDelta: delta, exposure: s.exposure, lost,
+  const entry = { round: s.round, result: b.result, why: b.why, exposureDelta: delta, gained: s.exposure - was, exposure: s.exposure, lost,
     kills: b.units.filter(u => u.side === 1 && !u.alive && !u.dormant).length, waveSize: b.units.filter(u => u.side === 1 && !u.dormant).length, survivorPts,
     loot: b.loot, plan: s.wave.plan,
     fleet: b.units.filter(u => u.side === 0 && !u.fixed).map(u => ({ uid: u.uid, name: u.name, hull: u.hull, dealt: Math.round(u.dealt), kills: u.kills, alive: u.alive })).sort((x, y) => y.dealt - x.dealt),

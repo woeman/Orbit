@@ -220,6 +220,7 @@ export function buildWave(s, colonyDir, force) {
   if (how === 'feint') for (const i of order) if (!apart.has(i)) ships[i].arriveS = Math.round(g.feintS);
   if (how === 'reserve') every.forEach(i => { ships[i].arriveS = Math.round(g.waitS); });
   if (rare) for (let i = 0; i <= bossDef(rare).escort.length; i++) { apart.delete(i); delete ships[i].arriveS; } // a rare boss leads its wave, and its Voices come with it
+  if (again && ships.length > 1) { apart.delete(back); ships[back].arriveS = Again.AGAIN.lateS; } // it lets the rest go first
   for (const i of order) {
     const dir = BEARINGS[apart.has(i) ? pincer : approach].dir;
     const skip = Math.floor(r() * 2);

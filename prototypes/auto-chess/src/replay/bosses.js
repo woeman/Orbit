@@ -25,7 +25,7 @@ export const BOSSES = {
   returned: { pattern: 'returned', escort: [], cost: 9,
     title: 'The Returned', eyebrow: 'One of your callsigns',
     warn: 'The largest contact is answering to the callsign {ship}. {ship} is in its berth. I have checked twice.',
-    rule: 'It carries the roles and refits of {ship}, your hardest hitter, on a Titan’s hull. {ship} does half damage to it, so bring something else. At half hull it appears beside {ship}.',
+    rule: 'It carries the roles and refits of {ship}, and maybe more. {ship} is your hardest hitter, and this is a Titan’s hull. {ship} does half damage to it, so bring something else. At half hull it appears beside {ship}.',
     act: 'It found {ship}', fall: 'The callsign is free',
     hunterLine: '{ship} is reporting in from the wrong side of the wave.',
     end: 'The wreck carried a hull number from our own yard. The yard has not cut that number yet.' },

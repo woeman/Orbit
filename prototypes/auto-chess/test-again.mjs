@@ -1,8 +1,8 @@
 // The ship that comes back: node test-again.mjs
 import * as G from './src/game.js';
 import * as B from './src/bot.js';
-import { runToEnd, battleHash } from './src/sim.js';
-import { AGAIN, about, report, line, due, cost, taken } from './src/again.js';
+import { runToEnd, step, battleHash } from './src/sim.js';
+import { AGAIN, markOf, about, report, line, due, cost, taken } from './src/again.js';
 import { planText } from './src/data.js';
 import { learnedLines } from './src/hunter.js';
 let bad = 0, n = 0; const ok = (name, v) => { n++; if (!v) bad++; console.log((v ? 'ok   ' : 'FAIL ') + name); };
@@ -39,6 +39,10 @@ ok('the same run twice is the same run', same);
 { const a = [], b = []; play(5, null, (s, x) => x && a.push(battleHash(x))); play(5, { b: 0 }, (s, x) => x && b.push(battleHash(x))); ok('without the switch nothing returns', a.join() === b.join()); }
 { const s = play(7, { r: 1 }), t = JSON.parse(JSON.stringify(s)); ok('it survives a save', JSON.stringify(t.again) === JSON.stringify(s.again)); }
 ok('no crew, no dashes, nothing hidden, nothing missing', !/crew|captain|Attention|—|undefined|null|NaN/i.test(words));
+{ let hunts = 0, reached = 0; // it goes for its ship, and usually gets a shot at it
+  for (let seed = 1; seed <= 40; seed++) { const s = G.newRun(seed, 'standard', { r: 1 }); for (let i = 0; i < 4 && s.phase !== 'over'; i++) { B.smartPrep(s); const b = G.startFight(s).battle, u = b.units.find(x => x.again), m = u && markOf(b, u); let shot = false; while (!b.over) { step(b); if (m && b.events.some(e => e.type === 'fire' && e.from === u.uid && e.to === m.uid)) shot = true; } if (m) { hunts++; if (shot) reached++; } G.resolveFight(s, b); if (s.phase === 'salvage') B.smartSalvage(s); } }
+  ok(`it hunts the ship it says it hunts (${reached} of ${hunts})`, hunts > 15 && reached / hunts > 0.5); }
+{ const a = { pattern: 'spear', since: 3, falls: 2, scars: [{ id: 'bylaw', name: 'Bylaw' }] }, f = { id: 'bylaw', placed: { shell: 1, cell: 1 } }; ok('it says so when its ship is not on the board', /hunts Bylaw/.test(about(a, { fleet: [f] })) && /nobody to hunt/.test(about(a, { fleet: [{ ...f, placed: null }] })) && /nobody to hunt/.test(about(a, { fleet: [] }))); }
 { const w = { plan: 'siege', ships: [{ pattern: 'spear' }] }; ok('a siege with no Rasps does not promise any', !/Rasp/.test(planText(w)) && /Rasp/.test(planText({ plan: 'siege', ships: [{ pattern: 'rasp' }] }))); }
 { const s = G.newRun(1, 'standard'); s.colony.known = true; ok('a hunter that knows the colony does not come in blind', !/blind/.test(learnedLines([], s)[0])); }
 console.log(`\n${n - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0);

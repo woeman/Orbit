@@ -14,6 +14,7 @@ import { HUNTER_PATTERNS } from '../data.js';
 import { log, saveLog } from './log.js';
 import * as War from '../campaign/ui.js';
 import * as Again from '../again.js';
+import { lossBase } from '../game.js';
 
 export const SHIPPED = { daily: true, unlocks: true, bosses: true, sectors: true, fields: true, orders: true, again: true };
 export const on = k => SHIPPED[k] && settings[k] !== false;
@@ -105,7 +106,7 @@ export function between(s) {
   if ((s.wave.rare || bellTolls(s)) && !s.bossTold) {
     const t = bossText(bossOf(s), s.wave.copied);
     host.showModal(`<div class="eyebrow">${esc(t.eyebrow)}</div><h1 class="loss">${esc(t.title)}</h1><p class="story">${esc(t.warn)}</p>
-      <div class="rulebox"><b>What it does</b>${esc(t.rule)}</div><p>It leads the last wave${s.wave.rare && !s.camp ? ' in place of the Grave Bell' : ''}.</p>
+      <div class="rulebox"><b>What it does</b>${esc(t.rule)}</div><p>It leads the last wave${s.wave.rare && !s.camp ? ' in place of the Grave Bell' : ''}. If that wave gets through, it adds ${lossBase(s, true)} Exposure before anything else is counted.</p>
       <div class="opts"><button class="primary" id="bGo"><b>Ready the fleet →</b></button></div>`);
     host.play('toll');
     $('bGo').onclick = () => { s.bossTold = true; host.closeModal(); host.refresh(); };
@@ -136,7 +137,7 @@ export function strip(s) {
 export function strangeSheet(s, what) {
   if (what === 'moon') return War.sheet(s);
   if (what === 'boss' && bossOf(s)) { const t = bossText(bossOf(s), s.wave.copied); return `<div class="eyebrow">${esc(t.eyebrow)}</div><h2 style="color:var(--warn)">${esc(t.title)}</h2><div class="roleline">${esc(t.warn)}</div><div class="rulebox"><b>What it does</b>${esc(t.rule)}</div>`; }
-  if (what === 'again') return Again.due(s) ? `<div class="eyebrow">In this wave</div><h2 style="color:var(--warn)">${Again.AGAIN.name}</h2><div class="roleline">${esc(Again.about(s.again))}</div>` : '';
+  if (what === 'again') return Again.due(s) ? `<div class="eyebrow">In this wave</div><h2 style="color:var(--warn)">${Again.AGAIN.name}</h2><div class="roleline">${esc(Again.about(s.again, s))}</div>` : '';
   const id = sectorOf(s); if (!id) return '';
   const c = SECTORS[id];
   return `<div class="eyebrow">Strange sector, this fight only</div><h2>${esc(c.name)}</h2><div class="roleline">${esc(c.text)}</div><div class="rulebox"><b>For both sides</b>${esc(c.rule)}</div><div class="roleline">Stop the wave: ${esc(prizeText(s, id))}.</div>`;
