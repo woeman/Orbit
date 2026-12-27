@@ -11,7 +11,6 @@ import { rng, hashStr } from './sim.js';
 import { bossDef, rareFor, dressBoss, bossText } from './replay/bosses.js';
 import { pickVoice } from './hunter-voice.js';
 import * as Camp from './campaign/run.js';
-import * as Again from './again.js';
 import BRED from './hunter-minds.json' with { type: 'json' };
 
 export const MINDS = BRED.minds;
@@ -160,9 +159,6 @@ export function buildWave(s, colonyDir, force) {
   if (rare) { units.push(bossDef(rare).pattern, ...bossDef(rare).escort); budget -= bossDef(rare).cost; }
   else if (boss) { units.push('bell'); budget -= HULLS.titan.points; }
   if (plan === 'listen') { units.push('listener'); budget -= patternPoints('listener'); }
-  const again = Again.due(s); // paid for out of the wave, like any other ship
-  const back = again ? units.push(again.pattern) - 1 : -1;
-  if (again) budget -= Again.cost(again);
   if (f.dark >= 0.5 && budget >= 2) { units.push('lamp'); budget -= 2; }
   let guard = 50;
   while (budget > 0 && guard-- > 0) {
@@ -184,7 +180,6 @@ export function buildWave(s, colonyDir, force) {
     const p = HUNTER_PATTERNS[k];
     return { pattern: k, name: p.name, hull: p.hull, roles: p.roles.slice(), refits: (p.refits || []).slice(), ...(p.siege ? { siege: true } : {}), ...(p.hatch ? { hatch: p.hatch } : {}), ...(p.listens ? { listens: true } : {}) };
   });
-  if (again) Again.dress(ships[back], again);
   const copied = rare ? dressBoss(s, rare, ships[0]) : null;
   // Refits: more as the run goes on, aimed at what it learned.
   const refitCount = Math.floor((s.round - 1) / 2) + (boss ? 2 : 0);
@@ -220,7 +215,6 @@ export function buildWave(s, colonyDir, force) {
   if (how === 'feint') for (const i of order) if (!apart.has(i)) ships[i].arriveS = Math.round(g.feintS);
   if (how === 'reserve') every.forEach(i => { ships[i].arriveS = Math.round(g.waitS); });
   if (rare) for (let i = 0; i <= bossDef(rare).escort.length; i++) { apart.delete(i); delete ships[i].arriveS; } // a rare boss leads its wave, and its Voices come with it
-  if (again && ships.length > 1) { apart.delete(back); ships[back].arriveS = Again.AGAIN.lateS; } // it lets the rest go first
   for (const i of order) {
     const dir = BEARINGS[apart.has(i) ? pincer : approach].dir;
     const skip = Math.floor(r() * 2);
@@ -232,7 +226,6 @@ export function buildWave(s, colonyDir, force) {
   const ranged = rangedCells(s), grudge = grudgeOf(s);
   s.wave = { approach, pincer, ships, lines: [], voice: null, boss, plan: how, mind: mind.id, ranged, grudge, focus: s.round >= rule.focusFrom ? g.focus : 0 };
   s.wave.lines = learnedLines(s.memory, s);
-  if (again) s.wave.lines.unshift(Again.line(again));
   if (rare) { s.wave.rare = rare; s.wave.copied = copied; }
   s.wave.voice = rare ? bossText(rare, copied).hunterLine : pickVoice(s, h, colonyDir);
   s.scanned = false;

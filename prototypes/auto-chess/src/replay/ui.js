@@ -13,10 +13,9 @@ import { SECTORS, STRAYS, chooseSector, sectorOf, prizeText } from './sectors.js
 import { HUNTER_PATTERNS } from '../data.js';
 import { log, saveLog } from './log.js';
 import * as War from '../campaign/ui.js';
-import * as Again from '../again.js';
 import { lossBase } from '../game.js';
 
-export const SHIPPED = { daily: true, unlocks: true, bosses: true, sectors: true, fields: true, orders: true, again: true };
+export const SHIPPED = { daily: true, unlocks: true, bosses: true, sectors: true, fields: true, orders: true };
 export const on = k => SHIPPED[k] && settings[k] !== false;
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -24,20 +23,20 @@ let host = null; // { showModal, closeModal, toast, play, refresh, startRun, tit
 export const connect = h => { host = h; };
 
 // ---------- which extras a run plays with ----------
-const tidy = x => (x.b || x.s || x.f || x.o || x.r || x.charter || x.daily ? x : null);
-const base = () => ({ ...(on('bosses') ? { b: 1 } : {}), ...(on('sectors') ? { s: 1 } : {}), ...(on('fields') ? { f: 1 } : {}), ...(on('orders') ? { o: 1 } : {}), ...(on('again') ? { r: 1 } : {}) });
+const tidy = x => (x.b || x.s || x.f || x.o || x.charter || x.daily ? x : null);
+const base = () => ({ ...(on('bosses') ? { b: 1 } : {}), ...(on('sectors') ? { s: 1 } : {}), ...(on('fields') ? { f: 1 } : {}), ...(on('orders') ? { o: 1 } : {}) });
 const charterNow = () => (on('unlocks') && log.charters.includes(log.charter) ? log.charter : 'standard');
 export function freshExtras() {
   const c = charterNow();
   return tidy({ ...base(), ...(c !== 'standard' ? { charter: c } : {}) });
 }
 // A shared address carries its extras after a ~, so it replays the same run.
-export function hashTail(x) { return x ? '~' + (x.b ? 'b' : '') + (x.s ? 's' : '') + (x.f ? 'f' : '') + (x.o ? 'o' : '') + (x.r ? 'r' : '') + (x.charter ? '.' + x.charter : '') + (x.daily ? '.' + x.daily : '') : ''; }
+export function hashTail(x) { return x ? '~' + (x.b ? 'b' : '') + (x.s ? 's' : '') + (x.f ? 'f' : '') + (x.o ? 'o' : '') + (x.charter ? '.' + x.charter : '') + (x.daily ? '.' + x.daily : '') : ''; }
 export function extrasFromHash(hash) {
   if (!/seed-\d/.test(hash)) return undefined;
-  const m = hash.match(/~([bsfor]*)((?:\.[\w-]+)*)/);
+  const m = hash.match(/~([bsfo]*)((?:\.[\w-]+)*)/);
   if (!m) return null;
-  const x = { ...(m[1].includes('b') ? { b: 1 } : {}), ...(m[1].includes('s') ? { s: 1 } : {}), ...(m[1].includes('f') ? { f: 1 } : {}), ...(m[1].includes('o') ? { o: 1 } : {}), ...(m[1].includes('r') ? { r: 1 } : {}) };
+  const x = { ...(m[1].includes('b') ? { b: 1 } : {}), ...(m[1].includes('s') ? { s: 1 } : {}), ...(m[1].includes('f') ? { f: 1 } : {}), ...(m[1].includes('o') ? { o: 1 } : {}) };
   for (const t of m[2].split('.').filter(Boolean)) { if (isDay(t)) x.daily = t; else if (CHARTERS.some(c => c.id === t && c.id !== 'standard')) x.charter = t; }
   return tidy(x);
 }
@@ -89,7 +88,7 @@ function logScreen() {
 // ---------- settings ----------
 export const settingsRows = row => {
   const r = [['daily', 'Daily challenge', 'One shared run a day, with a twist'], ['unlocks', 'Charters', 'New ways to start a run, earned by playing'],
-    ['bosses', 'Rare bosses', 'Sometimes something else leads the last wave. Off also stops the Grave Bell tolling'], ['sectors', 'Strange sectors', 'Before rounds 3, 5 and 7, choose the sky you fight under'], ['fields', 'Battlefields', 'In rounds 2, 4 and 6 (only 4 and 6 on Calm) the moon takes part: vents, storms, debris or a dying station'], ['orders', 'Fleet orders', 'Energy you save before a launch pays for orders during the fight. Later waves are slightly bigger. Not in the war for Saturn'], ['again', 'Recurring Charge', 'From round 4, one hunter ship you destroyed keeps coming back, hardened against the ship that hurt it most. Not in the war for Saturn']].filter(x => SHIPPED[x[0]]);
+    ['bosses', 'Rare bosses', 'Sometimes something else leads the last wave. Off also stops the Grave Bell tolling'], ['sectors', 'Strange sectors', 'Before rounds 3, 5 and 7, choose the sky you fight under'], ['fields', 'Battlefields', 'In rounds 2, 4 and 6 (only 4 and 6 on Calm) the moon takes part: vents, storms, debris or a dying station'], ['orders', 'Fleet orders', 'Energy you save before a launch pays for orders during the fight. Later waves are slightly bigger. Not in the war for Saturn']].filter(x => SHIPPED[x[0]]);
   return r.length ? `<div class="sect">Replay extras, from your next run</div>${r.map(x => row(...x)).join('')}` : '';
 };
 
@@ -130,14 +129,12 @@ export const hunterNote = s => (s.wave.rare ? '<b>Hunter</b>' + esc(s.wave.voice
 export function strip(s) {
   const id = sectorOf(s), out = [War.strip(s)];
   if (s.wave.rare || bellTolls(s)) out.push(`<button class="doc t2" data-strange="boss">${esc(bossText(bossOf(s)).title)}</button>`);
-  if (Again.due(s) && s.phase !== 'over') out.push(`<button class="doc t2" data-strange="again">${Again.AGAIN.name}</button>`);
   if (id) out.push(`<button class="doc t2" data-strange="sector" style="border-color:${SECTORS[id].tint}"><i style="background:${SECTORS[id].tint}"></i>${esc(SECTORS[id].name)}</button>`);
   return out.join('');
 }
 export function strangeSheet(s, what) {
   if (what === 'moon') return War.sheet(s);
   if (what === 'boss' && bossOf(s)) { const t = bossText(bossOf(s), s.wave.copied); return `<div class="eyebrow">${esc(t.eyebrow)}</div><h2 style="color:var(--warn)">${esc(t.title)}</h2><div class="roleline">${esc(t.warn)}</div><div class="rulebox"><b>What it does</b>${esc(t.rule)}</div>`; }
-  if (what === 'again') return Again.due(s) ? `<div class="eyebrow">In this wave</div><h2 style="color:var(--warn)">${Again.AGAIN.name}</h2><div class="roleline">${esc(Again.about(s.again, s))}</div>` : '';
   const id = sectorOf(s); if (!id) return '';
   const c = SECTORS[id];
   return `<div class="eyebrow">Strange sector, this fight only</div><h2>${esc(c.name)}</h2><div class="roleline">${esc(c.text)}</div><div class="rulebox"><b>For both sides</b>${esc(c.rule)}</div><div class="roleline">Stop the wave: ${esc(prizeText(s, id))}.</div>`;

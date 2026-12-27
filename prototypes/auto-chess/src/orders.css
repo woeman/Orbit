@@ -16,4 +16,3 @@
 #orders span small{font-size:9.5px;white-space:nowrap;color:var(--text)}
 /* A ship's sheet sits above the orders, so they can be given with it open. */
 .has-orders #sheet.fight-sheet{bottom:calc(114px + var(--safeB));max-height:33vh}
-.ptag.again{border-color:#e06a5c;color:#f0a79c;transition:opacity .2s}

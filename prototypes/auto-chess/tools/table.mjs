@@ -9,7 +9,6 @@ import { BOARD, LOW, HIGH, BEARINGS, SHELL_NAMES, dot, zoneOf } from '../src/geo
 import { HULLS, ROLES, ROLE_ORDER, packBonus, DOCTRINE, REFITS, REFIT_ORDER, POWERS, RULES, DEFENCES, DEFENCE_ORDER, COLONY, REINFORCE, PLANS, planText, LEVELS, HUNTER_PATTERNS, VAULT_LEVEL_ROUND, sendBackRefund } from '../src/data.js';
 import { shipStats, paced, step } from '../src/sim.js';
 import { FIELDS, cellNote } from '../src/fields/fields.js';
-import { about as againAbout, report as againReport, due as againDue, markOf } from '../src/again.js';
 import { ORDERS, ORDER, ORDER_LIST, give } from '../src/orders.js';
 import { dispatchFor, answerDispatch } from '../src/story.js';
 import { SECTORS, STRAYS, chooseSector, sectorOf, prizeText } from '../src/replay/sectors.js';
@@ -77,7 +76,6 @@ function look(s) {
   if (s.field) p(`Battlefield: ${FIELDS[s.field.id].name}. ${FIELDS[s.field.id].rule} ${FIELDS[s.field.id].plan} Cells: ${(s.field.cells || BOARD.filter(c => cellNote(s.field, LOW, c.id)).map(c => c.id + ' (' + cellNote(s.field, LOW, c.id) + ')')).join(', ')}`);
   p(`Hunter: ${s.wave.boss && !s.scanned ? 'Main fleet inbound. If it gets through, that alone adds ' + G.lossBase(s, true) + ' Exposure.' : s.wave.voice || s.wave.lines[0]}`);
   if (s.scanned) wave(s);
-  if (againDue(s)) p('Recurring Charge: ' + againAbout(s.again, s));
   for (const f of s.fleet) if (G.isRanged(s, f)) p(`  RANGED: #${f.uid} ${f.name} stands in a cell the hunter has measured. Fire there cannot be dodged and hits 40% harder. Move it one cell to spoil that.`);
   const c = G.playerRoleCounts(s), t = G.doctrineTiers(s);
   p('Doctrine: ' + ROLE_ORDER.map(r => ROLES[r].name + ' ' + c[r] + (t[r].tier ? ' (' + DOCTRINE[r][t[r].tier] + ')' : '')).join(', '));
@@ -102,7 +100,6 @@ function fight(s, orders = []) {
   while (!b.over) {
     for (const o of plan) if (!o.done && b.tick >= o.at * RULES.tickHz) { o.done = true; const r = give(b, o.id); p('  ' + o.at + 's order ' + (r.ok ? ORDERS[o.id].name + '.' : 'REFUSED: ' + r.msg) + ' In sight then: ' + b.units.filter(u => u.side === 1 && u.alive && b.seen[0].has(u.uid)).length + ' hunter ships, fleet hull ' + Math.round(b.units.filter(u => u.side === 0 && !u.fixed).reduce((n, u) => n + u.hp, 0))); }
     step(b);
-    { const r = b.units.find(u => u.again && u.alive), m = r && markOf(b, r); if (m && r.target === m.uid && !r.told) { r.told = true; p('  ' + (b.tick / RULES.tickHz).toFixed(0) + 's Recurring Charge has found ' + m.name + ' and is firing on it'); } }
     const at = (b.tick / RULES.tickHz).toFixed(0) + 's ';
     for (const e of b.events) {
       const u = e.uid != null ? by.get(e.uid) : null;
@@ -119,7 +116,6 @@ function fight(s, orders = []) {
   const { entry } = G.resolveFight(s, b);
   p(`${entry.result === 'win' ? 'WAVE STOPPED' : 'WAVE GOT THROUGH'} after ${entry.seconds}s (${entry.why}). ${entry.kills}/${entry.waveSize} destroyed, colony -${entry.colonyDamage}, ${entry.heard ? 'Listener signalled ' + entry.heard + ' times, ' : ''}Exposure +${entry.gained}, now ${entry.exposure} of 100.${entry.shielded ? ' Shield domes soaked ' + entry.shielded + '.' : ''} Plan was ${PLANS[entry.plan].name}.`);
   p('  Damage dealt: ' + entry.fleet.map(x => x.name + ' ' + x.dealt + (x.kills ? ' (' + x.kills + ' kills)' : '') + (x.alive ? '' : ' DAMAGED')).join(', '));
-  if (entry.again) p('  RECURRING CHARGE: ' + againReport(entry, s.again));
   if (entry.raiders.length) p('  Colony hit by: ' + entry.raiders.map(x => x.n + ' ' + x.name + ' ' + x.dmg).join(', '));
   if (entry.guns.length) p('  Defences dealt: ' + entry.guns.map(x => x.name + ' ' + x.dealt + (x.kills ? ' (' + x.kills + ' kills)' : '')).join(', '));
   if (entry.burst >= 60) p('  Bursting shells did ' + entry.burst + ' damage to ships standing side by side');
@@ -134,7 +130,7 @@ function fight(s, orders = []) {
 // The page starts runs with rare bosses and strange sectors on.
 function start(seed = 1, level = 'standard', extra = '') {
   if (extra === 'plain') return G.newRun(+seed, level);
-  const x = { b: 1, s: 1, f: 1, o: 1, ...(process.env.NO_AGAIN ? {} : { r: 1 }) };
+  const x = { b: 1, s: 1, f: 1, o: 1 };
   if (isDay(extra)) { const d = dailyFor(extra); p(`Daily challenge: ${d.twist.name}. ${d.twist.note} ${modText(d.twist.mods).join(', ')}`); return G.newRun(d.seed, d.level, { ...x, daily: extra }); }
   if (extra) { const c = charterOf(extra); x.charter = c.id; p(`Charter: ${c.name}. ${c.note} ${modText(c.mods).join(', ')}`); }
   return G.newRun(+seed, level, x);

@@ -46,8 +46,7 @@ export function pickVoice(s, h, colonyDir) {
   const was = s.lastRanged || [], moved = last && was.find(c => { const now = last.cells && last.cells.find(o => o.uid === c.uid); return now && (now.cell !== c.cell || now.shell !== c.shell); });
   if (moved) add('spoiled', NEW.spoiled, moved.name);
   if (w.ranged.length) add('ranged', NEW.ranged, w.ranged[0].name);
-  const it = w.ships.find(x => x.again); // one grudge at a time
-  if (w.grudge && !(it && it.again.want)) add('grudge', NEW.grudge, w.grudge.name);
+  if (w.grudge) add('grudge', NEW.grudge, w.grudge.name);
   const e = s.history[s.history.length - 1];
   if (e && e.heard > 0) add('heard', NEW.heard);
   // It may only claim to have changed if the wave that is coming shows it.

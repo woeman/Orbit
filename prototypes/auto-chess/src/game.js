@@ -15,7 +15,6 @@ import { DOOR, GUEST_UID } from './replay/battle.js';
 import { openField } from './fields/fields.js';
 import * as Hunter from './hunter.js';
 import { ORDER } from './orders.js';
-import * as Again from './again.js';
 import * as Duel from './rivals/draft.js'; // only used when s.duel is set
 import * as Camp from './campaign/run.js';
 
@@ -357,7 +356,7 @@ export function battleSpecs(s) {
   }
   s.wave.ships.forEach((w, i) => {
     specs.push({ uid: 100 + i, side: 1, name: w.name, hull: w.hull, roles: w.roles, refits: w.refits,
-      shell: w.shell, cell: w.cell, hpFrac: 1, group: w.group, pattern: w.pattern, siege: !!w.siege, listens: !!w.listens, arriveS: w.arriveS || 0, ...(w.copyOf != null ? { copyOf: w.copyOf } : {}), ...(w.again ? { again: w.again, rank: w.rank } : {}) });
+      shell: w.shell, cell: w.cell, hpFrac: 1, group: w.group, pattern: w.pattern, siege: !!w.siege, listens: !!w.listens, arriveS: w.arriveS || 0, ...(w.copyOf != null ? { copyOf: w.copyOf } : {}) });
     if (w.pattern === 'door') for (let k = 0; k < DOOR.guests; k++) {
       const p = HUNTER_PATTERNS.splinter;
       specs.push({ uid: GUEST_UID + k, side: 1, name: p.name, hull: p.hull, roles: p.roles, refits: [], shell: HIGH, cell: w.cell, hpFrac: 1, group: 'main', pattern: 'splinter', guestOf: 100 + i });
@@ -476,8 +475,6 @@ export function resolveFight(s, b) {
     colonyFound: !!b.colonySeenNow };
   if (b.orders && b.orders.used.length) entry.orders = b.orders.used.map(id => ({ id, n: Math.round(b.orders.did[id] || 0) }));
   if (s.field) entry.field = { id: s.field.id, hurt: b.fieldHurt.map(Math.round), kills: b.fieldKills, ...(s.field.id === 'storm' ? { caught: b.fieldMet.map(x => x.size) } : {}) };
-  const again = Again.settle(s, b);
-  if (again) entry.again = again;
   const sector = settleSector(s, won);
   if (sector) entry.sector = sector;
   if (s.wave.rare) entry.boss = { id: s.wave.rare, down: b.units.some(u => u.pattern === bossDef(s.wave.rare).pattern && !u.alive) };

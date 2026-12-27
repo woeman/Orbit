@@ -8,7 +8,6 @@ import * as STR from './replay/battle.js';
 import * as FIELD from './fields/battle.js';
 import * as MOON from './campaign/rules.js';
 import * as ORD from './orders.js';
-import * as AGAIN from './again.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -371,7 +370,7 @@ function candidates(b, u) {
   const escrowScreen = u.power === 'escrow' && u.shell === HIGH && b.units.some(o => o.alive && o.side === u.side && !o.fixed && o.roles.includes('picket') && o.shell === LOW);
   if (u.roles[0] === 'harrier' || escrowScreen) return out;
   // Siege ships look past the fleet to the ice.
-  if (u.siege && !(u.again && AGAIN.markOf(b, u))) { const ground = out.filter(c => c.e.fixed); if (ground.length) return ground; }
+  if (u.siege) { const ground = out.filter(c => c.e.fixed); if (ground.length) return ground; }
   const low = out.filter(c => !c.e.fixed && c.e.shell === LOW && !c.e.move);
   return low.length ? low : out;
 }
@@ -398,7 +397,6 @@ function pickTarget(b, u, cands) {
     else if (role === 'shade') s = e.hp / e.maxHp * 2 + d * 0.5;
     if (e.power === 'leader') s -= 1.5;
     if (u.side === 1 && e.uid === b.grudge) s -= 1.2;
-    if (u.again) s -= AGAIN.pull(u, e);
     if (onIt) { s -= b.focus * Math.min(3, onIt(e.uid)); if (e.hp <= u.st.dmg) s -= 0.5; }
     if (u.target === e.uid) s -= 0.4; // stick to a target
     if (s < bs) { bs = s; best = e; }
@@ -407,8 +405,6 @@ function pickTarget(b, u, cands) {
 }
 
 function goalFor(b, u) {
-  const mark = u.again && AGAIN.markOf(b, u);
-  if (mark) return { pos: mark.pos, direct: false };
   // Known foes: seen now, or seen in the last 12 s.
   const known = [];
   for (const e of b.units) {
@@ -505,8 +501,6 @@ export function fire(b, u, e) {
   if (u.power === 'session' && !u.powerFired) u.sessionArmed = true;
   const opener = u.power === 'sealed' && !u.powerFired;
   if (opener) u.undodge = true;
-  const landed = AGAIN.landed(b, u, e);
-  if (landed) u.undodge = true;
   if (u.freeShot) u.undodge = true; // Tally Nine's ninth stroke
   const stamp = b.units.find(o => o.alive && o.power === 'stamp' && !o.stampUsed && o.side === e.side && o !== e && o.shell === e.shell);
   if (stamp && u.side !== e.side) {
@@ -547,7 +541,6 @@ export function fire(b, u, e) {
   if (u.cloaked && st.shadeStrike && !u.firedFromCloak) { dmg *= 1.5; tags.push('cloak strike'); }
   if (st.veil && u.cloaked && !(u.shots > 0)) { dmg *= 3; tags.push('cloak strike'); }
   if (opener || u.freeShot) dmg *= 3;
-  if (landed) dmg *= AGAIN.AGAIN.blow;
   if (u.power === 'bond' && b.tick >= S(10)) dmg *= 1.3;
   dmg = SIG.before(b, u, e, dmg);
   if (u.power === 'moving' && (u.shots || 0) < 3) dmg *= 1.3;
@@ -649,7 +642,6 @@ export function side(b, u, e, dmg, type) {
 
 export function applyDamage(b, u, e, dmg, ev) {
   dmg = ORD.taken(b, e, dmg);
-  if (e.again) dmg = AGAIN.taken(u, e, dmg);
   if (!e.fixed) dmg = SIG.soak(e, SIG.taken(b, u, e, STR.taken(b, u, e, dmg)));
   if (e.kind === 'colony') {
     const guard = b.units.find(o => o.alive && o.power === 'under' && o.shell === LOW && dot(BOARD[o.cell].dir, colonyDirOf(b)) > 0.7);
@@ -681,7 +673,6 @@ export function applyDamage(b, u, e, dmg, ev) {
   const real = Math.min(e.hp, dmg);
   if (e.kind === 'colony') { b.colonyDamage += real; u.onColony = (u.onColony || 0) + real; }
   e.hp -= real; ev.dmg = real; u.dealt += real;
-  if (e.side === 1 && !e.fixed) AGAIN.hurt(e, u, real);
   if (e.hp <= 0 && !STR.spared(b, e)) {
     e.alive = false; e.hp = 0; ev.killed = true; u.kills++;
     if (!e.fixed) b.occ.delete(key(e.shell, e.cell));
@@ -737,7 +728,7 @@ export function step(b) {
     }
   }
   for (const u of b.units) {
-    if (u.dormant && u.arriveAt && b.tick >= u.arriveAt) wake(b, u, APPROACH, (AGAIN.markOf(b, u) || u).cell, 'arrive');
+    if (u.dormant && u.arriveAt && b.tick >= u.arriveAt) wake(b, u, APPROACH, u.cell, 'arrive');
     if (u.alive && u.st.mend && b.tick % 10 === 0 && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + u.st.mend);
   }
   for (const u of b.units) if (u.alive && u.move) stepMove(b, u);
@@ -766,7 +757,6 @@ export function step(b) {
     // Ships still on the approach shell are dropping out of transfer orbit:
     // they cannot fire until they reach high orbit.
     const c = u.shell === APPROACH ? [] : candidates(b, u);
-    if (u.again && c.length && u.cooldown > S(0.3)) { const m = AGAIN.markOf(b, u); if (m && !c.some(x => x.e === m)) { planMove(b, u); if (u.move) continue; } } // it closes in between shots
     if (c.length) {
       if (u.cooldown <= 0) fire(b, u, pickTarget(b, u, c));
     } else if (u.cooldown <= S(0.3) && !u.fixed) {

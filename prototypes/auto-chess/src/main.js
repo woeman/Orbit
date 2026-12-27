@@ -2,8 +2,6 @@
 import { View } from './render.js';
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, cellPos, dot, dist, lineOfSight } from './geo.js';
 import { HULLS, HULL_ORDER, ROLES, ROLE_ORDER, DOCTRINE, REFITS, REFIT_ORDER, POWERS, DERELICTS, RULES, VAULT_LEVEL_ROUND, repairCost, sendBackRefund, ATTACKS, DEFENCES, DEFENCE_ORDER, REINFORCE, COLONY, PLANS, planText, LEVELS, HUNTER_PATTERNS, HUNTER, PACK, packBonus, modelKey, lastRound } from './data.js';
-import { AGAIN, markOf, about as againAbout, report as againReport } from './again.js';
-import * as AgainUI from './again-ui.js';
 import { UI_ASSETS } from 'virtual:ui-assets';
 import { SCENE_KEYS } from 'virtual:art-keys';
 import { asset } from './assets.js';
@@ -399,9 +397,8 @@ function vaultCard(v) {
   </button>`;
 }
 
-const GROUP_TAG = { pincer: () => 'Far side', feint: () => 'Decoy', reserve: w => (w.again ? 'Arrives late' : 'Second wave'), listen: () => 'Listening', main: w => (w.again ? 'Arrives late' : w.arriveS ? 'Main force, later' : '') };
+const GROUP_TAG = { pincer: () => 'Far side', feint: () => 'Decoy', reserve: () => 'Second wave', listen: () => 'Listening', main: w => (w.arriveS ? 'Main force, later' : '') };
 const patternNote = w => {
-  if (w.again && app.s && app.s.again) return againAbout(app.s.again, app.s);
   const n = (HUNTER_PATTERNS[w.pattern] || {}).note || '';
   return loudSky() && /cloak/i.test(n) ? 'It usually hides in a cloak. Nothing can cloak under this sky.' : n;
 };
@@ -729,7 +726,6 @@ function helpScreen() {
     <li><b>Bursting shells.</b> Shots from hunter Cruisers, Battleships and Titans burst. Ships in the same orbit, in the cells beside the one they hit, take ${Math.round(HUNTER.burst * 100)}% of the damage too, so leave gaps.</li>
     <li><b>The pack.</b> From the third Corvette or Destroyer you place, each one adds another ${Math.round(PACK.step * 100)}% hull and damage to every Corvette and Destroyer you have placed. Small ships are cheap, and a full pack can match a fleet of giants.</li>
     ${Replay.on('orders') ? `<li><b>Fleet orders.</b> Energy you do not spend before a launch is still there in the fight. Each order costs ${ORDER.cost} and can be given once a fight, even while paused. There are none in the war for Saturn. ${ORDER_LIST.map(k => ORDERS[k].name + ': ' + ORDERS[k].text).join(' ')}</li>` : ''}
-    ${Replay.on('again') ? `<li><b>${AGAIN.name}.</b> The first big hunter ship you destroy from round ${AGAIN.from} on is rebuilt and sent again. It takes half damage from the ship that hurt it most the last time it fell, and drops in straight above that ship ${AGAIN.lateS} seconds into the fight, so guard that ship, use it as bait, or leave it at home. Each time you destroy it, it pays ${AGAIN.pays} Flux and comes back stronger.</li>` : ''}
     <li><b>Doctrine.</b> Two or three ships that share a role give each other a bonus. Tap a role above the tabs to see it.</li>
     <li><b>Desks.</b> Every ship also answers to a desk, such as Collections or Records. Two or three ships from one desk give your whole fleet a bonus.</li>
     <li><b>Matched refits.</b> Each ship has its own attack, and one refit that makes it half as strong again.</li>
@@ -1241,8 +1237,7 @@ function handleEvents(b) {
     } else if (e.type === 'arrive') {
       const u = by.get(e.uid);
       view.enter(keyOf(u), 'drop', 0); view.interest(u.pos, 1.2);
-      if (u.again) { const m = markOf(b, u); view.interest(u.pos, 2); banner(m ? 'It has come for ' + m.name : 'It is back', AGAIN.name, 'loss', 1700); sound.play('alarm'); buzz([40, 30, 80]); }
-      else if (!app.toldArrive && u.guestOf == null) {
+      if (!app.toldArrive && u.guestOf == null) {
         app.toldArrive = true;
         const feint = app.s.wave.plan === 'feint';
         banner(feint ? 'The first ones were decoys' : 'More contacts dropping in', feint ? 'It was a feint' : 'Second wave', 'loss', 1500);
@@ -1389,12 +1384,11 @@ function debrief(e) {
   let notes = hurt.length ? `<p>Damaged: <b>${hurt.map(esc).join(', ')}</b> (60% hull until repaired).</p>` : e.lost.length ? '' : '<p>No allied hulls lost.</p>';
   if (same.length) notes += `<p><b>${same.map(esc).join(', ')}</b> was knocked out, and will be whole again next fight.</p>`;
   if (e.razed.length) notes += `<p style="color:var(--warn)">Surface batteries lost: ${e.razed.map(esc).join(', ')}.</p>`;
-  if (e.colonyDamage && e.raiders && e.raiders.length) notes += `<p style="color:var(--warn)">The colony lost ${e.colonyDamage} hull to ${e.raiders.slice(0, 2).map(r => (r.n > 1 ? r.n + ' ' : r.name === AGAIN.name ? '' : 'a ') + esc(r.name) + (r.n > 1 ? 's' : '')).join(' and ')}${e.raiders.length > 2 ? ' and others' : ''}.</p>`;
+  if (e.colonyDamage && e.raiders && e.raiders.length) notes += `<p style="color:var(--warn)">The colony lost ${e.colonyDamage} hull to ${e.raiders.slice(0, 2).map(r => (r.n > 1 ? r.n + ' ' : 'a ') + esc(r.name) + (r.n > 1 ? 's' : '')).join(' and ')}${e.raiders.length > 2 ? ' and others' : ''}.</p>`;
   if (e.burst >= 60) notes += `<p style="color:var(--warn)">Bursting shells did ${e.burst} damage to ships standing side by side.</p>`;
   if (e.colonyFound) notes += `<p style="color:var(--amber)">The hunter sighted the colony. Later waves will target it.</p>`;
 
   if (e.loot) notes += `<p style="color:var(--fog)">Your ships brought home ${e.loot} Flux.</p>`;
-  if (e.again) notes += `<div class="rulebox"><b>${AGAIN.name}</b>${esc(againReport(e, s.again))}</div>`;
   notes += Replay.reportNote(e) + Fields.report(e) + Orders.report(e);
   const n = Story.fieldNotes(s, e);
   if (app.mode === 'play') saveRun(s);
@@ -1570,7 +1564,6 @@ const inPrep = () => app.s && app.mode === 'play' && app.s.phase === 'prep' && !
 const noSheet = () => !$('sheet').classList.contains('open');
 // A fight on screen with nothing over it.
 const fightClear = () => app.mode === 'play' && app.battle && app.intro <= 0 && !app.battle.over && noSheet() && !$('modal').classList.contains('open');
-const againFrame = dt => AgainUI.frame(app.paused ? 0 : dt, app.battle, { view, host: $('powerTags'), feed: pushFeed, posOf: u => { const p = view.posOf(keyOf(u)); return p ? [p.x, p.y, p.z] : u.pos; } });
 const guide = new Guide([
   { id: 'vault', when: () => inPrep() && noSheet(), at: () => { if (app.tab !== 'vault') { app.tab = 'vault'; refresh(); } return document.querySelector('#cards .card'); },
     done: () => app.s && (app.s.fleet.length > 0 || !noSheet()), text: '<b>The vault.</b> Every ship is one of a kind. Tap one to see what it does.' },
@@ -1755,7 +1748,7 @@ function syncView() {
       const ls = u.side === 1 ? b.lastSeen[0].get(u.uid) : null;
       list.push({ key: (u.side ? 'h:' : 'a:') + u.uid, spec: u, side: u.side, pos: u.pos, face: u.facing, fight: true,
         heading: u.move ? cellPos(u.move.toShell, u.move.toCell) : null,
-        hp: u.hp + pend, maxHp: u.maxHp, cloaked: u.cloaked, visible: vis, echo: ls ? ls.pos : null, alive: u.alive || pend > 0, selected: u.side === 0 && app.sel === 'f' + u.uid, boss: Boss.isBoss(u) || !!u.again });
+        hp: u.hp + pend, maxHp: u.maxHp, cloaked: u.cloaked, visible: vis, echo: ls ? ls.pos : null, alive: u.alive || pend > 0, selected: u.side === 0 && app.sel === 'f' + u.uid, boss: Boss.isBoss(u) });
     }
     view.setShellView('both');
     view.setHighlight({});
@@ -1807,7 +1800,6 @@ function frame(dt) {
   if (app.s && app.s.phase === 'fight') fightTick(dt); else view.fxRate = 1;
   Orders.frame();
   syncView();
-  againFrame(dt);
   Intro.frame(dt, dt * view.fxRate);
   view.frame(dt, app.s ? app.s.phase : 'title');
   updatePowerTags(dt * (view.fxRate || 0));
@@ -1852,7 +1844,7 @@ window.orbit = {
   app, G, Bot, Rivals, view, startRun, launch, skipFight, refresh, step, openSheet,
   triggerPowerFx, sound, Radio, Intro, setMoon, frame, insets, guide, settings, debrief,
   // Tests stop the clock and draw only the frames they want.
-  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); Orders.frame(); syncView(); againFrame(dt / 1000); Intro.frame(dt / 1000, dt / 1000 * view.fxRate); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); Radio.frame(dt / 1000); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
+  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); Orders.frame(); syncView(); Intro.frame(dt / 1000, dt / 1000 * view.fxRate); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); Radio.frame(dt / 1000); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
   showCaption: caption,
   showEndScreen: () => app.s && app.s.over && endScreen(app.s.history[app.s.history.length - 1]),
 };
