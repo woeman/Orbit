@@ -380,12 +380,13 @@ export function battleSpecs(s) {
 export const approachDirOf = s => s.wave.dir || BEARINGS[s.wave.approach].dir;
 // Fleet orders run on the Energy left at launch. See orders.js.
 export const ordersOn = s => !!(s.x && s.x.o);
+export const marksOn = s => !!(s.x && s.x.m); // see mark.js
 export function startFight(s) {
   if (s.phase !== 'prep') return fail('Not now.');
   if (!deployed(s).length && !stranded(s)) return fail('Place at least one ship.');
   const saved = Math.max(0, energyLeft(s));
   s.phase = 'fight';
-  const battle = createBattle(battleSpecs(s), sub(s.seed, s.round, 'fight'), { approachDir: BEARINGS[s.wave.approach].dir, colonyKnown: s.colony.known, perFight: s.wave.boss ? LEVELS[s.level || 'standard'].lastFight : COLONY.perFight, focus: s.wave.focus ?? (s.round >= 4 ? 0.3 : 0), grudge: s.wave.grudge ? s.wave.grudge.uid : null, listen: HUNTER[s.level || 'standard'], sector: sectorOf(s), field: s.field || null, bell: bellTolls(s), moon: s.moon, orders: ordersOn(s) ? saved : null });
+  const battle = createBattle(battleSpecs(s), sub(s.seed, s.round, 'fight'), { approachDir: BEARINGS[s.wave.approach].dir, colonyKnown: s.colony.known, perFight: s.wave.boss ? LEVELS[s.level || 'standard'].lastFight : COLONY.perFight, focus: s.wave.focus ?? (s.round >= 4 ? 0.3 : 0), grudge: s.wave.grudge ? s.wave.grudge.uid : null, listen: HUNTER[s.level || 'standard'], sector: sectorOf(s), field: s.field || null, bell: bellTolls(s), moon: s.moon, orders: ordersOn(s) ? saved : null, marks: marksOn(s) });
   return { ok: true, battle };
 }
 
@@ -474,6 +475,7 @@ export function resolveFight(s, b) {
     shielded: b.units.filter(u => u.kind === 'defence' && u.st.shield).reduce((t, u) => t + u.st.shield, 0) - b.shieldLeft, razed,
     colonyFound: !!b.colonySeenNow };
   if (b.orders && b.orders.used.length) entry.orders = b.orders.used.map(id => ({ id, n: Math.round(b.orders.did[id] || 0) }));
+  if (b.marks && b.marks.list.length) entry.marks = { n: b.marks.list.length, down: b.units.filter(u => b.marks.list.includes(u.uid) && !u.alive).length };
   if (s.field) entry.field = { id: s.field.id, hurt: b.fieldHurt.map(Math.round), kills: b.fieldKills, ...(s.field.id === 'storm' ? { caught: b.fieldMet.map(x => x.size) } : {}) };
   const sector = settleSector(s, won);
   if (sector) entry.sector = sector;

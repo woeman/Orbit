@@ -15,7 +15,7 @@ import { log, saveLog } from './log.js';
 import * as War from '../campaign/ui.js';
 import { lossBase } from '../game.js';
 
-export const SHIPPED = { daily: true, unlocks: true, bosses: true, sectors: true, fields: true, orders: true };
+export const SHIPPED = { daily: true, unlocks: true, bosses: true, sectors: true, fields: true, orders: true, marks: true };
 export const on = k => SHIPPED[k] && settings[k] !== false;
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -23,20 +23,20 @@ let host = null; // { showModal, closeModal, toast, play, refresh, startRun, tit
 export const connect = h => { host = h; };
 
 // ---------- which extras a run plays with ----------
-const tidy = x => (x.b || x.s || x.f || x.o || x.charter || x.daily ? x : null);
-const base = () => ({ ...(on('bosses') ? { b: 1 } : {}), ...(on('sectors') ? { s: 1 } : {}), ...(on('fields') ? { f: 1 } : {}), ...(on('orders') ? { o: 1 } : {}) });
+const tidy = x => (x.b || x.s || x.f || x.o || x.m || x.charter || x.daily ? x : null);
+const base = () => ({ ...(on('bosses') ? { b: 1 } : {}), ...(on('sectors') ? { s: 1 } : {}), ...(on('fields') ? { f: 1 } : {}), ...(on('orders') ? { o: 1 } : {}), ...(on('marks') ? { m: 1 } : {}) });
 const charterNow = () => (on('unlocks') && log.charters.includes(log.charter) ? log.charter : 'standard');
 export function freshExtras() {
   const c = charterNow();
   return tidy({ ...base(), ...(c !== 'standard' ? { charter: c } : {}) });
 }
 // A shared address carries its extras after a ~, so it replays the same run.
-export function hashTail(x) { return x ? '~' + (x.b ? 'b' : '') + (x.s ? 's' : '') + (x.f ? 'f' : '') + (x.o ? 'o' : '') + (x.charter ? '.' + x.charter : '') + (x.daily ? '.' + x.daily : '') : ''; }
+export function hashTail(x) { return x ? '~' + (x.b ? 'b' : '') + (x.s ? 's' : '') + (x.f ? 'f' : '') + (x.o ? 'o' : '') + (x.m ? 'm' : '') + (x.charter ? '.' + x.charter : '') + (x.daily ? '.' + x.daily : '') : ''; }
 export function extrasFromHash(hash) {
   if (!/seed-\d/.test(hash)) return undefined;
-  const m = hash.match(/~([bsfo]*)((?:\.[\w-]+)*)/);
+  const m = hash.match(/~([bsfom]*)((?:\.[\w-]+)*)/);
   if (!m) return null;
-  const x = { ...(m[1].includes('b') ? { b: 1 } : {}), ...(m[1].includes('s') ? { s: 1 } : {}), ...(m[1].includes('f') ? { f: 1 } : {}), ...(m[1].includes('o') ? { o: 1 } : {}) };
+  const x = { ...(m[1].includes('b') ? { b: 1 } : {}), ...(m[1].includes('s') ? { s: 1 } : {}), ...(m[1].includes('f') ? { f: 1 } : {}), ...(m[1].includes('o') ? { o: 1 } : {}), ...(m[1].includes('m') ? { m: 1 } : {}) };
   for (const t of m[2].split('.').filter(Boolean)) { if (isDay(t)) x.daily = t; else if (CHARTERS.some(c => c.id === t && c.id !== 'standard')) x.charter = t; }
   return tidy(x);
 }
@@ -88,7 +88,7 @@ function logScreen() {
 // ---------- settings ----------
 export const settingsRows = row => {
   const r = [['daily', 'Daily challenge', 'One shared run a day, with a twist'], ['unlocks', 'Charters', 'New ways to start a run, earned by playing'],
-    ['bosses', 'Rare bosses', 'Sometimes something else leads the last wave. Off also stops the Grave Bell tolling'], ['sectors', 'Strange sectors', 'Before rounds 3, 5 and 7, choose the sky you fight under'], ['fields', 'Battlefields', 'In rounds 2, 4 and 6 (only 4 and 6 on Calm) the moon takes part: vents, storms, debris or a dying station'], ['orders', 'Fleet orders', 'Energy you save before a launch pays for orders during the fight. Later waves are slightly bigger. Not in the war for Saturn']].filter(x => SHIPPED[x[0]]);
+    ['bosses', 'Rare bosses', 'Sometimes something else leads the last wave. Off also stops the Grave Bell tolling'], ['sectors', 'Strange sectors', 'Before rounds 3, 5 and 7, choose the sky you fight under'], ['fields', 'Battlefields', 'In rounds 2, 4 and 6 (only 4 and 6 on Calm) the moon takes part: vents, storms, debris or a dying station'], ['orders', 'Fleet orders', 'Energy you save before a launch pays for orders during the fight. Later waves are slightly bigger. Not in the war for Saturn'], ['marks', 'Mark a target', 'Tap a hunter ship during a fight and every ship that can reach it fires on it. Not in the war for Saturn']].filter(x => SHIPPED[x[0]]);
   return r.length ? `<div class="sect">Replay extras, from your next run</div>${r.map(x => row(...x)).join('')}` : '';
 };
 
@@ -184,7 +184,7 @@ export function endBlock(s, out) {
   return (d ? `<div class="sect">Daily challenge · ${esc(dayName(d.key))}</div><div class="ledger">${d.lines.map(([n, v]) => `<div><span>${esc(n)}</span><span>${v}</span></div>`).join('')}<div class="tot"><span>${d.kept ? 'Your score' : 'Practice score'}</span><span>${d.total}/${MAX_SCORE}</span></div></div>
       <p class="planline">${d.helped ? 'The planner played part of this run, so it does not count.' : d.kept ? `Kept as today’s score.${streak(log.days, d.key) > 1 ? ' ' + streak(log.days, d.key) + ' days in a row.' : ''}` : d.best != null ? 'Your score for that day stays at ' + d.best + '.' : 'That day has passed, so this one is for practice.'}</p>
       <div class="opts"><button class="outline" id="eShare"><b>Copy result</b></button></div>` : '')
-    + (out.charters.length ? `<div class="sect">New charter${out.charters.length > 1 ? 's' : ''}</div>${out.charters.map(id => { const c = charterOf(id); return `<div class="rulebox"><b>${esc(c.name)}</b>${modText(c.mods).map(esc).join(' · ')}</div>`; }).join('')}<p>Choose it from the title screen.</p>` : '');
+    + (out.charters.length ? `<div class="sect">New charter${out.charters.length > 1 ? 's' : ''}</div>${out.charters.map(id => { const c = charterOf(id); return `<div class="rulebox"><b>${esc(c.name)}</b>${modText(c.mods).map(esc).join(' · ')}</div>`; }).join('')}<p>Choose ${out.charters.length > 1 ? 'one' : 'it'} from the title screen.</p>` : '');
 }
 export function bindEnd(s, out) {
   const b = $('eShare');

@@ -28,7 +28,7 @@ export const FIELDS = {
     text: 'Somebody else held this moon once. This is what is left of how they held it.',
     rule: `Ships in the marked cells of high orbit dodge ${pc(N.debris.dodge)} more. A ship that flies into them during the fight loses ${N.debris.dmg} hull.`,
     plan: 'Place long guns inside it. Your ships start there unharmed, and the hunter has to fly in.' },
-  station: { name: 'Dying station', tint: '#e07a5c', short: 'Station',
+  station: { name: 'Dying station', tint: '#c78ad6', short: 'Station',
     text: 'Its lights are on and its reactor is failing. It has offered every ship in range the use of its targeting. It has not said why.',
     rule: `Ships beside it fire a third faster, on both sides. ${N.station.blowS} seconds in, its reactor goes, and every ship beside it loses ${N.station.dmg} hull.`,
     plan: 'Use the guns while they last. Only ships that can take the blast should stay for it.' },
@@ -105,6 +105,6 @@ export function cellNote(f, shell, cell) {
   if (f.id === 'geysers') return on ? (shell === LOW ? `Vent: ${n.dmg} hull at ${n.firstS} s, then every ${n.everyS} s` : 'Above a vent') : null;
   if (f.id === 'debris') return on && shell === HIGH ? `Debris: dodge +${pc(n.dodge)}` : null;
   if (f.id === 'station') return beside(f.cells[0], cell) ? `Beside the station: fires a third faster, then ${n.dmg} damage at ${n.blowS} s` : null;
-  if (f.id === 'storm') { const p = passes(f, cell); return p ? `${FIELDS[f.id].short} overhead ${Math.round(p[0])} to ${Math.round(p[1])} s` : null; }
+  if (f.id === 'storm') { const p = passes(f, cell); return p ? `${FIELDS[f.id].short} overhead ${Math.floor(p[0])} to ${Math.ceil(p[1] + 0.5)} s` : null; }
   return null;
 }

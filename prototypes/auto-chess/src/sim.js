@@ -1,13 +1,14 @@
 // Deterministic battle sim for one auto-chess fight on the hex sphere.
 // 10 ticks a second. No DOM, no Math.random: same input, same fight.
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, lineOfSight, dist, dot, norm, add, scale } from './geo.js';
-import { HULLS, ROLES, RULES, DEFENCES, COLONY, REINFORCE, POWER_PACE, HUNTER, PACK, packBonus, STRIPE } from './data.js';
+import { HULLS, ROLES, RULES, DEFENCES, COLONY, REINFORCE, POWER_PACE, POWER_HULL, HUNTER, PACK, packBonus, STRIPE } from './data.js';
 import { signatureOf } from './ships.js';
 import * as SIG from './signatures.js';
 import * as STR from './replay/battle.js';
 import * as FIELD from './fields/battle.js';
 import * as MOON from './campaign/rules.js';
 import * as ORD from './orders.js';
+import * as MARK from './mark.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -101,7 +102,8 @@ export function staticStats(spec) {
 
 // The same stats with a slowing power counted in.
 export function paced(st, power) {
-  const p = POWER_PACE[power];
+  const p = POWER_PACE[power], hull = POWER_HULL[power];
+  if (hull) return { ...st, hp: st.hp + hull };
   return p ? { ...st, moveS: +(st.moveS * (p.move || 1)).toFixed(2), everyS: +(st.everyS * p.every).toFixed(2) } : st;
 }
 
@@ -152,6 +154,7 @@ export function createBattle(specs, seed, opts = {}) {
   FIELD.setup(b, opts.field);
   MOON.setup(b, opts.moon);
   ORD.setup(b, opts.orders);
+  MARK.setup(b, opts.marks);
   for (const u of units) if (!u.fixed && u.alive) b.occ.set(key(u.shell, u.cell), u.uid);
   // The Underline: armada ships that start on the far side from the wave lie
   // in ambush. Their first three shots hit harder (Shades twice as hard).
@@ -233,7 +236,6 @@ function applyOpeningPowers(b) {
     }
     if (u.power === 'hold') u.st = { ...u.st, evasion: +(u.st.evasion + 0.10).toFixed(2) };
     if (u.power === 'margin' && u.shell === LOW) u.st = { ...u.st, evasion: +(u.st.evasion + 0.12).toFixed(2) };
-    if (u.power === 'receiver') { u.maxHp += 60; u.hp += 60; }
     if (u.power === 'under') {
       for (const o of b.units) {
         if (!o.alive || o.fixed || o.side !== u.side || o === u) continue;
@@ -249,7 +251,7 @@ function applyOpeningPowers(b) {
     }
     if (u.power === 'notice') u.st = { ...u.st, everyS: 0.8 };
     if (u.power === 'session') u.undodge = true;
-    if (u.power === 'bylaw') { u.maxHp += 40; u.hp += 40; }
+    if (POWER_HULL[u.power]) { u.maxHp += POWER_HULL[u.power]; u.hp += POWER_HULL[u.power]; }
     if (u.power === 'ledger' && dot(BOARD[u.cell].dir, approach) < -0.35) {
       u.st = { ...u.st, cloakS: 99 }; u.cloakLeft = S(99); u.cloaked = true;
     }
@@ -360,6 +362,9 @@ function candidates(b, u) {
     if (inRange && los) out.push({ e, d });
   }
   if (!out.length) return out;
+  // The player's mark comes before every other habit, screens and taunts included.
+  const marked = MARK.markOf(b, u), it = marked != null && out.find(c => c.e.uid === marked);
+  if (it) return [it];
   const bylaw = out.filter(c => c.e.power === 'bylaw' && u.shell === LOW);
   if (bylaw.length) return bylaw;
   const taunting = out.filter(c => c.e.st.taunt && c.e.roles.includes('picket'));
@@ -419,6 +424,8 @@ function goalFor(b, u) {
   if (u.side === 1 && b.colonyKnown && b.colony && b.colony.alive && (u.siege || role === 'lance' || role === 'picket' || !known.some(k => !k.e.fixed))) {
     return { pos: scale(norm(b.colony.pos), SHELL_R[LOW]), direct: false };
   }
+  const marked = MARK.markOf(b, u), it = marked != null && known.find(k => k.e.uid === marked);
+  if (it) return { pos: it.pos, direct: false };
   if (known.length) {
     let best = null, bs = Infinity;
     for (const k of known) {
@@ -714,6 +721,7 @@ export function step(b) {
   b.events = [];
   b.tick++;
   ORD.tick(b);
+  MARK.tick(b);
   for (const u of b.units) {
     if (!u.alive) continue;
     if (u.power === 'audit' && b.tick === S(10) && !u.cloaked) { u.cloakLeft = Math.max(u.cloakLeft, S(4)); u.cloaked = true; }

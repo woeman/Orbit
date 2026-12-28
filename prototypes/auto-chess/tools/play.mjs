@@ -4,7 +4,8 @@ import * as B from '../src/bot.js';
 import { runToEnd, step } from '../src/sim.js';
 import { advise, give } from '../src/orders.js';
 // Fight to the end, with the planner giving orders if the run has them.
-export function fightOut(b) { while (!b.over) { const id = advise(b); if (id) give(b, id); step(b); } return b; }
+import * as Mark from '../src/mark.js';
+export function fightOut(b) { while (!b.over) { const id = advise(b); if (id) give(b, id); const m = Mark.advise(b); if (m !== undefined) Mark.mark(b, m); step(b); } return b; }
 export function playRun(seed, style, level, x = process.env.X ? Object.fromEntries([...process.env.X].map(k => [k, 1])) : process.env.ORDERS ? { o: 1 } : null) {
   const s = G.newRun(seed, level, x);
   const rounds = [];
@@ -17,7 +18,7 @@ export function playRun(seed, style, level, x = process.env.X ? Object.fromEntri
     else if (style === 'idle') { if (s.round === 1) B.repeatPrep(s, 0); }
     const f = G.startFight(s);
     if (!f.ok) { s.phase = 'over'; s.over = { won: false, why: f.msg }; break; }
-    if (G.ordersOn(s)) fightOut(f.battle); else runToEnd(f.battle);
+    if (G.ordersOn(s) || G.marksOn(s)) fightOut(f.battle); else runToEnd(f.battle);
     G.resolveFight(s, f.battle);
     rounds.push(f.battle.result);
     if (s.phase === 'salvage') B.smartSalvage(s);

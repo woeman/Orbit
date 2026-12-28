@@ -26,6 +26,7 @@ import { FIELDS } from './fields/fields.js';
 import * as Rivals from './rivals/ui.js';
 import { chooseSector, sectorOf } from './replay/sectors.js';
 import * as Orders from './orders-ui.js';
+import * as Marks from './mark-ui.js';
 import { ORDER, ORDERS, ORDER_LIST } from './orders.js';
 import * as Radio from './voice/radio.js';
 import { loadVoices } from './voice/speech.js';
@@ -433,7 +434,7 @@ function renderCards(offers) {
       <div class="hl" style="font-family:var(--mono);color:var(--paper)">${c.hp}/${COLONY.hp} HULL</div>
       <div class="ebar"><i style="width:${100 * c.hp / COLONY.hp}%"></i></div>
       <div class="hl">${c.known ? 'Known to the hunter.' : 'Unseen by the hunter.'}</div>
-      <div class="tag">Tap to patch</div>
+      <div class="tag">${c.hp < COLONY.hp ? 'Tap to patch' : 'Whole'}</div>
     </button>`;
     html += G.DEFENCE_SITES.map((_, i) => {
       const d = s.defences.find(x => x.site === i);
@@ -507,7 +508,7 @@ function openSheet(what, quiet) {
     const f = fleetShip(what.uid);
     if (!f) return closeSheet();
     const bu = app.battle ? app.battle.units.find(u => u.uid === f.uid && !u.kind) : null;
-    const st = bu ? bu.st : paced(shipStats(f, G.playerRoleCounts(s)), f.power);
+    const st = bu ? { ...bu.st, hp: bu.maxHp } : paced(shipStats(f, G.playerRoleCounts(s)), f.power);
     const slots = HULLS[f.hull].slots;
     const hpSub = bu ? ` · <span id="shHull">${Math.max(0, Math.round(bu.hp))}/${bu.maxHp}</span> hull` : (f.damaged ? ' · <span style="color:var(--warn)">Damaged (60% hull)</span>' : '');
     html += `<div class="sh-top">
@@ -654,7 +655,7 @@ function openSheet(what, quiet) {
   on('shForce', () => act(G.reinforceDefence(s, what.site), 'fit'));
   on('shBurn', () => act(G.burnFlux(s), 'fit'));
   sure('shScrap', () => act(G.scrapDefence(s, what.site)));
-  for (const b of el.querySelectorAll('[data-build]')) b.onclick = () => act(G.buildDefence(s, what.site, b.dataset.build), 'fit');
+  for (const b of el.querySelectorAll('[data-build]')) b.onclick = () => { if (act(G.buildDefence(s, what.site, b.dataset.build), 'fit').ok) { closeSheet(); refresh(); } }; // or the next tap lands on Reinforce
   for (const b of el.querySelectorAll('[data-strip]')) b.onclick = () => act(Rivals.strip(s, what.uid, b.dataset.strip), 'fit');
   for (const b of el.querySelectorAll('[data-refit]')) b.onclick = () => act(G.refit(s, what.uid, b.dataset.refit, { free: b.dataset.free === '1' }), 'fit');
 }
@@ -726,6 +727,7 @@ function helpScreen() {
     <li><b>Bursting shells.</b> Shots from hunter Cruisers, Battleships and Titans burst. Ships in the same orbit, in the cells beside the one they hit, take ${Math.round(HUNTER.burst * 100)}% of the damage too, so leave gaps.</li>
     <li><b>The pack.</b> From the third Corvette or Destroyer you place, each one adds another ${Math.round(PACK.step * 100)}% hull and damage to every Corvette and Destroyer you have placed. Small ships are cheap, and a full pack can match a fleet of giants.</li>
     ${Replay.on('orders') ? `<li><b>Fleet orders.</b> Energy you do not spend before a launch is still there in the fight. Each order costs ${ORDER.cost} and can be given once a fight, even while paused. There are none in the war for Saturn. ${ORDER_LIST.map(k => ORDERS[k].name + ': ' + ORDERS[k].text).join(' ')}</li>` : ''}
+    ${Replay.on('marks') ? '<li><b>The mark.</b> During a fight, tap a hunter ship or its name under the clock. Every ship of yours that can reach it fires on it, past any screen. A ship with nothing in reach moves towards it. It is free, and you can change it at any time. Tap its name again to take the mark off. Tap a marked ship to read about it. Your ships choose well by themselves, so mark for a reason: a Cantor, a Rasp going for the colony, a Listener.</li>' : ''}
     <li><b>Doctrine.</b> Two or three ships that share a role give each other a bonus. Tap a role above the tabs to see it.</li>
     <li><b>Desks.</b> Every ship also answers to a desk, such as Collections or Records. Two or three ships from one desk give your whole fleet a bonus.</li>
     <li><b>Matched refits.</b> Each ship has its own attack, and one refit that makes it half as strong again.</li>
@@ -1183,6 +1185,7 @@ function handleEvents(b) {
   for (const e of b.events) {
     Radio.heard(e, by);
     if (e.type === 'order') { Orders.show(e, b); continue; }
+    if (e.type === 'marked') { Marks.show(e, b); continue; }
     if (e.type === 'fire' || e.type === 'pierce' || e.type === 'splash' || e.type === 'volley' || e.type === 'reflect' || e.type === 'leak') {
       const a = by.get(e.from), t = by.get(e.to);
       const seenA = a.side === 0 || b.seen[0].has(a.uid);
@@ -1299,7 +1302,7 @@ function fightTick(dt) {
     let n = 0;
     while (app.acc >= T && !b.over && n < 40) {
       const snap = snapshotBattle(b);
-      Orders.planner(b);
+      Orders.planner(b); Marks.planner(b);
       step(b);
       detectStepPowers(b, snap);
       handleEvents(b);
@@ -1389,7 +1392,7 @@ function debrief(e) {
   if (e.colonyFound) notes += `<p style="color:var(--amber)">The hunter sighted the colony. Later waves will target it.</p>`;
 
   if (e.loot) notes += `<p style="color:var(--fog)">Your ships brought home ${e.loot} Flux.</p>`;
-  notes += Replay.reportNote(e) + Fields.report(e) + Orders.report(e);
+  notes += Replay.reportNote(e) + Fields.report(e) + Orders.report(e) + Marks.report(e);
   const n = Story.fieldNotes(s, e);
   if (app.mode === 'play') saveRun(s);
   showModal(`${e.round === lastRound(s) - 1 ? scene('gate') : ''}<div class="eyebrow">Debrief / round ${e.round} of ${lastRound(s)}</div>
@@ -1581,6 +1584,8 @@ const guide = new Guide([
     text: 'Drag and pinch to look around. Speed it up here, or tap a ship to see how it is doing.' },
   { id: 'orders', when: () => fightClear() && app.battle.orders && app.battle.orders.energy >= ORDER.cost, at: () => document.querySelector('[data-order=guns]'), ok: 'Got it', done: () => app.battle && app.battle.orders && app.battle.orders.used.length > 0,
     text: 'Energy you saved pays for <b>orders</b>. Give one when it counts, or pause first and think.' },
+  { id: 'mark', when: () => fightClear() && Marks.on() && !!document.querySelector('#marks button:not(.lost)'), at: () => document.querySelector('#marks button:not(.lost)'), ok: 'Got it', done: () => app.battle && app.battle.marks && app.battle.marks.list.length > 0,
+    text: 'Tap a hunter ship, or its name up here, to <b>mark</b> it. Every ship that can reach it fires on it. You can change your mind at any time.' },
   { id: 'salvage', when: () => app.s && app.mode === 'play' && app.s.phase === 'salvage' && !!document.querySelector('[data-salv]'), at: () => document.querySelector('[data-salv]'), ok: 'Got it', done: () => app.s && app.s.round > 1,
     text: 'After each fight, <b>take one</b> piece of salvage. Spare parts fit any ship with a free slot.' },
   { id: 'exposure', when: () => inPrep() && app.s.round > 1 && noSheet(), at: () => $('instExp'), ok: 'Got it',
@@ -1613,7 +1618,7 @@ function onTap(x, y) {
     const [side, id] = hit.ship.split(':');
     if (side === 'a') {
       app.sel = 'f' + id; openSheet({ uid: +id }); if (!fight) refresh();
-    } else openSheet({ hunter: +id });
+    } else if (!(fight && !Marks.isMarked(+id) && Marks.tap(+id))) openSheet({ hunter: +id }); // the first tap marks it, the second says what it is
     return;
   }
   if (fight || s.phase !== 'prep') return;
@@ -1748,7 +1753,7 @@ function syncView() {
       const ls = u.side === 1 ? b.lastSeen[0].get(u.uid) : null;
       list.push({ key: (u.side ? 'h:' : 'a:') + u.uid, spec: u, side: u.side, pos: u.pos, face: u.facing, fight: true,
         heading: u.move ? cellPos(u.move.toShell, u.move.toCell) : null,
-        hp: u.hp + pend, maxHp: u.maxHp, cloaked: u.cloaked, visible: vis, echo: ls ? ls.pos : null, alive: u.alive || pend > 0, selected: u.side === 0 && app.sel === 'f' + u.uid, boss: Boss.isBoss(u) });
+        hp: u.hp + pend, maxHp: u.maxHp, cloaked: u.cloaked, visible: vis, echo: ls ? ls.pos : null, alive: u.alive || pend > 0, selected: u.side === 0 && app.sel === 'f' + u.uid, boss: Boss.isBoss(u), marked: u.side === 1 && u.alive && Marks.isMarked(u.uid) });
     }
     view.setShellView('both');
     view.setHighlight({});
@@ -1798,7 +1803,7 @@ function insets() {
 }
 function frame(dt) {
   if (app.s && app.s.phase === 'fight') fightTick(dt); else view.fxRate = 1;
-  Orders.frame();
+  Orders.frame(); Marks.frame();
   syncView();
   Intro.frame(dt, dt * view.fxRate);
   view.frame(dt, app.s ? app.s.phase : 'title');
@@ -1844,7 +1849,7 @@ window.orbit = {
   app, G, Bot, Rivals, view, startRun, launch, skipFight, refresh, step, openSheet,
   triggerPowerFx, sound, Radio, Intro, setMoon, frame, insets, guide, settings, debrief,
   // Tests stop the clock and draw only the frames they want.
-  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); Orders.frame(); syncView(); Intro.frame(dt / 1000, dt / 1000 * view.fxRate); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); Radio.frame(dt / 1000); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
+  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); Orders.frame(); Marks.frame(); syncView(); Intro.frame(dt / 1000, dt / 1000 * view.fxRate); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); Radio.frame(dt / 1000); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
   showCaption: caption,
   showEndScreen: () => app.s && app.s.over && endScreen(app.s.history[app.s.history.length - 1]),
 };
@@ -1859,6 +1864,7 @@ Radio.connectRadio({ app, settings, ear: earAt, modalOpen: () => $('modal').clas
 asset('voices').then(loadVoices);
 War.nameHazards(id => FIELDS[id] && FIELDS[id].name);
 War.connect({ app, view, showModal, closeModal, toast, startRun, titleScreen, takeRoute, scene, thumb: shipThumb, play: (n, o) => sound.play(n, o), sound: m => sound.setMood(m) });
+Marks.connect({ app, toast, feed: pushFeed, buzz, play: (n, o) => sound.play(n, o) });
 Orders.connect({ app, view, toast, feed: pushFeed, buzz, play: (n, o) => sound.play(n, o) });
 Replay.connect({ app, showModal, closeModal, toast, refresh, startRun, titleScreen, play: (n, o) => sound.play(n, o) });
 view.resize();
