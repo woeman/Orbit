@@ -727,7 +727,7 @@ function helpScreen() {
     <li><b>Bursting shells.</b> Shots from hunter Cruisers, Battleships and Titans burst. Ships in the same orbit, in the cells beside the one they hit, take ${Math.round(HUNTER.burst * 100)}% of the damage too, so leave gaps.</li>
     <li><b>The pack.</b> From the third Corvette or Destroyer you place, each one adds another ${Math.round(PACK.step * 100)}% hull and damage to every Corvette and Destroyer you have placed. Small ships are cheap, and a full pack can match a fleet of giants.</li>
     ${Replay.on('orders') ? `<li><b>Fleet orders.</b> Energy you do not spend before a launch is still there in the fight. Each order costs ${ORDER.cost} and can be given once a fight, even while paused. There are none in the war for Saturn. ${ORDER_LIST.map(k => ORDERS[k].name + ': ' + ORDERS[k].text).join(' ')}</li>` : ''}
-    ${Replay.on('marks') ? '<li><b>The mark.</b> During a fight, tap a hunter ship or its name under the clock. Every ship of yours that can reach it fires on it, past any screen. A ship with nothing in reach moves towards it. It is free, and you can change it at any time. Tap its name again to take the mark off. Tap a marked ship to read about it. Your ships choose well by themselves, so mark for a reason: a Cantor, a Rasp going for the colony, a Listener.</li>' : ''}
+    ${Replay.on('marks') ? '<li><b>The mark.</b> During a fight, tap any hunter ship, or a name under the clock. Every ship of yours that can reach it fires on it, past any screen. If none can, the one that can get there first breaks off to hunt it. The names under the clock are the ships most worth it, and say why. It is free, and you can change it at any time. Tap its name again to take the mark off. Tap a marked ship to read about it. Your ships choose well by themselves, so mark for a reason.</li>' : ''}
     <li><b>Doctrine.</b> Two or three ships that share a role give each other a bonus. Tap a role above the tabs to see it.</li>
     <li><b>Desks.</b> Every ship also answers to a desk, such as Collections or Records. Two or three ships from one desk give your whole fleet a bonus.</li>
     <li><b>Matched refits.</b> Each ship has its own attack, and one refit that makes it half as strong again.</li>
@@ -1585,7 +1585,7 @@ const guide = new Guide([
   { id: 'orders', when: () => fightClear() && app.battle.orders && app.battle.orders.energy >= ORDER.cost, at: () => document.querySelector('[data-order=guns]'), ok: 'Got it', done: () => app.battle && app.battle.orders && app.battle.orders.used.length > 0,
     text: 'Energy you saved pays for <b>orders</b>. Give one when it counts, or pause first and think.' },
   { id: 'mark', when: () => fightClear() && Marks.on() && !!document.querySelector('#marks button:not(.lost)'), at: () => document.querySelector('#marks button:not(.lost)'), ok: 'Got it', done: () => app.battle && app.battle.marks && app.battle.marks.list.length > 0,
-    text: 'Tap a hunter ship, or its name up here, to <b>mark</b> it. Every ship that can reach it fires on it. You can change your mind at any time.' },
+    text: 'These are the ships that can hurt you most, and why. Tap one to <b>mark</b> it, and every ship that can reach it fires on it. You can tap any other hunter ship too.' },
   { id: 'salvage', when: () => app.s && app.mode === 'play' && app.s.phase === 'salvage' && !!document.querySelector('[data-salv]'), at: () => document.querySelector('[data-salv]'), ok: 'Got it', done: () => app.s && app.s.round > 1,
     text: 'After each fight, <b>take one</b> piece of salvage. Spare parts fit any ship with a free slot.' },
   { id: 'exposure', when: () => inPrep() && app.s.round > 1 && noSheet(), at: () => $('instExp'), ok: 'Got it',
@@ -1704,7 +1704,9 @@ function setupInput() {
     const c = e.target.closest('.card'); if (!c) return;
     if (c.dataset.uid) {
       const uid = +c.dataset.uid, f = fleetShip(uid);
-      if (app.s.phase === 'prep' && !f.placed && app.placing !== uid) { app.placing = uid; app.line = lineOf(f.roles[0]); app.sel = 'f' + uid; closeSheet(); }
+      const inn = app.placing && app.placing !== uid && fleetShip(app.placing);
+      if (app.s.phase === 'prep' && inn && !inn.placed && f.placed && G.deployed(app.s).length >= G.cap(app.s)) { const r = act(G.place(app.s, inn.uid, f.placed.shell, f.placed.cell)); if (r.ok) arrive(inn); } // swap it in, as the hint says
+      else if (app.s.phase === 'prep' && !f.placed && app.placing !== uid) { app.placing = uid; app.line = lineOf(f.roles[0]); app.sel = 'f' + uid; closeSheet(); }
       else { app.placing = null; app.sel = 'f' + uid; openSheet({ uid }); }
       refresh();
     } else if (c.dataset.vault) { app.sel = 'v' + c.dataset.vault; openSheet({ vault: c.dataset.vault }); refresh(); }
