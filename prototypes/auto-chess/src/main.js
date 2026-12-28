@@ -433,7 +433,7 @@ function renderCards(offers) {
       <div class="hl" style="font-family:var(--mono);color:var(--paper)">${c.hp}/${COLONY.hp} HULL</div>
       <div class="ebar"><i style="width:${100 * c.hp / COLONY.hp}%"></i></div>
       <div class="hl">${c.known ? 'Known to the hunter.' : 'Unseen by the hunter.'}</div>
-      <div class="tag">Tap to patch</div>
+      <div class="tag">${c.hp < COLONY.hp ? 'Tap to patch' : 'Whole'}</div>
     </button>`;
     html += G.DEFENCE_SITES.map((_, i) => {
       const d = s.defences.find(x => x.site === i);
@@ -507,7 +507,7 @@ function openSheet(what, quiet) {
     const f = fleetShip(what.uid);
     if (!f) return closeSheet();
     const bu = app.battle ? app.battle.units.find(u => u.uid === f.uid && !u.kind) : null;
-    const st = bu ? bu.st : paced(shipStats(f, G.playerRoleCounts(s)), f.power);
+    const st = bu ? { ...bu.st, hp: bu.maxHp } : paced(shipStats(f, G.playerRoleCounts(s)), f.power);
     const slots = HULLS[f.hull].slots;
     const hpSub = bu ? ` · <span id="shHull">${Math.max(0, Math.round(bu.hp))}/${bu.maxHp}</span> hull` : (f.damaged ? ' · <span style="color:var(--warn)">Damaged (60% hull)</span>' : '');
     html += `<div class="sh-top">
@@ -654,7 +654,7 @@ function openSheet(what, quiet) {
   on('shForce', () => act(G.reinforceDefence(s, what.site), 'fit'));
   on('shBurn', () => act(G.burnFlux(s), 'fit'));
   sure('shScrap', () => act(G.scrapDefence(s, what.site)));
-  for (const b of el.querySelectorAll('[data-build]')) b.onclick = () => act(G.buildDefence(s, what.site, b.dataset.build), 'fit');
+  for (const b of el.querySelectorAll('[data-build]')) b.onclick = () => { if (act(G.buildDefence(s, what.site, b.dataset.build), 'fit').ok) { closeSheet(); refresh(); } }; // or the next tap lands on Reinforce
   for (const b of el.querySelectorAll('[data-strip]')) b.onclick = () => act(Rivals.strip(s, what.uid, b.dataset.strip), 'fit');
   for (const b of el.querySelectorAll('[data-refit]')) b.onclick = () => act(G.refit(s, what.uid, b.dataset.refit, { free: b.dataset.free === '1' }), 'fit');
 }
@@ -1315,7 +1315,7 @@ function fightTick(dt) {
   if (b.colony) {
     const chp = Math.max(0, Math.round(b.colony.hp + (app.pend.get(b.colony.uid) || 0)));
     const html = chp + (b.shieldLeft > 0 ? '<span class="sh">+' + Math.round(b.shieldLeft) + '</span>' : '');
-    if (app.colHtml !== html) { app.colHtml = html; $('colonyPill').innerHTML = html; }
+    if (app.colHtml !== html) { app.colHtml = html; $('colonyPill').innerHTML = html; $('colonyPill').previousElementSibling.textContent = b.shieldLeft > 0 ? 'Colony + shield' : 'Colony'; }
   }
   // Tug of war: what is left of each side, by hull.
   const mass = sd => b.units.reduce((n, u) => n + (u.side === sd && !u.kind && !(u.dormant && (u.hatchOf || u.guestOf)) ? Math.max(0, u.hp + (app.pend.get(u.uid) || 0)) : 0), 0);
@@ -1699,7 +1699,9 @@ function setupInput() {
     const c = e.target.closest('.card'); if (!c) return;
     if (c.dataset.uid) {
       const uid = +c.dataset.uid, f = fleetShip(uid);
-      if (app.s.phase === 'prep' && !f.placed && app.placing !== uid) { app.placing = uid; app.line = lineOf(f.roles[0]); app.sel = 'f' + uid; closeSheet(); }
+      const inn = app.placing && app.placing !== uid && fleetShip(app.placing);
+      if (app.s.phase === 'prep' && inn && !inn.placed && f.placed && G.deployed(app.s).length >= G.cap(app.s)) { const r = act(G.place(app.s, inn.uid, f.placed.shell, f.placed.cell)); if (r.ok) arrive(inn); } // swap it in, as the hint says
+      else if (app.s.phase === 'prep' && !f.placed && app.placing !== uid) { app.placing = uid; app.line = lineOf(f.roles[0]); app.sel = 'f' + uid; closeSheet(); }
       else { app.placing = null; app.sel = 'f' + uid; openSheet({ uid }); }
       refresh();
     } else if (c.dataset.vault) { app.sel = 'v' + c.dataset.vault; openSheet({ vault: c.dataset.vault }); refresh(); }
@@ -1715,7 +1717,7 @@ function setupInput() {
     app.placing = null;
     r.placed.forEach((f, i) => { view.enter('a:' + f.uid, 'gate', i * 0.14); });
     if (r.placed.length) { sound.play('gate'); buzz(20); }
-    const said = r.placed.length ? (r.moved ? r.moved + (r.moved === 1 ? ' ship shifts' : ' ships shift') + ' position' + (r.spent > 0 ? ' for ' + r.spent + ' Energy.' : '.') : r.placed.length === 1 ? r.placed[0].name + ' takes station.' : r.placed.length + ' ships take station.') : 'Already in formation.';
+    const said = r.placed.length ? (r.moved ? r.moved + (r.moved === 1 ? ' ship shifts' : ' ships shift') + ' position' + (r.spent > 0 ? ' for ' + r.spent + ' Energy.' : '.') : r.placed.length === 1 ? r.placed[0].name + ' takes station.' : r.placed.length + ' ships take station.') : r.short ? r.short.name + ' needs ' + G.moveCost(r.short) + ' Energy to leave reserve, and you have ' + G.energyLeft(s) + '.' : 'Already in formation.';
     toast(r.aimed && r.aimed.length ? said + ' ' + r.aimed[0].name + ' is still in a ranged cell.' : r.idle ? said + ' ' + r.idle.name + ' is not in this fight, because the fleet is full. Tap its card to swap it with ' + r.least.name + '.' : said);
     app.tab = 'fleet'; refresh();
   };

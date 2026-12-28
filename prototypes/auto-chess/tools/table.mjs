@@ -35,7 +35,7 @@ const HELP = `Commands (separate several with ;):
   scan                   3 Energy: the wave, its side and its plan
   launch [orders]        fight the round. Orders are paid with leftover Energy, ${ORDER.cost} each, once a fight, at a second you
                          choose: launch guns@6 brace@12 dark@15. ${ORDER_LIST.map(k => k + ' = ' + ORDERS[k].text).join(' ')}
-            salvage <1-3>     after a fight
+  salvage <1-3>          after a fight
   answer <1-3>           reply to a message         sector <name|none>  cross a strange sector, or don't`;
 
 function shipLine(f, counts) {
@@ -83,7 +83,7 @@ function look(s) {
   p('Fleet:'); if (!s.fleet.length) p('  none');
   for (const f of s.fleet) p(`  #${f.uid} ${f.name}${f.damaged ? ' [DAMAGED 60% hull, repair ' + G.repairCostOf(f) + ']' : ''} ${f.placed ? SHELL_NAMES[f.placed.shell] + ' cell ' + cellLabel(s, f.placed.cell) : 'RESERVE'}${f.fresh ? '' : ' move ' + G.moveCost(f) + ' Energy'} | refits ${f.refits.length}/${HULLS[f.hull].slots} ${f.refits.map(r => REFITS[r].name).join(', ')} | ${shipLine(f, c)}`);
   if (s.parts.length) p('Spare parts: ' + s.parts.join(', '));
-  p('Form up would cost ' + formCost(s) + ' Energy.');
+  p('Form up would cost ' + formCost(s) + ' Energy.' + (s.scanned ? '' : ' A scan costs ' + RULES.scanEnergy + '.'));
   p('Vault offers:'); for (const v of G.offeredShips(s)) p(`  ${v.id}: ${v.name} ${HULLS[v.hull].cost} Flux${s.held === v.id ? ' [HELD]' : ''} | ${shipLine(v, null)}`);
   if (s.defences.length) p('Defences: ' + s.defences.map(d => d.site + ' ' + DEFENCES[d.type].name + (d.reinforced ? ' (reinforced)' : '')).join(', '));
 }
@@ -103,7 +103,7 @@ function fight(s, orders = []) {
     const at = (b.tick / RULES.tickHz).toFixed(0) + 's ';
     for (const e of b.events) {
       const u = e.uid != null ? by.get(e.uid) : null;
-      if (e.type === 'destroyed') p('  ' + at + (u.side ? 'KILL ' : 'LOST ') + u.name + ' (by ' + (by.get(e.by) ? by.get(e.by).name : 'the battlefield') + ')' + (u.side || u.fixed ? '' : ', comes back damaged'));
+      if (e.type === 'destroyed') p('  ' + at + (u.side ? 'KILL ' : 'LOST ') + u.name + ' (by ' + (by.get(e.by) ? by.get(e.by).name : 'the battlefield') + ')' + (u.side || u.fixed ? '' : u.power === 'freight' ? ', comes back whole' : ', comes back damaged'));
       else if (e.type === 'power' && u) fired.set(u.name, (fired.get(u.name) || 0) + 1);
       else if (e.kind === 'rain') fired.set('Ring rain hits', (fired.get('Ring rain hits') || 0) + 1);
       else if (e.type === 'strange') { const k = { echo: 'is still there:', quiet: 'goes silent:', door: 'the Slow Door opens' }[e.kind] || e.kind; p('  ' + at + k + ' ' + (e.to != null ? by.get(e.to).name : u ? u.name : '')); }
@@ -156,7 +156,7 @@ for (const line of cmds) {
   else if (c === 'send') r = G.sendBack(s, +a);
   else if (c === 'place') r = G.place(s, +a, b === 'low' ? LOW : HIGH, +d);
   else if (c === 'bench') r = G.unplace(s, +a);
-  else if (c === 'form') { const q = formUp(s); r = { ok: true, msg: (q.aimed && q.aimed.length ? q.aimed[0].name + ' is still in a ranged cell. ' : '') + (q.idle ? q.idle.name + ' is not in this fight, because the fleet is full. Bench ' + q.least.name + ' to swap it in. ' : '') + (q.placed.length ? q.placed.length + (q.placed.length === 1 ? ' ship' : ' ships') + ' in place' + (q.spent > 0 ? ' for ' + q.spent + ' Energy.' : '.') : 'Already in formation.') }; }
+  else if (c === 'form') { const q = formUp(s); r = { ok: true, msg: (q.aimed && q.aimed.length ? q.aimed[0].name + ' is still in a ranged cell. ' : '') + (q.idle ? q.idle.name + ' is not in this fight, because the fleet is full. Bench ' + q.least.name + ' to swap it in. ' : '') + (q.placed.length ? q.placed.length + (q.placed.length === 1 ? ' ship' : ' ships') + ' in place' + (q.spent > 0 ? ' for ' + q.spent + ' Energy.' : '.') : q.short ? q.short.name + ' needs ' + G.moveCost(q.short) + ' Energy to leave reserve.' : 'Already in formation.') }; }
   else if (c === 'refit') r = G.refit(s, +a, b, { free: s.parts.includes(b) });
   else if (c === 'repair') r = G.repair(s, +a);
   else if (c === 'patch') r = G.repairColony(s);

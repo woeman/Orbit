@@ -260,7 +260,7 @@ export function learnedLines(memory, s) {
 }
 // What it has learned about its own plans, in plain words.
 function planLine(s) {
-  const best = Object.entries(s.plans).filter(([, p]) => p.score / p.n >= 0.4).sort((a, b) => b[1].score / b[1].n - a[1].score / a[1].n)[0];
+  const best = Object.entries(s.plans).filter(([k, p]) => p.score / p.n >= 0.4 && (k !== 'listen' || (s.history || []).some(e => e.plan === 'listen' && e.heard > 0))).sort((a, b) => b[1].score / b[1].n - a[1].score / a[1].n)[0];
   if (!best) return null;
   return { mass: 'Coming in all at once has hurt you.', reserve: 'Its second wave has hurt you.', pincer: 'Its pincer round the far side has hurt you.',
     feint: 'Its feint has worked on you.', siege: 'Laying siege has worked on you.', listen: 'Its Listener has hurt you.' }[best[0]] + ' It may do that again.';

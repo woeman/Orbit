@@ -184,7 +184,7 @@ export function endBlock(s, out) {
   return (d ? `<div class="sect">Daily challenge · ${esc(dayName(d.key))}</div><div class="ledger">${d.lines.map(([n, v]) => `<div><span>${esc(n)}</span><span>${v}</span></div>`).join('')}<div class="tot"><span>${d.kept ? 'Your score' : 'Practice score'}</span><span>${d.total}/${MAX_SCORE}</span></div></div>
       <p class="planline">${d.helped ? 'The planner played part of this run, so it does not count.' : d.kept ? `Kept as today’s score.${streak(log.days, d.key) > 1 ? ' ' + streak(log.days, d.key) + ' days in a row.' : ''}` : d.best != null ? 'Your score for that day stays at ' + d.best + '.' : 'That day has passed, so this one is for practice.'}</p>
       <div class="opts"><button class="outline" id="eShare"><b>Copy result</b></button></div>` : '')
-    + (out.charters.length ? `<div class="sect">New charter${out.charters.length > 1 ? 's' : ''}</div>${out.charters.map(id => { const c = charterOf(id); return `<div class="rulebox"><b>${esc(c.name)}</b>${modText(c.mods).map(esc).join(' · ')}</div>`; }).join('')}<p>Choose it from the title screen.</p>` : '');
+    + (out.charters.length ? `<div class="sect">New charter${out.charters.length > 1 ? 's' : ''}</div>${out.charters.map(id => { const c = charterOf(id); return `<div class="rulebox"><b>${esc(c.name)}</b>${modText(c.mods).map(esc).join(' · ')}</div>`; }).join('')}<p>Choose ${out.charters.length > 1 ? 'one' : 'it'} from the title screen.</p>` : '');
 }
 export function bindEnd(s, out) {
   const b = $('eShare');

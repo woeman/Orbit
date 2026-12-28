@@ -1,7 +1,7 @@
 // Deterministic battle sim for one auto-chess fight on the hex sphere.
 // 10 ticks a second. No DOM, no Math.random: same input, same fight.
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, lineOfSight, dist, dot, norm, add, scale } from './geo.js';
-import { HULLS, ROLES, RULES, DEFENCES, COLONY, REINFORCE, POWER_PACE, HUNTER, PACK, packBonus, STRIPE } from './data.js';
+import { HULLS, ROLES, RULES, DEFENCES, COLONY, REINFORCE, POWER_PACE, POWER_HULL, HUNTER, PACK, packBonus, STRIPE } from './data.js';
 import { signatureOf } from './ships.js';
 import * as SIG from './signatures.js';
 import * as STR from './replay/battle.js';
@@ -101,7 +101,8 @@ export function staticStats(spec) {
 
 // The same stats with a slowing power counted in.
 export function paced(st, power) {
-  const p = POWER_PACE[power];
+  const p = POWER_PACE[power], hull = POWER_HULL[power];
+  if (hull) return { ...st, hp: st.hp + hull };
   return p ? { ...st, moveS: +(st.moveS * (p.move || 1)).toFixed(2), everyS: +(st.everyS * p.every).toFixed(2) } : st;
 }
 
@@ -233,7 +234,6 @@ function applyOpeningPowers(b) {
     }
     if (u.power === 'hold') u.st = { ...u.st, evasion: +(u.st.evasion + 0.10).toFixed(2) };
     if (u.power === 'margin' && u.shell === LOW) u.st = { ...u.st, evasion: +(u.st.evasion + 0.12).toFixed(2) };
-    if (u.power === 'receiver') { u.maxHp += 60; u.hp += 60; }
     if (u.power === 'under') {
       for (const o of b.units) {
         if (!o.alive || o.fixed || o.side !== u.side || o === u) continue;
@@ -249,7 +249,7 @@ function applyOpeningPowers(b) {
     }
     if (u.power === 'notice') u.st = { ...u.st, everyS: 0.8 };
     if (u.power === 'session') u.undodge = true;
-    if (u.power === 'bylaw') { u.maxHp += 40; u.hp += 40; }
+    if (POWER_HULL[u.power]) { u.maxHp += POWER_HULL[u.power]; u.hp += POWER_HULL[u.power]; }
     if (u.power === 'ledger' && dot(BOARD[u.cell].dir, approach) < -0.35) {
       u.st = { ...u.st, cloakS: 99 }; u.cloakLeft = S(99); u.cloaked = true;
     }

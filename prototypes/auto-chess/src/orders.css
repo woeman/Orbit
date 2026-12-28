@@ -6,6 +6,7 @@
 #orders button{flex:1 1 0;max-width:150px;min-height:48px;padding:5px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-color:var(--amber);background:rgba(20,24,22,.94)}
 #orders button b{font:700 14px/1 var(--sans);color:var(--pale)}
 #orders button small{font:400 11px/1.1 var(--sans);color:var(--text);white-space:nowrap}
+@media(max-width:374px){#orders{gap:4px;padding:0 5px}#orders span{flex-basis:38px}#orders button{min-width:0;padding:5px 2px}#orders button b{font-size:13px;white-space:nowrap}#orders button small{font-size:10px}}
 #orders button.no{border-color:var(--hair2)}
 #orders button.no b,#orders button.no small{color:var(--dim)}
 #orders button.live{border-color:var(--cool);box-shadow:inset 0 0 0 1px var(--cool)}
