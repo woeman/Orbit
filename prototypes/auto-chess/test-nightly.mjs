@@ -17,4 +17,6 @@ ok('a siege with no Rasps does not promise any', !/Rasp/.test(planText({ plan: '
   s.history = [{ plan: 'listen', heard: 0 }]; const quiet = learnedLines(m, s).join(' '); s.history[0].heard = 3; ok('a Listener is blamed only if it was heard', !/Listener has hurt/.test(quiet) && /Listener has hurt/.test(learnedLines(m, s).join(' '))); }
 { const s = G.newRun(1, 'standard'), v = VAULT.find(x => x.id === 'bylaw'); s.fleet.push({ ...v, uid: 1, refits: [], placed: { shell: 0, cell: 3 } });
   const u = G.startFight(s).battle.units.find(x => x.uid === 1); ok('a ship sheet shows the hull a fight gives it', paced(shipStats(s.fleet[0], G.playerRoleCounts(s)), 'bylaw').hp === u.maxHp); }
+{ const s = G.newRun(7, 'standard'); B.repeatPrep(s, 0); const f = s.fleet[0]; f.fresh = false; f.placed = null; for (const x of s.fleet) x.fresh = false; for (const x of s.fleet.slice(1)) s.roundStart[x.uid] = { ...x.placed }; s.burned = G.energyUsed(s) - 6; // no Energy left
+  const r = B.formUp(s); ok('Form up says when a berth is empty for want of Energy', !f.placed && r.short === f); }
 console.log(`\n${n - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0);

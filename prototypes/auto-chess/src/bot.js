@@ -114,7 +114,8 @@ export function formUp(s) {
       const { shell, cells } = formationCells(f.roles[0], f.power === 'under' ? G.colonyDir() : f.roles[0] === 'shade' && s.scanned ? G.approachDirOf(s) : dir, s.field, f);
       for (const c of cells) if (!G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { placed.push(f); break; }
     }
-    return { placed, moved: 0, spent: had - G.energyLeft(s) };
+    const short = placed.length ? null : waiting.slice(0, open).find(f => G.moveCost(f) > G.energyLeft(s)); // a free berth, but no Energy to fill it
+    return { placed, moved: 0, spent: had - G.energyLeft(s), short };
   }
   const was = new Map(s.fleet.map(f => [f.uid, f.placed && { ...f.placed }]));
   autoPlace(s, dir, null, { keep: true });

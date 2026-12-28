@@ -8,7 +8,6 @@ import * as STR from './replay/battle.js';
 import * as FIELD from './fields/battle.js';
 import * as MOON from './campaign/rules.js';
 import * as ORD from './orders.js';
-import * as MARK from './mark.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -154,7 +153,6 @@ export function createBattle(specs, seed, opts = {}) {
   FIELD.setup(b, opts.field);
   MOON.setup(b, opts.moon);
   ORD.setup(b, opts.orders);
-  MARK.setup(b, opts.marks);
   for (const u of units) if (!u.fixed && u.alive) b.occ.set(key(u.shell, u.cell), u.uid);
   // The Underline: armada ships that start on the far side from the wave lie
   // in ambush. Their first three shots hit harder (Shades twice as hard).
@@ -347,14 +345,13 @@ function gunCellReach(u) {
   return best;
 }
 
-function candidates(b, u, only) { // only: ask about one enemy, whatever is screening it
+function candidates(b, u) {
   const out = [];
   const range = u.st.range;
   const extra = extraCells(u);
   const cellReach = extra ? gunCellReach(u) + extra : 0;
   const throughMoon = u.power === 'bond';
   for (const e of b.units) {
-    if (only && e !== only) continue;
     if (!e.alive || e.side === u.side || !b.seen[u.side].has(e.uid)) continue;
     if (e.power === 'paper' && !e.powerFired) continue;
     const d = dist(u.pos, e.pos);
@@ -362,10 +359,7 @@ function candidates(b, u, only) { // only: ask about one enemy, whatever is scre
     const inRange = d <= range || (extra && !e.fixed && cellGap(u.cell, e.cell) <= cellReach);
     if (inRange && los) out.push({ e, d });
   }
-  if (!out.length || only) return out;
-  // The player's mark comes before every other habit, screens and taunts included.
-  const marked = MARK.markOf(b, u), it = marked != null && out.find(c => c.e.uid === marked);
-  if (it) return [it];
+  if (!out.length) return out;
   const bylaw = out.filter(c => c.e.power === 'bylaw' && u.shell === LOW);
   if (bylaw.length) return bylaw;
   const taunting = out.filter(c => c.e.st.taunt && c.e.roles.includes('picket'));
@@ -425,8 +419,6 @@ function goalFor(b, u) {
   if (u.side === 1 && b.colonyKnown && b.colony && b.colony.alive && (u.siege || role === 'lance' || role === 'picket' || !known.some(k => !k.e.fixed))) {
     return { pos: scale(norm(b.colony.pos), SHELL_R[LOW]), direct: false };
   }
-  const it = MARK.hunting(b, u) && known.find(k => k.e.uid === b.marks.uid);
-  if (it) return { pos: it.pos, direct: false };
   if (known.length) {
     let best = null, bs = Infinity;
     for (const k of known) {
@@ -744,7 +736,6 @@ export function step(b) {
   FIELD.tick(b);
   MOON.tick(b);
   updateVisibility(b);
-  MARK.tick(b, (u, e) => u.shell !== APPROACH && candidates(b, u, e).length > 0);
   SIG.tick(b);
   const lr = b.listen, ear = b.units.find(u => u.alive && u.listens);
   if (ear && b.heard < lr.listenMax && b.tick > S(HUNTER.listenAfterS) && (b.tick - S(HUNTER.listenAfterS)) % S(lr.listenS) === 0) { b.heard++; b.events.push({ type: 'listen', uid: ear.uid, n: b.heard }); }
@@ -766,10 +757,7 @@ export function step(b) {
     // Ships still on the approach shell are dropping out of transfer orbit:
     // they cannot fire until they reach high orbit.
     const c = u.shell === APPROACH ? [] : candidates(b, u);
-    // A ship sent after the mark fires on the way, but does not stop to fight.
-    const away = MARK.hunting(b, u) && !c.some(x => x.e.uid === b.marks.uid);
-    if (away && u.cooldown > 0) planMove(b, u);
-    else if (c.length) {
+    if (c.length) {
       if (u.cooldown <= 0) fire(b, u, pickTarget(b, u, c));
     } else if (u.cooldown <= S(0.3) && !u.fixed) {
       planMove(b, u);

@@ -1351,9 +1351,9 @@ export class View {
       const showBars = show && s.bars !== false;
       e.bg.visible = e.fill.visible = showBars && s.showHp !== false && !hid;
       e.badge.visible = showBars;
-      e.sel.visible = show && (!!s.selected || !!s.boss || !!s.marked);
-      e.sel.material.color.setHex(s.marked ? C.amber : s.boss ? C.crimson : C.cream);
-      e.sel.position.copy(e.pos); e.sel.scale.setScalar(shipSpan + (s.marked ? 0.36 : 0.26));
+      e.sel.visible = show && (!!s.selected || !!s.boss);
+      e.sel.material.color.setHex(s.boss ? C.crimson : C.cream);
+      e.sel.position.copy(e.pos); e.sel.scale.setScalar(shipSpan + 0.26);
       e.sel.material.opacity = 0.6 + 0.3 * Math.sin(this.time * 5);
       e.echo.visible = s.alive && !s.visible && !!s.echo;
       if (s.echo) { e.echo.position.set(...s.echo); e.echo.scale.setScalar(0.28 + 0.04 * Math.sin(this.time * 3)); }

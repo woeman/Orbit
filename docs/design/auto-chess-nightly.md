@@ -101,3 +101,35 @@ The first big hunter ship destroyed from round 3 on came back every round, harde
 **Reported, not changed:** rounds 1 and 2 are dull, and 5 and 6 too safe on Calm. Flux piles up in the middle of a run (39 unspent once). A ship that moves by itself can drift onto a vent and be lost. A ship's badge can sit on the hunter's message box on a phone. Tapping a storm cell shows its times, which reads like a move that worked.
 
 **Not checked:** a real phone, sound by ear.
+
+## 29 December 2026 (branch `claude/nightly-2026-12-29`)
+
+Nine AI player sessions: three on the live game (four text runs, one phone run and part of another), then six on the bold idea across two versions.
+
+**Fixed**
+
+- "Its Listener has hurt you" was said when the Listener had been destroyed before it was heard.
+- A ship's sheet showed too little hull for Bylaw (40 short) and Receivership (60 short), and disagreed with its own title during a fight.
+- Buying a defence left its sheet open, with Reinforce under the same thumb. A player spent 3 Flux by accident. The sheet now closes.
+- A sideways swipe past the end of the card row could leave the game, as the browser took it for "back". One player lost a run to a blank page.
+- With the fleet full, "Tap a ship to swap it in" now works on the ship's card as well as on the moon.
+- Form up said "Already in formation" with a berth empty. It now says how much Energy the ship in reserve needs.
+- The dying station's cells were nearly the same red as cells the hunter has the range of. They are orchid now.
+- Small ones: a storm "overhead 37 to 37 s", "Tap to patch" on a whole colony, "Colony + shield" above the green number in a fight, order buttons cut off on narrow phones.
+- `tools/table.mjs`: the price of a scan, and Unclaimed Freight comes back whole.
+
+**The bold idea, taken out: the mark**
+
+Tap a hunter ship during a fight, for free, and the fleet goes for it.
+
+- **Version 1** (`c20fda0`): every hunter ship in sight listed under the clock. Three players said change it: too many names, no reason to pick one, and names that moved under the thumb.
+- **Version 2** (`461b769`): at most four names, each with its reason ("Adds Exposure", "Colony raider"), and one named ship breaks off when none can reach the mark. Three more players said change it.
+- **Why it came out:** 0 keep, 6 change. Most called it a chore outside the Listener and the boss, and none of the phone players could show that it changed a fight. Compared fight by fight, a sensible mark was brilliant once or twice and often worse than no mark, because the ships already choose well.
+- **Balance with it on:** 73% careful, 29% casual (180 seeds), so it was not too strong.
+- **Worth keeping in mind:** the Listener was a real choice for nearly everyone. A button for that one threat ("send a ship") may be worth more than marking anything.
+
+**Balance:** unchanged. Standard with orders, 240 seeds: 70% careful, 23% casual.
+
+**Reported, not changed:** rounds 5 to 7 were tense for most players on Standard this time, but still safe for a fleet of giants and for two phone runs. The colony often loses exactly 240 in rounds 5 to 7, because the bulkheads seal: after that nothing is at stake for it. All guns is still weak. The fight camera can sit on bare moon while the fight is at the edge.
+
+**Not checked:** a real phone (the swipe fix above all), sound by ear.

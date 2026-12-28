@@ -10,7 +10,6 @@ import { HULLS, ROLES, ROLE_ORDER, packBonus, DOCTRINE, REFITS, REFIT_ORDER, POW
 import { shipStats, paced, step } from '../src/sim.js';
 import { FIELDS, cellNote } from '../src/fields/fields.js';
 import { ORDERS, ORDER, ORDER_LIST, give } from '../src/orders.js';
-import { mark } from '../src/mark.js';
 import { dispatchFor, answerDispatch } from '../src/story.js';
 import { SECTORS, STRAYS, chooseSector, sectorOf, prizeText } from '../src/replay/sectors.js';
 import { bossText, bossEnding, bossOf, bellTolls } from '../src/replay/bosses.js';
@@ -36,9 +35,7 @@ const HELP = `Commands (separate several with ;):
   scan                   3 Energy: the wave, its side and its plan
   launch [orders]        fight the round. Orders are paid with leftover Energy, ${ORDER.cost} each, once a fight, at a second you
                          choose: launch guns@6 brace@12 dark@15. ${ORDER_LIST.map(k => k + ' = ' + ORDERS[k].text).join(' ')}
-                         You can also mark a hunter ship, free, any number of times: launch mark:rasp@5 mark:spear@14. From then on every ship
-                         of yours that can reach it fires on it. If none can, one ship breaks off to hunt it. It waits until one of that name is in sight.
-  salvage <1-3>     after a fight
+  salvage <1-3>          after a fight
   answer <1-3>           reply to a message         sector <name|none>  cross a strange sector, or don't`;
 
 function shipLine(f, counts) {
@@ -97,15 +94,11 @@ function wave(s) {
 }
 function fight(s, orders = []) {
   const plan = orders.map(x => x.split('@')).map(([id, at]) => ({ id, at: +at || 0 }));
-  for (const o of plan) if (o.id.startsWith('mark:')) o.mark = o.id.slice(5).toLowerCase();
   const r = G.startFight(s); if (!r.ok) return r;
   const b = r.battle, by = new Map(b.units.map(u => [u.uid, u])), fired = new Map();
   p(`-- Fight, round ${s.round}: contact from ${BEARINGS[s.wave.approach].name}`);
   while (!b.over) {
-    for (const o of plan) if (!o.done && o.mark && b.tick >= o.at * RULES.tickHz) {
-      const u = b.units.filter(x => x.side === 1 && x.alive && x.name.toLowerCase().includes(o.mark) && (b.seen[0].has(x.uid) || x.listens)).sort((x, y) => x.hp - y.hp)[0]; // waits until one is in sight
-      if (u) { o.done = true; mark(b, u.uid); }
-    } else if (!o.done && !o.mark && b.tick >= o.at * RULES.tickHz) { o.done = true; const r = give(b, o.id); p('  ' + o.at + 's order ' + (r.ok ? ORDERS[o.id].name + '.' : 'REFUSED: ' + r.msg) + ' In sight then: ' + b.units.filter(u => u.side === 1 && u.alive && b.seen[0].has(u.uid)).length + ' hunter ships, fleet hull ' + Math.round(b.units.filter(u => u.side === 0 && !u.fixed).reduce((n, u) => n + u.hp, 0))); }
+    for (const o of plan) if (!o.done && b.tick >= o.at * RULES.tickHz) { o.done = true; const r = give(b, o.id); p('  ' + o.at + 's order ' + (r.ok ? ORDERS[o.id].name + '.' : 'REFUSED: ' + r.msg) + ' In sight then: ' + b.units.filter(u => u.side === 1 && u.alive && b.seen[0].has(u.uid)).length + ' hunter ships, fleet hull ' + Math.round(b.units.filter(u => u.side === 0 && !u.fixed).reduce((n, u) => n + u.hp, 0))); }
     step(b);
     const at = (b.tick / RULES.tickHz).toFixed(0) + 's ';
     for (const e of b.events) {
@@ -115,7 +108,6 @@ function fight(s, orders = []) {
       else if (e.kind === 'rain') fired.set('Ring rain hits', (fired.get('Ring rain hits') || 0) + 1);
       else if (e.type === 'strange') { const k = { echo: 'is still there:', quiet: 'goes silent:', door: 'the Slow Door opens' }[e.kind] || e.kind; p('  ' + at + k + ' ' + (e.to != null ? by.get(e.to).name : u ? u.name : '')); }
       else if (e.type === 'lastPass') p('  ' + at + 'fleet lost: the wave has ' + RULES.lastPassS + 's at the colony, then leaves');
-      else if (e.type === 'marked') p('  ' + at + (e.down ? 'marked ship destroyed: ' + u.name : u.name + ' marked: ' + (e.reach ? e.reach + ' of ' + e.of + ' ships can reach it' : by.get(e.hunter).name + ' breaks off to hunt it')));
       else if (e.type === 'arrive') p('  ' + at + 'late arrival: ' + u.name);
       else if (e.type === 'colonyFound') p('  ' + at + 'the hunter sights the colony');
       else if (e.type === 'sealed') p('  ' + at + 'bulkheads seal, the colony takes no more this fight');
@@ -130,7 +122,7 @@ function fight(s, orders = []) {
   if (fired.size) p('  Powers that fired: ' + [...fired].map(([n, k]) => n + ' ' + k).join(', '));
   if (entry.razed.length) p('  Defences lost: ' + entry.razed.join(', '));
   if (entry.orders) p('  Orders: ' + entry.orders.map(o => ORDERS[o.id].name + ' ' + { guns: 'did ' + o.n + ' damage', brace: 'kept off ' + o.n, dark: 'hid ' + o.n + ' ships' }[o.id]).join(', '));
-  for (const o of plan) if (!o.done) p(o.mark ? '  No ' + o.mark + ' was in sight to mark from ' + o.at + 's on' : '  Order ' + o.id + ' was never given: the fight ended first');
+  for (const o of plan) if (!o.done) p('  Order ' + o.id + ' was never given: the fight ended first');
   if (entry.sector) p('  Sector ' + SECTORS[entry.sector.id].name + ': ' + (entry.sector.prize ? 'paid ' + entry.sector.prize : 'no pay'));
   if (entry.boss) p('  ' + (entry.boss.down ? bossEnding(s, entry) : 'The rare boss is still out there.'));
   return { ok: true, msg: '' };
@@ -138,7 +130,7 @@ function fight(s, orders = []) {
 // The page starts runs with rare bosses and strange sectors on.
 function start(seed = 1, level = 'standard', extra = '') {
   if (extra === 'plain') return G.newRun(+seed, level);
-  const x = { b: 1, s: 1, f: 1, o: 1, m: 1 };
+  const x = { b: 1, s: 1, f: 1, o: 1 };
   if (isDay(extra)) { const d = dailyFor(extra); p(`Daily challenge: ${d.twist.name}. ${d.twist.note} ${modText(d.twist.mods).join(', ')}`); return G.newRun(d.seed, d.level, { ...x, daily: extra }); }
   if (extra) { const c = charterOf(extra); x.charter = c.id; p(`Charter: ${c.name}. ${c.note} ${modText(c.mods).join(', ')}`); }
   return G.newRun(+seed, level, x);
@@ -164,7 +156,7 @@ for (const line of cmds) {
   else if (c === 'send') r = G.sendBack(s, +a);
   else if (c === 'place') r = G.place(s, +a, b === 'low' ? LOW : HIGH, +d);
   else if (c === 'bench') r = G.unplace(s, +a);
-  else if (c === 'form') { const q = formUp(s); r = { ok: true, msg: (q.aimed && q.aimed.length ? q.aimed[0].name + ' is still in a ranged cell. ' : '') + (q.idle ? q.idle.name + ' is not in this fight, because the fleet is full. Bench ' + q.least.name + ' to swap it in. ' : '') + (q.placed.length ? q.placed.length + (q.placed.length === 1 ? ' ship' : ' ships') + ' in place' + (q.spent > 0 ? ' for ' + q.spent + ' Energy.' : '.') : 'Already in formation.') }; }
+  else if (c === 'form') { const q = formUp(s); r = { ok: true, msg: (q.aimed && q.aimed.length ? q.aimed[0].name + ' is still in a ranged cell. ' : '') + (q.idle ? q.idle.name + ' is not in this fight, because the fleet is full. Bench ' + q.least.name + ' to swap it in. ' : '') + (q.placed.length ? q.placed.length + (q.placed.length === 1 ? ' ship' : ' ships') + ' in place' + (q.spent > 0 ? ' for ' + q.spent + ' Energy.' : '.') : q.short ? q.short.name + ' needs ' + G.moveCost(q.short) + ' Energy to leave reserve.' : 'Already in formation.') }; }
   else if (c === 'refit') r = G.refit(s, +a, b, { free: s.parts.includes(b) });
   else if (c === 'repair') r = G.repair(s, +a);
   else if (c === 'patch') r = G.repairColony(s);
