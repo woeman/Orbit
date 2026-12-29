@@ -133,3 +133,40 @@ Tap a hunter ship during a fight, for free, and the fleet goes for it.
 **Reported, not changed:** rounds 5 to 7 were tense for most players on Standard this time, but still safe for a fleet of giants and for two phone runs. The colony often loses exactly 240 in rounds 5 to 7, because the bulkheads seal: after that nothing is at stake for it. All guns is still weak. The fight camera can sit on bare moon while the fight is at the edge.
 
 **Not checked:** a real phone (the swipe fix above all), sound by ear.
+
+## 30 December 2026 (branch `claude/nightly-2026-12-30`)
+
+Ten AI player sessions: four on the live game (six text runs, one phone run), then six on the bold idea across two versions (four text runs, four phone runs).
+
+**Fixed**
+
+- The cells round the dying station were still nearly the red of a cell the hunter has the range of. The 29 December fix changed only its label. The cells are violet now.
+- Fitting a refit moved the list, so a quick second tap could buy another part. The list keeps its shape, and the fitted part stays under the thumb.
+- Ship cards left out what a ship's own power does to its dodge, cloak or pace (Ash Tender, Loss Leader, Holding Action, Rubber Stamp, Forced Sale, Escrow, Margin Call), and the 60 hull Sovereign Debt gives the others.
+- Nothing said that the bulkheads do not hold in the last round, except deep in the colony's sheet. The last round's line says so.
+- With the fleet full, a reserve ship's button said "Place on sphere". It says "Swap in".
+- The colony tip stayed up after defences were built.
+- `tools/table.mjs`: "1 kills", "1 times", a Form up price below nothing, double full stops, and Unclaimed Freight listed as damaged.
+
+**The bold idea, kept: Press on**
+
+After stopping a wave in rounds 3 to 7, the player may chase its rearguard at once, with every ship as the fight left it and whatever Energy is left for orders. Win: each ship still flying earns a stripe (8% more hull and damage, up to three) and the salvage pays twice. Lose: no salvage, and at least 3 Exposure. Its own switch is in Settings, and it is not in the war for Saturn. Rules in `src/chase.js`, tests in `test-chase.mjs`, numbers from `tools/chase.mjs`.
+
+- **Version 1** (`dbbfe26`): the rearguard ignored how hurt the fleet was, and losing cost little. Three players said change it.
+- **Version 2** (`558a736`, then polish): the salvage is the stake, the rearguard is matched to what is left of the fleet, and two bars compare the sides. Three fresh players said keep it.
+- **Tally:** version 2 has 3 keep, 0 change, 0 remove. The rule set beforehand was that most of the three had to say keep.
+- **Polish after that verdict, not played by anyone:** each ship's hull is listed, the offer sits higher in the report, and even bars are slightly harder than the version they played.
+
+| Standard, 200 scripted runs | Careful | Casual |
+|---|---|---|
+| Press on switched off | 71% | 21% |
+| Pressing on only when clearly ahead | 77% | 37% |
+| Pressing on every time | 61% | 52% |
+
+Waves are the same size with it on or off, so saying no costs nothing. It does make the game easier for casual players on Standard.
+
+**Watch for:** the players won all 8 chases they took in version 2, so it may still be a little generous. One number, `worth` in `src/chase.js`, makes it harder.
+
+**Reported, not changed:** rounds 1 and 2 are dull. Rounds 5 to 7 split the players again: safe for strong fleets, tense for weak ones. Flux still piles up for good players.
+
+**Not checked:** a real phone, sound by ear.

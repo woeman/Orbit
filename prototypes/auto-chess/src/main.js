@@ -533,14 +533,16 @@ function openSheet(what, quiet) {
     html += `${signatureBlock(f)}${rolesBlock(f.roles)}${statsGrid(st)}${said({ name: 'It says', text: Story.shipLine(f) })}<div class="note">${esc(f.note || '')}</div>${fileBlock(f.id)}`;
     if (s.phase === 'prep') {
       if (f.refits.length) html += '<div class="sect">Fitted</div>' + (s.duel ? '<div class="row">' + f.refits.map(k => `<button data-strip="${k}"><b>Take off ${esc(REFITS[k].name)} <span class="c">+${REFITS[k].cost} Flux</span></b><small>${esc(REFITS[k].blurb)}</small></button>`).join('') + '</div>' : fitChips(f.refits));
-      if (f.refits.length < slots) {
-        html += '<div class="sect">Refit</div><div class="row">';
+      if (f.refits.length < slots || !s.duel) { // the list keeps its shape, so a quick second tap can't land on another part
+        const full = f.refits.length >= slots;
+        html += `<div class="sect">${full ? 'Refit · no free slot' : 'Refit'}</div><div class="row">`;
         const own = (signatureOf(f) || {}).match;
         for (const k of [own, ...REFIT_ORDER.filter(x => x !== own)]) {
-          if (!k || f.refits.includes(k)) continue;
-          const spare = s.parts.includes(k);
+          const fitted = f.refits.includes(k);
+          if (!k || (fitted && s.duel)) continue;
+          const spare = !fitted && s.parts.includes(k);
           const c = REFITS[k].cost;
-          html += `<button data-refit="${k}" data-free="${spare ? 1 : 0}" ${!spare && s.flux < c ? 'disabled' : ''}><b>${esc(REFITS[k].name)} <span class="c">${spare ? 'Spare' : c + ' Flux'}</span></b><small>${k === own ? '<span class="own">Matched.</span> ' : REFITS[k].kind + ': '}${esc(REFITS[k].blurb)}</small></button>`;
+          html += `<button data-refit="${k}" data-free="${spare ? 1 : 0}" ${fitted || full || (!spare && s.flux < c) ? 'disabled' : ''}><b>${esc(REFITS[k].name)} <span class="c">${fitted ? 'Fitted' : spare ? 'Spare' : c + ' Flux'}</span></b><small>${k === own ? '<span class="own">Matched.</span> ' : REFITS[k].kind + ': '}${esc(REFITS[k].blurb)}</small></button>`;
         }
         html += '</div>';
       }
@@ -657,7 +659,11 @@ function openSheet(what, quiet) {
   sure('shScrap', () => act(G.scrapDefence(s, what.site)));
   for (const b of el.querySelectorAll('[data-build]')) b.onclick = () => { if (act(G.buildDefence(s, what.site, b.dataset.build), 'fit').ok) { closeSheet(); refresh(); } }; // or the next tap lands on Reinforce
   for (const b of el.querySelectorAll('[data-strip]')) b.onclick = () => act(Rivals.strip(s, what.uid, b.dataset.strip), 'fit');
-  for (const b of el.querySelectorAll('[data-refit]')) b.onclick = () => act(G.refit(s, what.uid, b.dataset.refit, { free: b.dataset.free === '1' }), 'fit');
+  for (const b of el.querySelectorAll('[data-refit]')) b.onclick = () => {
+    const k = b.dataset.refit, was = b.getBoundingClientRect().top, r = act(G.refit(s, what.uid, k, { free: b.dataset.free === '1' }), 'fit'), now = el.querySelector(`[data-refit="${k}"]`);
+    if (now) el.scrollTop += now.getBoundingClientRect().top - was; // the same part stays under the thumb
+    return r;
+  };
 }
 function closeSheet() { app.sheetFor = null; if (app.sel && app.sel[0] === 'd') app.sel = null; $('sheet').classList.remove('open'); }
 
@@ -1146,7 +1152,7 @@ function launch(chase = false) {
   else if (chase) {
     const tail = r.battle.units.filter(u => u.side === 1 && !u.dormant);
     view.arrive(false); tail.forEach((u, i) => view.enter(keyOf(u), 'drop', 0.2 + i * 0.09));
-    banner('Press on', 'You are on their tail', '', 1700); sound.play('alarm'); buzz(30); sound.setMood('fight', s.exposure / 100);
+    banner('Press on', 'You are on its rearguard', '', 1700); sound.play('alarm'); buzz(30); sound.setMood('fight', s.exposure / 100);
   }
   else {
     const wave = r.battle.units.filter(u => u.side === 1 && !u.arriveAt);
@@ -1401,15 +1407,16 @@ function debrief(e, still = false) {
   const n = Story.fieldNotes(s, e), c = e.chase, tail = s.chase;
   const mine = tail && Chase.ours(tail), them = tail && Chase.theirs(tail), ol = tail && Chase.ordersLeft(tail);
   const tailBlock = tail ? `<div class="sect">Press on?</div><div class="chase">
-    <div class="ch-row"><span>Your ${tail.fit.length} ships, as they are</span><i><em style="width:${Math.round(100 * mine / Math.max(mine, them))}%"></em></i><b>${mine}</b></div>
+    <div class="ch-row"><span>Your ${tail.fit.length} ships still flying</span><i><em style="width:${Math.round(100 * mine / Math.max(mine, them))}%"></em></i><b>${mine}</b></div>
     <div class="ch-row foe"><span>${esc(Chase.namesOf(tail).replace(/^a/, "A"))}</span><i><em style="width:${Math.round(100 * them / Math.max(mine, them))}%"></em></i><b>${them}</b></div>
+    <p class="ch-dim">${tail.fit.map(x => esc(fleetShip(x.uid).name) + ' <b class="' + (x.frac < 0.5 ? 'warnt' : '') + '">' + Math.round(100 * x.frac) + '%</b>').join(', ')}</p>
     <p><b class="cool">Win:</b> each ship still flying earns a stripe, ${Chase.PCT}% more hull and damage for the rest of the run, and you take two pieces of salvage.</p>
-    <p><b class="warnt">Lose:</b> no salvage at all, and at least ${Chase.CHASE.breach} more Exposure.</p>
-    ${ol == null ? '' : `<p class="ch-dim">${ol ? `Energy for ${ol} more order${ol === 1 ? '' : 's'}.` : 'No Energy left for orders.'} The colony’s guns cannot reach.</p>`}
-    <div class="opts"><button class="choice" id="pressOn"><span class="opt-txt"><b>Press on →</b><small>Chase the tail of the wave now</small></span></button></div></div>` : '';
+    <p><b class="warnt">Lose:</b> no salvage at all, and at least ${Chase.CHASE.breach} more Exposure. Win or lose, a ship knocked out needs repair.</p>
+    ${ol == null ? '' : `<p class="ch-dim">${ol ? `Energy for ${ol} more order${ol === 1 ? '' : 's'}.` : 'No Energy left for orders.'} Too far out for the colony’s guns.</p>`}
+    <div class="opts"><button class="choice" id="pressOn"><span class="opt-txt"><b>Press on →</b><small>Its rearguard never joined the fight. Catch it now</small></span></button></div></div>` : '';
   const after = c ? `<p>${c.kills} of ${c.size} destroyed in ${c.seconds}s.${c.striped.length ? ` A stripe for <b>${c.striped.map(esc).join(', ')}</b>: ${Chase.PCT}% more hull and damage.` : ''}${c.gained ? ` <span style="color:var(--warn)">Exposure +${c.gained}.</span>` : ''}</p>${c.lost.length ? `<p style="color:var(--warn)">Knocked out: <b>${c.lost.map(esc).join(', ')}</b> (60% hull until repaired).</p>` : ''}${c.won ? '' : '<p style="color:var(--warn)">The salvage went with them.</p>'}<div class="sect">Before that, the wave was stopped</div>` : '';
   if (app.mode === 'play') saveRun(s);
-  showModal(`${e.round === lastRound(s) - 1 ? scene('gate') : ''}<div class="eyebrow">Debrief / round ${e.round} of ${lastRound(s)}</div>
+  showModal(`${e.round === lastRound(s) - 1 && !tail && !still ? scene('gate') : ''}<div class="eyebrow">Debrief / round ${e.round} of ${lastRound(s)}</div>
     <h1 class="${(c ? c.won : won) ? 'win' : 'loss'}">${c ? (c.won ? 'None of them got home' : 'They got away') : won ? 'Wave stopped' : 'The wave got through'}</h1>
     ${after}
     <div class="tally">
@@ -1420,8 +1427,8 @@ function debrief(e, still = false) {
     </div>
     <p class="planline">${esc(PLAN_PAST[e.plan] || '')}</p>
     ${notes}
-    ${n.sign ? `<div class="sect">Observation</div><p class="story">${esc(n.sign)}</p>` : ''}${n.voices.map(said).join('')}
     ${tailBlock}
+    ${n.sign ? `<div class="sect">Observation</div><p class="story">${esc(n.sign)}</p>` : ''}${n.voices.map(said).join('')}
     <div class="sect">${!s.salvage.length ? 'Salvage' : s.salvageTwice ? 'Salvage · take two' : c && c.won ? 'Salvage · take one more' : 'Salvage · take one'}</div>
     <div class="opts">${s.salvage.length ? '' : '<button class="primary" data-salv="0"><b>Next round →</b></button>'}${s.salvage.map((o, i) => {
       const dpwr = o.kind === 'derelict' ? (POWERS[o.id] || '') : '';
@@ -1432,7 +1439,7 @@ function debrief(e, still = false) {
     <div class="sect">Exposure</div>${ledger}
     <div class="sect">Tonight on Earth</div><p class="news">${esc(n.news)}</p>`);
   if (!c) Radio.report(n.voices, s); // said once
-  Juice.dressReport($('modalBox'), { salvage: s.salvage, thumb: shipThumb, onTick: i => sound.play('tick', { step: i }), still });
+  Juice.dressReport($('modalBox'), { salvage: s.salvage, thumb: shipThumb, onTick: i => sound.play('tick', { step: i }), still: still || !!c });
   if (still) $('modalBox').querySelector('[data-salv]').scrollIntoView({ block: 'center' });
   for (const btn of document.querySelectorAll('[data-salv]')) btn.onclick = () => pickSalvage(+btn.dataset.salv);
   if ($('pressOn')) $('pressOn').onclick = pressOn;
@@ -1614,7 +1621,7 @@ const guide = new Guide([
     text: '<b>Exposure</b> is the one to watch. At 100 the hunter has found Earth. Tap any number up here to see what it means.' },
   { id: 'refit', when: () => inPrep() && app.s.round > 1 && noSheet(), at: () => document.querySelector('#tabs [data-tab=fleet]'), ok: 'Got it',
     text: 'Tap a ship in your <b>fleet</b> to refit, repair or move it. Refits show on its hull.' },
-  { id: 'colony', when: () => inPrep() && app.s.round > 2 && noSheet(), at: () => document.querySelector('#tabs [data-tab=colony]'), ok: 'Got it',
+  { id: 'colony', when: () => inPrep() && app.s.round > 2 && noSheet(), at: () => document.querySelector('#tabs [data-tab=colony]'), ok: 'Got it', done: () => app.s && app.s.defences.length > 1,
     text: 'The <b>colony</b> takes six defences. A flak battery and a shield dome go a long way.' },
   { id: 'hunter', when: () => inPrep() && app.s.round > 2 && noSheet(), at: () => document.querySelector('#tabs [data-tab=hunter]'), ok: 'Got it',
     text: 'The <b>hunter</b> learns from every ship it sees. This is what it thinks it knows about you.' },

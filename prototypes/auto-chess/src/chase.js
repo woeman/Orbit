@@ -1,4 +1,4 @@
-// Press on: after a wave is stopped, the hunter's tail is still leaving orbit.
+// Press on: after a wave is stopped, its rearguard (the tail) is still leaving orbit.
 // The player can send the fleet after it at once, with every ship as the fight
 // left it. Win, and each ship still flying earns a stripe and the salvage
 // pays twice. Lose, and there is none. Off unless a run has x.c. No DOM and no Math.random.
@@ -12,7 +12,7 @@ import { sectorOf } from './replay/sectors.js';
 // never bigger than its share of the wave. worth: an armada hull with its power
 // beats a hunter hull of its class by about this much, so equal bars are
 // one the player should take (measured with tools/chase.mjs: about 70% are won). A fleet with too little left gets no offer.
-export const CHASE = { from: 3, size: 1.1, match: [0.7, 1.15], least: 4, breach: 3, worth: 1.25 };
+export const CHASE = { from: 3, size: 1.1, match: [0.7, 1.15], least: 4, breach: 3, worth: 1.3 };
 export const PCT = Math.round(STRIPE * 100);
 // What may be found in the tail. Nothing that needs a colony, and no Listener.
 const POOL = { seeker: 1, needle: 1, spear: 1.3, warden: 1.1, veiled: 0.8, cantor: 1, brood: 1, bulwark: 1.2, hollow: 0.8 };
