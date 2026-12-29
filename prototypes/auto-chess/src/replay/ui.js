@@ -15,7 +15,7 @@ import { log, saveLog } from './log.js';
 import * as War from '../campaign/ui.js';
 import { lossBase } from '../game.js';
 
-export const SHIPPED = { daily: true, unlocks: true, bosses: true, sectors: true, fields: true, orders: true };
+export const SHIPPED = { daily: true, unlocks: true, bosses: true, sectors: true, fields: true, orders: true, chase: true };
 export const on = k => SHIPPED[k] && settings[k] !== false;
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -23,20 +23,20 @@ let host = null; // { showModal, closeModal, toast, play, refresh, startRun, tit
 export const connect = h => { host = h; };
 
 // ---------- which extras a run plays with ----------
-const tidy = x => (x.b || x.s || x.f || x.o || x.charter || x.daily ? x : null);
-const base = () => ({ ...(on('bosses') ? { b: 1 } : {}), ...(on('sectors') ? { s: 1 } : {}), ...(on('fields') ? { f: 1 } : {}), ...(on('orders') ? { o: 1 } : {}) });
+const tidy = x => (x.b || x.s || x.f || x.o || x.c || x.charter || x.daily ? x : null);
+const base = () => ({ ...(on('bosses') ? { b: 1 } : {}), ...(on('sectors') ? { s: 1 } : {}), ...(on('fields') ? { f: 1 } : {}), ...(on('orders') ? { o: 1 } : {}), ...(on('chase') ? { c: 1 } : {}) });
 const charterNow = () => (on('unlocks') && log.charters.includes(log.charter) ? log.charter : 'standard');
 export function freshExtras() {
   const c = charterNow();
   return tidy({ ...base(), ...(c !== 'standard' ? { charter: c } : {}) });
 }
 // A shared address carries its extras after a ~, so it replays the same run.
-export function hashTail(x) { return x ? '~' + (x.b ? 'b' : '') + (x.s ? 's' : '') + (x.f ? 'f' : '') + (x.o ? 'o' : '') + (x.charter ? '.' + x.charter : '') + (x.daily ? '.' + x.daily : '') : ''; }
+export function hashTail(x) { return x ? '~' + (x.b ? 'b' : '') + (x.s ? 's' : '') + (x.f ? 'f' : '') + (x.o ? 'o' : '') + (x.c ? 'c' : '') + (x.charter ? '.' + x.charter : '') + (x.daily ? '.' + x.daily : '') : ''; }
 export function extrasFromHash(hash) {
   if (!/seed-\d/.test(hash)) return undefined;
-  const m = hash.match(/~([bsfo]*)((?:\.[\w-]+)*)/);
+  const m = hash.match(/~([bsfoc]*)((?:\.[\w-]+)*)/);
   if (!m) return null;
-  const x = { ...(m[1].includes('b') ? { b: 1 } : {}), ...(m[1].includes('s') ? { s: 1 } : {}), ...(m[1].includes('f') ? { f: 1 } : {}), ...(m[1].includes('o') ? { o: 1 } : {}) };
+  const x = { ...(m[1].includes('b') ? { b: 1 } : {}), ...(m[1].includes('s') ? { s: 1 } : {}), ...(m[1].includes('f') ? { f: 1 } : {}), ...(m[1].includes('o') ? { o: 1 } : {}), ...(m[1].includes('c') ? { c: 1 } : {}) };
   for (const t of m[2].split('.').filter(Boolean)) { if (isDay(t)) x.daily = t; else if (CHARTERS.some(c => c.id === t && c.id !== 'standard')) x.charter = t; }
   return tidy(x);
 }
@@ -88,7 +88,7 @@ function logScreen() {
 // ---------- settings ----------
 export const settingsRows = row => {
   const r = [['daily', 'Daily challenge', 'One shared run a day, with a twist'], ['unlocks', 'Charters', 'New ways to start a run, earned by playing'],
-    ['bosses', 'Rare bosses', 'Sometimes something else leads the last wave. Off also stops the Grave Bell tolling'], ['sectors', 'Strange sectors', 'Before rounds 3, 5 and 7, choose the sky you fight under'], ['fields', 'Battlefields', 'In rounds 2, 4 and 6 (only 4 and 6 on Calm) the moon takes part: vents, storms, debris or a dying station'], ['orders', 'Fleet orders', 'Energy you save before a launch pays for orders during the fight. Later waves are slightly bigger. Not in the war for Saturn']].filter(x => SHIPPED[x[0]]);
+    ['bosses', 'Rare bosses', 'Sometimes something else leads the last wave. Off also stops the Grave Bell tolling'], ['sectors', 'Strange sectors', 'Before rounds 3, 5 and 7, choose the sky you fight under'], ['fields', 'Battlefields', 'In rounds 2, 4 and 6 (only 4 and 6 on Calm) the moon takes part: vents, storms, debris or a dying station'], ['orders', 'Fleet orders', 'Energy you save before a launch pays for orders during the fight. Later waves are slightly bigger. Not in the war for Saturn'], ['chase', 'Press on', 'After stopping a wave in rounds 3 to 7, you may chase what is left of it for stripes. Not in the war for Saturn']].filter(x => SHIPPED[x[0]]);
   return r.length ? `<div class="sect">Replay extras, from your next run</div>${r.map(x => row(...x)).join('')}` : '';
 };
 

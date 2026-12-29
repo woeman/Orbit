@@ -51,7 +51,7 @@ export function report(e) {
 // ---------- every frame ----------
 function frame(dt, ft, phase) {
   const s = h.app.s, d = of(s), b = h.app.battle, fight = phase === 'fight' && !!b, v = h.view.fields;
-  const show = !!d && (fight || phase === 'prep');
+  const show = !!d && !s.chasing && (fight || phase === 'prep');
   v.set(show ? s.field : null);
   setBar(show && fight ? d : null, b); setTags(show && !fight ? s.field : null);
   if (!show) return;

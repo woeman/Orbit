@@ -2,6 +2,7 @@
 import * as G from '../src/game.js';
 import * as B from '../src/bot.js';
 import { runToEnd, step } from '../src/sim.js';
+import * as C from '../src/chase.js';
 import { advise, give } from '../src/orders.js';
 // Fight to the end, with the planner giving orders if the run has them.
 export function fightOut(b) { while (!b.over) { const id = advise(b); if (id) give(b, id); step(b); } return b; }
@@ -20,6 +21,10 @@ export function playRun(seed, style, level, x = process.env.X ? Object.fromEntri
     if (G.ordersOn(s)) fightOut(f.battle); else runToEnd(f.battle);
     G.resolveFight(s, f.battle);
     rounds.push(f.battle.result);
+    if (s.chase && (process.env.CHASE === 'all' || (process.env.CHASE !== 'none' && C.worthIt(s)))) {
+      const c = G.startChase(s); if (G.ordersOn(s)) fightOut(c.battle); else runToEnd(c.battle);
+      G.settleChase(s, c.battle);
+    }
     if (s.phase === 'salvage') B.smartSalvage(s);
   }
   return { s, rounds };

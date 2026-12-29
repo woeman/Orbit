@@ -25,6 +25,7 @@ import * as Fields from './fields/ui.js';
 import { FIELDS } from './fields/fields.js';
 import * as Rivals from './rivals/ui.js';
 import { chooseSector, sectorOf } from './replay/sectors.js';
+import * as Chase from './chase.js';
 import * as Orders from './orders-ui.js';
 import { ORDER, ORDERS, ORDER_LIST } from './orders.js';
 import * as Radio from './voice/radio.js';
@@ -290,7 +291,7 @@ function refresh() {
   let hl = '<b>Hunter</b>' + esc(w.voice || w.lines[0]);
   if (s.scanned) hl = `<b>${esc(PLANS[w.plan].name)}</b>${w.ships.length} ship${w.ships.length === 1 ? '' : 's'}, mainly from ${esc(BEARINGS[w.approach].name)}. ${esc(planText(w))}`;
   if (w.rare && !s.scanned) hl = Replay.hunterNote(s);
-  else if (w.boss && !s.scanned) hl = '<b>Hunter</b>Main fleet inbound. If it gets through, that alone adds ' + G.lossBase(s, true) + ' Exposure.';
+  else if (w.boss && !s.scanned) hl = '<b>Hunter</b>Main fleet inbound. If it gets through, that alone adds ' + G.lossBase(s, true) + ' Exposure. The colony’s bulkheads will not hold this time.';
   $('hunterLine').innerHTML = hl;
   for (const b of document.querySelectorAll('#lines button')) b.classList.toggle('on', b.dataset.line === app.line);
 
@@ -507,7 +508,7 @@ function openSheet(what, quiet) {
     const f = fleetShip(what.uid);
     if (!f) return closeSheet();
     const bu = app.battle ? app.battle.units.find(u => u.uid === f.uid && !u.kind) : null;
-    const st = bu ? { ...bu.st, hp: bu.maxHp } : paced(shipStats(f, G.playerRoleCounts(s)), f.power);
+    const st = bu ? { ...bu.st, hp: bu.maxHp } : G.cardStats(s, f);
     const slots = HULLS[f.hull].slots;
     const hpSub = bu ? ` · <span id="shHull">${Math.max(0, Math.round(bu.hp))}/${bu.maxHp}</span> hull` : (f.damaged ? ' · <span style="color:var(--warn)">Damaged (60% hull)</span>' : '');
     html += `<div class="sh-top">
@@ -525,7 +526,7 @@ function openSheet(what, quiet) {
       const mc = G.moveCost(f), at = f.lastCell;
       const stuck = f.placed && at && at.cell === f.placed.cell && at.shell === f.placed.shell && mc > G.energyLeft(s);
       if (G.isRanged(s, f)) html += `</div><div class="note" style="color:var(--warn)">The hunter has the range of this cell. Its fire here cannot be dodged and hits ${Math.round((HUNTER.rangedMul - 1) * 100)}% harder.</div><div class="row">`;
-      html += `<button class="primary" id="shPlace" ${stuck ? 'disabled' : ''}><b>${f.placed ? 'Move ship' : 'Place on sphere'} · ${mc ? mc + ' Energy' : 'Free'}</b><small>${lineOf(f.roles[0]) === 'low' ? 'Best in low orbit' : 'Best in high orbit'}${f.fresh ? ' · First placement is free' : ''}</small></button>`;
+      html += `<button class="primary" id="shPlace" ${stuck ? 'disabled' : ''}><b>${f.placed ? 'Move ship' : G.deployed(s).length >= G.cap(s) ? 'Swap in' : 'Place on sphere'} · ${mc ? mc + ' Energy' : 'Free'}</b><small>${lineOf(f.roles[0]) === 'low' ? 'Best in low orbit' : 'Best in high orbit'}${f.fresh ? ' · First placement is free' : ''}</small></button>`;
       if (f.placed) html += `<button id="shBench"><b>Pull to reserve</b><small>Sits this fight out</small></button>`;
       html += '</div>';
     }
@@ -1118,11 +1119,11 @@ function banner(eyebrow, title, cls = '', life = 1700) {
 
 // ---------- fight ----------
 const keyOf = u => (u.side ? 'h:' : 'a:') + u.uid;
-function launch() {
+function launch(chase = false) {
   const s = app.s;
   const prePos = new Map();
   for (const f of s.fleet) if (f.placed) prePos.set(f.uid, cellPos(f.placed.shell, f.placed.cell));
-  const r = s.duel ? Rivals.start(s) : G.startFight(s);
+  const r = chase ? G.startChase(s) : s.duel ? Rivals.start(s) : G.startFight(s);
   if (!r.ok) { sound.play('deny'); return toast(r.msg); }
   app.leak = 0;
   app.pend.clear(); app.blown.clear(); app.toldArrive = app.toldHatch = false;
@@ -1141,6 +1142,11 @@ function launch() {
   else if (s.duel) {
     Intro.jumpOnly(r.battle, 0.75, 0.6);
     view.arrive(false); banner('Duel', s.duel.name, '', 1700); sound.play('alarm'); buzz(30); sound.setMood('fight', 0.3 + 0.15 * s.duel.grudge);
+  }
+  else if (chase) {
+    const tail = r.battle.units.filter(u => u.side === 1 && !u.dormant);
+    view.arrive(false); tail.forEach((u, i) => view.enter(keyOf(u), 'drop', 0.2 + i * 0.09));
+    banner('Press on', 'You are on their tail', '', 1700); sound.play('alarm'); buzz(30); sound.setMood('fight', s.exposure / 100);
   }
   else {
     const wave = r.battle.units.filter(u => u.side === 1 && !u.arriveAt);
@@ -1329,7 +1335,7 @@ function fightTick(dt) {
     if (!app.called && (app.skipped || !view.blast.busy || app.outro > 4)) {
       app.called = true; app.outro = app.skipped ? 1.1 : 0;
       const won = b.result === 'win';
-      banner(b.why, app.s.duel ? (won ? 'You win' : app.s.duel.name + ' wins') : won ? 'Wave stopped' : b.colonyFell ? 'The colony is gone' : 'The wave got through', won ? 'win' : 'loss', 1900);
+      banner(b.why, app.s.duel ? (won ? 'You win' : app.s.duel.name + ' wins') : b.chase ? (won ? 'None of them got home' : 'They got away') : won ? 'Wave stopped' : b.colonyFell ? 'The colony is gone' : 'The wave got through', won ? 'win' : 'loss', 1900);
       sound.play(won ? 'win' : 'lose'); Radio.over(b); buzz(won ? [30, 50, 30] : 160);
     }
     if (app.called && app.outro > 1.7) { app.resultShown = true; app.called = false; showResult(); }
@@ -1354,7 +1360,7 @@ function showResult() {
   clearPowerTags(); Juice.clearDamage(); Juice.bossOpening(false); Boss.clearBoss();
   const s = app.s, b = app.battle;
   if (s.duel) return Rivals.finish(s, b);
-  const res = G.resolveFight(s, b);
+  const res = b.chase ? G.settleChase(s, b) : G.resolveFight(s, b);
   app.battle = null;
   if (app.mode === 'play') {
     if (s.phase === 'over' && s.camp) { if (settings.remember !== false) saveNotes(keepNotes(s, loadNotes())); refresh(); return War.finished(s); }
@@ -1376,6 +1382,7 @@ function debrief(e) {
     ${e.survivorPts ? `<div><span>${won ? 'Escaped hunter hulls' : 'Surviving hunter hulls'} (${e.survivorPts} point${e.survivorPts === 1 ? '' : 's'})</span><span>+${e.survivorPts * (won ? RULES.exposure.escapePoint : RULES.exposure.perSurvivorPoint)}</span></div>` : ''}
     ${colonyLine}
     ${e.heard ? `<div><span>The Listener’s signal</span><span>+${e.heard}</span></div>` : ''}
+    ${e.chase && e.chase.gained ? `<div><span>Pressing on</span><span>+${e.chase.gained}</span></div>` : ''}
     <div class="tot"><span>Exposure</span><span>${e.exposure}/100</span></div>
   </div>`;
   const back = e.lost.filter(n => !(e.gone || []).includes(n));
@@ -1390,7 +1397,11 @@ function debrief(e) {
 
   if (e.loot) notes += `<p style="color:var(--fog)">Your ships brought home ${e.loot} Flux.</p>`;
   notes += Replay.reportNote(e) + Fields.report(e) + Orders.report(e);
-  const n = Story.fieldNotes(s, e);
+  const n = Story.fieldNotes(s, e), c = e.chase, tail = s.chase;
+  const tailBlock = tail ? `<div class="sect">Press on</div><p>The tail of the wave is still leaving orbit: <b>${esc(Chase.namesOf(tail))}</b>. Catch it now and every ship still flying earns a stripe: ${Chase.PCT}% more hull and damage for the rest of the run, up to three.</p>
+    <p style="color:var(--warn)">You go as you are: ${tail.fit.length} ship${tail.fit.length === 1 ? '' : 's'}, ${Chase.hullLeft(tail)}% hull, no guns from the colony${tail.energy == null ? '' : `, ${tail.energy} Energy for orders`}. If they beat you, that is at least ${Chase.CHASE.breach} Exposure.</p>
+    <div class="opts"><button class="choice" id="pressOn"><span class="opt-txt"><b>Press on</b><small>Fight the tail now. Your salvage waits</small></span></button></div>` : '';
+  const after = c ? `<div class="sect">${c.won ? 'You pressed on. None of them got home' : 'You pressed on. They got away'}</div><p>${c.kills} of ${c.size} destroyed in ${c.seconds}s.${c.striped.length ? ` A stripe for <b>${c.striped.map(esc).join(', ')}</b>.` : ''}${c.gained ? ` Exposure +${c.gained}.` : ''}</p>${c.lost.length ? `<p style="color:var(--warn)">Knocked out: <b>${c.lost.map(esc).join(', ')}</b>.</p>` : ''}` : '';
   if (app.mode === 'play') saveRun(s);
   showModal(`${e.round === lastRound(s) - 1 ? scene('gate') : ''}<div class="eyebrow">Debrief / round ${e.round} of ${lastRound(s)}</div>
     <h1 class="${won ? 'win' : 'loss'}">${won ? 'Wave stopped' : 'The wave got through'}</h1>
@@ -1403,19 +1414,24 @@ function debrief(e) {
     <p class="planline">${esc(PLAN_PAST[e.plan] || '')}</p>
     ${notes}
     ${n.sign ? `<div class="sect">Observation</div><p class="story">${esc(n.sign)}</p>` : ''}${n.voices.map(said).join('')}
+    ${after}${tailBlock}
     <div class="sect">Salvage · take one</div>
     <div class="opts">${s.salvage.map((o, i) => {
       const dpwr = o.kind === 'derelict' ? (POWERS[o.id] || '') : '';
       return `<button class="choice" data-salv="${i}"><i class="radio"></i><span class="opt-txt"><b>${esc(o.title)}</b><small>${esc(o.text)}</small>${dpwr ? `<span class="opt-pwr">${esc(dpwr)}</span>` : ''}</span></button>`;
     }).join('')}</div>
+    ${c ? `<div class="sect">Damage dealt, pressing on</div>${damageBars(c.fleet)}` : ''}
     <div class="sect">Damage dealt</div>${damageBars([...(e.fleet || []), ...(e.guns || [])])}
     <div class="sect">Exposure</div>${ledger}
     <div class="sect">Tonight on Earth</div><p class="news">${esc(n.news)}</p>`);
   Radio.report(n.voices, s);
   Juice.dressReport($('modalBox'), { salvage: s.salvage, thumb: shipThumb, onTick: i => sound.play('tick', { step: i }) });
   for (const btn of document.querySelectorAll('[data-salv]')) btn.onclick = () => pickSalvage(+btn.dataset.salv);
+  if ($('pressOn')) $('pressOn').onclick = pressOn;
   refresh();
 }
+
+function pressOn() { closeModal(); $('banner').classList.remove('show'); launch(true); }
 
 const PLAN_PAST = { mass: 'It came all at once.', reserve: 'It held part of the wave back.', pincer: 'It came from both sides of the moon.', feint: 'It opened with decoys.', siege: 'It came for the colony.', listen: 'It left something behind the moon to listen.' };
 
@@ -1547,6 +1563,7 @@ async function runWatch() {
       }
       if (s.phase === 'salvage') {
         await wait(2200, token);
+        if (Chase.worthIt(s)) { caption('The fleet is in good shape. Press on.'); await wait(1400, token); pressOn(); continue; }
         const choice = Bot.smartSalvageIndex(s);
         caption('Salvage: ' + s.salvage[choice].title + '.');
         await wait(1400, token);
@@ -1711,7 +1728,7 @@ function setupInput() {
   });
   $('doctrine').addEventListener('click', e => { const d = e.target.closest('.doc'); if (d) openSheet(d.dataset.pack ? { pack: 1 } : d.dataset.field ? { field: 1 } : d.dataset.strange ? { strange: d.dataset.strange } : d.dataset.desk ? { desk: d.dataset.desk } : { role: d.dataset.role }); });
   $('scanBtn').onclick = () => { if (app.s.duel) return Rivals.help(app.s); const r = act(G.scan(app.s)); if (r.ok) { sound.play('scan'); buzz(20); app.tab = 'hunter'; view.lookAtDir(BEARINGS[app.s.wave.approach].dir, 0.35); refresh(); } };
-  $('fightBtn').onclick = launch;
+  $('fightBtn').onclick = () => launch();
   $('formBtn').onclick = () => {
     const s = app.s, r = Bot.formUp(s);
     app.placing = null;

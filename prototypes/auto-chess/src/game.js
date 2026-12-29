@@ -5,7 +5,7 @@ import { BOARD, CELL_COUNT, LOW, HIGH, APPROACH, BEARINGS, dot, scale, norm, add
 import { HULLS, ROLES, ROLE_ORDER, REFITS, REFIT_ORDER, VAULT, DERELICTS, HUNTER_PATTERNS, RULES, HUNTER, VAULT_LEVEL_ROUND,
   MOVE_ENERGY, COLONY, DEFENCES, LEVELS, REINFORCE, fleetCapAt, repairCost, sendBackRefund, lastRound } from './data.js';
 import { deskOf } from './ships.js';
-import { rng, hashStr, createBattle, roleCounts, packSize, tierOf, SURFACE_R } from './sim.js';
+import { rng, hashStr, createBattle, roleCounts, packSize, tierOf, shipStats, paced, SURFACE_R } from './sim.js';
 import { addMods } from './replay/mods.js';
 import { dailyFor } from './replay/daily.js';
 import { charterOf } from './replay/charters.js';
@@ -15,6 +15,7 @@ import { DOOR, GUEST_UID } from './replay/battle.js';
 import { openField } from './fields/fields.js';
 import * as Hunter from './hunter.js';
 import { ORDER } from './orders.js';
+import * as Chase from './chase.js';
 import * as Duel from './rivals/draft.js'; // only used when s.duel is set
 import * as Camp from './campaign/run.js';
 
@@ -127,6 +128,11 @@ export const levelRound = (s, level) => Math.max(1, VAULT_LEVEL_ROUND[level] - m
 export const vaultOpen = (s, v) => s.round >= levelRound(s, v.level);
 export const occupant = (s, shell, cell) => s.fleet.find(f => f.placed && f.placed.shell === shell && f.placed.cell === cell);
 export function playerRoleCounts(s) { return { ...roleCounts(deployed(s)), pack: packSize(deployed(s)) }; }
+// What a ship's card shows: its own power and a Sovereign Debt beside it included.
+export function cardStats(s, f) {
+  const st = paced(shipStats(f, playerRoleCounts(s)), f.power, f), lifted = f.placed && deployed(s).some(o => o !== f && o.power === 'sovereign');
+  return lifted ? { ...st, hp: st.hp + 60 } : st;
+}
 export function doctrineTiers(s) {
   const c = playerRoleCounts(s), out = {};
   for (const r of ROLE_ORDER) out[r] = { count: c[r], tier: tierOf(c[r]) };
@@ -389,6 +395,10 @@ export function startFight(s) {
   return { ok: true, battle };
 }
 
+// Press on after the wave that was just stopped. See chase.js.
+export const startChase = s => Chase.start(s, battleSpecs(s));
+export const settleChase = (s, b) => (s.phase === 'fight' && s.chasing && b.over ? Chase.settle(s, b) : fail('Fight not over.'));
+
 // What the hunter takes home from a fight: only ships it saw.
 function observe(s, b) {
   const approachDir = BEARINGS[s.wave.approach].dir;
@@ -426,7 +436,7 @@ function raiders(b) {
 // Exposure for a wave that gets through, before its survivors are counted.
 export const lossBase = (s, last) => (!last ? RULES.exposure.lossBase : s.camp ? Camp.LAST_LOSS : RULES.exposure.bossLossBase);
 export function resolveFight(s, b) {
-  if (s.phase !== 'fight' || !b.over) return fail('Fight not over.');
+  if (s.phase !== 'fight' || s.chasing || !b.over) return fail('Fight not over.');
   const won = b.result === 'win';
   const E = RULES.exposure;
   const survivorPts = Math.round(b.survivors.reduce((t, u) => t + HULLS[u.hull].points * (u.hp / u.maxHp), 0));
@@ -496,6 +506,7 @@ export function resolveFight(s, b) {
   }
   s.phase = 'salvage';
   s.salvage = salvageOffers(s);
+  Chase.offer(s, b);
   return { ok: true, entry };
 }
 
@@ -571,6 +582,7 @@ function giveCruiser(s) {
 function nextRound(s) {
   const inc = incomePreview(s);
   s.round++;
+  s.chase = null;
   s.flux += inc.base + inc.win + inc.interest;
   s.salvage = null;
   s.phase = 'prep';

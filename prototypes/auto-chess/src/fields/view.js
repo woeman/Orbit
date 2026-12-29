@@ -16,7 +16,7 @@ const NOISE = `
     return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }`;
 const rand = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const Z = V(0, 0, 1), Y = V(0, 1, 0);
-const MARK = { geysers: [0.52, 0.86, 0.96], storm: [0.72, 0.86, 0.92], debris: [0.90, 0.66, 0.36], station: [0.93, 0.42, 0.28] };
+const MARK = { geysers: [0.52, 0.86, 0.96], storm: [0.72, 0.86, 0.92], debris: [0.90, 0.66, 0.36], station: [0.72, 0.46, 0.92] }; // the station keeps clear of the red of a ranged cell;
 const VENTS_MAX = 8, ROWS = 12, JET = (ROWS + 1) * 3; // a jet is a tall strip: one stretched square shears its picture
 export const STATION_R = 1.72; // between the two orbits, so it never stands in a ship's cell
 const GROUND = 'ground', BETWEEN = 'between'; // one outline between the orbits stands for both, and stays readable

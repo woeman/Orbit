@@ -99,9 +99,13 @@ export function staticStats(spec) {
     evasion: 0, sight: (d.sight || 3.1) * (d.reveal ? R.reach : 1), reveal: (d.reveal || 0) * R.reach, accuracy: 0.9, flak: !!d.flak, shield: Math.round((d.shield || 0) * R.shield) };
 }
 
-// The same stats with a slowing power counted in.
-export function paced(st, power) {
+// The same stats with a ship's own power counted in, so its card and the fight
+// agree. f is the ship itself, for powers that depend on where it stands.
+const DODGE = { leader: () => 0.15, stamp: () => 0.1, hold: () => 0.1, sale: f => 0.05 * (f.survived || 0), escrow: f => (f.placed && f.placed.shell === HIGH ? 0.1 : 0), margin: f => (f.placed && f.placed.shell === LOW ? 0.12 : 0) };
+export function paced(st, power, f = {}) {
   const p = POWER_PACE[power], hull = POWER_HULL[power];
+  if (power === 'ash') return { ...st, cloakS: st.cloakS + 3, evasion: Math.min(0.9, st.evasion * 2) };
+  if (DODGE[power]) return { ...st, evasion: +(st.evasion + DODGE[power](f)).toFixed(2), ...(power === 'sale' ? { moveS: +(st.moveS / (1 + 0.15 * (f.survived || 0))).toFixed(2) } : {}) };
   if (hull) return { ...st, hp: st.hp + hull };
   return p ? { ...st, moveS: +(st.moveS * (p.move || 1)).toFixed(2), everyS: +(st.everyS * p.every).toFixed(2) } : st;
 }
@@ -771,7 +775,9 @@ export function step(b) {
     for (const u of toCome) u.arriveAt = Math.min(u.arriveAt, b.tick + S(1));
   } else if (!alive[1].length) end(b, 'win', 'The wave is destroyed');
   else if (b.colonyFell) end(b, 'loss', 'The domes are dark');
-  else if (!alive[0].length && !b.goneAt) { b.goneAt = b.tick; b.events.push({ type: 'lastPass' }); }
+  else if (!alive[0].length && !b.goneAt) {
+    if (!b.colony) return end(b, 'loss', 'Your fleet is lost'); // nothing here to make a last pass at
+    b.goneAt = b.tick; b.events.push({ type: 'lastPass' }); }
   if (b.over) return;
   // With the armada gone the wave makes one pass at the colony, then leaves
   // before anything else can find it.
