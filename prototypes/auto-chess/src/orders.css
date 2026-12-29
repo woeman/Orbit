@@ -1,3 +1,13 @@
+/* Press on, in the debrief */
+.chase{border:1px solid var(--amber);padding:10px 12px;margin:8px 0}
+.chase p{margin:7px 0 0}
+.chase .ch-dim{color:var(--fog)}
+.chase .cool{color:#95d0c3}.chase .warnt{color:var(--warn)}
+.ch-row{display:grid;grid-template-columns:1fr 84px 22px;gap:8px;align-items:center;font-size:13px;line-height:1.25;margin-bottom:6px}
+.ch-row i{height:6px;background:rgba(255,255,255,.08)}
+.ch-row em{display:block;height:100%;background:#63b4ae}
+.ch-row.foe em{background:#e06a5c}
+.ch-row b{text-align:right}
 /* Fleet orders: a row of three above the fight controls. */
 #orders{display:none;position:fixed;left:0;right:0;bottom:calc(58px + var(--safeB));justify-content:center;gap:6px;padding:0 8px}
 .has-orders #orders{display:flex}

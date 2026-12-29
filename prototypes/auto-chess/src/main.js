@@ -518,7 +518,7 @@ function openSheet(what, quiet) {
           <div class="sub">${signatureOf(f) ? signatureOf(f).job + ' · ' : ''}${HULLS[f.hull].name}${f.derelict ? ' · Derelict' : ''} · ${f.refits.length}/${slots} refits${hpSub}</div>
         </div>
       </div>
-      ${powerPlate(f)}${War.risk(s, f)}`;
+      ${powerPlate(f)}${f.rank ? `<div class="note">${War.stripes(f)} ${f.rank} stripe${f.rank === 1 ? '' : 's'}: ${f.rank * Chase.PCT}% more hull and damage.</div>` : ''}${War.risk(s, f)}`;
     const repair = `<button id="shRepair" ${!f.damaged || s.flux < repairCost(f.hull) ? 'disabled' : ''}><b>Repair <span class="c">${repairCost(f.hull)} Flux</span></b><small>${f.damaged ? 'Restore full hull' : 'Hull is whole'}</small></button>`;
     if (s.phase === 'prep') {
       if (f.power !== 'freight' && !s.duel && f.damaged) html += '<div class="row">' + repair + '</div>'; // what it needs most comes first
@@ -1373,7 +1373,8 @@ function showResult() {
 
 const damageBars = list => { const top = Math.max(1, ...list.map(x => x.dealt)); return list.map(x => `<div class="dmgrow ${x.alive ? '' : 'out'}"><span>${esc(x.name)}</span><i><em style="width:${Math.round(100 * x.dealt / top)}%"></em></i><b>${x.dealt}</b>${x.kills ? `<small>${x.kills} kill${x.kills === 1 ? '' : 's'}</small>` : '<small></small>'}</div>`).join(''); };
 // The report between rounds. Also what a run saved here comes back to.
-function debrief(e) {
+// still: the same report again, for a second pick of salvage.
+function debrief(e, still = false) {
   const s = app.s, won = e.result === 'win';
   const colonyLine = e.colonyDamage ? `<div><span>Colony damage${e.shielded ? ' (shields soaked ' + e.shielded + ')' : ''}</span><span>+${e.colonyExp}</span></div>` : (e.shielded ? `<div><span>Shields soaked ${e.shielded}</span><span>+0</span></div>` : '');
   const lossBase = G.lossBase(s, s.wave.boss);
@@ -1398,13 +1399,19 @@ function debrief(e) {
   if (e.loot) notes += `<p style="color:var(--fog)">Your ships brought home ${e.loot} Flux.</p>`;
   notes += Replay.reportNote(e) + Fields.report(e) + Orders.report(e);
   const n = Story.fieldNotes(s, e), c = e.chase, tail = s.chase;
-  const tailBlock = tail ? `<div class="sect">Press on</div><p>The tail of the wave is still leaving orbit: <b>${esc(Chase.namesOf(tail))}</b>. Catch it now and every ship still flying earns a stripe: ${Chase.PCT}% more hull and damage for the rest of the run, up to three.</p>
-    <p style="color:var(--warn)">You go as you are: ${tail.fit.length} ship${tail.fit.length === 1 ? '' : 's'}, ${Chase.hullLeft(tail)}% hull, no guns from the colony${tail.energy == null ? '' : `, ${tail.energy} Energy for orders`}. If they beat you, that is at least ${Chase.CHASE.breach} Exposure.</p>
-    <div class="opts"><button class="choice" id="pressOn"><span class="opt-txt"><b>Press on</b><small>Fight the tail now. Your salvage waits</small></span></button></div>` : '';
-  const after = c ? `<div class="sect">${c.won ? 'You pressed on. None of them got home' : 'You pressed on. They got away'}</div><p>${c.kills} of ${c.size} destroyed in ${c.seconds}s.${c.striped.length ? ` A stripe for <b>${c.striped.map(esc).join(', ')}</b>.` : ''}${c.gained ? ` Exposure +${c.gained}.` : ''}</p>${c.lost.length ? `<p style="color:var(--warn)">Knocked out: <b>${c.lost.map(esc).join(', ')}</b>.</p>` : ''}` : '';
+  const mine = tail && Chase.ours(tail), them = tail && Chase.theirs(tail), ol = tail && Chase.ordersLeft(tail);
+  const tailBlock = tail ? `<div class="sect">Press on?</div><div class="chase">
+    <div class="ch-row"><span>Your ${tail.fit.length} ships, as they are</span><i><em style="width:${Math.round(100 * mine / Math.max(mine, them))}%"></em></i><b>${mine}</b></div>
+    <div class="ch-row foe"><span>${esc(Chase.namesOf(tail).replace(/^a/, "A"))}</span><i><em style="width:${Math.round(100 * them / Math.max(mine, them))}%"></em></i><b>${them}</b></div>
+    <p><b class="cool">Win:</b> each ship still flying earns a stripe, ${Chase.PCT}% more hull and damage for the rest of the run, and you take two pieces of salvage.</p>
+    <p><b class="warnt">Lose:</b> no salvage at all, and at least ${Chase.CHASE.breach} more Exposure.</p>
+    ${ol == null ? '' : `<p class="ch-dim">${ol ? `Energy for ${ol} more order${ol === 1 ? '' : 's'}.` : 'No Energy left for orders.'} The colony’s guns cannot reach.</p>`}
+    <div class="opts"><button class="choice" id="pressOn"><span class="opt-txt"><b>Press on →</b><small>Chase the tail of the wave now</small></span></button></div></div>` : '';
+  const after = c ? `<p>${c.kills} of ${c.size} destroyed in ${c.seconds}s.${c.striped.length ? ` A stripe for <b>${c.striped.map(esc).join(', ')}</b>: ${Chase.PCT}% more hull and damage.` : ''}${c.gained ? ` <span style="color:var(--warn)">Exposure +${c.gained}.</span>` : ''}</p>${c.lost.length ? `<p style="color:var(--warn)">Knocked out: <b>${c.lost.map(esc).join(', ')}</b> (60% hull until repaired).</p>` : ''}${c.won ? '' : '<p style="color:var(--warn)">The salvage went with them.</p>'}<div class="sect">Before that, the wave was stopped</div>` : '';
   if (app.mode === 'play') saveRun(s);
   showModal(`${e.round === lastRound(s) - 1 ? scene('gate') : ''}<div class="eyebrow">Debrief / round ${e.round} of ${lastRound(s)}</div>
-    <h1 class="${won ? 'win' : 'loss'}">${won ? 'Wave stopped' : 'The wave got through'}</h1>
+    <h1 class="${(c ? c.won : won) ? 'win' : 'loss'}">${c ? (c.won ? 'None of them got home' : 'They got away') : won ? 'Wave stopped' : 'The wave got through'}</h1>
+    ${after}
     <div class="tally">
       <div><b class="${won ? 'cool' : ''}">${e.kills}/${e.waveSize}</b><small>Destroyed</small></div>
       <div><b>${e.seconds}s</b><small>Duration</small></div>
@@ -1414,9 +1421,9 @@ function debrief(e) {
     <p class="planline">${esc(PLAN_PAST[e.plan] || '')}</p>
     ${notes}
     ${n.sign ? `<div class="sect">Observation</div><p class="story">${esc(n.sign)}</p>` : ''}${n.voices.map(said).join('')}
-    ${after}${tailBlock}
-    <div class="sect">Salvage · take one</div>
-    <div class="opts">${s.salvage.map((o, i) => {
+    ${tailBlock}
+    <div class="sect">${!s.salvage.length ? 'Salvage' : s.salvageTwice ? 'Salvage · take two' : c && c.won ? 'Salvage · take one more' : 'Salvage · take one'}</div>
+    <div class="opts">${s.salvage.length ? '' : '<button class="primary" data-salv="0"><b>Next round →</b></button>'}${s.salvage.map((o, i) => {
       const dpwr = o.kind === 'derelict' ? (POWERS[o.id] || '') : '';
       return `<button class="choice" data-salv="${i}"><i class="radio"></i><span class="opt-txt"><b>${esc(o.title)}</b><small>${esc(o.text)}</small>${dpwr ? `<span class="opt-pwr">${esc(dpwr)}</span>` : ''}</span></button>`;
     }).join('')}</div>
@@ -1424,8 +1431,9 @@ function debrief(e) {
     <div class="sect">Damage dealt</div>${damageBars([...(e.fleet || []), ...(e.guns || [])])}
     <div class="sect">Exposure</div>${ledger}
     <div class="sect">Tonight on Earth</div><p class="news">${esc(n.news)}</p>`);
-  Radio.report(n.voices, s);
-  Juice.dressReport($('modalBox'), { salvage: s.salvage, thumb: shipThumb, onTick: i => sound.play('tick', { step: i }) });
+  if (!c) Radio.report(n.voices, s); // said once
+  Juice.dressReport($('modalBox'), { salvage: s.salvage, thumb: shipThumb, onTick: i => sound.play('tick', { step: i }), still });
+  if (still) $('modalBox').querySelector('[data-salv]').scrollIntoView({ block: 'center' });
   for (const btn of document.querySelectorAll('[data-salv]')) btn.onclick = () => pickSalvage(+btn.dataset.salv);
   if ($('pressOn')) $('pressOn').onclick = pressOn;
   refresh();
@@ -1441,6 +1449,7 @@ function pickSalvage(i) {
   const r = G.pickSalvage(s, i);
   if (!r.ok) return toast(r.msg);
   sound.play('fit');
+  if (s.phase === 'salvage') { toast(r.msg + ' taken. One more'); return debrief(s.history.at(-1), true); }
   closeModal(); $('banner').classList.remove('show');
   if (s.phase === 'route') { refresh(); return War.route(s); }
   roundOpens(s, inc, hpWas);
@@ -1564,6 +1573,7 @@ async function runWatch() {
       if (s.phase === 'salvage') {
         await wait(2200, token);
         if (Chase.worthIt(s)) { caption('The fleet is in good shape. Press on.'); await wait(1400, token); pressOn(); continue; }
+        if (!s.salvage.length) { pickSalvage(0); await wait(800, token); continue; }
         const choice = Bot.smartSalvageIndex(s);
         caption('Salvage: ' + s.salvage[choice].title + '.');
         await wait(1400, token);

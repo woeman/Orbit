@@ -84,7 +84,7 @@ const ICON = {
   flux: '<path d="M12 2l7 10-7 10L5 12z"/><path d="M12 7l3.500 5-3.500 5-3.500-5z"/>',
   repair: '<path d="M14.500 6.500a4 4 0 0 1 5-3l-2.500 2.700 1 2 2 .3 1.500-1.800a4 4 0 0 1-5.500 4.300L7 20l-3-3 9-9z"/>',
 };
-export function dressReport(box, { salvage, thumb, onTick }) {
+export function dressReport(box, { salvage, thumb, onTick, still }) {
   // Salvage shows what it is.
   box.querySelectorAll('[data-salv]').forEach(b => {
     const o = salvage && salvage[+b.dataset.salv], r = b.querySelector('.radio'); if (!o || !r) return;
@@ -96,7 +96,7 @@ export function dressReport(box, { salvage, thumb, onTick }) {
   box.scrollTop = 0;
   // Nothing added to Exposure: the headline already says so.
   const led = box.querySelector('.ledger'); if (led && led.children.length === 1 && led.previousElementSibling && led.previousElementSibling.matches('.sect')) { led.previousElementSibling.remove(); led.remove(); }
-  if (calm()) return;
+  if (still || calm()) return;
   [...box.children].forEach((c, i) => { c.classList.add('beat'); c.style.animationDelay = Math.min(i, 8) * 70 + 'ms'; });
   for (const e of box.querySelectorAll('.dmgrow em')) e.classList.add('grow');
   // The four headline numbers count up, one after another.

@@ -215,8 +215,10 @@ function guessApproach(s) {
 
 export function smartSalvage(s) {
   const i = smartSalvageIndex(s);
+  if (!s.salvage.length) { G.pickSalvage(s, 0); return 'The salvage is gone.'; }
   const title = s.salvage[i].title;
   G.pickSalvage(s, i);
+  if (s.phase === 'salvage') return 'Salvage: take ' + title + ', and more. ' + smartSalvage(s);
   return 'Salvage: take ' + title + '.';
 }
 

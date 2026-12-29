@@ -24,7 +24,7 @@ for (let seed = 1; seed <= 40; seed++) {
       if (s.colony.hp !== col) colonyOk = false;
       if (s.exposure !== Math.min(100, was + c.gained) || (!c.won && c.gained < 3 && s.exposure < 100)) expOk = false;
       for (const x of s.fleet) { const up = (x.rank || 0) - ranks.get(x.uid), alive = b.units.some(u => u.uid === x.uid && u.alive); if (up !== (c.won && alive && ranks.get(x.uid) < STRIPES_MAX ? 1 : 0)) stripesOk = false; high = Math.max(high, x.rank || 0); }
-      if (s.phase === 'over') over++; else if (s.phase !== 'salvage' || s.chase || G.startChase(s).ok) wrong++;
+      if (!c.won && s.phase !== 'over' && s.salvage.length) wrong++; if (s.phase === 'over') over++; else if (s.phase !== 'salvage' || s.chase || G.startChase(s).ok) wrong++;
     }
     if (s.phase === 'salvage') B.smartSalvage(s);
   }
@@ -40,6 +40,12 @@ ok('the colony is never touched', colonyOk);
 ok('the same chase plays out the same way', same);
 ok('no offer with the switch off, or in the war', (() => { for (let i = 1; i <= 6; i++) { const { s } = playRun(i, 'smart', 'standard', { b: 1, f: 1, o: 1 }); if (s.chase || s.fleet.some(f => f.rank)) return false; } return !playRun(3, 'smart', 'standard', { ...X, moon: 'iapetus' }).s?.chase; })());
 ok('the tail is named in plain words', /^(a|\d) \w/.test(text) && !/undefined|NaN/.test(text));
+{ let two = 0, none = 0, fine = true; for (let seed = 1; seed <= 25; seed++) { const s = G.newRun(seed, 'standard', { ...X }); while (s.phase !== 'over' && s.round < 6) { B.smartPrep(s); const f = G.startFight(s).battle; runToEnd(f); G.resolveFight(s, f); if (s.phase !== 'salvage') break; const was = s.round;
+    if (!s.chase) { G.pickSalvage(s, 0); if (s.round !== was + 1) fine = false; continue; }
+    const c = G.startChase(s).battle; runToEnd(c); G.settleChase(s, c); if (s.phase !== 'salvage') break; const re = JSON.parse(JSON.stringify(s)); s.salvage = re.salvage;
+    if (c.result === 'win') { two++; G.pickSalvage(s, 0); if (s.round !== was || s.salvage.length !== 2) fine = false; G.pickSalvage(s, 0); } else { none++; if (s.salvage.length) fine = false; G.pickSalvage(s, 0); }
+    if (s.round !== was + 1 || s.salvageTwice) fine = false; } }
+  ok('a win pays two pieces of salvage, a loss none, and the run goes on', fine && two > 5 && none > 2, two + ' and ' + none); }
 const src = fs.readFileSync(new URL('./src/chase.js', import.meta.url), 'utf8');
 ok('no clock and no Math.random', !/Math\.random\(|Date\./.test(src));
 console.log(`\n${n - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0);

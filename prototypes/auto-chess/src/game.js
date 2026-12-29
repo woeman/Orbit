@@ -545,12 +545,13 @@ function salvageOffers(s) {
 
 export function pickSalvage(s, i) {
   if (s.phase !== 'salvage') return fail('Not now.');
-  const o = s.salvage[i];
+  const o = s.salvage[i] || (s.salvage.length ? null : { kind: 'none', title: '' }); // staked and lost by pressing on
   if (!o) return fail('No such offer.');
   if (o.kind === 'part') s.parts.push(o.refit);
   else if (o.kind === 'flux') s.flux += o.amount;
   else if (o.kind === 'repair') s.fleet.forEach(f => { f.damaged = false; });
   else if (o.kind === 'derelict' && fleetRoom(s)) addDerelict(s, o.id);
+  if (s.salvageTwice && s.salvage.length > 1) { s.salvageTwice = false; s.salvage.splice(i, 1); return ok(o.title); } // earned by pressing on
   if (s.camp) { s.salvage = null; s.phase = 'route'; } // on a moon, the map comes next
   else nextRound(s);
   return ok(o.title);
@@ -582,7 +583,7 @@ function giveCruiser(s) {
 function nextRound(s) {
   const inc = incomePreview(s);
   s.round++;
-  s.chase = null;
+  s.chase = null; s.salvageTwice = false;
   s.flux += inc.base + inc.win + inc.interest;
   s.salvage = null;
   s.phase = 'prep';
