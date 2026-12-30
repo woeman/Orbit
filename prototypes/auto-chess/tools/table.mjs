@@ -10,6 +10,7 @@ import { HULLS, ROLES, ROLE_ORDER, packBonus, DOCTRINE, REFITS, REFIT_ORDER, POW
 import { shipStats, paced, step } from '../src/sim.js';
 import { FIELDS, cellNote } from '../src/fields/fields.js';
 import { ORDERS, ORDER, ORDER_LIST, give } from '../src/orders.js';
+import * as Back from '../src/changed.js';
 import { dispatchFor, answerDispatch } from '../src/story.js';
 import { SECTORS, STRAYS, chooseSector, sectorOf, prizeText } from '../src/replay/sectors.js';
 import { bossText, bossEnding, bossOf, bellTolls } from '../src/replay/bosses.js';
@@ -36,6 +37,7 @@ const HELP = `Commands (separate several with ;):
   launch [orders]        fight the round. Orders are paid with leftover Energy, ${ORDER.cost} each, once a fight, at a second you
                          choose: launch guns@6 brace@12 dark@15. ${ORDER_LIST.map(k => k + ' = ' + ORDERS[k].text).join(' ')}
   salvage <1-3>          after a fight
+  keep <id|scrub>        what comes back with a ship that was destroyed
   answer <1-3>           reply to a message         sector <name|none>  cross a strange sector, or don't`;
 
 function shipLine(f, counts) {
@@ -50,6 +52,13 @@ function cellLabel(s, id) {
 // What stands in front of the board until the player answers it.
 function waiting(s) {
   if (s.phase !== 'prep') return null;
+  const w = Back.waiting(s);
+  if (w) {
+    p(`RECOVERED: ${w.title}. ${w.body} It is whole again, and it is not the same. Keep one of the changes for the rest of the run, or scrub it.`);
+    for (const o of w.options) p(`  keep ${o.id}: ${o.name}. ${o.text} GOOD: ${o.good}. BAD: ${o.bad}.`);
+    p(`  keep scrub: ${w.scrub}.`);
+    return 'Choose what comes back first.';
+  }
   const d = dispatchFor(s);
   if (d) {
     p(`MESSAGE from ${d.from}: ${d.title}. ${d.body}`);
@@ -81,7 +90,7 @@ function look(s) {
   p('Doctrine: ' + ROLE_ORDER.map(r => ROLES[r].name + ' ' + c[r] + (t[r].tier ? ' (' + DOCTRINE[r][t[r].tier] + ')' : '')).join(', '));
   p('Pack: ' + c.pack + ' Corvettes and Destroyers placed' + (packBonus(c.pack) ? ', each +' + Math.round(100 * packBonus(c.pack)) + '% hull and damage' : ' (bonus starts at 3)'));
   p('Fleet:'); if (!s.fleet.length) p('  none');
-  for (const f of s.fleet) p(`  #${f.uid} ${f.name}${f.damaged ? ' [DAMAGED 60% hull, repair ' + G.repairCostOf(f) + ']' : ''} ${f.placed ? SHELL_NAMES[f.placed.shell] + ' cell ' + cellLabel(s, f.placed.cell) : 'RESERVE'}${f.fresh ? '' : ' move ' + G.moveCost(f) + ' Energy'} | refits ${f.refits.length}/${HULLS[f.hull].slots} ${f.refits.map(r => REFITS[r].name).join(', ')} | ${shipLine(f, c)}`);
+  for (const f of s.fleet) p(`  #${f.uid} ${f.name}${f.change ? ' (' + Back.CHANGES[f.change].name + ': ' + Back.CHANGES[f.change].good + '. ' + Back.CHANGES[f.change].bad + ')' : ''}${f.damaged ? ' [DAMAGED 60% hull, repair ' + G.repairCostOf(f) + ']' : ''} ${f.placed ? SHELL_NAMES[f.placed.shell] + ' cell ' + cellLabel(s, f.placed.cell) : 'RESERVE'}${f.fresh ? '' : ' move ' + G.moveCost(f) + ' Energy'} | refits ${f.refits.length}/${HULLS[f.hull].slots} ${f.refits.map(r => REFITS[r].name).join(', ')} | ${shipLine(f, c)}`);
   if (s.parts.length) p('Spare parts: ' + s.parts.join(', '));
   p('Form up would cost ' + formCost(s) + ' Energy.' + (s.scanned ? '' : ' A scan costs ' + RULES.scanEnergy + '.'));
   p('Vault offers:'); for (const v of G.offeredShips(s)) p(`  ${v.id}: ${v.name} ${HULLS[v.hull].cost} Flux${s.held === v.id ? ' [HELD]' : ''} | ${shipLine(v, null)}`);
@@ -114,7 +123,7 @@ function fight(s, orders = []) {
     }
   }
   const { entry } = G.resolveFight(s, b);
-  p(`${entry.result === 'win' ? 'WAVE STOPPED' : 'WAVE GOT THROUGH'} after ${entry.seconds}s (${entry.why}). ${entry.kills}/${entry.waveSize} destroyed, colony -${entry.colonyDamage}, ${entry.heard ? 'Listener signalled ' + entry.heard + ' times, ' : ''}Exposure +${entry.gained}, now ${entry.exposure} of 100.${entry.shielded ? ' Shield domes soaked ' + entry.shielded + '.' : ''} Plan was ${PLANS[entry.plan].name}.`);
+  p(`${entry.result === 'win' ? 'WAVE STOPPED' : 'WAVE GOT THROUGH'} after ${entry.seconds}s (${entry.why}). ${entry.kills}/${entry.waveSize} destroyed, colony -${entry.colonyDamage}, ${entry.heard ? 'Listener signalled ' + entry.heard + ' times, ' : ''}Exposure +${entry.gained}, now ${entry.exposure} of 100.${entry.answered ? ' Of that, +' + entry.answered + ' because a ship of yours answered.' : ''}${entry.shielded ? ' Shield domes soaked ' + entry.shielded + '.' : ''} Plan was ${PLANS[entry.plan].name}.`);
   p('  Damage dealt: ' + entry.fleet.map(x => x.name + ' ' + x.dealt + (x.kills ? ' (' + x.kills + ' kills)' : '') + (x.alive ? '' : ' DAMAGED')).join(', '));
   if (entry.raiders.length) p('  Colony hit by: ' + entry.raiders.map(x => x.n + ' ' + x.name + ' ' + x.dmg).join(', '));
   if (entry.guns.length) p('  Defences dealt: ' + entry.guns.map(x => x.name + ' ' + x.dealt + (x.kills ? ' (' + x.kills + ' kills)' : '')).join(', '));
@@ -130,7 +139,7 @@ function fight(s, orders = []) {
 // The page starts runs with rare bosses and strange sectors on.
 function start(seed = 1, level = 'standard', extra = '') {
   if (extra === 'plain') return G.newRun(+seed, level);
-  const x = { b: 1, s: 1, f: 1, o: 1 };
+  const x = { b: 1, s: 1, f: 1, o: 1, r: 1 };
   if (isDay(extra)) { const d = dailyFor(extra); p(`Daily challenge: ${d.twist.name}. ${d.twist.note} ${modText(d.twist.mods).join(', ')}`); return G.newRun(d.seed, d.level, { ...x, daily: extra }); }
   if (extra) { const c = charterOf(extra); x.charter = c.id; p(`Charter: ${c.name}. ${c.note} ${modText(c.mods).join(', ')}`); }
   return G.newRun(+seed, level, x);
@@ -140,11 +149,12 @@ let s = rest[0] === 'new' ? start(...rest.slice(1)) : JSON.parse(fs.readFileSync
 const cmds = rest[0] === 'new' ? ['look'] : rest.join(' ').split(';').map(x => x.trim()).filter(Boolean);
 for (const line of cmds) {
   const [c, a, b, d] = line.split(/\s+/); let r = null;
-  const stop = c === 'answer' || c === 'sector' ? null : waiting(s);
+  const stop = c === 'answer' || c === 'sector' || c === 'keep' ? null : waiting(s);
   if (stop) { p(`> ${line}: WAITING. ${stop}`); continue; }
   if (c === 'look') look(s);
   else if (c === 'answer') { r = dispatchFor(s) ? answerDispatch(s, +a - 1) : { ok: false, msg: 'No message is waiting.' }; if (r.ok) { r.msg = `${r.after} (${r.effect})`; } }
   else if (c === 'sector') r = chooseSector(s, a);
+  else if (c === 'keep') { r = Back.choose(s, a); if (r.ok) waiting(s); }
   else if (c === 'help') p(HELP);
   else if (c === 'hunter') { s.wave.lines.forEach(l => p('  ' + l)); if (s.scanned) wave(s); }
   else if (c === 'cells') for (const x of BOARD) p('  ' + cellLabel(s, x.id) + ' next to ' + x.neighbours.join(','));

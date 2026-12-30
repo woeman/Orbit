@@ -21,6 +21,7 @@ import { loadNotes, saveNotes, forget } from './dossier.js';
 import * as Juice from './juice.js';
 import { behindMoon } from './look.js';
 import * as Replay from './replay/ui.js';
+import * as Back from './changed.js';
 import * as Fields from './fields/ui.js';
 import { FIELDS } from './fields/fields.js';
 import * as Rivals from './rivals/ui.js';
@@ -211,7 +212,7 @@ function startRun(mode, seed, level, saved, x) {
   if (mode === 'watch') { guide.stop(); runWatch(); }
   else if (app.s.phase === 'salvage') debrief(app.s.history[app.s.history.length - 1]);
   else if (app.s.phase === 'route') War.route(app.s);
-  else storyOpening(() => { storyMessage(); Replay.between(app.s); guide.start(); });
+  else storyOpening(() => { nextWord(); guide.start(); });
 }
 
 // ---------- story ----------
@@ -375,7 +376,7 @@ function shipCard(f) {
     </div>
     <div class="card-body">
       <div class="card-head"><span class="card-nm">${esc(f.name)}</span><span class="card-cls">${HULL_CODE[f.hull]}</span></div>
-      ${deskTag(f)}<div class="card-pwr">${esc(pwr)}</div>
+      ${f.change ? Replay.backTag(f) : deskTag(f)}<div class="card-pwr">${esc(pwr)}</div>
     </div>
   </button>`;
 }
@@ -513,11 +514,11 @@ function openSheet(what, quiet) {
     html += `<div class="sh-top">
         <img class="sh-thumb" src="${shipThumb(f.hull, 0)}" alt="${esc(HULLS[f.hull].name)}">
         <div>
-          <h2>${esc(f.name)}${War.stripes(f)}</h2>
+          <h2>${esc(f.name)}${War.stripes(f)}${Replay.backTag(f)}</h2>
           <div class="sub">${signatureOf(f) ? signatureOf(f).job + ' · ' : ''}${HULLS[f.hull].name}${f.derelict ? ' · Derelict' : ''} · ${f.refits.length}/${slots} refits${hpSub}</div>
         </div>
       </div>
-      ${powerPlate(f)}${War.risk(s, f)}`;
+      ${powerPlate(f)}${Replay.backBlock(f)}${War.risk(s, f)}`;
     const repair = `<button id="shRepair" ${!f.damaged || s.flux < repairCost(f.hull) ? 'disabled' : ''}><b>Repair <span class="c">${repairCost(f.hull)} Flux</span></b><small>${f.damaged ? 'Restore full hull' : 'Hull is whole'}</small></button>`;
     if (s.phase === 'prep') {
       if (f.power !== 'freight' && !s.duel && f.damaged) html += '<div class="row">' + repair + '</div>'; // what it needs most comes first
@@ -726,6 +727,7 @@ function helpScreen() {
     <li><b>Bursting shells.</b> Shots from hunter Cruisers, Battleships and Titans burst. Ships in the same orbit, in the cells beside the one they hit, take ${Math.round(HUNTER.burst * 100)}% of the damage too, so leave gaps.</li>
     <li><b>The pack.</b> From the third Corvette or Destroyer you place, each one adds another ${Math.round(PACK.step * 100)}% hull and damage to every Corvette and Destroyer you have placed. Small ships are cheap, and a full pack can match a fleet of giants.</li>
     ${Replay.on('orders') ? `<li><b>Fleet orders.</b> Energy you do not spend before a launch is still there in the fight. Each order costs ${ORDER.cost} and can be given once a fight, even while paused. There are none in the war for Saturn. ${ORDER_LIST.map(k => ORDERS[k].name + ': ' + ORDERS[k].text).join(' ')}</li>` : ''}
+    ${Replay.on('back') ? '<li><b>What comes back.</b> The first time a ship is destroyed, it may return whole but changed: one thing better, one thing worse, for the rest of the run. You can always scrub it. Up to three ships a run, and none in the war for Saturn. Returning a ship to the vault takes the change off it.</li>' : ''}
     <li><b>Doctrine.</b> Two or three ships that share a role give each other a bonus. Tap a role above the tabs to see it.</li>
     <li><b>Desks.</b> Every ship also answers to a desk, such as Collections or Records. Two or three ships from one desk give your whole fleet a bonus.</li>
     <li><b>Matched refits.</b> Each ship has its own attack, and one refit that makes it half as strong again.</li>
@@ -1376,6 +1378,7 @@ function debrief(e) {
     ${e.survivorPts ? `<div><span>${won ? 'Escaped hunter hulls' : 'Surviving hunter hulls'} (${e.survivorPts} point${e.survivorPts === 1 ? '' : 's'})</span><span>+${e.survivorPts * (won ? RULES.exposure.escapePoint : RULES.exposure.perSurvivorPoint)}</span></div>` : ''}
     ${colonyLine}
     ${e.heard ? `<div><span>The Listener’s signal</span><span>+${e.heard}</span></div>` : ''}
+    ${e.answered ? `<div><span>A ship of yours answered</span><span>+${e.answered}</span></div>` : ''}
     <div class="tot"><span>Exposure</span><span>${e.exposure}/100</span></div>
   </div>`;
   const back = e.lost.filter(n => !(e.gone || []).includes(n));
@@ -1449,9 +1452,10 @@ function roundOpens(s, inc, hpWas) {
   if (opened) later(2300, 'Bigger ships are coming up in the vault.');
   if (s.round > 1 && G.cap(s) > G.cap({ ...s, round: s.round - 1 })) later(4500, 'Fleet cap is now ' + G.cap(s) + '.');
   refresh();
-  storyMessage();
-  Replay.between(s);
+  nextWord();
 }
+// What waits before a round, one at a time: a changed ship, then a message, then the sky.
+function nextWord() { if (!Back.waiting(app.s)) storyMessage(); if (!$('modal').classList.contains('open')) Replay.between(app.s); }
 
 // Each ship's whole run, added up.
 function career(s) {
@@ -1862,7 +1866,7 @@ asset('voices').then(loadVoices);
 War.nameHazards(id => FIELDS[id] && FIELDS[id].name);
 War.connect({ app, view, showModal, closeModal, toast, startRun, titleScreen, takeRoute, scene, thumb: shipThumb, play: (n, o) => sound.play(n, o), sound: m => sound.setMood(m) });
 Orders.connect({ app, view, toast, feed: pushFeed, buzz, play: (n, o) => sound.play(n, o) });
-Replay.connect({ app, showModal, closeModal, toast, refresh, startRun, titleScreen, play: (n, o) => sound.play(n, o) });
+Replay.connect({ app, showModal, closeModal, toast, refresh, startRun, titleScreen, play: (n, o) => sound.play(n, o), next: () => nextWord(), thumb: h => shipThumb(h, 0) });
 view.resize();
 setupInput();
 applySettings();
