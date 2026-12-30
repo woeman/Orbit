@@ -79,7 +79,6 @@ export function autoPlace(s, approachDir, captions, { keep = false } = {}) {
   const aimed = f => (G.isRanged(s, f) ? 1 : 0);
   chosen.sort((a, b) => aimed(b) - aimed(a));
   for (const f of chosen) {
-    if (f.placed && Back.rootOf(f)) continue;
     if (f.fresh) { movers.push(f); continue; }
     if (f.placed && misfit(f) < 0.45 && !G.isRanged(s, f)) continue;
     const c = G.moveQuote(s, f, -1, -1);
@@ -91,7 +90,6 @@ export function autoPlace(s, approachDir, captions, { keep = false } = {}) {
   let n = G.deployed(s).length;
   for (const f of movers) {
     if (n >= G.cap(s)) break;
-    if (Back.rootOf(f)) { if (!G.occupant(s, f.root.shell, f.root.cell) && G.place(s, f.uid, f.root.shell, f.root.cell).ok) n++; continue; }
     const { shell, cells } = want(f);
     for (const c of cells) {
       if (!barred.has(shell + ':' + c) && !G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { n++; break; }
@@ -114,7 +112,6 @@ export function formUp(s) {
   const placed = [];
   if (waiting.length && open > 0) {
     for (const f of waiting.slice(0, open)) {
-      if (Back.rootOf(f)) { if (!G.occupant(s, f.root.shell, f.root.cell) && G.place(s, f.uid, f.root.shell, f.root.cell).ok) placed.push(f); continue; }
       const { shell, cells } = formationCells(f.roles[0], f.power === 'under' ? G.colonyDir() : f.roles[0] === 'shade' && s.scanned ? G.approachDirOf(s) : dir, s.field, f);
       for (const c of cells) if (!G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { placed.push(f); break; }
     }

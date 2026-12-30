@@ -363,7 +363,7 @@ export const ENDINGS = {
   ],
   // Last wave broken, but it was close.
   narrow: [
-    'It is done. A great many small signals left this moon before it was. You have listed every one with the direction it was facing.',
+    'The last wave is broken. A great many small signals left this moon before it was. You have listed every one with the direction it was facing.',
     'It is over, and they do not know, and it was close enough that anybody looking up could have told them.',
   ],
   // Survived, although the last wave got through.

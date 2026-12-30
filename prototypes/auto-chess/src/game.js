@@ -207,13 +207,7 @@ export function place(s, uid, shell, cell) {
   if (shell !== LOW && shell !== HIGH) return fail('The armada holds low or high orbit.');
   if (cell < 0 || cell >= CELL_COUNT) return fail('Off the board.');
   if (s.duel && Duel.barred(cell)) return fail(Duel.barred(cell));
-  const root = Back.rootOf(f);
-  if (root && (root.shell !== shell || root.cell !== cell)) {
-    if (f.placed) return fail(f.name + ' is rooted. It will not leave its cell.');
-    ({ shell, cell } = root); // from reserve it goes back where it stood
-  }
   const other = occupant(s, shell, cell);
-  if (other && other !== f && f.placed && Back.rootOf(other)) return fail(other.name + ' is rooted. It will not leave its cell.');
   if (other === f) return ok();
   if (!f.placed && !other && deployed(s).length >= cap(s)) return fail('Fleet cap is ' + cap(s) + ' this round.');
   const before = { f: f.placed, o: other && other.placed };
@@ -444,7 +438,7 @@ export function resolveFight(s, b) {
   else delta = E.escapePoint * survivorPts;
   // Every hit on the colony tells the hunter something about where we came from.
   const colonyExp = Math.floor(b.colonyDamage / COLONY.exposurePerDamage);
-  const changed = Back.report(b), answered = Back.exposure(changed); // ships that came back wrong, and what they gave away
+  const answered = Back.exposure(s); // ships that answer when something calls
   delta += colonyExp + b.heard + answered;
   const was = s.exposure;
   s.exposure = Math.min(E.max, s.exposure + delta);
@@ -484,7 +478,6 @@ export function resolveFight(s, b) {
     shielded: b.units.filter(u => u.kind === 'defence' && u.st.shield).reduce((t, u) => t + u.st.shield, 0) - b.shieldLeft, razed,
     colonyFound: !!b.colonySeenNow };
   if (b.orders && b.orders.used.length) entry.orders = b.orders.used.map(id => ({ id, n: Math.round(b.orders.did[id] || 0) }));
-  if (changed.length) entry.changed = changed;
   if (answered) entry.answered = answered;
   if (s.field) entry.field = { id: s.field.id, hurt: b.fieldHurt.map(Math.round), kills: b.fieldKills, ...(s.field.id === 'storm' ? { caught: b.fieldMet.map(x => x.size) } : {}) };
   const sector = settleSector(s, won);

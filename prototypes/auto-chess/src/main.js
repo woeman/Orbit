@@ -526,7 +526,7 @@ function openSheet(what, quiet) {
       const mc = G.moveCost(f), at = f.lastCell;
       const stuck = f.placed && at && at.cell === f.placed.cell && at.shell === f.placed.shell && mc > G.energyLeft(s);
       if (G.isRanged(s, f)) html += `</div><div class="note" style="color:var(--warn)">The hunter has the range of this cell. Its fire here cannot be dodged and hits ${Math.round((HUNTER.rangedMul - 1) * 100)}% harder.</div><div class="row">`;
-      html += `<button class="primary" id="shPlace" ${stuck || (f.placed && Back.rootOf(f)) ? 'disabled' : ''}><b>${f.placed ? (Back.rootOf(f) ? 'Rooted here' : 'Move ship') : 'Place on sphere'} · ${mc ? mc + ' Energy' : 'Free'}</b><small>${lineOf(f.roles[0]) === 'low' ? 'Best in low orbit' : 'Best in high orbit'}${f.fresh ? ' · First placement is free' : ''}</small></button>`;
+      html += `<button class="primary" id="shPlace" ${stuck ? 'disabled' : ''}><b>${f.placed ? 'Move ship' : 'Place on sphere'} · ${mc ? mc + ' Energy' : 'Free'}</b><small>${lineOf(f.roles[0]) === 'low' ? 'Best in low orbit' : 'Best in high orbit'}${f.fresh ? ' · First placement is free' : ''}</small></button>`;
       if (f.placed) html += `<button id="shBench"><b>Pull to reserve</b><small>Sits this fight out</small></button>`;
       html += '</div>';
     }
@@ -727,7 +727,7 @@ function helpScreen() {
     <li><b>Bursting shells.</b> Shots from hunter Cruisers, Battleships and Titans burst. Ships in the same orbit, in the cells beside the one they hit, take ${Math.round(HUNTER.burst * 100)}% of the damage too, so leave gaps.</li>
     <li><b>The pack.</b> From the third Corvette or Destroyer you place, each one adds another ${Math.round(PACK.step * 100)}% hull and damage to every Corvette and Destroyer you have placed. Small ships are cheap, and a full pack can match a fleet of giants.</li>
     ${Replay.on('orders') ? `<li><b>Fleet orders.</b> Energy you do not spend before a launch is still there in the fight. Each order costs ${ORDER.cost} and can be given once a fight, even while paused. There are none in the war for Saturn. ${ORDER_LIST.map(k => ORDERS[k].name + ': ' + ORDERS[k].text).join(' ')}</li>` : ''}
-    ${Replay.on('back') ? '<li><b>What comes back.</b> The first time a ship is destroyed, it may come back changed: one thing better, one thing worse, for the rest of the run. You can always scrub it. Up to three ships a run, and none in the war for Saturn. Returning a ship to the vault takes the change off it.</li>' : ''}
+    ${Replay.on('back') ? '<li><b>What comes back.</b> The first time a ship is destroyed, it may return whole but changed: one thing better, one thing worse, for the rest of the run. You can always scrub it. Up to three ships a run, and none in the war for Saturn. Returning a ship to the vault takes the change off it.</li>' : ''}
     <li><b>Doctrine.</b> Two or three ships that share a role give each other a bonus. Tap a role above the tabs to see it.</li>
     <li><b>Desks.</b> Every ship also answers to a desk, such as Collections or Records. Two or three ships from one desk give your whole fleet a bonus.</li>
     <li><b>Matched refits.</b> Each ship has its own attack, and one refit that makes it half as strong again.</li>
@@ -1378,7 +1378,7 @@ function debrief(e) {
     ${e.survivorPts ? `<div><span>${won ? 'Escaped hunter hulls' : 'Surviving hunter hulls'} (${e.survivorPts} point${e.survivorPts === 1 ? '' : 's'})</span><span>+${e.survivorPts * (won ? RULES.exposure.escapePoint : RULES.exposure.perSurvivorPoint)}</span></div>` : ''}
     ${colonyLine}
     ${e.heard ? `<div><span>The Listener’s signal</span><span>+${e.heard}</span></div>` : ''}
-    ${e.answered ? `<div><span>Ships that came back changed</span><span>+${e.answered}</span></div>` : ''}
+    ${e.answered ? `<div><span>A ship of yours answered</span><span>+${e.answered}</span></div>` : ''}
     <div class="tot"><span>Exposure</span><span>${e.exposure}/100</span></div>
   </div>`;
   const back = e.lost.filter(n => !(e.gone || []).includes(n));
