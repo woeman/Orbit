@@ -149,7 +149,7 @@ export function createBattle(specs, seed, opts = {}) {
   b.colony = units.find(u => u.kind === 'colony') || null;
   SIG.setup(b);
   applyOpeningPowers(b);
-  BACK.setup(b, (u, o) => u.shell === o.shell && adjacentCells(u.cell, o.cell));
+  BACK.setup(b);
   b.bell = !!opts.bell;
   STR.setup(b, opts.sector);
   FIELD.setup(b, opts.field);
@@ -159,7 +159,7 @@ export function createBattle(specs, seed, opts = {}) {
   // The Underline: armada ships that start on the far side from the wave lie
   // in ambush. Their first three shots hit harder (Shades twice as hard).
   for (const u of units) {
-    u.ambushShots = (u.side === 0 || b.duel) && !u.fixed && u.change !== 'awake' && dot(BOARD[u.cell].dir, foeDir(b, u.side)) < -0.35 ? u.st.ambush + (u.power === 'sunk' ? 3 : 0) : 0;
+    u.ambushShots = (u.side === 0 || b.duel) && !u.fixed && dot(BOARD[u.cell].dir, foeDir(b, u.side)) < -0.35 ? u.st.ambush + (u.power === 'sunk' ? 3 : 0) : 0;
     u.underline = u.ambushShots > 0;
   }
   updateVisibility(b);
@@ -280,7 +280,7 @@ function visibleTo(b, side, e, ignoreCloak = false) {
   for (const u of b.units) {
     if (!u.alive || u.side !== side) continue;
     const d = dist(u.pos, e.pos);
-    const cloakSight = (!ignoreCloak && e.cloaked && e.change !== 'awake');
+    const cloakSight = (!ignoreCloak && e.cloaked);
     const powerReveal = e.cloaked && (
       (u.power === 'diligence' && u.shell === HIGH && d <= u.st.range) ||
       (u.power === 'opening' && u.shell === HIGH && d <= u.st.range)
@@ -364,6 +364,8 @@ function candidates(b, u) {
   if (!out.length) return out;
   const bylaw = out.filter(c => c.e.power === 'bylaw' && u.shell === LOW);
   if (bylaw.length) return bylaw;
+  const watched = u.side === 1 && !u.siege ? out.filter(c => c.e.change === 'awake') : [];
+  if (watched.length) return watched;
   const taunting = out.filter(c => c.e.st.taunt && c.e.roles.includes('picket'));
   if (taunting.length) return taunting;
   // Low orbit screens high orbit: ships in low orbit are shot first.

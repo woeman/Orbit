@@ -54,7 +54,7 @@ function waiting(s) {
   if (s.phase !== 'prep') return null;
   const w = Back.waiting(s);
   if (w) {
-    p(`RECOVERED: ${w.title}. ${w.body} It is whole again, and it is not the same. Keep one of the changes for the rest of the run, or scrub it.`);
+    p(`RECOVERED: ${w.title}. ${w.body} It is not the same ship. Keep one of these changes for the rest of the run, or scrub it.`);
     for (const o of w.options) p(`  keep ${o.id}: ${o.name}. ${o.text} GOOD: ${o.good}. BAD: ${o.bad}.`);
     p(`  keep scrub: ${w.scrub}.`);
     return 'Choose what comes back first.';
@@ -115,7 +115,7 @@ function fight(s, orders = []) {
       if (e.type === 'destroyed') p('  ' + at + (u.side ? 'KILL ' : 'LOST ') + u.name + ' (by ' + (by.get(e.by) ? by.get(e.by).name : 'the battlefield') + ')' + (u.side || u.fixed ? '' : u.power === 'freight' ? ', comes back whole' : ', comes back damaged'));
       else if (e.type === 'power' && u) fired.set(u.name, (fired.get(u.name) || 0) + 1);
       else if (e.kind === 'rain') fired.set('Ring rain hits', (fired.get('Ring rain hits') || 0) + 1);
-      else if (e.type === 'strange') { const k = { echo: 'is still there:', quiet: 'goes silent:', door: 'the Slow Door opens' }[e.kind] || e.kind; p('  ' + at + k + ' ' + (e.to != null ? by.get(e.to).name : u ? u.name : '')); }
+      else if (e.type === 'strange') { const k = { echo: 'is still there:', quiet: 'goes silent:', fed: 'feeds on what it hits:', door: 'the Slow Door opens' }[e.kind] || e.kind; p('  ' + at + k + ' ' + (e.to != null ? by.get(e.to).name : u ? u.name : '')); }
       else if (e.type === 'lastPass') p('  ' + at + 'fleet lost: the wave has ' + RULES.lastPassS + 's at the colony, then leaves');
       else if (e.type === 'arrive') p('  ' + at + 'late arrival: ' + u.name);
       else if (e.type === 'colonyFound') p('  ' + at + 'the hunter sights the colony');
@@ -123,8 +123,9 @@ function fight(s, orders = []) {
     }
   }
   const { entry } = G.resolveFight(s, b);
-  p(`${entry.result === 'win' ? 'WAVE STOPPED' : 'WAVE GOT THROUGH'} after ${entry.seconds}s (${entry.why}). ${entry.kills}/${entry.waveSize} destroyed, colony -${entry.colonyDamage}, ${entry.heard ? 'Listener signalled ' + entry.heard + ' times, ' : ''}Exposure +${entry.gained}, now ${entry.exposure} of 100.${entry.answered ? ' Of that, +' + entry.answered + ' because a ship of yours answered.' : ''}${entry.shielded ? ' Shield domes soaked ' + entry.shielded + '.' : ''} Plan was ${PLANS[entry.plan].name}.`);
+  p(`${entry.result === 'win' ? 'WAVE STOPPED' : 'WAVE GOT THROUGH'} after ${entry.seconds}s (${entry.why}). ${entry.kills}/${entry.waveSize} destroyed, colony -${entry.colonyDamage}, ${entry.heard ? 'Listener signalled ' + entry.heard + ' times, ' : ''}Exposure +${entry.gained}, now ${entry.exposure} of 100.${entry.answered ? ' Of that, +' + entry.answered + ' from ships that came back changed.' : ''}${entry.shielded ? ' Shield domes soaked ' + entry.shielded + '.' : ''} Plan was ${PLANS[entry.plan].name}.`);
   p('  Damage dealt: ' + entry.fleet.map(x => x.name + ' ' + x.dealt + (x.kills ? ' (' + x.kills + ' kills)' : '') + (x.alive ? '' : ' DAMAGED')).join(', '));
+  if (entry.changed) p('  Came back changed: ' + entry.changed.map(x => x.name + ' (' + Back.CHANGES[x.id].name + ') ' + Back.says(x)).join('; '));
   if (entry.raiders.length) p('  Colony hit by: ' + entry.raiders.map(x => x.n + ' ' + x.name + ' ' + x.dmg).join(', '));
   if (entry.guns.length) p('  Defences dealt: ' + entry.guns.map(x => x.name + ' ' + x.dealt + (x.kills ? ' (' + x.kills + ' kills)' : '')).join(', '));
   if (entry.burst >= 60) p('  Bursting shells did ' + entry.burst + ' damage to ships standing side by side');

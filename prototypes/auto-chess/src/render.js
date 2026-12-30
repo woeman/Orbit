@@ -1349,7 +1349,7 @@ export class View {
       e.fill.position.copy(at).add(left);
       const frac = Math.max(0, s.hp / s.maxHp);
       e.fill.scale.set(Math.max(0.001, bw * frac), bh * 0.72, 1);
-      e.fill.material.color.setHex(s.side ? C.crimson : frac < 0.35 ? C.ochre : C.tealLight);
+      e.fill.material.color.setHex(s.side ? C.crimson : e.aura ? 0xb98be6 : frac < 0.35 ? C.ochre : C.tealLight);
       e.badge.position.copy(at).addScaledVector(camRight, (badgeW - wide) / 2 - badgeW * 0.02);
       e.badge.scale.set(badgeW, badgeW, 1);
       const showBars = show && s.bars !== false;

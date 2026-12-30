@@ -90,7 +90,7 @@ function logScreen() {
 // ---------- settings ----------
 export const settingsRows = row => {
   const r = [['daily', 'Daily challenge', 'One shared run a day, with a twist'], ['unlocks', 'Charters', 'New ways to start a run, earned by playing'],
-    ['bosses', 'Rare bosses', 'Sometimes something else leads the last wave. Off also stops the Grave Bell tolling'], ['sectors', 'Strange sectors', 'Before rounds 3, 5 and 7, choose the sky you fight under'], ['fields', 'Battlefields', 'In rounds 2, 4 and 6 (only 4 and 6 on Calm) the moon takes part: vents, storms, debris or a dying station'], ['orders', 'Fleet orders', 'Energy you save before a launch pays for orders during the fight. Later waves are slightly bigger. Not in the war for Saturn'], ['back', 'What comes back', 'A ship destroyed for the first time returns whole but changed, if you let it. Not in the war for Saturn']].filter(x => SHIPPED[x[0]]);
+    ['bosses', 'Rare bosses', 'Sometimes something else leads the last wave. Off also stops the Grave Bell tolling'], ['sectors', 'Strange sectors', 'Before rounds 3, 5 and 7, choose the sky you fight under'], ['fields', 'Battlefields', 'In rounds 2, 4 and 6 (only 4 and 6 on Calm) the moon takes part: vents, storms, debris or a dying station'], ['orders', 'Fleet orders', 'Energy you save before a launch pays for orders during the fight. Later waves are slightly bigger. Not in the war for Saturn'], ['back', 'What comes back', 'A ship destroyed for the first time comes back changed, if you let it. Not in the war for Saturn']].filter(x => SHIPPED[x[0]]);
   return r.length ? `<div class="sect">Replay extras, from your next run</div>${r.map(x => row(...x)).join('')}` : '';
 };
 
@@ -120,7 +120,7 @@ function backChoice(s) {
   const w = Back.waiting(s), f = w.ship;
   host.showModal(`<div class="eyebrow back">Round ${s.round} / recovered</div><h1>${esc(w.title)}</h1><p class="story">${esc(w.body)}</p>
     <div class="backpic"><img src="${host.thumb(f.hull)}" alt=""></div>
-    <p>It is whole again, and it is not the same. Keep one of the changes for the rest of the run, or scrub it back to how it was.</p>
+    <p>It is not the same ship. Keep one of these changes for the rest of the run, or scrub it.</p>
     <div class="opts">${w.options.map(o => `<button class="choice changed" data-back="${o.id}"><span class="opt-txt"><b>${esc(o.name)}</b><small>${esc(o.text)}</small><span class="chg good">${esc(o.good)}</span><span class="chg bad">${esc(o.bad)}</span></span></button>`).join('')}
       <button data-back="scrub"><span class="opt-txt"><b>Scrub it</b><small>${esc(w.scrub)}</small></span></button></div>`);
   host.play('toll');
@@ -131,7 +131,7 @@ function backChoice(s) {
   };
 }
 export const backTag = f => (f.change ? `<span class="chgtag">${esc(CHANGES[f.change].name)}</span>` : '');
-export const backBlock = f => { const c = f.change && CHANGES[f.change]; return c ? `<div class="rulebox changed"><b>Came back ${esc(c.name.toLowerCase())}</b><span class="chg good">${esc(c.good)}</span><span class="chg bad">${esc(c.bad)}</span></div>` : ''; };
+export const backBlock = f => { const c = f.change && CHANGES[f.change]; return c ? `<div class="rulebox changed"><b>Came back: ${esc(c.name)}</b><span class="chg good">${esc(c.good)}</span><span class="chg bad">${esc(c.bad)}</span></div>` : ''; };
 function sectorChoice(s) {
   const stray = HUNTER_PATTERNS[STRAYS[s.round]].name;
   host.showModal(`<div class="eyebrow">Round ${s.round} / strange sector</div><h1>Choose your sky</h1>
@@ -167,15 +167,17 @@ export function fightEvent(e, by, fx) {
   const u = by.get(e.uid), t = e.to != null ? by.get(e.to) : null, at = x => fx.view.blastVec(fx.posOf(x)), blast = fx.view.blast;
   if (bossEvent(e, u, t, { ...fx, esc })) return;
   if (e.kind === 'rain') { if (fx.sees(u)) blast.sparks(at(u), null, 5, 0.6, 0xdff2f7, { life: 0.5 }); return; }
+  if (e.kind === 'fed') { fx.feed(esc(u.name) + ' feeds, ' + e.n + ' hull so far', '#c9afd9'); if (fx.sees(u)) blast.ring(at(u), 0xa06fd0, 0.5, 0.6, 0.8); return; }
   if (e.kind === 'echo') { fx.feed(esc(u.name) + ' is still there', '#c9afd9'); if (fx.sees(u)) { blast.ring(at(u), 0xb08acb, 0.6, 0.7, 0.9); blast.glow(at(u), 0xb08acb, 0.4, 0.7, 0.8); } }
 }
 
 // ---------- reports ----------
 export function reportNote(e) {
   if (e.site) return War.reportNote(e);
-  if (!e.sector) return '';
+  const back = e.changed ? `<p class="backnote">${e.changed.map(x => `<b>${esc(x.name)}</b> (${CHANGES[x.id].name}) ${Back.says(x)}.`).join(' ')}</p>` : '';
+  if (!e.sector) return back;
   const c = SECTORS[e.sector.id];
-  return `<p style="color:var(--fog)">${esc(c.name)}: ${e.sector.prize ? 'paid ' + esc(e.sector.prize) + '.' : 'no pay, because the wave got through.'}</p>`;
+  return back + `<p style="color:var(--fog)">${esc(c.name)}: ${e.sector.prize ? 'paid ' + esc(e.sector.prize) + '.' : 'no pay, because the wave got through.'}</p>`;
 }
 
 // Called once when a run ends. Keeps the daily score, charters and bosses.
