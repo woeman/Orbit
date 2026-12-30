@@ -1381,7 +1381,7 @@ function debrief(e) {
   const back = e.lost.filter(n => !(e.gone || []).includes(n));
   // Unclaimed Freight is whole again by the next fight, so it is never on the repair list.
   const whole = s.fleet.filter(f => f.power === 'freight').map(f => f.name), hurt = back.filter(n => !whole.includes(n)), same = back.filter(n => whole.includes(n));
-  let notes = hurt.length ? `<p>Damaged: <b>${hurt.map(esc).join(', ')}</b> (60% hull until repaired).</p>` : e.lost.length ? '' : '<p>No allied hulls lost.</p>';
+  let notes = hurt.length ? `<p>Knocked out: <b>${hurt.map(esc).join(', ')}</b>. ${hurt.length > 1 ? 'They come' : 'It comes'} back at 60% hull until repaired.</p>` : e.lost.length ? '' : '<p>No allied hulls lost.</p>';
   if (same.length) notes += `<p><b>${same.map(esc).join(', ')}</b> was knocked out, and will be whole again next fight.</p>`;
   if (e.razed.length) notes += `<p style="color:var(--warn)">Surface batteries lost: ${e.razed.map(esc).join(', ')}.</p>`;
   if (e.colonyDamage && e.raiders && e.raiders.length) notes += `<p style="color:var(--warn)">The colony lost ${e.colonyDamage} hull to ${e.raiders.slice(0, 2).map(r => (r.n > 1 ? r.n + ' ' : 'a ') + esc(r.name) + (r.n > 1 ? 's' : '')).join(' and ')}${e.raiders.length > 2 ? ' and others' : ''}.</p>`;

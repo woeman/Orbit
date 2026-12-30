@@ -2,7 +2,7 @@
 // the fleet it last fought, so each group of lines has a test of its own.
 import GROK from '../../../docs/lore/grok/auto-chess/hunter-lines.json' with { type: 'json' };
 import { RULES } from './data.js';
-import { BEARINGS, dot } from './geo.js';
+import { BEARINGS, LOW, dot } from './geo.js';
 import { rng, hashStr } from './sim.js';
 
 // {ship} is a real ship from its record.
@@ -24,10 +24,11 @@ const NAMES_SHADE = /Shade|loak|Dark hulls/, NAMES_LANCE = /Lance|long guns|long
 const STILL = /Same fleet|returned every ship|Repetition|does not change|spent no Energy|arrangement twice|Unmoved hulls/;
 
 // Lines that promise something must match the wave that is coming.
-function kept(l, w, last, colonyDir) {
+function kept(l, w, last, colonyDir, fleet) {
   const sends = k => w.ships.some(x => x.pattern === k);
   if (/Warden|Pickets there/.test(l)) return sends('warden');
   if (/Seekers/.test(l)) return sends('seeker');
+  if (/already measured/.test(l)) return w.ranged.some(c => c.shell === LOW && fleet.some(f => f.uid === c.uid && f.roles.includes('picket')));
   if (/masts/.test(l)) return w.ships.some(x => x.refits.includes('mast'));
   if (/longer guns/.test(l)) return w.ships.some(x => x.roles.includes('lance'));
   if (/goes round|both faces/.test(l)) return w.plan === 'pincer' && !!last && last.ambushed > 0;
@@ -39,7 +40,7 @@ function kept(l, w, last, colonyDir) {
 }
 export function pickVoice(s, h, colonyDir) {
   const last = s.memory[s.memory.length - 1], w = s.wave, r = rng(hashStr(s.seed + ':' + s.round + ':voice'));
-  const subjects = [], add = (name, all, ship) => { const lines = all.filter(l => kept(l, w, last, colonyDir)); if (lines.length) subjects.push({ name, lines, ship }); };
+  const subjects = [], add = (name, all, ship) => { const lines = all.filter(l => kept(l, w, last, colonyDir, s.fleet)); if (lines.length) subjects.push({ name, lines, ship }); };
   const has = role => !!last && (last.had ? last.had[role] : last.roles[role]) >= 1, d = s.dossier;
   // The most particular things first: they are the ones that unsettle.
   if (!last && d) { if (d.foe) add('metShip', NEW.metShip, d.foe); add('met', NEW.met); }
@@ -50,7 +51,7 @@ export function pickVoice(s, h, colonyDir) {
   const e = s.history[s.history.length - 1];
   if (e && e.heard > 0) add('heard', NEW.heard);
   // It may only claim to have changed if the wave that is coming shows it.
-  if (e && e.result === 'win' && s.lastMind && s.lastMind !== w.mind && e.plan !== w.plan) add('turn', NEW.turn.filter(l => h.fights > 1 || !/wrong way|teaching me/.test(l))); // one fight is not a hunt
+  if (e && e.result === 'win' && s.lastMind && s.lastMind !== w.mind && e.plan !== w.plan) { if (h.fights > 1) add('turn', NEW.turn); } // one fight is too few to have been wrong about
   if (last && last.nest >= 0.7 && last.seen >= 2 && h.fights >= 2) add('nest', NEW.nest.filter(l => !/left something there/.test(l) || s.planLog.includes('listen')));
   if (s.colony.known) {
     const hit = s.history.some(x => x.colonyDamage > 0);

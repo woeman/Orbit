@@ -133,3 +133,36 @@ Tap a hunter ship during a fight, for free, and the fleet goes for it.
 **Reported, not changed:** rounds 5 to 7 were tense for most players on Standard this time, but still safe for a fleet of giants and for two phone runs. The colony often loses exactly 240 in rounds 5 to 7, because the bulkheads seal: after that nothing is at stake for it. All guns is still weak. The fight camera can sit on bare moon while the fight is at the edge.
 
 **Not checked:** a real phone (the swipe fix above all), sound by ear.
+
+## 31 December 2026 (branch `claude/nightly-2026-12-31`)
+
+Built on the live game, because the 30 December branch (Press on) was still waiting for Will. Checked file by file, the two fit together: only `test-nightly.mjs` needs joining by hand.
+
+Ten AI player sessions: four on the live game (four text runs, one phone run, the Iapetus campaign and two duels), then six on the bold idea across two versions.
+
+**Fixed**
+
+- Ships flew themselves onto a vent, or up to the dying station, when the hit would destroy them. They now go a longer way round. Losses to vents fell from 53 to 30 in 292 scripted fights, and losses of ships that had started clear of the station from 23 to 15 in 308. Runs survived did not change. Silent Partner no longer steps aside onto a vent.
+- The dying station's advice now says that a ship with something to shoot at will not leave by itself.
+- A wave could be "stopped" with ships still flying and no reason given. The debrief says how many broke off.
+- The debrief said "Damaged" for ships that had been knocked out. It now says "Knocked out", and that they come back at 60% hull.
+- The hunter no longer says that it was wrong about you after a single fight, or that it has measured your Pickets when it has not.
+- Under the Glass moon, a debrief said the moon had blocked a line of sight.
+- The war for Saturn: "Take cover in it" charged Exposure for hull a whole colony could not use, Cold Berth promised hull to a whole colony, and a Cruiser that was "never named" arrived with a name.
+- Clearer words: "2 refit slots" on vault cards, the red cell tip names the ship and its orbit, the Harrier bonus, Unclaimed Freight's power, closed message answers, and an ending that said "The last wave is broken" twice.
+
+**The bold idea, taken out: What comes back**
+
+The first time a ship was destroyed, it could come back changed: one thing better, one thing worse, for the rest of the run. Up to three ships a run, always with the choice to scrub it.
+
+- **Version 1** (`c6092e3`): Hollow, Unblinking, Rooted, Twice, Hungry and Answering, and the ship came back whole. All three players said change it: the costs often fell on something the ship did not need, and a free repair made losing a ship a reward.
+- **Version 2** (`23a40b8`): no free repair, changes matched to the ship, a Rooted ship could never be moved again, purple hull bars and glow, and a debrief line for what each change did. Three fresh players said change it too.
+- **Why it came out:** 0 keep, 6 change. Most offers still had one obvious answer, and it hardly changed where ships went or what was bought.
+- **Balance with version 2 on:** 75% careful, 26% casual (160 seeds), against 74% and 23% without it on the same seeds.
+- **Worth keeping in mind:** both phone players liked its screen (one called it the best atmosphere in the run), and changed ships were easy to recognise. The choices that worked were about place and danger (Unblinking against Rooted), not about paying a little Exposure. Nearly every player said losing a ship hardly matters, so a cost for that may be the thing to try next.
+
+**Balance:** unchanged. Standard with orders, 240 seeds: 70% careful, 23% casual.
+
+**Reported, not changed:** losing a ship costs 1 or 2 Flux and little else. Answering was worth more than it cost on Standard. The last boss can die before its second act to a strong fleet. Suggested fleets beat the lower rivals. Rounds 1 and 2 are dull.
+
+**Not checked:** a real phone, sound by ear.

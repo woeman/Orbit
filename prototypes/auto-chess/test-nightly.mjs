@@ -2,7 +2,7 @@
 import * as G from './src/game.js';
 import * as B from './src/bot.js';
 import { runToEnd, shipStats, paced } from './src/sim.js';
-import { effectText } from './src/story.js';
+import { effectText, fieldNotes } from './src/story.js';
 import { COLONY, VAULT, planText } from './src/data.js';
 import { learnedLines } from './src/hunter.js';
 import { wary } from './src/fields/battle.js';
@@ -25,4 +25,8 @@ ok('a siege with no Rasps does not promise any', !/Rasp/.test(planText({ plan: '
 { const u = { side: 0, hp: 60, shell: 0, cell: 3 }, b = { field: { id: 'geysers', cells: [5] }, tick: 0 }; const weak = wary(b, u, 0, 5), strong = wary(b, { ...u, hp: 300 }, 0, 5); ok('a ship that a vent would destroy goes a longer way round it', weak > strong && strong > 0 && !wary(b, u, 0, 6)); }
 { const s = { colony: { hp: COLONY.hp } }; ok('a rest does not promise hull to a whole colony', /already whole/.test(restText(s).join()) && /\+50 colony/.test(restText({ colony: { hp: COLONY.hp - 50 } }).join())); }
 { const o = Object.values(MOON_DISPATCHES).flat().flatMap(d => d.options).filter(x => x.colony > 0 && !x.flux && !x.part); ok('hull that costs Exposure is closed when the domes are whole', o.length > 0 && o.every(x => x.needs === 'hurt')); }
+{ let bad1 = 0; for (let seed = 1; seed <= 60; seed++) { const s = G.newRun(seed, 'standard', null); while (s.phase !== 'over') { B[seed % 2 ? "repeatPrep" : "smartPrep"](s, 0); const v = s.wave.voice || ''; if (/did not work|wrong way|teaching me/.test(v) && s.round < 3) bad1++;
+    G.resolveFight(s, runToEnd(G.startFight(s).battle)); if (s.phase === 'salvage') B.smartSalvage(s); } }
+  ok('after one fight it does not claim to have changed its ways', !bad1); }
+{ const e = { round: 3, result: 'loss', plan: 'pincer', kills: 0, waveSize: 3, lost: [], fleet: [], exposure: 0, sector: { id: 'glass' } }; let seen = 0, clear = 0; for (let seed = 1; seed < 40; seed++) for (const id of ['glass', 'loud']) { const s = G.newRun(seed, 'standard'); if (/line of sight/.test(fieldNotes(s, { ...e, sector: { id } }).sign || '')) { if (id === 'glass') seen++; else clear++; } } ok('nothing is hidden by a moon made of glass', !seen && clear > 0); }
 console.log(`\n${n - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0);

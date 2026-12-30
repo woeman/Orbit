@@ -72,7 +72,7 @@ export function dispatchFor(s) {
   if (!d) { st.dispatch = null; return null; }
   const fill = t => t.replace('{a}', st.dispatch.a).replace('{b}', st.dispatch.b);
   return { id: d.id, from: d.from, title: d.title, body: fill(d.body),
-    options: d.options.map(o => ({ label: o.label, effect: effectText(o, s), can: canAnswer(s, o), why: whyNot(s, o) })) };
+    options: d.options.map(o => ({ label: o.label, effect: effectText(o, canAnswer(s, o) ? s : null), can: canAnswer(s, o), why: whyNot(s, o) })) };
 }
 // What an answer does, in words made from its numbers.
 // With the run given, a gift of hull says what it would really add.
@@ -146,7 +146,7 @@ export function fieldNotes(s, e) {
   if (st.notes[e.round]) return st.notes[e.round];
   const r = roll(s, e.round, 'notes'), fresh = l => !st.said.includes(l);
   let sign = null;
-  for (const g of signGroups(s, e)) { const left = SIGNS[g].filter(fresh); if (left.length) { sign = one(left, r); break; } }
+  for (const g of signGroups(s, e)) { const left = SIGNS[g].filter(l => fresh(l) && !(e.sector && e.sector.id === 'glass' && /line of sight/.test(l))); if (left.length) { sign = one(left, r); break; } }
   // One ship speaks: usually the one that did the most, sometimes one that was hurt.
   const fleet = (e.fleet || []).map(x => ({ ...x, id: (s.fleet.find(f => f.uid === x.uid) || (s.camp && s.camp.gone.find(g => g.uid === x.uid)) || {}).id }));
   const best = fleet.find(x => x.alive && x.kills > 0), hurt = fleet.find(x => !x.alive);
