@@ -17,17 +17,3 @@
 #orders span small{font-size:9.5px;white-space:nowrap;color:var(--text)}
 /* A ship's sheet sits above the orders, so they can be given with it open. */
 .has-orders #sheet.fight-sheet{bottom:calc(114px + var(--safeB));max-height:33vh}
-
-/* What comes back */
-.chg{display:block;font:500 12px/1.3 var(--sans);margin-top:3px}
-.chg::before{display:inline-block;width:1.5em;font-size:.75em;vertical-align:.1em}
-.chg.good{color:var(--cool)}.chg.good::before{content:'\25B2'}
-.chg.bad{color:var(--warn)}.chg.bad::before{content:'\25BC'}
-.eyebrow.back{color:#c9afd9}
-.backpic{display:grid;place-items:center;height:96px;margin:2px 0 6px;background:radial-gradient(closest-side,rgba(160,111,208,.42),transparent)}
-.backpic img{height:84px;animation:backlit 2.6s ease-in-out infinite}
-@keyframes backlit{50%{filter:drop-shadow(0 0 12px #a06fd0)}}
-@media (prefers-reduced-motion:reduce){.backpic img{animation:none}}
-.chgtag{font:600 10px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:#d9c3ea;border:1px solid #8f6ab5;border-radius:3px;padding:2px 5px;margin-left:7px;vertical-align:middle;white-space:nowrap}
-.card .chgtag{display:inline-block;margin:1px 0 2px;align-self:flex-start}
-.rulebox.changed{border-color:#8f6ab5}

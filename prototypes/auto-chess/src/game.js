@@ -15,7 +15,6 @@ import { DOOR, GUEST_UID } from './replay/battle.js';
 import { openField } from './fields/fields.js';
 import * as Hunter from './hunter.js';
 import { ORDER } from './orders.js';
-import * as Back from './changed.js';
 import * as Duel from './rivals/draft.js'; // only used when s.duel is set
 import * as Camp from './campaign/run.js';
 
@@ -51,7 +50,6 @@ function applyExtras(s, x) {
   s.x = { ...x };
   const m = s.mods = addMods(x.charter && charterOf(x.charter).mods, x.daily && dailyFor(x.daily).twist.mods, ...(x.moon ? Camp.startMods(x) : []));
   if (x.o) m.wave = (m.wave || 1) * ORDER.wave; // a fleet that can be commanded meets a bigger wave
-  if (x.r) m.wave = (m.wave || 1) * Back.WAVE;
   s.flux += m.flux || 0;
   s.exposure += m.exposure || 0;
   s.colony.hp += m.colony || 0;
@@ -354,7 +352,7 @@ export function battleSpecs(s) {
   for (const f of deployed(s)) {
     specs.push({ uid: f.uid, side: 0, id: f.id, power: f.power || f.id, name: f.name, hull: f.hull, roles: f.roles, refits: f.refits,
       shell: f.placed.shell, cell: f.placed.cell, hpFrac: f.power === 'freight' ? 1 : (f.damaged ? RULES.damagedHp : 1),
-      survived: f.survived || 0, deployRounds: f.deployRounds || 0, lastCell: f.lastCell || null, ranged: isRanged(s, f), ...(f.rank ? { rank: f.rank } : {}), ...(f.change ? { change: f.change } : {}) });
+      survived: f.survived || 0, deployRounds: f.deployRounds || 0, lastCell: f.lastCell || null, ranged: isRanged(s, f), ...(f.rank ? { rank: f.rank } : {}) });
   }
   s.wave.ships.forEach((w, i) => {
     specs.push({ uid: 100 + i, side: 1, name: w.name, hull: w.hull, roles: w.roles, refits: w.refits,
@@ -386,7 +384,6 @@ export function startFight(s) {
   if (s.phase !== 'prep') return fail('Not now.');
   if (!deployed(s).length && !stranded(s)) return fail('Place at least one ship.');
   const saved = Math.max(0, energyLeft(s));
-  s.back = null; // a choice nobody made is dropped
   s.phase = 'fight';
   const battle = createBattle(battleSpecs(s), sub(s.seed, s.round, 'fight'), { approachDir: BEARINGS[s.wave.approach].dir, colonyKnown: s.colony.known, perFight: s.wave.boss ? LEVELS[s.level || 'standard'].lastFight : COLONY.perFight, focus: s.wave.focus ?? (s.round >= 4 ? 0.3 : 0), grudge: s.wave.grudge ? s.wave.grudge.uid : null, listen: HUNTER[s.level || 'standard'], sector: sectorOf(s), field: s.field || null, bell: bellTolls(s), moon: s.moon, orders: ordersOn(s) ? saved : null });
   return { ok: true, battle };
@@ -438,8 +435,7 @@ export function resolveFight(s, b) {
   else delta = E.escapePoint * survivorPts;
   // Every hit on the colony tells the hunter something about where we came from.
   const colonyExp = Math.floor(b.colonyDamage / COLONY.exposurePerDamage);
-  const answered = Back.exposure(s); // ships that answer when something calls
-  delta += colonyExp + b.heard + answered;
+  delta += colonyExp + b.heard;
   const was = s.exposure;
   s.exposure = Math.min(E.max, s.exposure + delta);
   s.colony.hp = Math.max(0, b.colonyHp);
@@ -478,7 +474,6 @@ export function resolveFight(s, b) {
     shielded: b.units.filter(u => u.kind === 'defence' && u.st.shield).reduce((t, u) => t + u.st.shield, 0) - b.shieldLeft, razed,
     colonyFound: !!b.colonySeenNow };
   if (b.orders && b.orders.used.length) entry.orders = b.orders.used.map(id => ({ id, n: Math.round(b.orders.did[id] || 0) }));
-  if (answered) entry.answered = answered;
   if (s.field) entry.field = { id: s.field.id, hurt: b.fieldHurt.map(Math.round), kills: b.fieldKills, ...(s.field.id === 'storm' ? { caught: b.fieldMet.map(x => x.size) } : {}) };
   const sector = settleSector(s, won);
   if (sector) entry.sector = sector;
@@ -500,7 +495,6 @@ export function resolveFight(s, b) {
     return { ok: true, entry };
   }
   s.phase = 'salvage';
-  Back.settle(s, s.fleet.filter(f => b.units.some(u => u.uid === f.uid && !u.kind && u.side === 0 && !u.alive)));
   s.salvage = salvageOffers(s);
   return { ok: true, entry };
 }

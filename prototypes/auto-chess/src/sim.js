@@ -8,7 +8,6 @@ import * as STR from './replay/battle.js';
 import * as FIELD from './fields/battle.js';
 import * as MOON from './campaign/rules.js';
 import * as ORD from './orders.js';
-import * as BACK from './changed.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -77,7 +76,7 @@ export function shipStats(spec, counts) {
   if (fit('veil')) cloakS += 5;
   if (has('shade') && cloakS > 0) cloakS += [0, 3, 6][t('shade')];
   let evasion = hull.evasion + (fit('drive') ? 0.12 : 0) + (fit('baffle') ? 0.06 : 0);
-  return BACK.stats(spec.change, {
+  return {
     hp: Math.round(hp), range: +range.toFixed(2), dmg: +dmg.toFixed(1), everyS: main.gun.everyS,
     moveS: +moveS.toFixed(2), cloakS, evasion: +evasion.toFixed(2),
     sight: 3.1 + (fit('mast') ? 0.6 : 0), reveal: fit('mast') ? 2.0 : 0,
@@ -88,7 +87,7 @@ export function shipStats(spec, counts) {
     pierce: has('lance') && t('lance') === 2,
     shadeStrike: has('shade') && t('shade') === 2,
     harrierStrike: has('harrier') && t('harrier') === 2,
-  });
+  };
 }
 
 // The colony and its defences sit on the surface and never move.
@@ -149,7 +148,6 @@ export function createBattle(specs, seed, opts = {}) {
   b.colony = units.find(u => u.kind === 'colony') || null;
   SIG.setup(b);
   applyOpeningPowers(b);
-  BACK.setup(b, (u, o) => u.shell === o.shell && adjacentCells(u.cell, o.cell));
   b.bell = !!opts.bell;
   STR.setup(b, opts.sector);
   FIELD.setup(b, opts.field);
@@ -159,7 +157,7 @@ export function createBattle(specs, seed, opts = {}) {
   // The Underline: armada ships that start on the far side from the wave lie
   // in ambush. Their first three shots hit harder (Shades twice as hard).
   for (const u of units) {
-    u.ambushShots = (u.side === 0 || b.duel) && !u.fixed && u.change !== 'awake' && dot(BOARD[u.cell].dir, foeDir(b, u.side)) < -0.35 ? u.st.ambush + (u.power === 'sunk' ? 3 : 0) : 0;
+    u.ambushShots = (u.side === 0 || b.duel) && !u.fixed && dot(BOARD[u.cell].dir, foeDir(b, u.side)) < -0.35 ? u.st.ambush + (u.power === 'sunk' ? 3 : 0) : 0;
     u.underline = u.ambushShots > 0;
   }
   updateVisibility(b);
@@ -280,7 +278,7 @@ function visibleTo(b, side, e, ignoreCloak = false) {
   for (const u of b.units) {
     if (!u.alive || u.side !== side) continue;
     const d = dist(u.pos, e.pos);
-    const cloakSight = (!ignoreCloak && e.cloaked && e.change !== 'awake');
+    const cloakSight = (!ignoreCloak && e.cloaked);
     const powerReveal = e.cloaked && (
       (u.power === 'diligence' && u.shell === HIGH && d <= u.st.range) ||
       (u.power === 'opening' && u.shell === HIGH && d <= u.st.range)
@@ -466,7 +464,7 @@ function cellScore(b, u, shell, cell, goalObj) {
 }
 
 function planMove(b, u) {
-  if (u.listens || u.change === 'root') return; // it came to hear, not to fight; or it will not leave its cell
+  if (u.listens) return; // it came to hear, not to fight
   const goal = goalFor(b, u);
   if (!goal) return;
   const stay = cellScore(b, u, u.shell, u.cell, goal);
@@ -533,7 +531,7 @@ export function fire(b, u, e) {
   if (u.undodge) { evasion = 0; u.undodge = false; tags.push('undodge'); }
   if (u.power === 'amort' && u.shell === u.startShell && u.cell === u.startCell) { evasion = 0; tags.push('undodge'); }
   if (u.power === 'clause' && !e.fixed && u.shell === e.shell && adjacentCells(u.cell, e.cell)) evasion = 0;
-  evasion = u.change === 'awake' ? 0 : SIG.dodge(b, u, e, FIELD.dodge(b, e, evasion));
+  evasion = SIG.dodge(b, u, e, FIELD.dodge(b, e, evasion));
   // It has the range of a ship that has stood in one cell for two fights.
   if (u.side === 1 && holdsRanged(e)) { evasion = 0; dmg *= HUNTER.rangedMul; tags.push('ranged'); }
   if (st.flak && small) { dmg *= 1.5; evasion *= 0.5; }
@@ -675,8 +673,8 @@ export function applyDamage(b, u, e, dmg, ev) {
   }
   const real = Math.min(e.hp, dmg);
   if (e.kind === 'colony') { b.colonyDamage += real; u.onColony = (u.onColony || 0) + real; }
-  e.hp -= real; ev.dmg = real; u.dealt += real; BACK.fed(b, u, real);
-  if (e.hp <= 0 && !STR.spared(b, e) && !BACK.rises(b, e)) {
+  e.hp -= real; ev.dmg = real; u.dealt += real;
+  if (e.hp <= 0 && !STR.spared(b, e)) {
     e.alive = false; e.hp = 0; ev.killed = true; u.kills++;
     if (!e.fixed) b.occ.delete(key(e.shell, e.cell));
     if (e.move) b.occ.delete(key(e.move.toShell, e.move.toCell));

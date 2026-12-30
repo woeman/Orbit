@@ -1170,7 +1170,7 @@ export class View {
     for (const s of list) {
       keep.add(s.key);
       let e = this.ships.get(s.key);
-      const sig = modelKey(s.spec, s.side) + '|' + (s.spec.refits || []).join(',') + '|' + s.side + '|' + (s.spec.paint || '') + (s.spec.change || '') + '|' + (hullsLoaded ? 1 : 0);
+      const sig = modelKey(s.spec, s.side) + '|' + (s.spec.refits || []).join(',') + '|' + s.side + '|' + (s.spec.paint || '') + '|' + (hullsLoaded ? 1 : 0);
       // A ship lost in the last fight left its hull to the wreck, so it needs a new one.
       if (!e || e.sig !== sig || (e.dead && s.alive)) {
         if (e) this.removeShip(s.key);
@@ -1191,14 +1191,11 @@ export class View {
     const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeFor(s.spec, s.side), transparent: true, opacity: 1, depthTest: false }));
     const sel = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.ring, color: C.cream, transparent: true, depthTest: false }));
     const echo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.ring, color: C.crimson, transparent: true, opacity: 0.52, depthTest: false }));
-    // A ship that came back changed is lit from inside.
-    const aura = s.spec.change ? new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.dot, color: 0xa06fd0, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending })) : null;
-    if (aura) this.scene.add(aura);
     for (const sp of [bg, fill, badge, sel, echo]) { sp.renderOrder = 10; this.scene.add(sp); }
     const hit = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
     this.scene.add(hit);
     hit.userData.key = s.key;
-    return { obj, bg, fill, badge, sel, echo, aura, hit, sig, pos: new THREE.Vector3(...s.pos), face: null, tagOp: 1,
+    return { obj, bg, fill, badge, sel, echo, hit, sig, pos: new THREE.Vector3(...s.pos), face: null, tagOp: 1,
       kick: new THREE.Vector3(), roll: 0, hitT: 0, ghost: 0, smokeT: 0, enter: null, seen: false };
   }
 
@@ -1206,7 +1203,6 @@ export class View {
     const e = this.ships.get(k);
     if (!e) return;
     for (const o of [e.obj, e.bg, e.fill, e.badge, e.sel, e.echo, e.hit]) this.scene.remove(o);
-    if (e.aura) { this.scene.remove(e.aura); e.aura.material.dispose(); }
     // Free the copies this ship made. Hull geometry and textures are shared and stay.
     this.freeShip(e.obj);
     for (const o of [e.bg, e.fill, e.badge, e.sel, e.echo, e.hit]) o.material.dispose();
@@ -1355,7 +1351,6 @@ export class View {
       const showBars = show && s.bars !== false;
       e.bg.visible = e.fill.visible = showBars && s.showHp !== false && !hid;
       e.badge.visible = showBars;
-      if (e.aura) { e.aura.visible = show && !s.cloaked && !e.enter; e.aura.position.copy(e.pos); e.aura.scale.setScalar(shipSpan * 2.1 + 0.2); e.aura.material.opacity = 0.42 + 0.16 * Math.sin(this.time * 1.7 + e.pos.x * 9); }
       e.sel.visible = show && (!!s.selected || !!s.boss);
       e.sel.material.color.setHex(s.boss ? C.crimson : C.cream);
       e.sel.position.copy(e.pos); e.sel.scale.setScalar(shipSpan + 0.26);

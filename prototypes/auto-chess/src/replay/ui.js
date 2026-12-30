@@ -14,10 +14,8 @@ import { HUNTER_PATTERNS } from '../data.js';
 import { log, saveLog } from './log.js';
 import * as War from '../campaign/ui.js';
 import { lossBase } from '../game.js';
-import * as Back from '../changed.js';
-import { CHANGES } from '../changed.js';
 
-export const SHIPPED = { daily: true, unlocks: true, bosses: true, sectors: true, fields: true, orders: true, back: true };
+export const SHIPPED = { daily: true, unlocks: true, bosses: true, sectors: true, fields: true, orders: true };
 export const on = k => SHIPPED[k] && settings[k] !== false;
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -25,20 +23,20 @@ let host = null; // { showModal, closeModal, toast, play, refresh, startRun, tit
 export const connect = h => { host = h; };
 
 // ---------- which extras a run plays with ----------
-const tidy = x => (x.b || x.s || x.f || x.o || x.r || x.charter || x.daily ? x : null);
-const base = () => ({ ...(on('bosses') ? { b: 1 } : {}), ...(on('sectors') ? { s: 1 } : {}), ...(on('fields') ? { f: 1 } : {}), ...(on('orders') ? { o: 1 } : {}), ...(on('back') ? { r: 1 } : {}) });
+const tidy = x => (x.b || x.s || x.f || x.o || x.charter || x.daily ? x : null);
+const base = () => ({ ...(on('bosses') ? { b: 1 } : {}), ...(on('sectors') ? { s: 1 } : {}), ...(on('fields') ? { f: 1 } : {}), ...(on('orders') ? { o: 1 } : {}) });
 const charterNow = () => (on('unlocks') && log.charters.includes(log.charter) ? log.charter : 'standard');
 export function freshExtras() {
   const c = charterNow();
   return tidy({ ...base(), ...(c !== 'standard' ? { charter: c } : {}) });
 }
 // A shared address carries its extras after a ~, so it replays the same run.
-export function hashTail(x) { return x ? '~' + (x.b ? 'b' : '') + (x.s ? 's' : '') + (x.f ? 'f' : '') + (x.o ? 'o' : '') + (x.r ? 'r' : '') + (x.charter ? '.' + x.charter : '') + (x.daily ? '.' + x.daily : '') : ''; }
+export function hashTail(x) { return x ? '~' + (x.b ? 'b' : '') + (x.s ? 's' : '') + (x.f ? 'f' : '') + (x.o ? 'o' : '') + (x.charter ? '.' + x.charter : '') + (x.daily ? '.' + x.daily : '') : ''; }
 export function extrasFromHash(hash) {
   if (!/seed-\d/.test(hash)) return undefined;
-  const m = hash.match(/~([bsfor]*)((?:\.[\w-]+)*)/);
+  const m = hash.match(/~([bsfo]*)((?:\.[\w-]+)*)/);
   if (!m) return null;
-  const x = { ...(m[1].includes('b') ? { b: 1 } : {}), ...(m[1].includes('s') ? { s: 1 } : {}), ...(m[1].includes('f') ? { f: 1 } : {}), ...(m[1].includes('o') ? { o: 1 } : {}), ...(m[1].includes('r') ? { r: 1 } : {}) };
+  const x = { ...(m[1].includes('b') ? { b: 1 } : {}), ...(m[1].includes('s') ? { s: 1 } : {}), ...(m[1].includes('f') ? { f: 1 } : {}), ...(m[1].includes('o') ? { o: 1 } : {}) };
   for (const t of m[2].split('.').filter(Boolean)) { if (isDay(t)) x.daily = t; else if (CHARTERS.some(c => c.id === t && c.id !== 'standard')) x.charter = t; }
   return tidy(x);
 }
@@ -90,7 +88,7 @@ function logScreen() {
 // ---------- settings ----------
 export const settingsRows = row => {
   const r = [['daily', 'Daily challenge', 'One shared run a day, with a twist'], ['unlocks', 'Charters', 'New ways to start a run, earned by playing'],
-    ['bosses', 'Rare bosses', 'Sometimes something else leads the last wave. Off also stops the Grave Bell tolling'], ['sectors', 'Strange sectors', 'Before rounds 3, 5 and 7, choose the sky you fight under'], ['fields', 'Battlefields', 'In rounds 2, 4 and 6 (only 4 and 6 on Calm) the moon takes part: vents, storms, debris or a dying station'], ['orders', 'Fleet orders', 'Energy you save before a launch pays for orders during the fight. Later waves are slightly bigger. Not in the war for Saturn'], ['back', 'What comes back', 'A ship destroyed for the first time returns whole but changed, if you let it. Not in the war for Saturn']].filter(x => SHIPPED[x[0]]);
+    ['bosses', 'Rare bosses', 'Sometimes something else leads the last wave. Off also stops the Grave Bell tolling'], ['sectors', 'Strange sectors', 'Before rounds 3, 5 and 7, choose the sky you fight under'], ['fields', 'Battlefields', 'In rounds 2, 4 and 6 (only 4 and 6 on Calm) the moon takes part: vents, storms, debris or a dying station'], ['orders', 'Fleet orders', 'Energy you save before a launch pays for orders during the fight. Later waves are slightly bigger. Not in the war for Saturn']].filter(x => SHIPPED[x[0]]);
   return r.length ? `<div class="sect">Replay extras, from your next run</div>${r.map(x => row(...x)).join('')}` : '';
 };
 
@@ -103,7 +101,6 @@ export function told(id) { log.told = [...log.told.filter(x => x !== id), id].sl
 // the story's messages. Returns true if it opened something.
 export function between(s) {
   if (host.app.mode !== 'play' || s.phase !== 'prep') return false;
-  if (Back.waiting(s)) { backChoice(s); return true; }
   if (s.sector && !s.sector.pick) { sectorChoice(s); return true; }
   if ((s.wave.rare || bellTolls(s)) && !s.bossTold) {
     const t = bossText(bossOf(s), s.wave.copied);
@@ -116,22 +113,6 @@ export function between(s) {
   }
   return false;
 }
-function backChoice(s) {
-  const w = Back.waiting(s), f = w.ship;
-  host.showModal(`<div class="eyebrow back">Round ${s.round} / recovered</div><h1>${esc(w.title)}</h1><p class="story">${esc(w.body)}</p>
-    <div class="backpic"><img src="${host.thumb(f.hull)}" alt=""></div>
-    <p>It is whole again, and it is not the same. Keep one of the changes for the rest of the run, or scrub it back to how it was.</p>
-    <div class="opts">${w.options.map(o => `<button class="choice changed" data-back="${o.id}"><span class="opt-txt"><b>${esc(o.name)}</b><small>${esc(o.text)}</small><span class="chg good">${esc(o.good)}</span><span class="chg bad">${esc(o.bad)}</span></span></button>`).join('')}
-      <button data-back="scrub"><span class="opt-txt"><b>Scrub it</b><small>${esc(w.scrub)}</small></span></button></div>`);
-  host.play('toll');
-  for (const b of document.querySelectorAll('[data-back]')) b.onclick = () => {
-    const r = Back.choose(s, b.dataset.back);
-    if (!r.ok) return host.toast(r.msg);
-    host.play(b.dataset.back === 'scrub' ? 'tap' : 'fit'); host.closeModal(); host.refresh(); host.toast(r.msg); host.next();
-  };
-}
-export const backTag = f => (f.change ? `<span class="chgtag">${esc(CHANGES[f.change].name)}</span>` : '');
-export const backBlock = f => { const c = f.change && CHANGES[f.change]; return c ? `<div class="rulebox changed"><b>Came back ${esc(c.name.toLowerCase())}</b><span class="chg good">${esc(c.good)}</span><span class="chg bad">${esc(c.bad)}</span></div>` : ''; };
 function sectorChoice(s) {
   const stray = HUNTER_PATTERNS[STRAYS[s.round]].name;
   host.showModal(`<div class="eyebrow">Round ${s.round} / strange sector</div><h1>Choose your sky</h1>

@@ -1,6 +1,5 @@
 // Bots that play a run through the same commands as the page. The smart bot
 // drives watch mode and explains each choice in a caption.
-import * as Back from './changed.js';
 import { BOARD, LOW, HIGH, BEARINGS, dot } from './geo.js';
 import { HULLS, ROLES, REFITS, VAULT, RULES, DEFENCES, COLONY, REINFORCE } from './data.js';
 import { norm, add, scale } from './geo.js';
@@ -137,7 +136,6 @@ export function formCost(s) {
 export function smartPrep(s) {
   const cap = [];
   const act = (res, text) => { if (res.ok && text) cap.push(text); return res.ok; };
-  const w = Back.waiting(s); if (w) act(Back.choose(s, Back.advise(s)), w.ship.name + ' came back changed.');
   // Repair what is worth repairing.
   for (const f of s.fleet) if (f.damaged && s.flux >= G.repairCostOf(f)) act(G.repair(s, f.uid), 'Repair ' + f.name + ' (' + G.repairCostOf(f) + ' Flux).');
   // Scan when the fleet is mostly new (placing new ships is free, so the
@@ -255,7 +253,6 @@ export function variedPrep(s) {
 // up over the colony, patches it when it looks bad and builds a defence or two.
 // Never scans, never swaps, never plans ahead.
 export function casualPrep(s) {
-  if (Back.waiting(s)) Back.choose(s, Back.advise(s));
   for (const f of s.fleet) if (f.damaged && s.flux >= G.repairCostOf(f)) G.repair(s, f.uid);
   if (s.colony.hp < COLONY.hp * 0.55) G.repairColony(s);
   let guard = 10;
