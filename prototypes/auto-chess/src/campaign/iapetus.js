@@ -33,7 +33,7 @@ export const IAPETUS = {
       text: 'Open ice to the horizon, and nowhere on it to be mistaken for anything else.' },
 
     yard: { row: 4, x: 32, name: 'The Buried Yard', face: 'soot', wave: 1.15, prize: { cruiser: 1 }, next: ['gap', 'farm'],
-      text: 'A Cruiser is still on the slip, finished and never named. The order to stop work was sent to the wrong moon.' },
+      text: 'A Cruiser is still on the slip, finished and never collected. The order to stop work was sent to the wrong moon.' },
     dish: { row: 4, x: 68, name: 'Dish Nine', face: 'any', prize: { energy: 1 }, next: ['gap', 'farm'],
       text: 'It has pointed at the same empty patch of sky since it was built. Nobody can find who chose the patch.' },
 

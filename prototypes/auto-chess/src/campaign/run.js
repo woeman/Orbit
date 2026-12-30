@@ -57,7 +57,7 @@ export function rest(s) {
   s.fleet.forEach(f => { if (f.power !== 'freight') f.damaged = false; });
   s.colony.hp = Math.min(COLONY.hp, s.colony.hp + 150);
 }
-export const restText = s => ['Repairs every ship', '+150 colony hull', 'The last wave grows by a ship'];
+export const restText = s => ['Repairs every ship', s.colony.hp < COLONY.hp ? '+' + Math.min(150, COLONY.hp - s.colony.hp) + ' colony hull' : 'The colony is already whole', 'The last wave grows by a ship'];
 
 export function prizeText(site) {
   const p = site.prize || {};

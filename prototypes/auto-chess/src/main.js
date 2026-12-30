@@ -556,7 +556,7 @@ function openSheet(what, quiet) {
         <img class="sh-thumb" src="${shipThumb(v.hull, 0)}" alt="${esc(HULLS[v.hull].name)}">
         <div>
           <h2>${esc(v.name)}</h2>
-          <div class="sub">${signatureOf(v).job} · ${HULLS[v.hull].name} · ${HULLS[v.hull].slots} slot${HULLS[v.hull].slots === 1 ? '' : 's'}</div>
+          <div class="sub">${signatureOf(v).job} · ${HULLS[v.hull].name} · ${HULLS[v.hull].slots} refit slot${HULLS[v.hull].slots === 1 ? '' : 's'}</div>
         </div>
       </div>
       ${powerPlate(v)}
@@ -1400,7 +1400,7 @@ function debrief(e) {
       <div><b class="gold">${s.colony.hp}</b><small>Colony</small></div>
       <div><b class="${e.exposure >= 70 ? 'warn' : ''}">${e.exposure}</b><small>Exposure</small></div>
     </div>
-    <p class="planline">${esc(PLAN_PAST[e.plan] || '')}</p>
+    <p class="planline">${esc(PLAN_PAST[e.plan] || '')}${won && e.kills < e.waveSize ? ' Outmatched, the last ' + (e.waveSize - e.kills > 1 ? e.waveSize - e.kills + ' ships' : 'ship') + ' broke off.' : ''}</p>
     ${notes}
     ${n.sign ? `<div class="sect">Observation</div><p class="story">${esc(n.sign)}</p>` : ''}${n.voices.map(said).join('')}
     <div class="sect">Salvage · take one</div>
@@ -1592,7 +1592,7 @@ const guide = new Guide([
   { id: 'hunter', when: () => inPrep() && app.s.round > 2 && noSheet(), at: () => document.querySelector('#tabs [data-tab=hunter]'), ok: 'Got it',
     text: 'The <b>hunter</b> learns from every ship it sees. This is what it thinks it knows about you.' },
   { id: 'ranged', when: () => inPrep() && noSheet() && app.s.fleet.some(f => G.isRanged(app.s, f)), at: () => document.querySelector('#tabs [data-tab=fleet]'), ok: 'Got it',
-    text: 'The hunter has the range of a <b>red cell</b>, because a ship stood there for two fights. Move that ship one cell and the aim is wasted.' },
+    get text() { const f = app.s && app.s.fleet.find(x => G.isRanged(app.s, x)); return 'The hunter has the range of ' + (f ? esc(f.name) + '’s cell in ' + (f.placed.shell === LOW ? 'low' : 'high') + ' orbit' : 'a cell') + ', because it stood there for two fights. The cell is <b>red</b>. Move the ship one cell and the aim is wasted.'; } },
   { id: 'ambush', when: () => inPrep() && app.s.round > 1 && noSheet() && app.s.fleet.some(f => f.roles.includes('shade')), ok: 'Got it',
     text: 'You have a <b>Shade</b>. Scan, then hide it on the far side of the moon from the wave: its first shots there hit more than twice as hard.' },
 ], placeToast);

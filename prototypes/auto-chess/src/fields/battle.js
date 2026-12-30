@@ -90,9 +90,9 @@ export function dodge(b, e, evasion) {
 // Our ships have the chart, so they steer round what is on it. The hunter does not.
 export function wary(b, u, shell, cell) {
   const f = b.field; if (!f || u.side !== 0) return 0;
-  const n = N[f.id];
-  if (f.id === 'geysers') return shell === LOW && f.cells.includes(cell) ? 0.8 : 0;
+  const n = N[f.id], bad = u.hp <= n.dmg ? 3 : 0.8; // a hit it would not survive is worth a long way round
+  if (f.id === 'geysers') return shell === LOW && f.cells.includes(cell) ? bad : 0;
   if (f.id === 'debris') return shell === HIGH && f.cells.includes(cell) && !(u.shell === HIGH && f.cells.includes(u.cell)) ? 0.4 : 0;
-  if (f.id === 'station') { const t = b.tick / RULES.tickHz; return t < n.blowS && t > n.blowS - 8 && beside(f.cells[0], cell) ? 0.8 : 0; }
+  if (f.id === 'station') { const t = b.tick / RULES.tickHz; return t < n.blowS && t > n.blowS - 8 && beside(f.cells[0], cell) ? bad : 0; }
   return 0;
 }

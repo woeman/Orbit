@@ -511,7 +511,8 @@ export function fire(b, u, e) {
   }
   let slipped = false;
   if (e.power === 'silent' && b.tick >= (e.slipAt || 0)) {
-    const free = neighbours(e.cell).find(n => !b.occ.has(key(e.shell, n)));
+    const open = neighbours(e.cell).filter(n => !b.occ.has(key(e.shell, n)));
+    const free = open.find(n => !FIELD.wary(b, e, e.shell, n)) ?? open[0]; // it does not step aside into a vent
     if (free != null) {
       b.occ.delete(key(e.shell, e.cell));
       e.cell = free; e.pos = scale(BOARD[e.cell].dir, SHELL_R[e.shell]);

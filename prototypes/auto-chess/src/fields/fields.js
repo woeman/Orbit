@@ -31,7 +31,7 @@ export const FIELDS = {
   station: { name: 'Dying station', tint: '#c78ad6', short: 'Station',
     text: 'Its lights are on and its reactor is failing. It has offered every ship in range the use of its targeting. It has not said why.',
     rule: `Ships beside it fire a third faster, on both sides. ${N.station.blowS} seconds in, its reactor goes, and every ship beside it loses ${N.station.dmg} hull.`,
-    plan: 'Use the guns while they last. Only ships that can take the blast should stay for it.' },
+    plan: 'Use the guns while they last. A ship with something to shoot at will not leave by itself, so start only ships here that can take the blast.' },
 };
 export const FIELD_IDS = Object.keys(FIELDS);
 

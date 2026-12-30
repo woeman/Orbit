@@ -50,7 +50,7 @@ export function pickVoice(s, h, colonyDir) {
   const e = s.history[s.history.length - 1];
   if (e && e.heard > 0) add('heard', NEW.heard);
   // It may only claim to have changed if the wave that is coming shows it.
-  if (e && e.result === 'win' && s.lastMind && s.lastMind !== w.mind && e.plan !== w.plan) add('turn', NEW.turn);
+  if (e && e.result === 'win' && s.lastMind && s.lastMind !== w.mind && e.plan !== w.plan) add('turn', NEW.turn.filter(l => h.fights > 1 || !/wrong way|teaching me/.test(l))); // one fight is not a hunt
   if (last && last.nest >= 0.7 && last.seen >= 2 && h.fights >= 2) add('nest', NEW.nest.filter(l => !/left something there/.test(l) || s.planLog.includes('listen')));
   if (s.colony.known) {
     const hit = s.history.some(x => x.colonyDamage > 0);

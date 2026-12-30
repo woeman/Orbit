@@ -62,7 +62,7 @@ export const DOCTRINE = {
   picket:  ['', '+15% hull', '+30% hull, and the enemy must shoot Pickets first'],
   lance:   ['', '+15% range', '+15% range, and shots pierce into a second ship'],
   shade:   ['', 'cloak lasts 3 s longer', 'cloak lasts 6 s longer, and the first shot from cloak deals +50%'],
-  harrier: ['', '+20% speed', '+20% speed, and +25% damage on ships in high orbit'],
+  harrier: ['', '+20% speed', '+20% speed, and +25% damage against ships in high orbit'],
 };
 
 // The Pack: Corvettes and Destroyers fight better the more of them there are.
@@ -134,7 +134,7 @@ export const POWERS = {
   writeoff: 'If destroyed, it deals 120 damage to every hunter ship nearby.',
   compound: 'Every shot makes it fire 5 percent faster, up to double.',
   sunk: 'From the far side, its ambush lasts six shots instead of three.',
-  freight: 'Starts every fight at full hull, and cannot be repaired between rounds.',
+  freight: 'Starts every fight at full hull, so it never needs repair.',
   lantern: 'Hunter ships within three cells are revealed, even behind the moon.',
   widow: 'If an allied Harrier is destroyed, Widow Clause fires twice at once.',
   ash: 'Dodge chance doubles, up to 90 percent, and cloak lasts 3 seconds longer.',

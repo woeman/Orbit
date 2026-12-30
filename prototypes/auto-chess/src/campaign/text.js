@@ -40,7 +40,7 @@ export const MOON_DISPATCHES = {
     { id: 'i-dust', when: 2, from: 'Iapetus · black side', title: 'Sweeping up',
       body: 'A survey drone has found a clean strip on the black side, four kilometres long and perfectly straight. The dust there took a billion years to settle. Something has moved it to one side.',
       options: [
-        { label: 'Take cover in it', colony: 90, exposure: 2,
+        { label: 'Take cover in it', needs: 'hurt', colony: 90, exposure: 2,
           after: 'You roll spare plating down the strip and call it a road. From above it is the only straight line on the moon.' },
         { label: 'Put the dust back',
           after: 'It takes nine drones eleven hours. The next morning the strip is there again, one metre to the left.' },

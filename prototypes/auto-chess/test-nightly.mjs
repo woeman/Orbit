@@ -5,6 +5,9 @@ import { runToEnd, shipStats, paced } from './src/sim.js';
 import { effectText } from './src/story.js';
 import { COLONY, VAULT, planText } from './src/data.js';
 import { learnedLines } from './src/hunter.js';
+import { wary } from './src/fields/battle.js';
+import { restText } from './src/campaign/run.js';
+import { MOON_DISPATCHES } from './src/campaign/text.js';
 let bad = 0, n = 0; const ok = (name, v) => { n++; if (!v) bad++; console.log((v ? 'ok   ' : 'FAIL ') + name); };
 { let same = true, right = true, some = 0; for (let seed = 1; seed <= 12; seed++) { const s = G.newRun(seed, 'standard', null); B.repeatPrep(s, 0); const b = runToEnd(G.startFight(s).battle); G.resolveFight(s, b); if (s.phase === 'salvage') B.smartSalvage(s); G.scan(s); for (const f of s.fleet.filter(x => !x.placed)) G.sendBack(s, f.uid); const before = JSON.stringify(s), cost = B.formCost(s); if (JSON.stringify(s) !== before) same = false; const e = G.energyLeft(s); B.formUp(s); if (e - G.energyLeft(s) !== cost) right = false; if (cost) some++; }
   ok('pricing Form up changes nothing', same); ok(`and the price is right (${some} cost Energy)`, right && some > 2); }
@@ -19,4 +22,7 @@ ok('a siege with no Rasps does not promise any', !/Rasp/.test(planText({ plan: '
   const u = G.startFight(s).battle.units.find(x => x.uid === 1); ok('a ship sheet shows the hull a fight gives it', paced(shipStats(s.fleet[0], G.playerRoleCounts(s)), 'bylaw').hp === u.maxHp); }
 { const s = G.newRun(7, 'standard'); B.repeatPrep(s, 0); const f = s.fleet[0]; f.fresh = false; f.placed = null; for (const x of s.fleet) x.fresh = false; for (const x of s.fleet.slice(1)) s.roundStart[x.uid] = { ...x.placed }; s.burned = G.energyUsed(s) - 6; // no Energy left
   const r = B.formUp(s); ok('Form up says when a berth is empty for want of Energy', !f.placed && r.short === f); }
+{ const u = { side: 0, hp: 60, shell: 0, cell: 3 }, b = { field: { id: 'geysers', cells: [5] }, tick: 0 }; const weak = wary(b, u, 0, 5), strong = wary(b, { ...u, hp: 300 }, 0, 5); ok('a ship that a vent would destroy goes a longer way round it', weak > strong && strong > 0 && !wary(b, u, 0, 6)); }
+{ const s = { colony: { hp: COLONY.hp } }; ok('a rest does not promise hull to a whole colony', /already whole/.test(restText(s).join()) && /\+50 colony/.test(restText({ colony: { hp: COLONY.hp - 50 } }).join())); }
+{ const o = Object.values(MOON_DISPATCHES).flat().flatMap(d => d.options).filter(x => x.colony > 0 && !x.flux && !x.part); ok('hull that costs Exposure is closed when the domes are whole', o.length > 0 && o.every(x => x.needs === 'hurt')); }
 console.log(`\n${n - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0);
