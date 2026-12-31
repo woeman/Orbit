@@ -90,7 +90,6 @@ function watch() {
     if (u.side || u.kind || u.dormant) continue;
     if (app.blown.has(u.uid) && once('lost' + u.uid)) {
       const g = s.wave.grudge;
-      if (u.expended) continue; // it said its own goodbye
       if (g && g.uid === u.uid) hunter('taken', u.name);
       else if (left.length === 1 && fight.size > 1 && once('last')) call('last', left[0]);
       else if (left.length > 1) call('down', anyone(b, u.uid));
@@ -114,8 +113,6 @@ export function over(b) {
 const later = (ms, fn) => { clearTimeout(laterT); laterT = setTimeout(fn, ms); };
 // A ship answers as it comes through the gate. Its words are already on screen.
 export function woke(ship, line) { if (ON) { clearTimeout(laterT); say(ship.hull, ship.name, line, { rate: pitchOf(ship.name) }, false); } }
-// A ship that is not coming back. Nothing talks over it.
-export function farewell(ship, line) { if (!ON) return; hushVoices(); waiting = null; say(ship.hull, ship.name, line, { rate: pitchOf(ship.name) }); }
 // The report prints what one ship said, or what two said together.
 export function report(voices, s) {
   if (!ON || !voices.length) return;

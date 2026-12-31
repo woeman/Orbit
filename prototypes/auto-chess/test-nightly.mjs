@@ -19,4 +19,7 @@ ok('a siege with no Rasps does not promise any', !/Rasp/.test(planText({ plan: '
   const u = G.startFight(s).battle.units.find(x => x.uid === 1); ok('a ship sheet shows the hull a fight gives it', paced(shipStats(s.fleet[0], G.playerRoleCounts(s)), 'bylaw').hp === u.maxHp); }
 { const s = G.newRun(7, 'standard'); B.repeatPrep(s, 0); const f = s.fleet[0]; f.fresh = false; f.placed = null; for (const x of s.fleet) x.fresh = false; for (const x of s.fleet.slice(1)) s.roundStart[x.uid] = { ...x.placed }; s.burned = G.energyUsed(s) - 6; // no Energy left
   const r = B.formUp(s); ok('Form up says when a berth is empty for want of Energy', !f.placed && r.short === f); }
+{ let off = 0, all = 0, wrong = 0; for (let seed = 1; seed <= 40; seed++) { const s = G.newRun(seed, 'calm'); s.round = 8; s.exposure = 0; B.smartPrep(s); G.buildWave(s); const b = G.startFight(s).battle, w = b.units.filter(u => u.side === 1);
+  w.forEach((u, i) => { if (i || seed % 2) { u.alive = false; u.dormant = false; u.hp = 0; } }); b.over = true; b.result = 'win'; b.why = 'x'; b.survivors = w.filter(u => u.alive); b.colonyHp = b.colony.hp; const e = G.resolveFight(s, b).entry, broke = /breaks off/.test(s.over.why); if (e.kills < e.waveSize) off++; else all++; if (broke !== e.kills < e.waveSize) wrong++; }
+  ok(`the last wave is only "broken" when nothing is left of it (${off} broke off, ${all} broken)`, !wrong && off > 5 && all > 5); }
 console.log(`\n${n - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0);

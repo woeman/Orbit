@@ -33,8 +33,6 @@ function hush(b) { for (const u of b.units) { u.cloakLeft = 0; u.cloaked = false
 // falls. The Grave Bell only does any of this when b.bell is set.
 const acts = (b, u) => (u.pattern === 'bell' ? !!b.bell : ['choir', 'door', 'returned', 'quiet'].includes(u.pattern));
 const ready = (b, u) => (u.pattern === 'choir' ? !b.units.some(o => (o.alive || o.dormant) && o.pattern === 'voice') : u.hp <= u.maxHp / 2);
-// A boss that has not changed yet cannot be broken past half by one of our own ships flying into it.
-export const halfway = (b, u) => (acts(b, u) && !u.act && u.pattern !== 'choir' ? Math.ceil(u.maxHp / 2) : 0);
 const at = (shell, cell) => shell * 64 + cell; // how sim.js numbers a cell
 // Out of one cell and into the free one nearest another ship, in no time at all.
 function appear(b, u, by) {

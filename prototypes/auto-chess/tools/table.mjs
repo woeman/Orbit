@@ -10,7 +10,6 @@ import { HULLS, ROLES, ROLE_ORDER, packBonus, DOCTRINE, REFITS, REFIT_ORDER, POW
 import { shipStats, paced, step } from '../src/sim.js';
 import { FIELDS, cellNote } from '../src/fields/fields.js';
 import { ORDERS, ORDER, ORDER_LIST, give } from '../src/orders.js';
-import * as EXP from '../src/expend.js';
 import { dispatchFor, answerDispatch } from '../src/story.js';
 import { SECTORS, STRAYS, chooseSector, sectorOf, prizeText } from '../src/replay/sectors.js';
 import { bossText, bossEnding, bossOf, bellTolls } from '../src/replay/bosses.js';
@@ -36,8 +35,6 @@ const HELP = `Commands (separate several with ;):
   scan                   3 Energy: the wave, its side and its plan
   launch [orders]        fight the round. Orders are paid with leftover Energy, ${ORDER.cost} each, once a fight, at a second you
                          choose: launch guns@6 brace@12 dark@15. ${ORDER_LIST.map(k => k + ' = ' + ORDERS[k].text).join(' ')}
-  launch expend:<uid>:<big|listener|near>@<s>   once a fight, ${EXP.EXPEND.perRun} a run: that ship flies into a hunter ship and is gone
-                         for good. Damage is twice the hull it has left, half to ships beside the target. Ships still flying after it earn a stripe.
   salvage <1-3>          after a fight
   answer <1-3>           reply to a message         sector <name|none>  cross a strange sector, or don't`;
 
@@ -96,18 +93,13 @@ function wave(s) {
   for (const x of w.ships) p(`  ${x.name}: ${HULLS[x.hull].name} ${x.roles.map(r => ROLES[r].name).join('+')}${x.group !== 'main' ? ' [' + x.group + ']' : ''}${x.refits.length ? ' {' + x.refits.map(r => REFITS[r].name).join(', ') + '}' : ''} ${(HUNTER_PATTERNS[x.pattern] || {}).note || ''}`);
 }
 function fight(s, orders = []) {
-  const all = orders.map(x => x.split('@')).map(([id, at]) => ({ id, at: +at || 0 })), plan = all.filter(o => !o.id.startsWith('expend')), spend = all.filter(o => o.id.startsWith('expend')).slice(0, 1);
+  const plan = orders.map(x => x.split('@')).map(([id, at]) => ({ id, at: +at || 0 }));
   if (G.ordersOn(s) && plan.length * ORDER.cost > G.energyLeft(s)) return { ok: false, msg: `${plan.length} order${plan.length > 1 ? 's cost' : ' costs'} ${plan.length * ORDER.cost} Energy and you have ${G.energyLeft(s)} left.` };
   const r = G.startFight(s); if (!r.ok) return r;
   const b = r.battle, by = new Map(b.units.map(u => [u.uid, u])), fired = new Map();
   p(`-- Fight, round ${s.round}: contact from ${BEARINGS[s.wave.approach].name}`);
   while (!b.over) {
     for (const o of plan) if (!o.done && b.tick >= o.at * RULES.tickHz) { o.done = true; const r = give(b, o.id); p('  ' + o.at + 's order ' + (r.ok ? ORDERS[o.id].name + '.' : 'REFUSED: ' + r.msg) + ' In sight then: ' + b.units.filter(u => u.side === 1 && u.alive && b.seen[0].has(u.uid)).length + ' hunter ships, fleet hull ' + Math.round(b.units.filter(u => u.side === 0 && !u.fixed).reduce((n, u) => n + u.hp, 0))); }
-    for (const o of spend) if (!o.done && b.tick >= o.at * RULES.tickHz) { // expend:<uid>:<big|listener|near>
-      const [, uid, how = 'big'] = o.id.split(':'), u = b.units.find(x => x.uid === +uid), m = u ? EXP.marks(b) : [];
-      const size = x => HULLS[x.hull].points, t = how === 'listener' ? m.find(x => x.listens) : m.sort((a, c) => (how === 'near' ? Math.hypot(...a.pos.map((v, i) => v - u.pos[i])) - Math.hypot(...c.pos.map((v, i) => v - u.pos[i])) : size(c) - size(a)))[0];
-      if (!t) continue; // nothing in sight yet: wait for it
-      o.done = true; const r = EXP.send(b, u.uid, t.uid); p('  ' + (b.tick / RULES.tickHz).toFixed(0) + 's expend ' + (r.ok ? `${u.name} (${u.hp} hull) into ${t.name} (${t.hp} hull)` : 'REFUSED: ' + r.msg)); }
     step(b);
     const at = (b.tick / RULES.tickHz).toFixed(0) + 's ';
     for (const e of b.events) {
@@ -117,7 +109,6 @@ function fight(s, orders = []) {
       else if (e.kind === 'rain') fired.set('Ring rain hits', (fired.get('Ring rain hits') || 0) + 1);
       else if (e.type === 'strange') { const k = { echo: 'is still there:', quiet: 'goes silent:', door: 'the Slow Door opens' }[e.kind] || e.kind; p('  ' + at + k + ' ' + (e.to != null ? by.get(e.to).name : u ? u.name : '')); }
       else if (e.type === 'field' && e.kind === 'blow') p('  ' + at + 'the dying station blows');
-      else if (e.type === 'expend' && e.done) p('  ' + at + `${e.done.name} did ${e.done.dmg} damage and is gone for good`);
       else if (e.type === 'lastPass') p('  ' + at + 'fleet lost: the wave has ' + RULES.lastPassS + 's at the colony, then leaves');
       else if (e.type === 'arrive') p('  ' + at + 'late arrival: ' + u.name);
       else if (e.type === 'colonyFound') p('  ' + at + 'the hunter sights the colony');
@@ -141,7 +132,7 @@ function fight(s, orders = []) {
 // The page starts runs with rare bosses and strange sectors on.
 function start(seed = 1, level = 'standard', extra = '') {
   if (extra === 'plain') return G.newRun(+seed, level);
-  const x = { b: 1, s: 1, f: 1, o: 1, e: 1 };
+  const x = { b: 1, s: 1, f: 1, o: 1 };
   if (isDay(extra)) { const d = dailyFor(extra); p(`Daily challenge: ${d.twist.name}. ${d.twist.note} ${modText(d.twist.mods).join(', ')}`); return G.newRun(d.seed, d.level, { ...x, daily: extra }); }
   if (extra) { const c = charterOf(extra); x.charter = c.id; p(`Charter: ${c.name}. ${c.note} ${modText(c.mods).join(', ')}`); }
   return G.newRun(+seed, level, x);

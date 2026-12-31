@@ -133,3 +133,38 @@ Tap a hunter ship during a fight, for free, and the fleet goes for it.
 **Reported, not changed:** rounds 5 to 7 were tense for most players on Standard this time, but still safe for a fleet of giants and for two phone runs. The colony often loses exactly 240 in rounds 5 to 7, because the bulkheads seal: after that nothing is at stake for it. All guns is still weak. The fight camera can sit on bare moon while the fight is at the edge.
 
 **Not checked:** a real phone (the swipe fix above all), sound by ear.
+
+## 1 January 2027 (branch `claude/nightly-2027-01-01`)
+
+Built on the live game, because the 30 December branch (Press on) and the 31 December branch (fixes) were still waiting for Will.
+
+Ten AI player sessions: four on the live game (five full runs, a duel and a daily challenge), then six on the bold idea across two versions, all on the phone page.
+
+**Fixed**
+
+- After a daily challenge or a duel, a ship on the moon could wear another ship's role badge (a Picket marked as a Shade). The page kept the old badge when the number and hull were the same.
+- A lost round gave no reason. The debrief and the ending now say whether time ran out or the whole fleet was knocked out, and how many hunter ships were left.
+- "The last wave is broken" was said when some of it was still flying. It now says that the wave breaks off.
+- The first-run tip covered the line "Tap a cell for ...", and fight tips sat on top of the fight log.
+- A long hunter record pushed the tab row up under the thumb. The record is wider and scrolls.
+- "36 Flux and 6 ships" for rivals, when a rival may bring fewer. It says "up to 6".
+- The sensor spire "spots the wave early" read as a free scan. It now says what it does in a fight.
+- "+1 Flux every round" on a charter or a daily does not pay in round 1, and says so.
+- The manual says how much the colony mends between rounds. The line under the difficulty buttons is easier to read over the moon.
+- `tools/table.mjs`: orders that cannot be paid for are refused before the fight, and the dying station's blast is in the log.
+
+**The bold idea, taken out: Expend a ship**
+
+Send one of your own ships into a hunter ship during a fight. The ship is gone for the rest of the run.
+
+- **Version 1** (`4105868`): once a fight, three times a run, 60 damage plus 1.2 for each hull point left. Three players said change it: free in the last round, free for a ship that was dying anyway, and it could skip the last boss's second act.
+- **Version 2** (`ddb9756`): once a run, twice the hull left, a stripe (8% more hull and damage) for each ship still flying after the fight, and no boss taken past half. Three fresh players said change it too.
+- **Why it came out:** 0 keep, 6 change. The answer was usually obvious (the cheapest ship that kills the target, or wait), the stripes went to one ship or none, and it did not change what anyone bought.
+- **Balance with version 2 on:** 75% careful, 40% casual (240 seeds), against 70% and 23% without it.
+- **Worth keeping in mind:** three of the six named the ship's last words and "Struck from the register" as the best or loveliest part. One asked for the lost ship's refits and a permanent mark to pass to a ship the player chooses. The last-words lines are in `src/expend.js` in those commits.
+
+**Balance:** unchanged. Standard with orders, 240 seeds: 70% careful, 23% casual. The fight rules are the same file as the live game.
+
+**Reported, not changed:** reinforced defences can carry a Dug in run almost alone. A pack on Relentless took no colony damage in rounds 5 to 8 (one seed). Some message answers look worse in every way than the one beside them.
+
+**Not checked:** a real phone, sound by ear.

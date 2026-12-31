@@ -91,7 +91,7 @@ button:active:not(:disabled){transform:scale(.965)}
   #rerollBtn{width:46px;font-size:9px;letter-spacing:0;padding:6px 2px}
   .card{flex:0 0 calc((100vw - 16px - 56px - 10px)/3);min-height:128px}
   .card.hunter-card{flex-basis:calc((100vw - 16px - 10px)/3)}
-  .card.info-card{flex:0 0 118px}.card.colony-card{flex:0 0 140px}.card.intel-card{flex:0 0 min(330px,84vw);max-height:166px;overflow-y:auto}
+  .card.info-card{flex:0 0 118px}.card.colony-card{flex:0 0 140px}.card.intel-card{flex:0 0 min(330px,84vw);max-height:164px;overflow-y:auto}.card.intel-card>*{flex:0 0 auto}
   .card-pic{height:50px}
   .card-body{padding:5px 6px}
   .card-cls{display:none}
@@ -108,3 +108,6 @@ button:active:not(:disabled){transform:scale(.965)}
 .card-pic .card-cost.mv{top:auto;bottom:4px}
 /* A locked charter still has to be readable: it says how to earn it. */
 #modal .opts button.choice:disabled{opacity:.72}
+/* While a tip is up in a fight, the log waits: the tip sits on it. */
+body:has(#coach.open) #feed{visibility:hidden}
+#lvlBlurb{text-shadow:0 0 3px #0b0d0c,0 0 6px #0b0d0c,0 1px 10px #0b0d0c;color:var(--pale)}

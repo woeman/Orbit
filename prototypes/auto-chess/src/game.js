@@ -15,7 +15,6 @@ import { DOOR, GUEST_UID } from './replay/battle.js';
 import { openField } from './fields/fields.js';
 import * as Hunter from './hunter.js';
 import { ORDER } from './orders.js';
-import { EXPEND, remember } from './expend.js';
 import * as Duel from './rivals/draft.js'; // only used when s.duel is set
 import * as Camp from './campaign/run.js';
 
@@ -386,7 +385,7 @@ export function startFight(s) {
   if (!deployed(s).length && !stranded(s)) return fail('Place at least one ship.');
   const saved = Math.max(0, energyLeft(s));
   s.phase = 'fight';
-  const battle = createBattle(battleSpecs(s), sub(s.seed, s.round, 'fight'), { approachDir: BEARINGS[s.wave.approach].dir, colonyKnown: s.colony.known, perFight: s.wave.boss ? LEVELS[s.level || 'standard'].lastFight : COLONY.perFight, focus: s.wave.focus ?? (s.round >= 4 ? 0.3 : 0), grudge: s.wave.grudge ? s.wave.grudge.uid : null, listen: HUNTER[s.level || 'standard'], sector: sectorOf(s), field: s.field || null, bell: bellTolls(s), moon: s.moon, orders: ordersOn(s) ? saved : null, expend: s.x && s.x.e ? EXPEND.perRun - (s.register || []).length : null });
+  const battle = createBattle(battleSpecs(s), sub(s.seed, s.round, 'fight'), { approachDir: BEARINGS[s.wave.approach].dir, colonyKnown: s.colony.known, perFight: s.wave.boss ? LEVELS[s.level || 'standard'].lastFight : COLONY.perFight, focus: s.wave.focus ?? (s.round >= 4 ? 0.3 : 0), grudge: s.wave.grudge ? s.wave.grudge.uid : null, listen: HUNTER[s.level || 'standard'], sector: sectorOf(s), field: s.field || null, bell: bellTolls(s), moon: s.moon, orders: ordersOn(s) ? saved : null });
   return { ok: true, battle };
 }
 
@@ -440,14 +439,13 @@ export function resolveFight(s, b) {
   const was = s.exposure;
   s.exposure = Math.min(E.max, s.exposure + delta);
   s.colony.hp = Math.max(0, b.colonyHp);
-  const lost = [], razed = [], gone = []; let spent = null;
+  const lost = [], razed = [], gone = [];
   for (const u of b.units) {
     if (u.side !== 0) continue;
     if (u.kind === 'defence') { if (!u.alive) { s.defences = s.defences.filter(d => d.site !== u.site); razed.push(u.name); } continue; }
     if (u.kind) continue;
     const f = s.fleet.find(x => x.uid === u.uid);
     f.fresh = false;
-    if (u.expended) { spent = f; continue; }
     if (!u.alive && Camp.atRisk(s, f)) gone.push(f);
     if (!u.alive) { f.damaged = f.power !== 'freight'; lost.push(f.name); } // Unclaimed Freight is always whole
     else if (f.power === 'sale') f.survived = (f.survived || 0) + 1;
@@ -476,11 +474,6 @@ export function resolveFight(s, b) {
     shielded: b.units.filter(u => u.kind === 'defence' && u.st.shield).reduce((t, u) => t + u.st.shield, 0) - b.shieldLeft, razed,
     colonyFound: !!b.colonySeenNow };
   if (b.orders && b.orders.used.length) entry.orders = b.orders.used.map(id => ({ id, n: Math.round(b.orders.did[id] || 0) }));
-  if (spent) { // gone for good: no reserve, no repair, and the vault never had two
-    s.fleet = s.fleet.filter(f => f !== spent);
-    entry.expended = { ...b.expend.did, round: s.round, ...(s.round < lastRound(s) ? { striped: remember(s, b) } : {}) };
-    s.register = (s.register || []).concat(entry.expended);
-  }
   if (s.field) entry.field = { id: s.field.id, hurt: b.fieldHurt.map(Math.round), kills: b.fieldKills, ...(s.field.id === 'storm' ? { caught: b.fieldMet.map(x => x.size) } : {}) };
   const sector = settleSector(s, won);
   if (sector) entry.sector = sector;

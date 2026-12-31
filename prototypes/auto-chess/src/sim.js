@@ -8,7 +8,6 @@ import * as STR from './replay/battle.js';
 import * as FIELD from './fields/battle.js';
 import * as MOON from './campaign/rules.js';
 import * as ORD from './orders.js';
-import * as EXP from './expend.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -154,7 +153,6 @@ export function createBattle(specs, seed, opts = {}) {
   FIELD.setup(b, opts.field);
   MOON.setup(b, opts.moon);
   ORD.setup(b, opts.orders);
-  EXP.setup(b, opts.expend);
   for (const u of units) if (!u.fixed && u.alive) b.occ.set(key(u.shell, u.cell), u.uid);
   // The Underline: armada ships that start on the far side from the wave lie
   // in ambush. Their first three shots hit harder (Shades twice as hard).
@@ -354,7 +352,7 @@ function candidates(b, u) {
   const cellReach = extra ? gunCellReach(u) + extra : 0;
   const throughMoon = u.power === 'bond';
   for (const e of b.units) {
-    if (!e.alive || e.expending || e.side === u.side || !b.seen[u.side].has(e.uid)) continue;
+    if (!e.alive || e.side === u.side || !b.seen[u.side].has(e.uid)) continue;
     if (e.power === 'paper' && !e.powerFired) continue;
     const d = dist(u.pos, e.pos);
     const los = b.glass || lineOfSight(u.pos, e.pos) || throughMoon;
@@ -643,7 +641,6 @@ export function side(b, u, e, dmg, type) {
 }
 
 export function applyDamage(b, u, e, dmg, ev) {
-  if (e.expending) { ev.dmg = 0; return; } // on its last flight nothing stops it
   dmg = ORD.taken(b, e, dmg);
   if (!e.fixed) dmg = SIG.soak(e, SIG.taken(b, u, e, STR.taken(b, u, e, dmg)));
   if (e.kind === 'colony') {
@@ -676,40 +673,38 @@ export function applyDamage(b, u, e, dmg, ev) {
   const real = Math.min(e.hp, dmg);
   if (e.kind === 'colony') { b.colonyDamage += real; u.onColony = (u.onColony || 0) + real; }
   e.hp -= real; ev.dmg = real; u.dealt += real;
-  if (e.hp <= 0 && !STR.spared(b, e)) { ev.killed = true; u.kills++; fall(b, e, u); }
-}
-// A ship, a defence or the colony is gone. u is what did it: the ship itself when it was expended.
-function fall(b, e, u = e) {
-  e.alive = false; e.hp = 0;
-  if (!e.fixed && b.occ.get(key(e.shell, e.cell)) === e.uid) b.occ.delete(key(e.shell, e.cell));
-  if (e.move) b.occ.delete(key(e.move.toShell, e.move.toCell));
-  if (e.kind === 'colony') b.colonyFell = true;
-  b.events.push({ type: 'destroyed', uid: e.uid, by: u.uid });
-  SIG.fell(b, e);
-  for (const o of b.units) if (o.dormant && o.hatchOf === e.uid) wake(b, o, e.shell === APPROACH ? HIGH : e.shell, e.cell, 'hatch');
-  if (e.power === 'handshake') {
-    power(b, e);
-    for (const o of b.units) if (o.alive && o.side === e.side && !o.fixed) { o.maxHp += 15; o.hp += 15; o.cooldown = 0; }
-  }
-  if (e.power === 'writeoff') {
-    power(b, e);
-    for (const o of b.units.filter(x => x.alive && x.side !== e.side && !x.fixed && dist(x.pos, e.pos) < 1.15)) side(b, e, o, 120, 'splash');
-  }
-  if (!e.fixed && e.shell === LOW) {
-    const spare = b.units.find(o => o.alive && o.side === e.side && o.power === 'contingency' && !o.move);
-    if (spare && !b.occ.has(key(LOW, e.cell))) {
-      b.occ.delete(key(spare.shell, spare.cell));
-      spare.shell = LOW; spare.cell = e.cell; spare.pos = scale(BOARD[e.cell].dir, SHELL_R[LOW]);
-      spare.hp = spare.maxHp;
-      b.occ.set(key(LOW, e.cell), spare.uid);
+  if (e.hp <= 0 && !STR.spared(b, e)) {
+    e.alive = false; e.hp = 0; ev.killed = true; u.kills++;
+    if (!e.fixed) b.occ.delete(key(e.shell, e.cell));
+    if (e.move) b.occ.delete(key(e.move.toShell, e.move.toCell));
+    if (e.kind === 'colony') b.colonyFell = true;
+    b.events.push({ type: 'destroyed', uid: e.uid, by: u.uid });
+    SIG.fell(b, e);
+    for (const o of b.units) if (o.dormant && o.hatchOf === e.uid) wake(b, o, e.shell === APPROACH ? HIGH : e.shell, e.cell, 'hatch');
+    if (e.power === 'handshake') {
+      power(b, e);
+      for (const o of b.units) if (o.alive && o.side === e.side && !o.fixed) { o.maxHp += 15; o.hp += 15; o.cooldown = 0; }
     }
-  }
-  if (e.roles && e.roles.includes('harrier')) {
-    const widow = b.units.find(o => o.alive && o.side === e.side && o.power === 'widow');
-    if (widow && u.alive && !b.widowFiring) {
-      b.widowFiring = true;
-      fire(b, widow, u); if (u.alive) fire(b, widow, u);
-      b.widowFiring = false;
+    if (e.power === 'writeoff') {
+      power(b, e);
+      for (const o of b.units.filter(x => x.alive && x.side !== e.side && !x.fixed && dist(x.pos, e.pos) < 1.15)) side(b, e, o, 120, 'splash');
+    }
+    if (!e.fixed && e.shell === LOW) {
+      const spare = b.units.find(o => o.alive && o.side === e.side && o.power === 'contingency' && !o.move);
+      if (spare && !b.occ.has(key(LOW, e.cell))) {
+        b.occ.delete(key(spare.shell, spare.cell));
+        spare.shell = LOW; spare.cell = e.cell; spare.pos = scale(BOARD[e.cell].dir, SHELL_R[LOW]);
+        spare.hp = spare.maxHp;
+        b.occ.set(key(LOW, e.cell), spare.uid);
+      }
+    }
+    if (e.roles && e.roles.includes('harrier')) {
+      const widow = b.units.find(o => o.alive && o.side === e.side && o.power === 'widow');
+      if (widow && u.alive && !b.widowFiring) {
+        b.widowFiring = true;
+        fire(b, widow, u); if (u.alive) fire(b, widow, u);
+        b.widowFiring = false;
+      }
     }
   }
 }
@@ -719,7 +714,6 @@ export function step(b) {
   b.events = [];
   b.tick++;
   ORD.tick(b);
-  EXP.tick(b, { side, fall });
   for (const u of b.units) {
     if (!u.alive) continue;
     if (u.power === 'audit' && b.tick === S(10) && !u.cloaked) { u.cloakLeft = Math.max(u.cloakLeft, S(4)); u.cloaked = true; }
@@ -759,7 +753,7 @@ export function step(b) {
   for (const u of b.duel && hashStr(b.seed + ':' + b.tick) & 64 ? b.units.slice().reverse() : b.units) {
     if (!u.alive) continue;
     if (u.cooldown > 0) u.cooldown--;
-    if (u.move || u.expending) continue;
+    if (u.move) continue;
     // Ships still on the approach shell are dropping out of transfer orbit:
     // they cannot fire until they reach high orbit.
     const c = u.shell === APPROACH ? [] : candidates(b, u);
