@@ -6,7 +6,7 @@
 #expendBtn,#expendBox{pointer-events:auto}#expendBtn{transition:opacity .3s}body:has(#bars.on) #expendBtn{opacity:0;pointer-events:none}
 .has-expend #feed{max-width:calc(100vw - 150px)}
 body:has(#sheet.fight-sheet.open) #expendBtn{display:none}
-#expendBox{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + var(--safeB));z-index:40;width:min(460px,calc(100vw - 16px));max-height:min(74vh,560px);flex-direction:column;background:#17130f;border:1px solid var(--warn);box-shadow:0 0 0 100vmax rgba(5,6,6,.45);padding:12px}
+#expendBox{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + var(--safeB));z-index:40;width:min(460px,calc(100vw - 16px));max-height:min(62vh,540px);flex-direction:column;background:#17130f;border:1px solid var(--warn);box-shadow:0 0 0 100vmax rgba(5,6,6,.25);padding:12px}
 #expendBox.open{display:flex}
 #expendBox .xh{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
 #expendBox .xh b{font:700 21px/1.1 var(--display);text-transform:uppercase;letter-spacing:.03em;color:var(--pale)}

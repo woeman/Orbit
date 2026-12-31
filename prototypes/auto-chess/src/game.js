@@ -15,7 +15,7 @@ import { DOOR, GUEST_UID } from './replay/battle.js';
 import { openField } from './fields/fields.js';
 import * as Hunter from './hunter.js';
 import { ORDER } from './orders.js';
-import { EXPEND } from './expend.js';
+import { EXPEND, remember } from './expend.js';
 import * as Duel from './rivals/draft.js'; // only used when s.duel is set
 import * as Camp from './campaign/run.js';
 
@@ -478,7 +478,7 @@ export function resolveFight(s, b) {
   if (b.orders && b.orders.used.length) entry.orders = b.orders.used.map(id => ({ id, n: Math.round(b.orders.did[id] || 0) }));
   if (spent) { // gone for good: no reserve, no repair, and the vault never had two
     s.fleet = s.fleet.filter(f => f !== spent);
-    entry.expended = { ...b.expend.did, round: s.round };
+    entry.expended = { ...b.expend.did, round: s.round, ...(s.round < lastRound(s) ? { striped: remember(s, b) } : {}) };
     s.register = (s.register || []).concat(entry.expended);
   }
   if (s.field) entry.field = { id: s.field.id, hurt: b.fieldHurt.map(Math.round), kills: b.fieldKills, ...(s.field.id === 'storm' ? { caught: b.fieldMet.map(x => x.size) } : {}) };

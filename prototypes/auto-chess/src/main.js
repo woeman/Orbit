@@ -27,7 +27,7 @@ import * as Rivals from './rivals/ui.js';
 import { chooseSector, sectorOf } from './replay/sectors.js';
 import * as Orders from './orders-ui.js';
 import * as Expend from './expend-ui.js';
-import { closed as expendClosed, EXPEND } from './expend.js';
+import { closed as expendClosed, EXPEND, PCT as STRIPE_PCT } from './expend.js';
 import { ORDER, ORDERS, ORDER_LIST } from './orders.js';
 import * as Radio from './voice/radio.js';
 import { loadVoices } from './voice/speech.js';
@@ -519,7 +519,7 @@ function openSheet(what, quiet) {
           <div class="sub">${signatureOf(f) ? signatureOf(f).job + ' · ' : ''}${HULLS[f.hull].name}${f.derelict ? ' · Derelict' : ''} · ${f.refits.length}/${slots} refits${hpSub}</div>
         </div>
       </div>
-      ${powerPlate(f)}${War.risk(s, f)}`;
+      ${powerPlate(f)}${f.rank ? `<div class="note">${War.stripes(f)} ${f.rank} stripe${f.rank === 1 ? "" : "s"}: ${f.rank * STRIPE_PCT}% more hull and damage.</div>` : ""}${War.risk(s, f)}`;
     const repair = `<button id="shRepair" ${!f.damaged || s.flux < repairCost(f.hull) ? 'disabled' : ''}><b>Repair <span class="c">${repairCost(f.hull)} Flux</span></b><small>${f.damaged ? 'Restore full hull' : 'Hull is whole'}</small></button>`;
     if (s.phase === 'prep') {
       if (f.power !== 'freight' && !s.duel && f.damaged) html += '<div class="row">' + repair + '</div>'; // what it needs most comes first
@@ -728,7 +728,7 @@ function helpScreen() {
     <li><b>Bursting shells.</b> Shots from hunter Cruisers, Battleships and Titans burst. Ships in the same orbit, in the cells beside the one they hit, take ${Math.round(HUNTER.burst * 100)}% of the damage too, so leave gaps.</li>
     <li><b>The pack.</b> From the third Corvette or Destroyer you place, each one adds another ${Math.round(PACK.step * 100)}% hull and damage to every Corvette and Destroyer you have placed. Small ships are cheap, and a full pack can match a fleet of giants.</li>
     ${Replay.on('orders') ? `<li><b>Fleet orders.</b> Energy you do not spend before a launch is still there in the fight. Each order costs ${ORDER.cost} and can be given once a fight, even while paused. There are none in the war for Saturn. ${ORDER_LIST.map(k => ORDERS[k].name + ': ' + ORDERS[k].text).join(' ')}</li>` : ''}
-    ${Replay.on('expend') ? `<li><b>Expend a ship.</b> Once a fight, and ${EXPEND.perRun} times a run, one of your ships can fly into a hunter ship. It does ${EXPEND.drive} damage plus ${EXPEND.hull} for each point of hull it has left, and half that to hunter ships beside the one it hits. It is gone for the rest of the run. Not in the war for Saturn.</li>` : ''}
+    ${Replay.on('expend') ? `<li><b>Expend a ship.</b> Once a fight, and ${EXPEND.perRun === 2 ? 'twice' : EXPEND.perRun + ' times'} a run, one of your ships can fly into a hunter ship. It does twice the hull it has left, and half that to hunter ships beside the one it hits. It is gone for the rest of the run, and every ship still flying after that fight earns a stripe: ${STRIPE_PCT}% more hull and damage. A last-wave boss that changes at half hull cannot be taken past half this way. Not in the war for Saturn.</li>` : ''}
     <li><b>Doctrine.</b> Two or three ships that share a role give each other a bonus. Tap a role above the tabs to see it.</li>
     <li><b>Desks.</b> Every ship also answers to a desk, such as Collections or Records. Two or three ships from one desk give your whole fleet a bonus.</li>
     <li><b>Matched refits.</b> Each ship has its own attack, and one refit that makes it half as strong again.</li>
@@ -1763,7 +1763,7 @@ function syncView() {
       const ls = u.side === 1 ? b.lastSeen[0].get(u.uid) : null;
       list.push({ key: (u.side ? 'h:' : 'a:') + u.uid, spec: u, side: u.side, pos: u.pos, face: u.facing, fight: true,
         heading: u.move ? cellPos(u.move.toShell, u.move.toCell) : null,
-        hp: u.hp + pend, maxHp: u.maxHp, cloaked: u.cloaked, visible: vis, echo: ls ? ls.pos : null, alive: u.alive || pend > 0, selected: u.side === 0 && app.sel === 'f' + u.uid, boss: Boss.isBoss(u) });
+        hp: u.hp + pend, maxHp: u.maxHp, cloaked: u.cloaked, visible: vis, echo: ls ? ls.pos : null, alive: u.alive || pend > 0, selected: (u.side === 0 && app.sel === 'f' + u.uid) || Expend.target() === u.uid, boss: Boss.isBoss(u) });
     }
     view.setShellView('both');
     view.setHighlight({});
@@ -1806,7 +1806,7 @@ function syncView() {
 function insets() {
   const s = app.s; if (!s || app.mode === 'title') return view.setInset(0, 0);
   const wide = window.innerWidth >= 900 && window.innerWidth > window.innerHeight * 4 / 3;
-  if (s.phase === 'fight') return view.setInset(50, 58 + Orders.height());
+  if (s.phase === 'fight') return view.setInset(50, Math.max(58 + Orders.height(), Expend.height()));
   if (wide) return view.setInset(0, 0);
   const sheet = $('sheet'), open = sheet.classList.contains('open');
   view.setInset($('topHud').offsetHeight, open ? Math.max(sheet.offsetHeight, $('tray').offsetHeight) : $('tray').offsetHeight);

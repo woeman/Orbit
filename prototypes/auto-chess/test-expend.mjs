@@ -10,13 +10,17 @@ const until = (b, f) => { while (!b.over && !f()) step(b); return b; };
 const open = s => { const b = G.startFight(s).battle; return until(b, () => !closed(b)); };
 { const b = G.startFight(ready({ o: 1 })).battle; ok('a run without the switch cannot expend', b.expend === null && !!closed(b) && advise(b) === null); }
 { const a = runToEnd(G.startFight(ready({ o: 1 })).battle), b = runToEnd(G.startFight(ready({ o: 1, e: 1 })).battle); ok('having the choice changes nothing until it is used', battleHash(a) === battleHash(b)); }
-{ const s = ready({ e: 1 }), b = open(s), u = able(b)[0], t = marks(b)[0], fleet = s.fleet.length, said = forecast(u, t);
-  ok('the number shown is drive plus hull', said.dmg === Math.round(EXPEND.drive + EXPEND.hull * u.hp) && said.dmg === strikeOf(u));
+{ const s = ready({ e: 1 }), b = open(s), u = able(b)[0], t = marks(b)[0], fleet = s.fleet.length, said = forecast(b, u, t);
+  ok('the number shown is twice the hull left', said.dmg === Math.round(EXPEND.hull * u.hp) && said.dmg === strikeOf(u));
   ok('it goes', send(b, u.uid, t.uid).ok && !send(b, able(b)[1].uid, t.uid).ok);
   until(b, () => b.expend.did || !u.alive); ok('it hits and is gone', !u.alive && u.expended && b.expend.did.dmg > 0);
   runToEnd(b); const e = G.resolveFight(s, b).entry;
   ok('it leaves the fleet for good', s.fleet.length === fleet - 1 && !s.fleet.some(f => f.uid === u.uid) && !s.vault.some(v => v.id === u.id) && !e.lost.includes(u.name));
-  ok('the register and the debrief remember it', s.register.length === 1 && report(e).includes(u.name)); }
+  ok('the register and the debrief remember it', s.register.length === 1 && report(e).includes(u.name));
+  ok('whoever is still flying earns a stripe', e.expended.striped.length > 0 && e.expended.striped.length === s.fleet.filter(f => f.rank === 1).length); }
+{ let seen = 0, past = 0; for (let i = 1; i <= 12; i++) { const s = ready({ e: 1, b: 1 }, i, 7); if (s.phase !== 'prep') continue; const b = G.startFight(s).battle, boss = b.units.find(o => ['bell', 'quiet', 'returned', 'door'].includes(o.pattern)); if (!boss) continue;
+    until(b, () => marks(b).includes(boss) && !closed(b)); if (b.over || boss.act || (boss.pattern === 'bell' && !b.bell)) continue; const u = able(b)[0]; u.hp = 2000; if (!forecast(b, u, boss).half) past++; send(b, u.uid, boss.uid); until(b, () => b.expend.did); seen++; if (!boss.alive) past++; }
+  ok(`${seen} bosses: none skips its second act`, seen > 2 && !past); }
 { let many = 0, clash = 0, last = 0; for (let i = 1; i <= 40; i++) { const s = ready({ e: 1, f: 1 }, i), b = open(s); if (b.over) continue; const u = able(b)[i % able(b).length], t = marks(b)[0]; send(b, u.uid, t.uid); many++;
     while (!b.over) { step(b); const live = b.units.filter(o => o.alive && !o.fixed && !o.expending && !o.move); if (new Set(live.map(o => o.shell + ':' + o.cell)).size !== live.length) clash++; if (u.pos.some(Number.isNaN)) clash++; } last += !!(b.expend.did || u.alive); }
   ok(`${many} strikes: no two ships share a cell and every flight ends`, many > 30 && !clash && last === many); }

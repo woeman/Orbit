@@ -37,7 +37,7 @@ const HELP = `Commands (separate several with ;):
   launch [orders]        fight the round. Orders are paid with leftover Energy, ${ORDER.cost} each, once a fight, at a second you
                          choose: launch guns@6 brace@12 dark@15. ${ORDER_LIST.map(k => k + ' = ' + ORDERS[k].text).join(' ')}
   launch expend:<uid>:<big|listener|near>@<s>   once a fight, ${EXP.EXPEND.perRun} a run: that ship flies into a hunter ship and is gone
-                         for good. Damage ${EXP.EXPEND.drive} plus ${EXP.EXPEND.hull} for each hull point it has left, half to ships beside the target.
+                         for good. Damage is twice the hull it has left, half to ships beside the target. Ships still flying after it earn a stripe.
   salvage <1-3>          after a fight
   answer <1-3>           reply to a message         sector <name|none>  cross a strange sector, or don't`;
 
