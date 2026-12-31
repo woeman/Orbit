@@ -16,7 +16,7 @@ export function modText(m) {
   if (m.gift) t.push(m.gift === 'derelict' ? 'Start with a salvaged derelict' : 'Start with a Cruiser');
   if (m.build) t.push('Start with a ' + m.build.map(d => DEFENCES[d].name.toLowerCase()).join(' and a '));
   if (m.flux) t.push(sign(m.flux) + ' Flux at the start');
-  if (m.income) t.push(sign(m.income) + ' Flux every round');
+  if (m.income) t.push(sign(m.income) + ' Flux every round after the first');
   if (m.winFlux) t.push(sign(m.winFlux) + ' Flux for each wave stopped');
   if (m.energy) t.push(sign(m.energy) + ' Energy every round');
   if (m.cap) t.push(sign(m.cap) + ' to the fleet cap');

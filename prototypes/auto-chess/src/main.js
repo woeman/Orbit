@@ -26,6 +26,8 @@ import { FIELDS } from './fields/fields.js';
 import * as Rivals from './rivals/ui.js';
 import { chooseSector, sectorOf } from './replay/sectors.js';
 import * as Orders from './orders-ui.js';
+import * as Expend from './expend-ui.js';
+import { closed as expendClosed, EXPEND } from './expend.js';
 import { ORDER, ORDERS, ORDER_LIST } from './orders.js';
 import * as Radio from './voice/radio.js';
 import { loadVoices } from './voice/speech.js';
@@ -718,7 +720,7 @@ function helpScreen() {
     <li><b>The vault.</b> Every ship is one of a kind with its own signature power. Each round offers 6 ships (every role represented, at least two affordable). Hold one for next round, or spend 1 Flux for a new offer. Bigger ships open in rounds ${VAULT_LEVEL_ROUND[2]} and ${VAULT_LEVEL_ROUND[3]}.</li>
     <li><b>Hulls.</b> Corvette (twin cannons), Destroyer (pulse laser), Cruiser (missile salvo), Battleship (broadside), Titan (spinal beam).</li>
     <li><b>Flux &amp; Energy.</b> Flux pulls ships, fits refits and builds defences. Energy (${RULES.energy}/round, never banked) pays for scans (${RULES.scanEnergy}) and moving veteran ships (1–3 Energy). A new ship's first placement is free.</li>
-    <li><b>The colony.</b> ${COLONY.hp} hull across rounds. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure; if it falls, the run is lost. Its bulkheads seal after ${COLONY.perFight} damage in a fight, but not against the last wave. Patch it for ${COLONY.repairCost} Flux, and ${COLONY.repairRise} more each time, and build flak, rail towers, shields or sensor spires on the six perimeter sites.</li>
+    <li><b>The colony.</b> ${COLONY.hp} hull across rounds. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure; if it falls, the run is lost. It mends ${LEVELS[app.s ? app.s.level : 'standard'].mend} between rounds${app.s ? '' : ' on Standard'}. Its bulkheads seal after ${COLONY.perFight} damage in a fight, but not against the last wave. Patch it for ${COLONY.repairCost} Flux, and ${COLONY.repairRise} more each time, and build flak, rail towers, shields or sensor spires on the six perimeter sites.</li>
     <li><b>Orbits.</b> Low orbit is the front line and gets shot first. High orbit fires over it. A ship on the far side of the moon from the wave opens with ${RULES.ambush.shots} ambush shots that hit ${Math.round((RULES.ambush.mul - 1) * 100)}% harder and stagger the target. A Shade's ambush more than doubles.</li>
     <li><b>The hunter &amp; Exposure.</b> It learns only from ships it saw, probes thin sides, and repeats the plans that hurt you: a second wave, a pincer, a feint, a siege or a Listener. A scan names the plan. At 100 Exposure it has found Earth.</li>
     <li><b>Ranged cells.</b> A ship that starts two fights in the same cell can be ranged: hunter fire there cannot be dodged and hits ${Math.round((HUNTER.rangedMul - 1) * 100)}% harder. The Hunter tab names the ship and its cell turns red. Move it one cell to spoil the aim.</li>
@@ -726,6 +728,7 @@ function helpScreen() {
     <li><b>Bursting shells.</b> Shots from hunter Cruisers, Battleships and Titans burst. Ships in the same orbit, in the cells beside the one they hit, take ${Math.round(HUNTER.burst * 100)}% of the damage too, so leave gaps.</li>
     <li><b>The pack.</b> From the third Corvette or Destroyer you place, each one adds another ${Math.round(PACK.step * 100)}% hull and damage to every Corvette and Destroyer you have placed. Small ships are cheap, and a full pack can match a fleet of giants.</li>
     ${Replay.on('orders') ? `<li><b>Fleet orders.</b> Energy you do not spend before a launch is still there in the fight. Each order costs ${ORDER.cost} and can be given once a fight, even while paused. There are none in the war for Saturn. ${ORDER_LIST.map(k => ORDERS[k].name + ': ' + ORDERS[k].text).join(' ')}</li>` : ''}
+    ${Replay.on('expend') ? `<li><b>Expend a ship.</b> Once a fight, and ${EXPEND.perRun} times a run, one of your ships can fly into a hunter ship. It does ${EXPEND.drive} damage plus ${EXPEND.hull} for each point of hull it has left, and half that to hunter ships beside the one it hits. It is gone for the rest of the run. Not in the war for Saturn.</li>` : ''}
     <li><b>Doctrine.</b> Two or three ships that share a role give each other a bonus. Tap a role above the tabs to see it.</li>
     <li><b>Desks.</b> Every ship also answers to a desk, such as Collections or Records. Two or three ships from one desk give your whole fleet a bonus.</li>
     <li><b>Matched refits.</b> Each ship has its own attack, and one refit that makes it half as strong again.</li>
@@ -1183,6 +1186,7 @@ function handleEvents(b) {
   for (const e of b.events) {
     Radio.heard(e, by);
     if (e.type === 'order') { Orders.show(e, b); continue; }
+    if (e.type === 'expend') { Expend.show(e, by); continue; }
     if (e.type === 'fire' || e.type === 'pierce' || e.type === 'splash' || e.type === 'volley' || e.type === 'reflect' || e.type === 'leak') {
       const a = by.get(e.from), t = by.get(e.to);
       const seenA = a.side === 0 || b.seen[0].has(a.uid);
@@ -1219,7 +1223,7 @@ function handleEvents(b) {
       if (!killing.has(u.uid)) blowUp(u);
       if (u.kind === 'colony') pushFeed('Colony fallen', '#e06a5c');
       else if (u.kind === 'defence') pushFeed(esc(u.name) + ' destroyed', '#e06a5c');
-      else pushFeed(u.side ? (b.duel ? 'Their ' : '') + esc(u.name) + ' down (' + esc(k.name) + ')' : esc(u.name) + ' out of the fight', u.side ? '#95d0c3' : '#e06a5c');
+      else pushFeed(u.side ? (b.duel ? 'Their ' : '') + esc(u.name) + ' down (' + esc(k.name) + ')' : esc(u.name) + (u.expended ? ' is gone' : ' out of the fight'), u.side ? '#95d0c3' : '#e06a5c');
     } else if (e.type === 'spot') {
       const u = by.get(e.uid);
       if (u.firstSeenAt > 2) pushFeed('Contact: ' + esc(u.name), '#eeb366');
@@ -1299,7 +1303,7 @@ function fightTick(dt) {
     let n = 0;
     while (app.acc >= T && !b.over && n < 40) {
       const snap = snapshotBattle(b);
-      Orders.planner(b);
+      Orders.planner(b); Expend.planner(b);
       step(b);
       detectStepPowers(b, snap);
       handleEvents(b);
@@ -1366,6 +1370,12 @@ function showResult() {
 }
 
 const damageBars = list => { const top = Math.max(1, ...list.map(x => x.dealt)); return list.map(x => `<div class="dmgrow ${x.alive ? '' : 'out'}"><span>${esc(x.name)}</span><i><em style="width:${Math.round(100 * x.dealt / top)}%"></em></i><b>${x.dealt}</b>${x.kills ? `<small>${x.kills} kill${x.kills === 1 ? '' : 's'}</small>` : '<small></small>'}</div>`).join(''); };
+// Why a wave got through, in plain words: the clock, or no fleet left.
+const whyLost = e => {
+  if (e.result === 'win' || app.s.duel) return '';
+  const left = e.waveSize - e.kills, n = left + ' hunter ship' + (left === 1 ? '' : 's');
+  return `<p style="color:var(--fog)">${/holds the sky/.test(e.why) ? `Time ran out with ${n} still flying. A wave breaks off by itself only when your fleet has twice its strength.` : `Your whole fleet was knocked out with ${n} still flying.`}</p>`;
+};
 // The report between rounds. Also what a run saved here comes back to.
 function debrief(e) {
   const s = app.s, won = e.result === 'win';
@@ -1381,7 +1391,7 @@ function debrief(e) {
   const back = e.lost.filter(n => !(e.gone || []).includes(n));
   // Unclaimed Freight is whole again by the next fight, so it is never on the repair list.
   const whole = s.fleet.filter(f => f.power === 'freight').map(f => f.name), hurt = back.filter(n => !whole.includes(n)), same = back.filter(n => whole.includes(n));
-  let notes = hurt.length ? `<p>Damaged: <b>${hurt.map(esc).join(', ')}</b> (60% hull until repaired).</p>` : e.lost.length ? '' : '<p>No allied hulls lost.</p>';
+  let notes = hurt.length ? `<p>Damaged: <b>${hurt.map(esc).join(', ')}</b> (60% hull until repaired).</p>` : e.lost.length || e.expended ? '' : '<p>No allied hulls lost.</p>';
   if (same.length) notes += `<p><b>${same.map(esc).join(', ')}</b> was knocked out, and will be whole again next fight.</p>`;
   if (e.razed.length) notes += `<p style="color:var(--warn)">Surface batteries lost: ${e.razed.map(esc).join(', ')}.</p>`;
   if (e.colonyDamage && e.raiders && e.raiders.length) notes += `<p style="color:var(--warn)">The colony lost ${e.colonyDamage} hull to ${e.raiders.slice(0, 2).map(r => (r.n > 1 ? r.n + ' ' : 'a ') + esc(r.name) + (r.n > 1 ? 's' : '')).join(' and ')}${e.raiders.length > 2 ? ' and others' : ''}.</p>`;
@@ -1389,7 +1399,7 @@ function debrief(e) {
   if (e.colonyFound) notes += `<p style="color:var(--amber)">The hunter sighted the colony. Later waves will target it.</p>`;
 
   if (e.loot) notes += `<p style="color:var(--fog)">Your ships brought home ${e.loot} Flux.</p>`;
-  notes += Replay.reportNote(e) + Fields.report(e) + Orders.report(e);
+  notes += Replay.reportNote(e) + Fields.report(e) + Orders.report(e) + Expend.report(e) + whyLost(e);
   const n = Story.fieldNotes(s, e);
   if (app.mode === 'play') saveRun(s);
   showModal(`${e.round === lastRound(s) - 1 ? scene('gate') : ''}<div class="eyebrow">Debrief / round ${e.round} of ${lastRound(s)}</div>
@@ -1468,9 +1478,10 @@ function endScreen(e) {
   const end = Story.ending(s, e);
   showModal(`${scene(end.scene)}<div class="eyebrow">${LEVELS[s.level].name} // seed ${s.seed}${Replay.runLabel(s)}</div>
     <h1 class="${won ? 'win' : 'loss'}">${clean ? 'The hunter loses the trail' : won ? 'Earth is still hidden' : 'Earth is found'}</h1>
-    <p>${esc(s.over.why)}</p>
+    <p>${esc(s.over.why)}</p>${e ? Expend.report(e) + (s.colony.hp > 0 ? whyLost(e) : '') : ''}
     ${end.sign ? `<p class="story">${esc(end.sign)}</p>` : ''}<p class="story">${esc(end.text)}</p>${end.lastWords ? said({ name: 'Hunter', text: end.lastWords }) : ''}${end.lisbon ? `<p class="story">${esc(end.lisbon)}</p>` : ''}
     <div class="sect">${won ? 'The morning news' : 'The last bulletin'}</div>${end.bulletin.map(h => `<p class="news">${esc(h)}</p>`).join('')}
+    ${Expend.register(s)}
     ${end.costs.length ? `<div class="sect">What it cost them</div>${end.costs.map(c => `<p class="news">${esc(c)}</p>`).join('')}` : ''}
     <p class="planline">${esc(end.verdict)}</p>
     <div class="tally">
@@ -1581,6 +1592,8 @@ const guide = new Guide([
     text: 'Drag and pinch to look around. Speed it up here, or tap a ship to see how it is doing.' },
   { id: 'orders', when: () => fightClear() && app.battle.orders && app.battle.orders.energy >= ORDER.cost, at: () => document.querySelector('[data-order=guns]'), ok: 'Got it', done: () => app.battle && app.battle.orders && app.battle.orders.used.length > 0,
     text: 'Energy you saved pays for <b>orders</b>. Give one when it counts, or pause first and think.' },
+  { id: 'expend', when: () => fightClear() && app.s.round > 2 && app.battle.expend && !expendClosed(app.battle) && !Expend.isOpen(), at: () => $('expendBtn'), ok: 'Got it', done: () => !!(app.s && app.s.register && app.s.register.length),
+    text: 'When a fight turns bad you can <b>expend a ship</b>: it flies into a hunter ship and is gone for good.' },
   { id: 'salvage', when: () => app.s && app.mode === 'play' && app.s.phase === 'salvage' && !!document.querySelector('[data-salv]'), at: () => document.querySelector('[data-salv]'), ok: 'Got it', done: () => app.s && app.s.round > 1,
     text: 'After each fight, <b>take one</b> piece of salvage. Spare parts fit any ship with a free slot.' },
   { id: 'exposure', when: () => inPrep() && app.s.round > 1 && noSheet(), at: () => $('instExp'), ok: 'Got it',
@@ -1800,7 +1813,7 @@ function insets() {
 }
 function frame(dt) {
   if (app.s && app.s.phase === 'fight') fightTick(dt); else view.fxRate = 1;
-  Orders.frame();
+  Orders.frame(); Expend.frame();
   syncView();
   Intro.frame(dt, dt * view.fxRate);
   view.frame(dt, app.s ? app.s.phase : 'title');
@@ -1846,7 +1859,7 @@ window.orbit = {
   app, G, Bot, Rivals, view, startRun, launch, skipFight, refresh, step, openSheet,
   triggerPowerFx, sound, Radio, Intro, setMoon, frame, insets, guide, settings, debrief,
   // Tests stop the clock and draw only the frames they want.
-  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); Orders.frame(); syncView(); Intro.frame(dt / 1000, dt / 1000 * view.fxRate); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); Radio.frame(dt / 1000); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
+  stepTo(ms, dt = 33) { app.manual = true; for (let t = 0; t < ms; t += dt) { if (app.s && app.s.phase === 'fight') fightTick(dt / 1000); Orders.frame(); Expend.frame(); syncView(); Intro.frame(dt / 1000, dt / 1000 * view.fxRate); view.renderless = t + dt < ms; view.frame(dt / 1000, app.s ? app.s.phase : 'title'); Radio.frame(dt / 1000); updatePowerTags(dt / 1000); mood(dt / 1000); } view.renderless = false; },
   showCaption: caption,
   showEndScreen: () => app.s && app.s.over && endScreen(app.s.history[app.s.history.length - 1]),
 };
@@ -1862,6 +1875,7 @@ asset('voices').then(loadVoices);
 War.nameHazards(id => FIELDS[id] && FIELDS[id].name);
 War.connect({ app, view, showModal, closeModal, toast, startRun, titleScreen, takeRoute, scene, thumb: shipThumb, play: (n, o) => sound.play(n, o), sound: m => sound.setMood(m) });
 Orders.connect({ app, view, toast, feed: pushFeed, buzz, play: (n, o) => sound.play(n, o) });
+Expend.connect({ app, view, toast, banner, feed: pushFeed, buzz, setPaused, closeSheet, thumb: shipThumb, say: Radio.farewell, play: (n, o) => sound.play(n, o) });
 Replay.connect({ app, showModal, closeModal, toast, refresh, startRun, titleScreen, play: (n, o) => sound.play(n, o) });
 view.resize();
 setupInput();

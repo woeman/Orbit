@@ -35,7 +35,7 @@ export class Guide {
     const el = c.at ? c.at() : null, target = shown(el) ? el : null;
     if (target && buried(target)) return this.hide(); // scrolled out of sight: no ring round something else
     const r = target ? target.getBoundingClientRect() : null, W = window.innerWidth, H = window.innerHeight;
-    const sig = c.id + (r ? [r.left, r.top, r.width, r.height].map(Math.round).join() : '-') + W + H;
+    const sig = c.id + (r ? [r.left, r.top, r.width, r.height].map(Math.round).join() : '-' + ($('hint').textContent ? 1 : 0)) + W + H;
     if (sig === this.sig) return;
     const box = $('coach'), ring = $('coachRing');
     if (!this.sig.startsWith(c.id)) {

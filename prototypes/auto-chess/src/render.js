@@ -1170,7 +1170,7 @@ export class View {
     for (const s of list) {
       keep.add(s.key);
       let e = this.ships.get(s.key);
-      const sig = modelKey(s.spec, s.side) + '|' + (s.spec.refits || []).join(',') + '|' + s.side + '|' + (s.spec.paint || '') + '|' + (hullsLoaded ? 1 : 0);
+      const sig = modelKey(s.spec, s.side) + '|' + s.spec.roles.join() + '|' + (s.spec.refits || []).join(',') + '|' + s.side + '|' + (s.spec.paint || '') + '|' + (hullsLoaded ? 1 : 0);
       // A ship lost in the last fight left its hull to the wreck, so it needs a new one.
       if (!e || e.sig !== sig || (e.dead && s.alive)) {
         if (e) this.removeShip(s.key);

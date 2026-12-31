@@ -32,7 +32,7 @@ export const DEFENCES = {
   shield: { name: 'Shield dome',   cost: 3, hp: 140, shield: 160,
             blurb: 'Takes the first damage aimed at the colony in each fight.' },
   spire:  { name: 'Sensor spire',  cost: 2, hp: 80,  reveal: 2.4, sight: 3.6,
-            blurb: 'Sees cloaked ships near the colony and spots the wave early.' },
+            blurb: 'In a fight, sees cloaked ships near the colony and spots others from farther away.' },
 };
 // A defence can be reinforced once: more hull, and a stronger gun, shield or sensor.
 export const REINFORCE = { cost: 3, hp: 2, gun: 1.6, shield: 1.6, reach: 1.25 };

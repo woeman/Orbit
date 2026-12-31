@@ -56,7 +56,7 @@ export function listScreen() {
   host.showModal(`<div class="eyebrow">The lunar vault · sealed annex</div><h1>The reserve list</h1>
     ${c ? `<div class="rv-call" style="--p:${PEOPLE[c].paint}"><b>${esc(nameOf(c))} has called you out</b><p class="voice">${esc(say(c, 'callout'))}</p><p>Beat it and the grudge is over. Lose and it takes your place.</p>
       <div class="opts"><button class="primary" id="rvAns"><b>Answer it →</b></button><button id="rvDown"><span class="opt-txt"><b>Stand down</b><small>It takes ${place(Ladder.rankOf(L))} place, and drops the grudge</small></span></button></div></div>`
-      : `<p>${Ladder.rankOf(L) === 1 ? 'You hold first place. The others are still working.' : `Beat a mind up to ${REACH} places above you and you take its place.`} Everyone gets ${BUDGET} Flux and ${SHIPS} ships. Nothing here touches your runs.</p>`}
+      : `<p>${Ladder.rankOf(L) === 1 ? 'You hold first place. The others are still working.' : `Beat a mind up to ${REACH} places above you and you take its place.`} Everyone gets ${BUDGET} Flux and up to ${SHIPS} ships. Nothing here touches your runs.</p>`}
     <div class="rv-list">${L.order.map(row).join('')}</div>
     ${L.news.length ? `<div class="sect">Elsewhere on the list</div>${L.news.map(t => `<p class="news">${esc(t)}</p>`).join('')}` : ''}
     <div class="opts"><button id="rvFriend"><span class="opt-txt"><b>Fight a friend’s fleet</b><small>Swap fleet codes. No account needed</small></span></button><button id="rvBack"><b>Back</b></button></div>`);

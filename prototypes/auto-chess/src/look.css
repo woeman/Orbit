@@ -91,7 +91,7 @@ button:active:not(:disabled){transform:scale(.965)}
   #rerollBtn{width:46px;font-size:9px;letter-spacing:0;padding:6px 2px}
   .card{flex:0 0 calc((100vw - 16px - 56px - 10px)/3);min-height:128px}
   .card.hunter-card{flex-basis:calc((100vw - 16px - 10px)/3)}
-  .card.info-card{flex:0 0 118px}.card.colony-card{flex:0 0 140px}.card.intel-card{flex:0 0 240px}
+  .card.info-card{flex:0 0 118px}.card.colony-card{flex:0 0 140px}.card.intel-card{flex:0 0 min(330px,84vw);max-height:166px;overflow-y:auto}
   .card-pic{height:50px}
   .card-body{padding:5px 6px}
   .card-cls{display:none}
