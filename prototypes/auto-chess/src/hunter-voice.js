@@ -51,7 +51,7 @@ export function pickVoice(s, h, colonyDir) {
   if (e && e.heard > 0) add('heard', NEW.heard);
   // It may only claim to have changed if the wave that is coming shows it.
   if (e && e.result === 'win' && s.lastMind && s.lastMind !== w.mind && e.plan !== w.plan) add('turn', NEW.turn);
-  if (last && last.nest >= 0.7 && last.seen >= 2 && h.fights >= 2) add('nest', NEW.nest.filter(l => !/left something there/.test(l) || s.planLog.includes('listen')));
+  if (last && last.nest >= 0.7 && last.seen >= 2 && h.fights >= 2) add('nest', NEW.nest.filter(l => (!/left something there/.test(l) || s.planLog.includes('listen')) && (!/in one place/.test(l) || last.nest === 1)));
   if (s.colony.known) {
     const hit = s.history.some(x => x.colonyDamage > 0);
     add('colony', GROK.colony.filter(l => !DROP.test(l) && (/bearing now|did not know where/.test(l) ? !!(e && e.colonyFound) && (s.defences.length > 0 || !/Your defence/.test(l)) : /scar|page I keep/.test(l) ? hit : /patched/.test(l) ? !!s.colonyPatched : true)));

@@ -242,7 +242,7 @@ export function learnedLines(memory, s) {
   if (s) {
     const w = s.wave || {};
     if (s.colony.known) lines.push('It knows where the colony is. It is coming for it.');
-    if (w.ranged && w.ranged.length) lines.push('It has the range of ' + (w.ranged.length === 1 ? 'a cell' : 'the cells') + ' where ' + list(w.ranged.map(c => c.name)) + ' stood for two fights. Hunter fire there cannot be dodged and hits harder. Move to spoil it.');
+    if (w.ranged && w.ranged.length) lines.push('It has the range of ' + (w.ranged.length === 1 ? 'a cell' : 'the cells') + ' where ' + list(w.ranged.map(c => c.name)) + ' stood for two fights. Hunter fire there cannot be dodged and hits harder. Move any ship still there.');
     if (w.grudge) lines.push('It remembers what ' + w.grudge.name + ' did. Its guns will look for that ship first.');
     if (memory.length >= 2 && h.nest >= 0.6 && s.round >= PLANS.listen.from) lines.push('Your fleet sits over the colony. It may set a Listener on the side you leave empty.');
   }

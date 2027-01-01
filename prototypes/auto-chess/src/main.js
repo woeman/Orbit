@@ -26,6 +26,8 @@ import { FIELDS } from './fields/fields.js';
 import * as Rivals from './rivals/ui.js';
 import { chooseSector, sectorOf } from './replay/sectors.js';
 import * as Orders from './orders-ui.js';
+import { canMuster, musterAs } from './muster.js';
+import { choose as chooseFleet } from './muster-ui.js';
 import { ORDER, ORDERS, ORDER_LIST } from './orders.js';
 import * as Radio from './voice/radio.js';
 import { loadVoices } from './voice/speech.js';
@@ -184,7 +186,8 @@ function seedFromHash() {
   const m = location.hash.match(/seed-(\d+)/);
   return m ? +m[1] : (Date.now() % 100000);
 }
-const levelFromHash = () => (location.hash.match(/-(calm|standard|relentless)\b/) || [])[1];
+// A shared address leaves Standard out, so a seed with no level means Standard, whatever this phone plays on.
+const levelFromHash = () => (location.hash.match(/-(calm|standard|relentless)\b/) || [])[1] || (/seed-\d/.test(location.hash) ? 'standard' : undefined);
 // x: the replay extras to play with. Left out, a shared address decides, then Settings.
 function startRun(mode, seed, level, saved, x) {
   // The art may still be on its way: the opening screen holds until it is here.
@@ -197,11 +200,13 @@ function startRun(mode, seed, level, saved, x) {
   app.s = saved || G.newRun(seed ?? seedFromHash(), level || levelFromHash() || settings.level, x);
   // It remembers you, except in a shared or replayed run, which must play out the same.
   if (!saved && mode === 'play' && !shared && settings.remember !== false) G.meetAgain(app.s, loadNotes());
+  if (!saved && x && x.m) { const { m, ...rest } = x; app.s.x = rest; app.s = musterAs(app.s, m) || app.s; } // a shared run that began at round 3
+  const fresh = !saved && !shared && mode === 'play';
   // The daily is the same for everyone, so it ignores what this phone has read.
   if (!saved && !(x && x.daily)) Story.storyOf(app.s).told = Replay.toldLately();
   Radio.stopVoices(); sound.moon(app.s.moon && (app.s.moon.id || app.s.moon));
   app.mode = mode; setPaused(false); setSpeed(mode === 'watch' ? 2 : 1); app.battle = null; app.sel = null; app.placing = null; app.tab = 'vault'; app.feed = [];
-  history.replaceState(null, '', app.s.camp ? location.pathname + location.search : '#seed-' + app.s.seed + (app.s.level === 'standard' ? '' : '-' + app.s.level) + (mode === 'watch' ? '-watch' : '') + Replay.hashTail(app.s.x));
+  setAddress();
   closeModal(); closeSheet();
   setGameChrome(true);
   view.cam.tYaw = 0.9; view.cam.tPitch = 0.3;
@@ -211,7 +216,11 @@ function startRun(mode, seed, level, saved, x) {
   if (mode === 'watch') { guide.stop(); runWatch(); }
   else if (app.s.phase === 'salvage') debrief(app.s.history[app.s.history.length - 1]);
   else if (app.s.phase === 'route') War.route(app.s);
-  else storyOpening(() => { storyMessage(); Replay.between(app.s); guide.start(); });
+  else storyOpening(() => underWay(fresh, () => { storyMessage(); Replay.between(app.s); guide.start(); }));
+}
+
+function setAddress() {
+  history.replaceState(null, '', app.s.camp ? location.pathname + location.search : '#seed-' + app.s.seed + (app.s.level === 'standard' ? '' : '-' + app.s.level) + (app.mode === 'watch' ? '-watch' : '') + Replay.hashTail(app.s.x));
 }
 
 // ---------- story ----------
@@ -226,6 +235,15 @@ function storyOpening(then) {
     <div class="opts"><button class="primary" id="stGo"><b>${esc(o.button)}</b></button></div>`);
   // The words come first and the pictures answer them.
   $('stGo').onclick = () => { const full = !isTaught('film'); teach('prologue'); sound.play('tap'); closeModal(); app.tab = 'vault'; refresh(); Intro.playOpening(s, full, () => { teach('film'); then(); }); };
+}
+// From the second run on, a new run may take over a fleet at round 3.
+function underWay(fresh, then) {
+  if (!fresh || !Replay.on('muster') || !records().runs || !canMuster(app.s)) return then();
+  chooseFleet(app.s, { showModal, closeModal, thumb: shipThumb }, s => {
+    sound.play('tap');
+    if (s) { app.s = s; app.tab = 'fleet'; setAddress(); view.cam.tYaw = 0.9; }
+    refresh(); saveRun(app.s); then();
+  });
 }
 // A message between fights. It waits for an answer.
 function storyMessage() {
@@ -812,7 +830,7 @@ function triggerPowerFx(u, opts = {}) {
   app.powerLast.set(u.uid, now);
   app.powerTriggers++;
 
-  const label = opts.label || meta.short;
+  const label = opts.label || (app.s && app.s.duel && /FLUX/.test(meta.short) ? 'PAID OUT' : meta.short); // a duel has no Flux
   const style = opts.style || meta.style;
   const hex = opts.hex ?? meta.hex;
   const css = opts.css || meta.css;
@@ -1718,7 +1736,7 @@ function setupInput() {
     r.placed.forEach((f, i) => { view.enter('a:' + f.uid, 'gate', i * 0.14); });
     if (r.placed.length) { sound.play('gate'); buzz(20); }
     const said = r.placed.length ? (r.moved ? r.moved + (r.moved === 1 ? ' ship shifts' : ' ships shift') + ' position' + (r.spent > 0 ? ' for ' + r.spent + ' Energy.' : '.') : r.placed.length === 1 ? r.placed[0].name + ' takes station.' : r.placed.length + ' ships take station.') : r.short ? r.short.name + ' needs ' + G.moveCost(r.short) + ' Energy to leave reserve, and you have ' + G.energyLeft(s) + '.' : 'Already in formation.';
-    toast(r.aimed && r.aimed.length ? said + ' ' + r.aimed[0].name + ' is still in a ranged cell.' : r.idle ? said + ' ' + r.idle.name + ' is not in this fight, because the fleet is full. Tap its card to swap it with ' + r.least.name + '.' : said);
+    toast(r.aimed && r.aimed.length ? said + ' ' + r.aimed[0].name + ' is still in a ranged cell.' : r.idle ? said + ' ' + r.idle.name + ' is not in this fight, because the fleet is full. Tap its card, then ' + r.least.name + '’s, to swap them.' : said);
     app.tab = 'fleet'; refresh();
   };
   for (const g of document.querySelectorAll('[data-gauge]')) g.onclick = () => { if (app.s && app.s.phase === 'prep') { sound.play('tap'); openSheet({ gauge: g.dataset.gauge }); } };

@@ -55,6 +55,13 @@ export function formationCells(roleName, approachDir, field, ship) {
   return { shell, cells };
 }
 
+// Bearer Bond is strongest with nobody beside it, so cells that keep it alone go first.
+function roomy(s, f, shell, cells) {
+  const near = c => BOARD[c].neighbours.map(n => G.occupant(s, shell, n)).filter(o => o && o !== f);
+  const tight = c => (f.power === 'bearer' ? near(c).length > 0 : near(c).some(o => o.power === 'bearer'));
+  if (f.power !== 'bearer' && !s.fleet.some(o => o.placed && o.power === 'bearer')) return cells;
+  return [...cells.filter(c => !tight(c)), ...cells.filter(tight)];
+}
 // Place the fleet round a facing direction without overspending Energy.
 // New ships place free; ships that have fought move only if Energy allows,
 // biggest hulls first, and only when they are badly out of place.
@@ -90,7 +97,7 @@ export function autoPlace(s, approachDir, captions, { keep = false } = {}) {
   for (const f of movers) {
     if (n >= G.cap(s)) break;
     const { shell, cells } = want(f);
-    for (const c of cells) {
+    for (const c of roomy(s, f, shell, cells)) {
       if (!barred.has(shell + ':' + c) && !G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { n++; break; }
     }
   }
@@ -112,7 +119,7 @@ export function formUp(s) {
   if (waiting.length && open > 0) {
     for (const f of waiting.slice(0, open)) {
       const { shell, cells } = formationCells(f.roles[0], f.power === 'under' ? G.colonyDir() : f.roles[0] === 'shade' && s.scanned ? G.approachDirOf(s) : dir, s.field, f);
-      for (const c of cells) if (!G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { placed.push(f); break; }
+      for (const c of roomy(s, f, shell, cells)) if (!G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { placed.push(f); break; }
     }
     const short = placed.length ? null : waiting.slice(0, open).find(f => G.moveCost(f) > G.energyLeft(s)); // a free berth, but no Energy to fill it
     return { placed, moved: 0, spent: had - G.energyLeft(s), short };

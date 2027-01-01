@@ -47,6 +47,7 @@ function appear(b, u, by) {
 }
 function secondAct(b, u) {
   u.act = 2;
+  if (u.pattern === 'bell' && u.tollAt) u.tollAt = Math.min(u.tollAt, b.tick + S(BELL.fastS)); // the next toll comes sooner too
   let to = null;
   if (u.pattern === 'choir') u.st = { ...u.st, everyS: +(u.st.everyS / SOLO.haste).toFixed(2) };
   if (u.pattern === 'door') { const g = b.units.find(o => o.dormant && o.guestOf === u.uid && o.big); if (g && wake(b, g, HIGH, u.cell, 'arrive')) to = g.uid; }

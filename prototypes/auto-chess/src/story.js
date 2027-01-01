@@ -92,7 +92,7 @@ export function canAnswer(s, o) {
 // Why an answer is closed, for the button.
 function whyNot(s, o) {
   if (canAnswer(s, o)) return '';
-  if (o.needs === 'hurt' && s.colony.hp >= COLONY.hp) return 'The domes are whole';
+  if (o.needs === 'hurt' && s.colony.hp >= COLONY.hp) return 'The colony is already whole';
   if (s.flux + (o.flux || 0) < 0) return 'Not enough Flux';
   if (s.colony.hp + (o.colony || 0) <= 0) return 'The domes would not survive it';
   if (s.exposure + (o.exposure || 0) >= RULES.exposure.max) return 'It would give Earth away';

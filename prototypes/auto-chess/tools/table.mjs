@@ -16,6 +16,7 @@ import { bossText, bossEnding, bossOf, bellTolls } from '../src/replay/bosses.js
 import { dailyFor, isDay } from '../src/replay/daily.js';
 import { charterOf } from '../src/replay/charters.js';
 import { modText } from '../src/replay/mods.js';
+import { musterChoice, canMuster, FLEETS } from '../src/muster.js';
 
 const [file, ...rest] = process.argv.slice(2);
 if (!file || !rest.length) { console.log('usage: table.mjs <save.json> new [seed] [level] | "command; command"'); process.exit(1); }
@@ -33,6 +34,7 @@ const HELP = `Commands (separate several with ;):
   reinforce <site>       ${REINFORCE.cost} Flux: double hull, stronger gun, shield or sensor
   burn                   ${RULES.burnFlux} Flux for 1 more Energy this round, up to ${RULES.burnMax} times
   scan                   3 Energy: the wave, its side and its plan
+  muster [id]            before round 1 only: take over a fleet that has already fought rounds 1 and 2
   launch [orders]        fight the round. Orders are paid with leftover Energy, ${ORDER.cost} each, once a fight, at a second you
                          choose: launch guns@6 brace@12 dark@15. ${ORDER_LIST.map(k => k + ' = ' + ORDERS[k].text).join(' ')}
   salvage <1-3>          after a fight
@@ -70,7 +72,7 @@ function waiting(s) {
 }
 function look(s) {
   if (s.phase === 'over') { p(`RUN OVER. ${s.over.won ? 'SURVIVED' : 'LOST'}: ${s.over.why} Rounds: ${s.history.map(h => h.round + ':' + h.result).join(' ')}. Exposure ${s.exposure}, colony ${s.colony.hp}.`); return; }
-  p(`== Round ${s.round}/${RULES.rounds} (${LEVELS[s.level].name}) | Flux ${s.flux} | ${s.phase === 'prep' ? 'Energy ' + G.energyLeft(s) + '/' + G.energyMax(s) + ' | ' : ''} Exposure ${s.exposure}/100 | Colony ${s.colony.hp}/${COLONY.hp}, mends ${LEVELS[s.level].mend} a round, patch costs ${G.patchCost(s)}${s.colony.known ? ' (known to hunter)' : ''} | Fleet ${G.deployed(s).length}/${G.cap(s)} placed`);
+  p(`== Round ${s.round}/${RULES.rounds} (${LEVELS[s.level].name}) | Flux ${s.flux} | ${s.phase === 'prep' ? 'Energy ' + G.energyLeft(s) + '/' + G.energyMax(s) + ' | ' : ''} Exposure ${s.exposure}/100 | Colony ${s.colony.hp}/${COLONY.hp}, mends ${LEVELS[s.level].mend} a round, patch costs ${G.patchCost(s)}${s.colony.known ? ' (the hunter knows where it is)' : ''} | Fleet ${G.deployed(s).length}/${G.cap(s)} placed`);
   if (s.phase === 'salvage') { s.salvage.forEach((o, i) => p(`  Salvage ${i + 1}: ${o.title}. ${o.text} ${o.kind === 'derelict' ? POWERS[o.id] || '' : ''}`)); return; }
   if (sectorOf(s)) p(`Sector: ${SECTORS[sectorOf(s)].name}. ${SECTORS[sectorOf(s)].rule} Stop the wave: ${prizeText(s, sectorOf(s))}`);
   if (s.field) p(`Battlefield: ${FIELDS[s.field.id].name}. ${FIELDS[s.field.id].rule} ${FIELDS[s.field.id].plan} Cells: ${(s.field.cells || BOARD.filter(c => cellNote(s.field, LOW, c.id)).map(c => c.id + ' (' + cellNote(s.field, LOW, c.id) + ')')).join(', ')}`);
@@ -115,6 +117,8 @@ function fight(s, orders = []) {
   }
   const { entry } = G.resolveFight(s, b);
   p(`${entry.result === 'win' ? 'WAVE STOPPED' : 'WAVE GOT THROUGH'} after ${entry.seconds}s (${entry.why}). ${entry.kills}/${entry.waveSize} destroyed, colony -${entry.colonyDamage}, ${entry.heard ? 'Listener signalled ' + entry.heard + ' times, ' : ''}Exposure +${entry.gained}, now ${entry.exposure} of 100.${entry.shielded ? ' Shield domes soaked ' + entry.shielded + '.' : ''} Plan was ${PLANS[entry.plan].name}.`);
+  { const E = RULES.exposure, won = entry.result === 'win', x = [[won ? 0 : G.lossBase(s, s.wave.boss && entry.round === s.round), 'for the wave getting through'], [entry.survivorPts * (won ? E.escapePoint : E.perSurvivorPoint), 'for hunter ships still flying'], [entry.colonyExp, 'for colony damage'], [entry.heard, 'for the Listener']].filter(q => q[0]);
+    if (x.length) p('  Exposure: ' + x.map(q => '+' + q[0] + ' ' + q[1]).join(', ')); }
   p('  Damage dealt: ' + entry.fleet.map(x => x.name + ' ' + x.dealt + (x.kills ? ' (' + x.kills + ' kills)' : '') + (x.alive ? '' : ' DAMAGED')).join(', '));
   if (entry.raiders.length) p('  Colony hit by: ' + entry.raiders.map(x => x.n + ' ' + x.name + ' ' + x.dmg).join(', '));
   if (entry.guns.length) p('  Defences dealt: ' + entry.guns.map(x => x.name + ' ' + x.dealt + (x.kills ? ' (' + x.kills + ' kills)' : '')).join(', '));
@@ -146,6 +150,13 @@ for (const line of cmds) {
   else if (c === 'answer') { r = dispatchFor(s) ? answerDispatch(s, +a - 1) : { ok: false, msg: 'No message is waiting.' }; if (r.ok) { r.msg = `${r.after} (${r.effect})`; } }
   else if (c === 'sector') r = chooseSector(s, a);
   else if (c === 'help') p(HELP);
+  else if (c === 'muster') { // the page offers this before round 1, from the second run on
+    const list = canMuster(s) && !s.fleet.length ? musterChoice(s) : [];
+    if (!list.length) r = { ok: false, msg: 'Only at the very start of a run.' };
+    else if (a) { const x = list.find(y => y.id === a); if (x) { s = x.s; if (!waiting(s)) look(s); } else r = { ok: false, msg: 'Not one of the three.' }; }
+    else { p('ALREADY UNDER WAY. Who held the ice? Take over one of these at round 3 (muster <id>), or just play on from the first wave.');
+      for (const { id, s: q } of list) p(`  muster ${id}: ${FLEETS[id].name}. ${FLEETS[id].note} Waves: ${q.history.map(h => h.result).join(', ')}. ${q.fleet.map(f => f.name + ' (' + HULLS[f.hull].name + ' ' + f.roles.map(y => ROLES[y].name).join('+') + (f.refits.length ? ', ' + f.refits.join(', ') : '') + (f.damaged ? ', DAMAGED' : '') + ')').join('; ')}. ${q.flux} Flux, colony ${q.colony.hp}, Exposure ${q.exposure}. Defences: ${q.defences.map(d => d.type).join(', ') || 'none'}. Spare: ${q.parts.join(', ') || 'none'}. The hunter: "${q.wave.voice}"`); }
+  }
   else if (c === 'hunter') { s.wave.lines.forEach(l => p('  ' + l)); if (s.scanned) wave(s); }
   else if (c === 'cells') for (const x of BOARD) p('  ' + cellLabel(s, x.id) + ' next to ' + x.neighbours.join(','));
   else if (c === 'parts') { for (const k of REFIT_ORDER) p(`  ${k}: ${REFITS[k].name} ${REFITS[k].cost} Flux. ${REFITS[k].blurb}`); for (const k of DEFENCE_ORDER) p(`  build ${k}: ${DEFENCES[k].name} ${DEFENCES[k].cost} Flux. ${DEFENCES[k].blurb}`); }
