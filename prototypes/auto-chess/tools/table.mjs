@@ -17,6 +17,7 @@ import { dailyFor, isDay } from '../src/replay/daily.js';
 import { charterOf } from '../src/replay/charters.js';
 import { modText } from '../src/replay/mods.js';
 import { musterChoice, canMuster, FLEETS } from '../src/muster.js';
+import { learned } from '../src/muster-ui.js';
 
 const [file, ...rest] = process.argv.slice(2);
 if (!file || !rest.length) { console.log('usage: table.mjs <save.json> new [seed] [level] | "command; command"'); process.exit(1); }
@@ -155,7 +156,7 @@ for (const line of cmds) {
     if (!list.length) r = { ok: false, msg: 'Only at the very start of a run.' };
     else if (a) { const x = list.find(y => y.id === a); if (x) { s = x.s; if (!waiting(s)) look(s); } else r = { ok: false, msg: 'Not one of the three.' }; }
     else { p('ALREADY UNDER WAY. Who held the ice? Take over one of these at round 3 (muster <id>), or just play on from the first wave.');
-      for (const { id, s: q } of list) p(`  muster ${id}: ${FLEETS[id].name}. ${FLEETS[id].note} Waves: ${q.history.map(h => h.result).join(', ')}. ${q.fleet.map(f => f.name + ' (' + HULLS[f.hull].name + ' ' + f.roles.map(y => ROLES[y].name).join('+') + (f.refits.length ? ', ' + f.refits.join(', ') : '') + (f.damaged ? ', DAMAGED' : '') + ')').join('; ')}. ${q.flux} Flux, colony ${q.colony.hp}, Exposure ${q.exposure}. Defences: ${q.defences.map(d => d.type).join(', ') || 'none'}. Spare: ${q.parts.join(', ') || 'none'}. The hunter: "${q.wave.voice}"`); }
+      const notes = learned(list); for (const [i, { id, s: q }] of list.entries()) p(`  muster ${id}: ${FLEETS[id].name}. ${FLEETS[id].good} ${FLEETS[id].bad} Waves: ${q.history.map(h => h.result).join(', ')}. ${q.fleet.map(f => f.name + ' (' + HULLS[f.hull].name + ' ' + f.roles.map(y => ROLES[y].name).join('+') + (f.refits.length ? ', ' + f.refits.join(', ') : '') + (f.damaged ? ', DAMAGED' : '') + (f.placed ? '' : ', in reserve') + ')').join('; ')}. ${q.flux} Flux, colony ${q.colony.hp}, Exposure ${q.exposure}. Defences: ${q.defences.map(d => d.type).join(', ') || 'none'}. Spare: ${q.parts.join(', ') || 'none'}. Hunter: ${notes[i] || '-'}`); }
   }
   else if (c === 'hunter') { s.wave.lines.forEach(l => p('  ' + l)); if (s.scanned) wave(s); }
   else if (c === 'cells') for (const x of BOARD) p('  ' + cellLabel(s, x.id) + ' next to ' + x.neighbours.join(','));

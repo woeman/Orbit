@@ -72,7 +72,7 @@ export function dispatchFor(s) {
   if (!d) { st.dispatch = null; return null; }
   const fill = t => t.replace('{a}', st.dispatch.a).replace('{b}', st.dispatch.b);
   return { id: d.id, from: d.from, title: d.title, body: fill(d.body),
-    options: d.options.map(o => ({ label: o.label, effect: effectText(o, s), can: canAnswer(s, o), why: whyNot(s, o) })) };
+    options: d.options.map(o => ({ label: o.label, effect: effectText(o, canAnswer(s, o) ? s : null), can: canAnswer(s, o), why: whyNot(s, o) })) };
 }
 // What an answer does, in words made from its numbers.
 // With the run given, a gift of hull says what it would really add.
