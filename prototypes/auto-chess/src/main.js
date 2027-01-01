@@ -26,8 +26,6 @@ import { FIELDS } from './fields/fields.js';
 import * as Rivals from './rivals/ui.js';
 import { chooseSector, sectorOf } from './replay/sectors.js';
 import * as Orders from './orders-ui.js';
-import { canMuster, musterAs } from './muster.js';
-import { choose as chooseFleet } from './muster-ui.js';
 import { ORDER, ORDERS, ORDER_LIST } from './orders.js';
 import * as Radio from './voice/radio.js';
 import { loadVoices } from './voice/speech.js';
@@ -200,13 +198,11 @@ function startRun(mode, seed, level, saved, x) {
   app.s = saved || G.newRun(seed ?? seedFromHash(), level || levelFromHash() || settings.level, x);
   // It remembers you, except in a shared or replayed run, which must play out the same.
   if (!saved && mode === 'play' && !shared && settings.remember !== false) G.meetAgain(app.s, loadNotes());
-  if (!saved && x && x.m) { const { m, ...rest } = x; app.s.x = rest; app.s = musterAs(app.s, m) || app.s; } // a shared run that began at round 3
-  const fresh = !saved && !shared && mode === 'play';
   // The daily is the same for everyone, so it ignores what this phone has read.
   if (!saved && !(x && x.daily)) Story.storyOf(app.s).told = Replay.toldLately();
   Radio.stopVoices(); sound.moon(app.s.moon && (app.s.moon.id || app.s.moon));
   app.mode = mode; setPaused(false); setSpeed(mode === 'watch' ? 2 : 1); app.battle = null; app.sel = null; app.placing = null; app.tab = 'vault'; app.feed = [];
-  setAddress();
+  history.replaceState(null, '', app.s.camp ? location.pathname + location.search : '#seed-' + app.s.seed + (app.s.level === 'standard' ? '' : '-' + app.s.level) + (mode === 'watch' ? '-watch' : '') + Replay.hashTail(app.s.x));
   closeModal(); closeSheet();
   setGameChrome(true);
   view.cam.tYaw = 0.9; view.cam.tPitch = 0.3;
@@ -216,11 +212,7 @@ function startRun(mode, seed, level, saved, x) {
   if (mode === 'watch') { guide.stop(); runWatch(); }
   else if (app.s.phase === 'salvage') debrief(app.s.history[app.s.history.length - 1]);
   else if (app.s.phase === 'route') War.route(app.s);
-  else storyOpening(() => underWay(fresh, () => { storyMessage(); Replay.between(app.s); guide.start(); }));
-}
-
-function setAddress() {
-  history.replaceState(null, '', app.s.camp ? location.pathname + location.search : '#seed-' + app.s.seed + (app.s.level === 'standard' ? '' : '-' + app.s.level) + (app.mode === 'watch' ? '-watch' : '') + Replay.hashTail(app.s.x));
+  else storyOpening(() => { storyMessage(); Replay.between(app.s); guide.start(); });
 }
 
 // ---------- story ----------
@@ -235,15 +227,6 @@ function storyOpening(then) {
     <div class="opts"><button class="primary" id="stGo"><b>${esc(o.button)}</b></button></div>`);
   // The words come first and the pictures answer them.
   $('stGo').onclick = () => { const full = !isTaught('film'); teach('prologue'); sound.play('tap'); closeModal(); app.tab = 'vault'; refresh(); Intro.playOpening(s, full, () => { teach('film'); then(); }); };
-}
-// From the second run on, a new run may take over a fleet at round 3.
-function underWay(fresh, then) {
-  if (!fresh || !Replay.on('muster') || !records().runs || !canMuster(app.s)) return then();
-  chooseFleet(app.s, { showModal, closeModal, thumb: shipThumb }, s => {
-    sound.play('tap');
-    if (s) { app.s = s; app.tab = 'fleet'; setAddress(); view.cam.tYaw = 0.9; }
-    refresh(); saveRun(app.s); then();
-  });
 }
 // A message between fights. It waits for an answer.
 function storyMessage() {
@@ -736,7 +719,7 @@ function helpScreen() {
     <li><b>The vault.</b> Every ship is one of a kind with its own signature power. Each round offers 6 ships (every role represented, at least two affordable). Hold one for next round, or spend 1 Flux for a new offer. Bigger ships open in rounds ${VAULT_LEVEL_ROUND[2]} and ${VAULT_LEVEL_ROUND[3]}.</li>
     <li><b>Hulls.</b> Corvette (twin cannons), Destroyer (pulse laser), Cruiser (missile salvo), Battleship (broadside), Titan (spinal beam).</li>
     <li><b>Flux &amp; Energy.</b> Flux pulls ships, fits refits and builds defences. Energy (${RULES.energy}/round, never banked) pays for scans (${RULES.scanEnergy}) and moving veteran ships (1–3 Energy). A new ship's first placement is free.</li>
-    <li><b>The colony.</b> ${COLONY.hp} hull across rounds. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure; if it falls, the run is lost. Its bulkheads seal after ${COLONY.perFight} damage in a fight, but not against the last wave. Patch it for ${COLONY.repairCost} Flux, and ${COLONY.repairRise} more each time, and build flak, rail towers, shields or sensor spires on the six perimeter sites.</li>
+    <li><b>The colony.</b> ${COLONY.hp} hull across rounds. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure; if it falls, the run is lost. Its bulkheads seal after ${COLONY.perFight} damage in a fight. Against the last wave they seal only after ${LEVELS[app.s ? app.s.level : app.level].lastFight}. Patch it for ${COLONY.repairCost} Flux, and ${COLONY.repairRise} more each time, and build flak, rail towers, shields or sensor spires on the six perimeter sites.</li>
     <li><b>Orbits.</b> Low orbit is the front line and gets shot first. High orbit fires over it. A ship on the far side of the moon from the wave opens with ${RULES.ambush.shots} ambush shots that hit ${Math.round((RULES.ambush.mul - 1) * 100)}% harder and stagger the target. A Shade's ambush more than doubles.</li>
     <li><b>The hunter &amp; Exposure.</b> It learns only from ships it saw, probes thin sides, and repeats the plans that hurt you: a second wave, a pincer, a feint, a siege or a Listener. A scan names the plan. At 100 Exposure it has found Earth.</li>
     <li><b>Ranged cells.</b> A ship that starts two fights in the same cell can be ranged: hunter fire there cannot be dodged and hits ${Math.round((HUNTER.rangedMul - 1) * 100)}% harder. The Hunter tab names the ship and its cell turns red. Move it one cell to spoil the aim.</li>

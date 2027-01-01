@@ -133,3 +133,39 @@ Tap a hunter ship during a fight, for free, and the fleet goes for it.
 **Reported, not changed:** rounds 5 to 7 were tense for most players on Standard this time, but still safe for a fleet of giants and for two phone runs. The colony often loses exactly 240 in rounds 5 to 7, because the bulkheads seal: after that nothing is at stake for it. All guns is still weak. The fight camera can sit on bare moon while the fight is at the edge.
 
 **Not checked:** a real phone (the swipe fix above all), sound by ear.
+
+## 2 January 2027 (branch `claude/nightly-2027-01-02`)
+
+Built on the live game, because the nights of 30 December (Press on), 31 December and 1 January were still waiting for Will.
+
+Ten AI player sessions: four on the live game (five full runs, the Iapetus campaign and two duels), then six on the bold idea across two versions (four text, two phone).
+
+**Fixed**
+
+- The Grave Bell says that at half hull it tolls every 5 seconds, but the first toll after that still came up to 8 seconds later. It now comes within 5.
+- A shared link to a Standard run opened on whatever level the other phone was set to, so usually Calm. It opens on Standard.
+- Form up put ships beside Bearer Bond, whose power only works alone. It now keeps the cells around it clear when it can.
+- The manual said the colony's bulkheads do not seal against the last wave. They do, later: after 300, 420 or 480 damage by level. It now gives the number.
+- "The domes are whole" closed an answer just after a player lost a shield dome. It says the colony is already whole, and says it once.
+- "Move to spoil it" stayed in the hunter's record after the ships had moved.
+- "Everything you have is in one place" was said of a fleet that was not all over the colony.
+- Form up's message about swapping a ship in now gives both taps. Duels no longer show "+1 FLUX", because they have none.
+- `tools/table.mjs`: where each fight's Exposure came from, and the Flux in hand when a message arrives.
+
+`test-faults.mjs` covers the Bell, Bearer Bond and the closed answer.
+
+**The bold idea, taken out: Already under way**
+
+From the second run on, a new run could open at round 3. The planner really fought rounds 1 and 2 with three kinds of fleet (from six), and the player took one over, or started from the first wave as usual.
+
+- **Version 1** (`03b7fcf`): three players said change it. Some fleets were plainly better, the names did not fit the ships, and ships were handed over in cells the hunter had the range of.
+- **Version 2** (`87284a5`): fleets that fit their cards, all in good order, no ranged cells, a strength and a weakness on each card. Three fresh players said change it too.
+- **Why it came out:** 0 keep, 6 change. In most offers one fleet still looked best, and the fleet felt borrowed until about round 5, when a new Titan took over anyway.
+- **Balance with version 2:** 61 to 69% careful by fleet (73% from the first wave), 29 to 61% casual (23%), 100 seeds.
+- **Worth keeping in mind:** this is the nearest miss so far. All six would use it sometimes, and only one missed rounds 1 and 2, slightly. One wrote that it broke a habit of favourite ships. Asked for: two lines on what happened in rounds 1 and 2, and each ship's power on the card. A shorter run (six rounds, chosen on the title) may be the better form of it.
+
+**Balance:** unchanged. Standard with orders, 240 seeds: 70% careful, 23% casual.
+
+**Reported, not changed:** rounds 5 to 7 hurt most players on Standard this time, but not the strongest fleets. Ship powers other than a few leave no trace in the text log. The fleet often turns on whichever Titan is bought in round 5.
+
+**Not checked:** a real phone, sound by ear.
