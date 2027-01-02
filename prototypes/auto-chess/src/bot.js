@@ -51,7 +51,7 @@ function fleetFit(s, v) {
 export function formationCells(roleName, approachDir, field, ship, crowd) {
   const want = { picket: [LOW, 0.95], lance: [HIGH, 0.7], shade: [LOW, -0.5], harrier: [HIGH, 0.2] }[roleName];
   const [shell, target] = want;
-  const off = c => Math.abs(dot(BOARD[c].dir, approachDir) - target) - 0.3 * (field ? grade(field, shell, c, ship) : 0) + (crowd ? GAP * crowd(shell, c) : 0);
+  const off = c => Math.abs(dot(BOARD[c].dir, approachDir) - target) - (g => (g < 0 ? g : 0.3 * g))(field ? grade(field, shell, c, ship) : 0) + (crowd ? GAP * crowd(shell, c) : 0);
   const cells = BOARD.map(c => c.id).sort((a, b) => off(a) - off(b));
   return { shell, cells };
 }

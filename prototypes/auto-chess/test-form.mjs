@@ -3,6 +3,7 @@ import * as G from './src/game.js';
 import * as B from './src/bot.js';
 import { runToEnd } from './src/sim.js';
 import { BOARD, LOW } from './src/geo.js';
+import { grade, openField } from './src/fields/fields.js';
 import { planText } from './src/data.js';
 let bad = 0, n = 0; const ok = (name, v) => { n++; if (!v) bad++; console.log((v ? 'ok   ' : 'FAIL ') + name); };
 const at = (seed, rounds) => { const s = G.newRun(seed, 'standard'); for (let i = 0; i < rounds && s.phase === 'prep'; i++) { B.smartPrep(s); const b = G.startFight(s).battle; runToEnd(b); G.resolveFight(s, b); if (s.phase === 'salvage') B.smartSalvage(s); } return s; };
@@ -19,6 +20,10 @@ const beside = s => { const d = G.deployed(s).filter(f => !B.helps(f)); let k = 
 { const s = at(3, 3), f = s.fleet[0]; for (const o of s.fleet) { G.unplace(s, o.uid); o.fresh = true; } f.roles = ['picket']; f.power = 'margin'; s.fleet = [f];
   B.formUp(s); const was = { ...f.placed }; G.unplace(s, f.uid); s.wave.ranged = [was]; B.formUp(s);
   ok('it picks another cell when its first choice is ranged', f.placed.cell !== was.cell && f.placed.shell === LOW); }
+{ let near = 0, seen = 0; // a blast of 120 is more than a small or damaged ship should be given
+  for (let seed = 1; seed <= 40; seed++) { const s = G.newRun(seed, 'standard', { f: 1, fields: { 4: 'station' } }); s.round = 4; openField(s, G.colonyDir()); if (!s.field || s.field.id !== 'station') continue; seen++; s.flux = 30;
+    B.casualPrep(s); for (const f of G.deployed(s)) if (grade(s.field, f.placed.shell, f.placed.cell, f) < 0) near++; }
+  ok('Form up keeps small ships off the dying station', seen > 30 && near === 0); }
 { const w = ships => planText({ plan: 'siege', ships }), c = { pattern: 'spear', hull: 'corvette' }, h = { pattern: 'x', hull: 'cruiser' }, r = { pattern: 'rasp', hull: 'destroyer' };
   ok('a siege only promises the guns it has', !/heavy|Rasp/.test(w([c])) && /heavy/.test(w([c, h])) && !/Rasp/.test(w([c, h])) && /Rasp/.test(w([r])) && !/heavy/.test(w([r, c]))); }
 console.log(`\n${n - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0);

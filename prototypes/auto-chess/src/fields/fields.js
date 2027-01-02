@@ -94,7 +94,7 @@ export function grade(f, shell, cell, ship) {
   if (!f) return 0;
   if (f.id === 'geysers') return shell === LOW && f.cells.includes(cell) ? -1 : 0;
   if (f.id === 'debris') return shell === HIGH && f.cells.includes(cell) ? 1 : 0;
-  if (f.id === 'station') return beside(f.cells[0], cell) ? (ship && ['battleship', 'titan'].includes(ship.hull) ? 1 : 0) : 0;
+  if (f.id === 'station') return beside(f.cells[0], cell) ? (!ship ? 0 : ['battleship', 'titan'].includes(ship.hull) && !ship.damaged ? 1 : -1) : 0;
   if (f.id === 'storm') { const p = passes(f, cell); return p && p[0] < 20 && p[1] > 5 ? -1 : 0; }
   return 0;
 }

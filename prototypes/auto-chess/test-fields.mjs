@@ -81,9 +81,10 @@ const each = (b, fn) => { while (!b.over) { b.events.length = 0; step(b); fn(b.t
     each(b, t => { for (const u of b.units) { if (!u.alive || u.fixed) continue; const w = was.get(u.uid); if (w && u.cooldown > 0 && w > u.cooldown) { fast += w - u.cooldown; slow++; } else if (w && w === u.cooldown && w > 0) slow++; was.set(u.uid, u.cooldown); } }); } return fast / slow; };
   const calm = reload(null), storm = reload('storm'), station = reload('station');
   check('guns reload slower in the storm and faster beside the station', storm < calm - 0.02 && station > calm + 0.005, [calm, storm, station].map(x => x.toFixed(3)).join(', ')); }
-{ const b = battle('debris', 3), mine = b.units.filter(u => u.side === 0 && !u.fixed && u.shell === HIGH && b.field.cells.includes(u.cell)).map(u => u.uid), first = []; let hits = 0, ok = true;
-  each(b, (t, es) => { if (t < 3) first.push(...es); for (const e of es) if (e.kind === 'hit') { hits++; const u = b.units.find(q => q.uid === e.uid); if (e.dmg > N.debris.dmg + 1e-6 || u.fixed) ok = false; } });
-  check('a ship that starts in the debris is not hurt by it', first.every(e => !mine.includes(e.uid)), mine.length + ' started inside');
+{ let hits = 0, ok = true, clean = true, inside = 0; // several fights: in any one, nobody may fly into it
+  for (let seed = 3; seed <= 8; seed++) { const b = battle('debris', seed), mine = b.units.filter(u => u.side === 0 && !u.fixed && u.shell === HIGH && b.field.cells.includes(u.cell)).map(u => u.uid); inside += mine.length;
+    each(b, (t, es) => { if (t < 3 && es.some(e => mine.includes(e.uid))) clean = false; for (const e of es) if (e.kind === 'hit') { hits++; const u = b.units.find(q => q.uid === e.uid); if (e.dmg > N.debris.dmg + 1e-6 || u.fixed) ok = false; } }); }
+  check('a ship that starts in the debris is not hurt by it', clean && inside > 0, inside + ' started inside');
   check('flying into it costs 30 at most', ok && hits > 0, hits + ' hits'); }
 { let sum = true; for (const id of FIELD_IDS) { const b = battle(id, 5); let told = 0; each(b, (t, es) => es.forEach(e => { told += e.dmg || 0; })); if (told > 0 && b.fieldHurt[0] + b.fieldHurt[1] <= 0) sum = false; if (b.units.some(u => u.uid < 0 && u.name === 'The field')) sum = false; }
   check('harm by the place is counted, and the place is never a ship', sum); }
