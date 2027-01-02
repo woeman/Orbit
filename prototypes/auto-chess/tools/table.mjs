@@ -4,7 +4,7 @@
 //   node tools/table.mjs <save.json> "pull escrow; form; launch"
 import fs from 'node:fs';
 import * as G from '../src/game.js';
-import { formUp, formCost } from '../src/bot.js';
+import { formUp, formCost, aimedText, againText } from '../src/bot.js';
 import { BOARD, LOW, HIGH, BEARINGS, SHELL_NAMES, dot, zoneOf } from '../src/geo.js';
 import { HULLS, ROLES, ROLE_ORDER, packBonus, DOCTRINE, REFITS, REFIT_ORDER, POWERS, RULES, DEFENCES, DEFENCE_ORDER, COLONY, REINFORCE, PLANS, planText, LEVELS, HUNTER_PATTERNS, VAULT_LEVEL_ROUND, sendBackRefund, roundNo, roundCount } from '../src/data.js';
 import { shipStats, paced, step } from '../src/sim.js';
@@ -157,7 +157,7 @@ for (const line of cmds) {
   else if (c === 'send') r = G.sendBack(s, +a);
   else if (c === 'place') r = G.place(s, +a, b === 'low' ? LOW : HIGH, +d);
   else if (c === 'bench') r = G.unplace(s, +a);
-  else if (c === 'form') { const q = formUp(s); r = { ok: true, msg: (q.aimed && q.aimed.length ? q.aimed[0].name + ' is still in a ranged cell. ' : '') + (q.idle ? q.idle.name + ' is not in this fight, because the fleet is full. Bench ' + q.least.name + ' to swap it in. ' : '') + (q.placed.length ? q.placed.length + (q.placed.length === 1 ? ' ship' : ' ships') + ' in place' + (q.spent > 0 ? ' for ' + q.spent + ' Energy.' : '.') : q.short ? q.short.name + ' needs ' + G.moveCost(q.short) + ' Energy to leave reserve.' : 'Already in formation.') }; }
+  else if (c === 'form') { const q = formUp(s); r = { ok: true, msg: (q.again ? againText(s, q.again) + ' ' : '') + (q.aimed && q.aimed.length ? aimedText(s, q.aimed[0]) + ' ' : '') + (q.idle ? q.idle.name + ' is not in this fight, because the fleet is full. Bench ' + q.least.name + ' to swap it in. ' : '') + (q.placed.length ? q.placed.length + (q.placed.length === 1 ? ' ship' : ' ships') + ' in place' + (q.spent > 0 ? ' for ' + q.spent + ' Energy.' : '.') : q.short ? q.short.name + ' needs ' + G.moveCost(q.short) + ' Energy to leave reserve.' : 'Already in formation.') }; }
   else if (c === 'refit') r = G.refit(s, +a, b, { free: s.parts.includes(b) });
   else if (c === 'repair') r = G.repair(s, +a);
   else if (c === 'patch') r = G.repairColony(s);

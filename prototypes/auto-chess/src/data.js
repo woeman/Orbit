@@ -336,10 +336,10 @@ export const STRIPE = 0.08, STRIPES_MAX = 3;
 // The round a run ends on: eight, unless a campaign moon says otherwise.
 export const lastRound = s => (s.camp ? s.camp.rounds : RULES.rounds);
 // A short run skips the two quiet rounds: it opens on round 3 with the Flux they
-// would have paid, so the first visit to the vault buys a whole fleet. That fleet meets a bigger first
-// wave (`first`), or it would walk over it. Inside,
+// would have paid, so the first visit to the vault buys a whole fleet. Its first
+// two waves are bigger (`early`), or that fleet would walk over them. Inside,
 // rounds keep their usual numbers. The player counts from 1.
-export const SHORT = { from: 3, flux: 16, first: 1.25 };
+export const SHORT = { from: 3, flux: 18, early: [1.25, 1.1] };
 export const roundNo = (s, r = s.round) => r - (s.from || 1) + 1;
 export const roundCount = s => roundNo(s, lastRound(s));
 export const repairCost = hull => Math.ceil(HULLS[hull].cost / 3);

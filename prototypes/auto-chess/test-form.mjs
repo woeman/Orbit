@@ -19,7 +19,9 @@ const beside = s => { const d = G.deployed(s).filter(f => !B.helps(f)); let k = 
   ok('Form up puts nobody in a cell the hunter has the range of', ranged === 0); }
 { const s = at(3, 3), f = s.fleet[0]; for (const o of s.fleet) { G.unplace(s, o.uid); o.fresh = true; } f.roles = ['picket']; f.power = 'margin'; s.fleet = [f];
   B.formUp(s); const was = { ...f.placed }; G.unplace(s, f.uid); s.wave.ranged = [was]; B.formUp(s);
-  ok('it picks another cell when its first choice is ranged', f.placed.cell !== was.cell && f.placed.shell === LOW); }
+  ok('it picks another cell when its first choice is ranged', f.placed.cell !== was.cell && f.placed.shell === LOW);
+  { const g = { ...f, uid: 99, placed: null, fresh: true }; s.fleet.push(g); f.fresh = false; f.hull = 'corvette'; s.wave.ranged = [{ ...f.placed }]; s.roundStart[f.uid] = { ...f.placed };
+    const r = B.formUp(s); ok('filling a berth says who still stands in a ranged cell, and a second press moves them', r.again === f && /again/.test(B.againText(s, f)) && (B.formUp(s), !G.isRanged(s, f))); G.unplace(s, 99); s.fleet.pop(); } }
 { let near = 0, seen = 0; // a blast of 120 is more than a small or damaged ship should be given
   for (let seed = 1; seed <= 40; seed++) { const s = G.newRun(seed, 'standard', { f: 1, fields: { 4: 'station' } }); s.round = 4; openField(s, G.colonyDir()); if (!s.field || s.field.id !== 'station') continue; seen++; s.flux = 30;
     B.casualPrep(s); for (const f of G.deployed(s)) if (grade(s.field, f.placed.shell, f.placed.cell, f) < 0) near++; }

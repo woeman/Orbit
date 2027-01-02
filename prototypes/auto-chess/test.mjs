@@ -193,9 +193,10 @@ const N = 100;
 {
   const res = {};
   for (const style of ['smart', 'random', 'idle']) {
-    let won = 0, secs = 0;
-    for (let i = 1; i <= 60; i++) { const { s } = playRun(i, style); if (s.over.won) won++; secs += s.history.reduce((t, h) => t + h.seconds, 0); }
-    res[style] = { rate: won / 60, secs: secs / 60 };
+    // The careful bot is judged against a band, so it plays more runs: 60 can miss by 7 points either way.
+    const N = style === 'smart' ? 180 : 60; let won = 0, secs = 0;
+    for (let i = 1; i <= N; i++) { const { s } = playRun(i, style); if (s.over.won) won++; secs += s.history.reduce((t, h) => t + h.seconds, 0); }
+    res[style] = { rate: won / N, secs: secs / N };
   }
   check('careful bot survives 60-85% of runs', res.smart.rate >= 0.6 && res.smart.rate <= 0.85, pct(res.smart.rate));
   check('random bot survives under 15%', res.random.rate < 0.15, pct(res.random.rate));

@@ -1725,7 +1725,7 @@ function setupInput() {
     r.placed.forEach((f, i) => { view.enter('a:' + f.uid, 'gate', i * 0.14); });
     if (r.placed.length) { sound.play('gate'); buzz(20); }
     const said = r.placed.length ? (r.moved ? r.moved + (r.moved === 1 ? ' ship shifts' : ' ships shift') + ' position' + (r.spent > 0 ? ' for ' + r.spent + ' Energy.' : '.') : r.placed.length === 1 ? r.placed[0].name + ' takes station.' : r.placed.length + ' ships take station.') : r.short ? r.short.name + ' needs ' + G.moveCost(r.short) + ' Energy to leave reserve, and you have ' + G.energyLeft(s) + '.' : 'Already in formation.';
-    toast(r.aimed && r.aimed.length ? said + ' ' + r.aimed[0].name + ' is still in a ranged cell.' : r.idle ? said + ' ' + r.idle.name + ' is not in this fight, because the fleet is full. Tap its card to swap it with ' + r.least.name + '.' : said);
+    toast(r.aimed && r.aimed.length ? said + ' ' + Bot.aimedText(s, r.aimed[0]) : r.again ? said + ' ' + Bot.againText(s, r.again) : r.idle ? said + ' ' + r.idle.name + ' is not in this fight, because the fleet is full. Tap its card to swap it with ' + r.least.name + '.' : said);
     app.tab = 'fleet'; refresh();
   };
   for (const g of document.querySelectorAll('[data-gauge]')) g.onclick = () => { if (app.s && app.s.phase === 'prep') { sound.play('tap'); openSheet({ gauge: g.dataset.gauge }); } };

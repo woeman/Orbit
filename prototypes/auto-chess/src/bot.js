@@ -126,7 +126,8 @@ export function formUp(s) {
       for (const c of cells) if (!barred.has(shell + ':' + c) && !G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { placed.push(f); break; }
     }
     const short = placed.length ? null : waiting.slice(0, open).find(f => G.moveCost(f) > G.energyLeft(s)); // a free berth, but no Energy to fill it
-    return { placed, moved: 0, spent: had - G.energyLeft(s), short };
+    // Filling a berth leaves the others alone, so say if one of them still stands in a ranged cell.
+    return { placed, moved: 0, spent: had - G.energyLeft(s), short, again: G.deployed(s).find(f => G.isRanged(s, f)) };
   }
   const was = new Map(s.fleet.map(f => [f.uid, f.placed && { ...f.placed }]));
   autoPlace(s, dir, null, { keep: true });
@@ -136,6 +137,10 @@ export function formUp(s) {
   return { placed: moved, moved: JSON.stringify(s.fleet.map(f => f.placed)) === before ? 0 : moved.length, spent: had - G.energyLeft(s),
     aimed: G.deployed(s).filter(f => G.isRanged(s, f)), idle, least };
 }
+
+// Why a ship is still where the hunter is aiming, and what to do about it.
+export const aimedText = (s, f) => f.name + ' is still in a ranged cell' + (G.moveCost(f) > G.energyLeft(s) ? ': moving it costs ' + G.moveCost(f) + ' Energy, and you have ' + G.energyLeft(s) + '.' : '.');
+export const againText = (s, f) => (G.moveCost(f) > G.energyLeft(s) ? aimedText(s, f) : f.name + ' is in a ranged cell. Press Form up again to move it.');
 
 // What Form up would cost right now, for its button. Works on a copy.
 export function formCost(s) {

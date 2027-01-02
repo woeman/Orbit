@@ -154,7 +154,7 @@ export function buildWave(s, colonyDir, force) {
     weights[k] = g.hull[k] * Math.exp(lean(g.see, f, k, learn));
   }
   if (plan === 'siege' && weights.rasp) weights.rasp = Math.max(2.5, weights.rasp * 2);
-  let budget = Math.max(2, Math.round((s.camp ? Camp.waveSize(s) : RULES.waveBudget[s.round - 1]) * levelOf(s).wave * (g.size || 1) * ((s.mods && s.mods.wave) || 1) * (s.from && !s.history.length ? SHORT.first : 1)));
+  let budget = Math.max(2, Math.round((s.camp ? Camp.waveSize(s) : RULES.waveBudget[s.round - 1]) * levelOf(s).wave * (g.size || 1) * ((s.mods && s.mods.wave) || 1) * ((s.from && SHORT.early[s.round - s.from]) || 1)));
   const units = [], rare = boss ? rareFor(s) : null;
   if (rare) { units.push(bossDef(rare).pattern, ...bossDef(rare).escort); budget -= bossDef(rare).cost; }
   else if (boss) { units.push('bell'); budget -= HULLS.titan.points; }

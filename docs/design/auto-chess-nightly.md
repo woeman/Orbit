@@ -133,3 +133,41 @@ Tap a hunter ship during a fight, for free, and the fleet goes for it.
 **Reported, not changed:** rounds 5 to 7 were tense for most players on Standard this time, but still safe for a fleet of giants and for two phone runs. The colony often loses exactly 240 in rounds 5 to 7, because the bulkheads seal: after that nothing is at stake for it. All guns is still weak. The fight camera can sit on bare moon while the fight is at the edge.
 
 **Not checked:** a real phone (the swipe fix above all), sound by ear.
+
+## 3 January 2027 (branch `claude/nightly-2027-01-03`)
+
+Built on the live game, because the nights of 30 December (Press on), 31 December, 1 January and 2 January were still waiting for Will.
+
+Eleven AI player sessions: three on the live game (five runs, one on the phone page), then eight on the bold idea across three versions.
+
+**Fixed**
+
+- Form up put ships side by side, where one bursting shell hits them all. From round 3 it leaves gaps, except beside ships that help their neighbours. 25 fleets had 25 touching pairs before, and 3 now. Burst damage fell from 82 to 62 a fight (70 scripted casual runs).
+- Filling a berth with Form up could drop a ship in a cell the hunter has the range of. It no longer does. It also says when another ship still stands in one, and what a move would cost.
+- Form up set small and damaged ships beside the dying station, whose blast destroys them. Ships lost to it fell from 86 to 35 in 308 scripted fights.
+- A siege promised "heavy guns" when the wave had none.
+- `test.mjs`: the careful bot plays 180 runs instead of 60 against the same 60 to 85% band (80% now, 87% on the first 60 alone). `test-fields.mjs` looks at six debris fights instead of one.
+
+`test-form.mjs` covers Form up and the siege.
+
+**The bold idea, kept: the short run**
+
+From the second run on, the title offers "Full · 8 waves" or "Short · 6 waves". A short run skips the two quiet waves and pays 18 Flux up front, so the first vault visit buys a fleet of four. Its first two waves are bigger. Everything from the old round 3 to the boss is there. Not for the daily, duels or Saturn. Its own switch is in Settings ("Short runs"). Numbers: `SHORT` in `src/data.js`. Tests: `test-short.mjs`. A shared link carries a `q`.
+
+- **Version 1** (16 Flux, normal waves): 2 keep, 1 change. Too rich, and the first wave was no fight.
+- **Version 2** (bigger first wave, no sky to choose before the vault): 2 change. Still soft early.
+- **Version 3** (18 Flux, the first two waves 25% and 10% bigger): 2 keep, 1 change. The rule set beforehand was that most of the three had to say keep.
+- **Tally:** 4 keep, 4 change, 0 remove. All eight would pick it for a quick session, two of them with conditions.
+- **Watch for:** the players disagree about the first wave (two too easy or easy, one too hard), and Flux seldom forces a choice on the first visit.
+
+| Scripted players, careful / casual | Full run | Short run |
+|---|---|---|
+| Calm | not run tonight | 100% / 88% |
+| Standard | 79% / 35% | 53 to 58% / 37 to 40% |
+| Relentless | not run tonight | 17% / 9% |
+
+**Balance:** waves in a full run are unchanged, but anyone who uses Form up is safer. Standard with every extra on: 79% careful and 35% casual (200 seeds), against about 70% and 29% before.
+
+**Reported, not changed:** Form up needs a second press after a purchase. It spends Energy a player may want for an order (the button shows the price). Flux piles up. Two ships say the same line at high Exposure, which is deliberate.
+
+**Not checked:** a real phone, sound by ear.
