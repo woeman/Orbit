@@ -47,13 +47,23 @@ function fleetFit(s, v) {
 
 // Cells for a role, best first, around a guessed approach direction.
 // field: the round's hazard. Bad cells go to the back; a good one wins among cells about as well placed.
-export function formationCells(roleName, approachDir, field, ship) {
+// crowd: how many ships already stand beside a cell, or nothing.
+export function formationCells(roleName, approachDir, field, ship, crowd) {
   const want = { picket: [LOW, 0.95], lance: [HIGH, 0.7], shade: [LOW, -0.5], harrier: [HIGH, 0.2] }[roleName];
   const [shell, target] = want;
-  const off = c => Math.abs(dot(BOARD[c].dir, approachDir) - target) - 0.3 * (field ? grade(field, shell, c, ship) : 0);
+  const off = c => Math.abs(dot(BOARD[c].dir, approachDir) - target) - 0.3 * (field ? grade(field, shell, c, ship) : 0) + (crowd ? GAP * crowd(shell, c) : 0);
   const cells = BOARD.map(c => c.id).sort((a, b) => off(a) - off(b));
   return { shell, cells };
 }
+
+// From round 3 the hunter's big guns burst, and a shell on one ship hurts the
+// ships beside it, so the planner leaves gaps. Ships that help their neighbours stay close.
+export const GAP = 0.35;
+export const helps = f => f.refits.includes('relay') || f.power === 'hush' || f.power === 'receiver' || (SIGNATURES[f.power] || {}).kind === 'rally';
+const crowding = (s, f) => (s.round < 3 || s.duel || helps(f) ? null
+  : (shell, c) => BOARD[c].neighbours.filter(n => { const o = G.occupant(s, shell, n); return o && o !== f && !helps(o); }).length);
+// Cells the hunter has the range of this round.
+const rangedCells = s => new Set(((s.wave && s.wave.ranged) || []).map(c => c.shell + ':' + c.cell));
 
 // Place the fleet round a facing direction without overspending Energy.
 // New ships place free; ships that have fought move only if Energy allows,
@@ -84,12 +94,12 @@ export function autoPlace(s, approachDir, captions, { keep = false } = {}) {
     if (!f.placed || c <= budget) { if (f.placed) budget -= c; movers.push(f); }
   }
   // A ship the hunter has the range of must not land back in the same cell.
-  const barred = new Set(((s.wave && s.wave.ranged) || []).map(c => c.shell + ':' + c.cell));
+  const barred = rangedCells(s);
   for (const f of movers) if (f.placed) G.unplace(s, f.uid);
   let n = G.deployed(s).length;
   for (const f of movers) {
     if (n >= G.cap(s)) break;
-    const { shell, cells } = want(f);
+    const { shell, cells } = formationCells(f.roles[0], from(f), field, f, crowding(s, f));
     for (const c of cells) {
       if (!barred.has(shell + ':' + c) && !G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { n++; break; }
     }
@@ -110,9 +120,10 @@ export function formUp(s) {
   const open = G.cap(s) - G.deployed(s).length;
   const placed = [];
   if (waiting.length && open > 0) {
+    const barred = rangedCells(s);
     for (const f of waiting.slice(0, open)) {
-      const { shell, cells } = formationCells(f.roles[0], f.power === 'under' ? G.colonyDir() : f.roles[0] === 'shade' && s.scanned ? G.approachDirOf(s) : dir, s.field, f);
-      for (const c of cells) if (!G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { placed.push(f); break; }
+      const { shell, cells } = formationCells(f.roles[0], f.power === 'under' ? G.colonyDir() : f.roles[0] === 'shade' && s.scanned ? G.approachDirOf(s) : dir, s.field, f, crowding(s, f));
+      for (const c of cells) if (!barred.has(shell + ':' + c) && !G.occupant(s, shell, c) && G.place(s, f.uid, shell, c).ok) { placed.push(f); break; }
     }
     const short = placed.length ? null : waiting.slice(0, open).find(f => G.moveCost(f) > G.energyLeft(s)); // a free berth, but no Energy to fill it
     return { placed, moved: 0, spent: had - G.energyLeft(s), short };

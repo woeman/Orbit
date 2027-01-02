@@ -278,7 +278,13 @@ export const PLANS = {
 };
 
 // The same words, true of this wave: most sieges bring no Rasps.
-export const planText = w => (w.plan === 'siege' && !w.ships.some(x => x.pattern === 'rasp') ? 'Its heavy guns come straight for the colony.' : PLANS[w.plan].text);
+// and a small siege has no heavy guns either.
+const HEAVY = ['cruiser', 'battleship', 'titan'];
+export const planText = w => {
+  if (w.plan !== 'siege') return PLANS[w.plan].text;
+  const rasp = w.ships.some(x => x.pattern === 'rasp'), heavy = w.ships.some(x => HEAVY.includes(x.hull));
+  return (rasp && heavy ? 'Rasps and heavy guns come' : rasp ? 'Rasps come' : heavy ? 'Its heavy guns come' : 'Its guns come') + ' straight for the colony.';
+};
 
 // How hard the hunter pushes. Chosen on the title screen.
 export const LEVELS = {
