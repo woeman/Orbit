@@ -14,7 +14,7 @@ export function playRun(seed, style, level, x = process.env.X ? Object.fromEntri
     else if (style === 'repeat') B.repeatPrep(s, 0);
     else if (style === 'varied') B.variedPrep(s);
     else if (style === 'random') B.randomPrep(s);
-    else if (style === 'idle') { if (s.round === 1) B.repeatPrep(s, 0); }
+    else if (style === 'idle') { if (!s.history.length) B.repeatPrep(s, 0); }
     const f = G.startFight(s);
     if (!f.ok) { s.phase = 'over'; s.over = { won: false, why: f.msg }; break; }
     if (G.ordersOn(s)) fightOut(f.battle); else runToEnd(f.battle);

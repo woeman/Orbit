@@ -3,7 +3,7 @@
 // removes one from the game for good. main.js calls in here; nothing in the
 // rules depends on this file.
 import { settings, records, loadRun, clearRun } from '../store.js';
-import { LEVELS, RULES } from '../data.js';
+import { LEVELS, RULES, SHORT, roundNo } from '../data.js';
 import { dailyFor, dayKey, dayName, isDay, score, streak, shareText, MAX_SCORE } from './daily.js';
 import { modText } from './mods.js';
 import { CHARTERS, charterOf, earned } from './charters.js';
@@ -15,7 +15,7 @@ import { log, saveLog } from './log.js';
 import * as War from '../campaign/ui.js';
 import { lossBase } from '../game.js';
 
-export const SHIPPED = { daily: true, unlocks: true, bosses: true, sectors: true, fields: true, orders: true };
+export const SHIPPED = { daily: true, unlocks: true, bosses: true, sectors: true, fields: true, orders: true, short: true };
 export const on = k => SHIPPED[k] && settings[k] !== false;
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -23,20 +23,23 @@ let host = null; // { showModal, closeModal, toast, play, refresh, startRun, tit
 export const connect = h => { host = h; };
 
 // ---------- which extras a run plays with ----------
-const tidy = x => (x.b || x.s || x.f || x.o || x.charter || x.daily ? x : null);
+const tidy = x => (x.b || x.s || x.f || x.o || x.q || x.charter || x.daily ? x : null);
 const base = () => ({ ...(on('bosses') ? { b: 1 } : {}), ...(on('sectors') ? { s: 1 } : {}), ...(on('fields') ? { f: 1 } : {}), ...(on('orders') ? { o: 1 } : {}) });
 const charterNow = () => (on('unlocks') && log.charters.includes(log.charter) ? log.charter : 'standard');
+// Short runs are offered from the second run on, beside the difficulty.
+export const canShort = () => on('short') && records().runs > 0;
+const shortOn = () => canShort() && settings.length === 'short';
 export function freshExtras() {
   const c = charterNow();
-  return tidy({ ...base(), ...(c !== 'standard' ? { charter: c } : {}) });
+  return tidy({ ...base(), ...(shortOn() ? { q: 1 } : {}), ...(c !== 'standard' ? { charter: c } : {}) });
 }
 // A shared address carries its extras after a ~, so it replays the same run.
-export function hashTail(x) { return x ? '~' + (x.b ? 'b' : '') + (x.s ? 's' : '') + (x.f ? 'f' : '') + (x.o ? 'o' : '') + (x.charter ? '.' + x.charter : '') + (x.daily ? '.' + x.daily : '') : ''; }
+export function hashTail(x) { return x ? '~' + (x.b ? 'b' : '') + (x.s ? 's' : '') + (x.f ? 'f' : '') + (x.o ? 'o' : '') + (x.q ? 'q' : '') + (x.charter ? '.' + x.charter : '') + (x.daily ? '.' + x.daily : '') : ''; }
 export function extrasFromHash(hash) {
   if (!/seed-\d/.test(hash)) return undefined;
-  const m = hash.match(/~([bsfo]*)((?:\.[\w-]+)*)/);
+  const m = hash.match(/~([bsfoq]*)((?:\.[\w-]+)*)/);
   if (!m) return null;
-  const x = { ...(m[1].includes('b') ? { b: 1 } : {}), ...(m[1].includes('s') ? { s: 1 } : {}), ...(m[1].includes('f') ? { f: 1 } : {}), ...(m[1].includes('o') ? { o: 1 } : {}) };
+  const x = { ...(m[1].includes('b') ? { b: 1 } : {}), ...(m[1].includes('s') ? { s: 1 } : {}), ...(m[1].includes('f') ? { f: 1 } : {}), ...(m[1].includes('o') ? { o: 1 } : {}), ...(m[1].includes('q') ? { q: 1 } : {}) };
   for (const t of m[2].split('.').filter(Boolean)) { if (isDay(t)) x.daily = t; else if (CHARTERS.some(c => c.id === t && c.id !== 'standard')) x.charter = t; }
   return tidy(x);
 }
@@ -88,7 +91,7 @@ function logScreen() {
 // ---------- settings ----------
 export const settingsRows = row => {
   const r = [['daily', 'Daily challenge', 'One shared run a day, with a twist'], ['unlocks', 'Charters', 'New ways to start a run, earned by playing'],
-    ['bosses', 'Rare bosses', 'Sometimes something else leads the last wave. Off also stops the Grave Bell tolling'], ['sectors', 'Strange sectors', 'Before rounds 3, 5 and 7, choose the sky you fight under'], ['fields', 'Battlefields', 'In rounds 2, 4 and 6 (only 4 and 6 on Calm) the moon takes part: vents, storms, debris or a dying station'], ['orders', 'Fleet orders', 'Energy you save before a launch pays for orders during the fight. Later waves are slightly bigger. Not in the war for Saturn']].filter(x => SHIPPED[x[0]]);
+    ['bosses', 'Rare bosses', 'Sometimes something else leads the last wave. Off also stops the Grave Bell tolling'], ['sectors', 'Strange sectors', 'Before rounds 3, 5 and 7, choose the sky you fight under'], ['fields', 'Battlefields', 'In rounds 2, 4 and 6 (only 4 and 6 on Calm) the moon takes part: vents, storms, debris or a dying station'], ['orders', 'Fleet orders', 'Energy you save before a launch pays for orders during the fight. Later waves are slightly bigger. Not in the war for Saturn'], ['short', 'Short runs', 'A choice on the title, after your first run: six waves, with enough Flux to buy a whole fleet at the start']].filter(x => SHIPPED[x[0]]);
   return r.length ? `<div class="sect">Replay extras, from your next run</div>${r.map(x => row(...x)).join('')}` : '';
 };
 
@@ -115,7 +118,7 @@ export function between(s) {
 }
 function sectorChoice(s) {
   const stray = HUNTER_PATTERNS[STRAYS[s.round]].name;
-  host.showModal(`<div class="eyebrow">Round ${s.round} / strange sector</div><h1>Choose your sky</h1>
+  host.showModal(`<div class="eyebrow">Round ${roundNo(s)} / strange sector</div><h1>Choose your sky</h1>
     <p>Enceladus can cross one of these for a single fight. The rule applies to both sides. One extra ${esc(stray)} joins the wave, and you are paid if you stop it.</p>
     <div class="opts">${s.sector.options.map(k => { const c = SECTORS[k]; return `<button class="choice sector" style="--tint:${c.tint}" data-sector="${k}"><span class="opt-txt"><b>${esc(c.name)}</b><small>${esc(c.text)}</small><span class="opt-rule">${esc(c.rule)}</span><span class="opt-pwr">Stop the wave: ${esc(prizeText(s, k))}</span></span></button>`; }).join('')}
       <button data-sector="none"><span class="opt-txt"><b>Stay in ordinary space</b><small>No strange rule, no extra ship, no pay</small></span></button></div>`);
@@ -194,4 +197,4 @@ export function bindEnd(s, out) {
     try { await navigator.clipboard.writeText(text); host.toast('Copied.'); } catch { host.toast('This browser would not let the page copy.'); }
   };
 }
-export const runLabel = s => [s.x && s.x.daily ? 'Daily, ' + dayName(s.x.daily) : null, s.x && s.x.charter ? charterOf(s.x.charter).name : null].filter(Boolean).map(t => ' // ' + esc(t)).join('');
+export const runLabel = s => [s.from ? 'Short run' : null, s.x && s.x.daily ? 'Daily, ' + dayName(s.x.daily) : null, s.x && s.x.charter ? charterOf(s.x.charter).name : null].filter(Boolean).map(t => ' // ' + esc(t)).join('');

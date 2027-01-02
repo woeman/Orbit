@@ -2,6 +2,7 @@
 // ties it to its rule while it fights, its second act and its end. Everything
 // here reads the battle and never changes it. The rules are in battle.js, the
 // words in bosses.js and the music in boss-music.js.
+import { roundNo } from '../data.js';
 import { bossOf, bossDef, bossText } from './bosses.js';
 import { INK } from '../fx.js';
 import { sound } from '../audio.js';
@@ -109,7 +110,7 @@ export function enterBoss(s, b, rate) {
   sound.boss(id, (LONG - 0.4) / rate, s.exposure / 100);
   const ships = b.units.filter(x => x.side === 1 && !x.arriveAt && !x.dormant);
   ENTER[id]({ later, text, name: s.wave.copied || '', boss: () => h.view.blastVec(u.pos),
-    say: (life, eyebrow, cls = 'boss') => h.banner(eyebrow || 'Round ' + s.round + ' · main fleet', text.title, cls, life / rate),
+    say: (life, eyebrow, cls = 'boss') => h.banner(eyebrow || 'Round ' + roundNo(s) + ' · main fleet', text.title, cls, life / rate),
     drop: t => { h.view.enter(h.keyOf(u), 'drop', t); let i = 0; for (const x of ships) if (x !== u) h.view.enter(h.keyOf(x), 'drop', t + 0.35 + 0.09 * i++); later(t + 0.2, () => h.view.closeUp(u.pos, 1.8, 5.6, 0.1)); } });
   showBar();
   return LONG / rate;

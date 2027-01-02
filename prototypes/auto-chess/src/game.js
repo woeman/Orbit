@@ -3,7 +3,7 @@
 // the page and the bots drive it through the same commands.
 import { BOARD, CELL_COUNT, LOW, HIGH, APPROACH, BEARINGS, dot, scale, norm, add, zoneOf } from './geo.js';
 import { HULLS, ROLES, ROLE_ORDER, REFITS, REFIT_ORDER, VAULT, DERELICTS, HUNTER_PATTERNS, RULES, HUNTER, VAULT_LEVEL_ROUND,
-  MOVE_ENERGY, COLONY, DEFENCES, LEVELS, REINFORCE, fleetCapAt, repairCost, sendBackRefund, lastRound } from './data.js';
+  MOVE_ENERGY, COLONY, DEFENCES, LEVELS, REINFORCE, fleetCapAt, repairCost, sendBackRefund, lastRound, SHORT, roundNo } from './data.js';
 import { deskOf } from './ships.js';
 import { rng, hashStr, createBattle, roleCounts, packSize, tierOf, SURFACE_R } from './sim.js';
 import { addMods } from './replay/mods.js';
@@ -29,7 +29,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const sub = (seed, ...tags) => hashStr(seed + ':' + tags.join(':'));
 
 // x: which replay extras this run plays with, or null for a plain run.
-// { b: rare bosses, s: strange sectors, f: battlefield hazards, fields: { round: hazard } to set them by hand, charter: id, moon: campaign moon, daily: 'YYYY-MM-DD' }
+// { b: rare bosses, s: strange sectors, f: battlefield hazards, fields: { round: hazard } to set them by hand, q: short run, charter: id, moon: campaign moon, daily: 'YYYY-MM-DD' }
 export function newRun(seed, level = 'standard', x = null) {
   const s = {
     seed: seed >>> 0, round: 1, phase: 'prep', level: LEVELS[level] ? level : 'standard', plans: {}, planLog: [], flux: RULES.startFlux + LEVELS[LEVELS[level] ? level : 'standard'].flux, exposure: 0, lastWon: false,
@@ -50,6 +50,7 @@ function applyExtras(s, x) {
   s.x = { ...x };
   const m = s.mods = addMods(x.charter && charterOf(x.charter).mods, x.daily && dailyFor(x.daily).twist.mods, ...(x.moon ? Camp.startMods(x) : []));
   if (x.o) m.wave = (m.wave || 1) * ORDER.wave; // a fleet that can be commanded meets a bigger wave
+  if (x.q && !x.moon && !x.daily) { s.from = s.round = SHORT.from; s.flux += SHORT.flux; }
   s.flux += m.flux || 0;
   s.exposure += m.exposure || 0;
   s.colony.hp += m.colony || 0;
@@ -183,7 +184,7 @@ export function pull(s, vaultId) {
   if (s.phase !== 'prep') return fail('Not now.');
   const v = s.vault.find(x => x.id === vaultId);
   if (!v) return fail('That ship is not in the vault.');
-  if (!vaultOpen(s, v)) return fail('That vault level opens at round ' + levelRound(s, v.level) + '.');
+  if (!vaultOpen(s, v)) return fail('That vault level opens at round ' + roundNo(s, levelRound(s, v.level)) + '.');
   if (!(s.offers || []).includes(vaultId) && s.held !== vaultId) return fail('That ship is not on offer this round.');
   const cost = HULLS[v.hull].cost;
   if (s.flux < cost) return fail('Not enough Flux.');
@@ -335,7 +336,7 @@ export function buildWave(s) { Hunter.buildWave(s, colonyDir()); }
 export const { habits, bearingWeakness, learnedLines } = Hunter;
 // Give the hunter its notes from an earlier run, before the first round starts.
 export function meetAgain(s, dossier) {
-  if (!dossier || (s.x && s.x.daily) || s.round !== 1 || s.phase !== 'prep' || s.memory.length) return;
+  if (!dossier || (s.x && s.x.daily) || roundNo(s) !== 1 || s.phase !== 'prep' || s.memory.length) return;
   s.dossier = clone(dossier); s.hunterSaid = []; s.hunterSubjects = []; s.hunterSubject = null;
   buildWave(s);
 }

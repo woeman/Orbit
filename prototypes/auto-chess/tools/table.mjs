@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import * as G from '../src/game.js';
 import { formUp, formCost } from '../src/bot.js';
 import { BOARD, LOW, HIGH, BEARINGS, SHELL_NAMES, dot, zoneOf } from '../src/geo.js';
-import { HULLS, ROLES, ROLE_ORDER, packBonus, DOCTRINE, REFITS, REFIT_ORDER, POWERS, RULES, DEFENCES, DEFENCE_ORDER, COLONY, REINFORCE, PLANS, planText, LEVELS, HUNTER_PATTERNS, VAULT_LEVEL_ROUND, sendBackRefund } from '../src/data.js';
+import { HULLS, ROLES, ROLE_ORDER, packBonus, DOCTRINE, REFITS, REFIT_ORDER, POWERS, RULES, DEFENCES, DEFENCE_ORDER, COLONY, REINFORCE, PLANS, planText, LEVELS, HUNTER_PATTERNS, VAULT_LEVEL_ROUND, sendBackRefund, roundNo, roundCount } from '../src/data.js';
 import { shipStats, paced, step } from '../src/sim.js';
 import { FIELDS, cellNote } from '../src/fields/fields.js';
 import { ORDERS, ORDER, ORDER_LIST, give } from '../src/orders.js';
@@ -69,8 +69,8 @@ function waiting(s) {
   return null;
 }
 function look(s) {
-  if (s.phase === 'over') { p(`RUN OVER. ${s.over.won ? 'SURVIVED' : 'LOST'}: ${s.over.why} Rounds: ${s.history.map(h => h.round + ':' + h.result).join(' ')}. Exposure ${s.exposure}, colony ${s.colony.hp}.`); return; }
-  p(`== Round ${s.round}/${RULES.rounds} (${LEVELS[s.level].name}) | Flux ${s.flux} | ${s.phase === 'prep' ? 'Energy ' + G.energyLeft(s) + '/' + G.energyMax(s) + ' | ' : ''} Exposure ${s.exposure}/100 | Colony ${s.colony.hp}/${COLONY.hp}, mends ${LEVELS[s.level].mend} a round, patch costs ${G.patchCost(s)}${s.colony.known ? ' (known to hunter)' : ''} | Fleet ${G.deployed(s).length}/${G.cap(s)} placed`);
+  if (s.phase === 'over') { p(`RUN OVER. ${s.over.won ? 'SURVIVED' : 'LOST'}: ${s.over.why} Rounds: ${s.history.map(h => roundNo(s, h.round) + ':' + h.result).join(' ')}. Exposure ${s.exposure}, colony ${s.colony.hp}.`); return; }
+  p(`== Round ${roundNo(s)}/${roundCount(s)} (${LEVELS[s.level].name}) | Flux ${s.flux} | ${s.phase === 'prep' ? 'Energy ' + G.energyLeft(s) + '/' + G.energyMax(s) + ' | ' : ''} Exposure ${s.exposure}/100 | Colony ${s.colony.hp}/${COLONY.hp}, mends ${LEVELS[s.level].mend} a round, patch costs ${G.patchCost(s)}${s.colony.known ? ' (known to hunter)' : ''} | Fleet ${G.deployed(s).length}/${G.cap(s)} placed`);
   if (s.phase === 'salvage') { s.salvage.forEach((o, i) => p(`  Salvage ${i + 1}: ${o.title}. ${o.text} ${o.kind === 'derelict' ? POWERS[o.id] || '' : ''}`)); return; }
   if (sectorOf(s)) p(`Sector: ${SECTORS[sectorOf(s)].name}. ${SECTORS[sectorOf(s)].rule} Stop the wave: ${prizeText(s, sectorOf(s))}`);
   if (s.field) p(`Battlefield: ${FIELDS[s.field.id].name}. ${FIELDS[s.field.id].rule} ${FIELDS[s.field.id].plan} Cells: ${(s.field.cells || BOARD.filter(c => cellNote(s.field, LOW, c.id)).map(c => c.id + ' (' + cellNote(s.field, LOW, c.id) + ')')).join(', ')}`);
@@ -96,7 +96,7 @@ function fight(s, orders = []) {
   const plan = orders.map(x => x.split('@')).map(([id, at]) => ({ id, at: +at || 0 }));
   const r = G.startFight(s); if (!r.ok) return r;
   const b = r.battle, by = new Map(b.units.map(u => [u.uid, u])), fired = new Map();
-  p(`-- Fight, round ${s.round}: contact from ${BEARINGS[s.wave.approach].name}`);
+  p(`-- Fight, round ${roundNo(s)}: contact from ${BEARINGS[s.wave.approach].name}`);
   while (!b.over) {
     for (const o of plan) if (!o.done && b.tick >= o.at * RULES.tickHz) { o.done = true; const r = give(b, o.id); p('  ' + o.at + 's order ' + (r.ok ? ORDERS[o.id].name + '.' : 'REFUSED: ' + r.msg) + ' In sight then: ' + b.units.filter(u => u.side === 1 && u.alive && b.seen[0].has(u.uid)).length + ' hunter ships, fleet hull ' + Math.round(b.units.filter(u => u.side === 0 && !u.fixed).reduce((n, u) => n + u.hp, 0))); }
     step(b);
@@ -132,6 +132,7 @@ function start(seed = 1, level = 'standard', extra = '') {
   if (extra === 'plain') return G.newRun(+seed, level);
   const x = { b: 1, s: 1, f: 1, o: 1 };
   if (isDay(extra)) { const d = dailyFor(extra); p(`Daily challenge: ${d.twist.name}. ${d.twist.note} ${modText(d.twist.mods).join(', ')}`); return G.newRun(d.seed, d.level, { ...x, daily: extra }); }
+  if (extra === 'short') return G.newRun(+seed, level, { ...x, q: 1 });
   if (extra) { const c = charterOf(extra); x.charter = c.id; p(`Charter: ${c.name}. ${c.note} ${modText(c.mods).join(', ')}`); }
   return G.newRun(+seed, level, x);
 }
@@ -149,7 +150,7 @@ for (const line of cmds) {
   else if (c === 'hunter') { s.wave.lines.forEach(l => p('  ' + l)); if (s.scanned) wave(s); }
   else if (c === 'cells') for (const x of BOARD) p('  ' + cellLabel(s, x.id) + ' next to ' + x.neighbours.join(','));
   else if (c === 'parts') { for (const k of REFIT_ORDER) p(`  ${k}: ${REFITS[k].name} ${REFITS[k].cost} Flux. ${REFITS[k].blurb}`); for (const k of DEFENCE_ORDER) p(`  build ${k}: ${DEFENCES[k].name} ${DEFENCES[k].cost} Flux. ${DEFENCES[k].blurb}`); }
-  else if (c === 'ship') { const f = s.fleet.find(x => x.uid === +a) || s.vault.find(x => x.id === a); p(f ? `${f.name}: ${shipLine(f, s.fleet.includes(f) ? G.playerRoleCounts(s) : null)}. ${f.roles.map(x => ROLES[x].name + ': ' + ROLES[x].blurb).join(' ')} Send back +${sendBackRefund(f.hull)} Flux.${f.level > 1 && !G.vaultOpen(s, f) ? ' Opens round ' + VAULT_LEVEL_ROUND[f.level] : ''}` : 'No such ship.'); }
+  else if (c === 'ship') { const f = s.fleet.find(x => x.uid === +a) || s.vault.find(x => x.id === a); p(f ? `${f.name}: ${shipLine(f, s.fleet.includes(f) ? G.playerRoleCounts(s) : null)}. ${f.roles.map(x => ROLES[x].name + ': ' + ROLES[x].blurb).join(' ')} Send back +${sendBackRefund(f.hull)} Flux.${f.level > 1 && !G.vaultOpen(s, f) ? ' Opens round ' + roundNo(s, VAULT_LEVEL_ROUND[f.level]) : ''}` : 'No such ship.'); }
   else if (c === 'pull') r = G.pull(s, a);
   else if (c === 'hold') r = G.holdOffer(s, a);
   else if (c === 'reroll') r = G.rerollOffers(s);

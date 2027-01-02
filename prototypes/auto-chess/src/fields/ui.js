@@ -4,7 +4,7 @@
 import { FIELDS, N, spotAt, cellNote } from './fields.js';
 import { nextStrike, inside } from './battle.js';
 import { STATION_R } from './view.js';
-import { RULES } from '../data.js';
+import { RULES, roundNo } from '../data.js';
 import { BOARD, SHELL_R, LOW, dot, scale } from '../geo.js';
 import { INK } from '../fx.js';
 import { isTaught, teach } from '../store.js';
@@ -29,7 +29,7 @@ function warnOnce(s) {
   const d = of(s), id = 'field-' + s.field.id;
   if (isTaught(id)) { h.toast(d.name + ' this round. Tap its tag to read it.'); h.play('scan'); return; } // the full card once, then a word
   teach(id);
-  h.showModal(`<div class="eyebrow">Round ${s.round} / the battlefield</div><h1 style="color:${d.tint}">${esc(d.name)}</h1><p class="story">${esc(d.text)}</p>${facts(d)}
+  h.showModal(`<div class="eyebrow">Round ${roundNo(s)} / the battlefield</div><h1 style="color:${d.tint}">${esc(d.name)}</h1><p class="story">${esc(d.text)}</p>${facts(d)}
     <div class="opts"><button class="primary" id="fGo"><b>Show me →</b></button></div>`);
   h.play('scan');
   $('fGo').onclick = () => { h.closeModal(); look(s.field); };

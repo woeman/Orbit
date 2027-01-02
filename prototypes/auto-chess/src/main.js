@@ -1,7 +1,7 @@
 // Page controller: wires the run state, the battle sim, the 3D view and the HUD.
 import { View } from './render.js';
 import { BOARD, SHELL_R, LOW, HIGH, APPROACH, BEARINGS, cellPos, dot, dist, lineOfSight } from './geo.js';
-import { HULLS, HULL_ORDER, ROLES, ROLE_ORDER, DOCTRINE, REFITS, REFIT_ORDER, POWERS, DERELICTS, RULES, VAULT_LEVEL_ROUND, repairCost, sendBackRefund, ATTACKS, DEFENCES, DEFENCE_ORDER, REINFORCE, COLONY, PLANS, planText, LEVELS, HUNTER_PATTERNS, HUNTER, PACK, packBonus, modelKey, lastRound } from './data.js';
+import { roundNo, roundCount, HULLS, HULL_ORDER, ROLES, ROLE_ORDER, DOCTRINE, REFITS, REFIT_ORDER, POWERS, DERELICTS, RULES, VAULT_LEVEL_ROUND, repairCost, sendBackRefund, ATTACKS, DEFENCES, DEFENCE_ORDER, REINFORCE, COLONY, PLANS, planText, LEVELS, HUNTER_PATTERNS, HUNTER, PACK, packBonus, modelKey, lastRound } from './data.js';
 import { UI_ASSETS } from 'virtual:ui-assets';
 import { SCENE_KEYS } from 'virtual:art-keys';
 import { asset } from './assets.js';
@@ -219,7 +219,7 @@ function startRun(mode, seed, level, saved, x) {
 // first time, one line of another ending after that.
 function storyOpening(then) {
   const s = app.s;
-  if (s.round !== 1 || (s.fleet.length && !s.camp) || s.history.length) return then();
+  if (roundNo(s) !== 1 || (s.fleet.length && !s.camp && !(s.x && s.x.q)) || s.history.length) return then();
   const o = Story.opening(s, !records().runs && !isTaught('prologue'));
   showModal(`${scene('room')}<div class="eyebrow">${esc(o.eyebrow)}</div><h1>${esc(o.title)}</h1>
     ${o.text.map(p => `<p class="story">${esc(p)}</p>`).join('')}
@@ -272,8 +272,8 @@ function refresh() {
   $('fightBar').style.display = fight ? 'flex' : 'none';
   $('feed').style.display = fight ? 'flex' : 'none';
 
-  $('roundV').textContent = s.round + '/' + lastRound(s);
-  $('fRound').textContent = s.round + '/' + lastRound(s);
+  $('roundV').textContent = roundNo(s) + '/' + roundCount(s);
+  $('fRound').textContent = roundNo(s) + '/' + roundCount(s);
   $('fExp').textContent = s.exposure + (fight && app.leak ? ' +' + app.leak : ''); $('fExp').parentNode.classList.toggle('hot', s.exposure >= 60); $('fExp').parentNode.style.display = s.duel ? 'none' : '';
   $('fluxV').textContent = s.flux;
   $('expV').textContent = s.exposure;
@@ -387,7 +387,7 @@ function vaultCard(v) {
   return `<button class="card ${open ? '' : 'locked'} ${app.sel === 'v' + v.id ? 'sel' : ''}" data-vault="${v.id}">
     <div class="card-pic">
       <img src="${shipThumb(v.hull, 0)}" alt="${esc(HULLS[v.hull].name)}">
-      ${held ? '<span class="card-badge held">Held</span>' : (!open ? `<span class="card-badge">Rnd ${G.levelRound(app.s, v.level)}</span>` : '')}
+      ${held ? '<span class="card-badge held">Held</span>' : (!open ? `<span class="card-badge">Rnd ${roundNo(app.s, G.levelRound(app.s, v.level))}</span>` : '')}
       <span class="card-cost">${HULLS[v.hull].cost} Flux</span>
     </div>
     <div class="card-body">
@@ -561,7 +561,7 @@ function openSheet(what, quiet) {
       </div>
       ${powerPlate(v)}
       <div class="row" style="margin:6px 0">
-        <button class="primary" id="shPull" ${!open || s.flux < HULLS[v.hull].cost || s.phase !== 'prep' ? 'disabled' : ''}><b>${open ? 'Pull · ' + HULLS[v.hull].cost + ' Flux →' : 'Opens round ' + G.levelRound(s, v.level)}</b><small>${G.fleetRoom(s) ? (G.deployed(s).length >= G.cap(s) ? 'Goes to reserve: ' + G.cap(s) + ' already placed' : 'Arrives before the fight') : 'Fleet is full: return a ship first'}</small></button>
+        <button class="primary" id="shPull" ${!open || s.flux < HULLS[v.hull].cost || s.phase !== 'prep' ? 'disabled' : ''}><b>${open ? 'Pull · ' + HULLS[v.hull].cost + ' Flux →' : 'Opens round ' + roundNo(s, G.levelRound(s, v.level))}</b><small>${G.fleetRoom(s) ? (G.deployed(s).length >= G.cap(s) ? 'Goes to reserve: ' + G.cap(s) + ' already placed' : 'Arrives before the fight') : 'Fleet is full: return a ship first'}</small></button>
         ${s.duel ? '' : `<button id="shHold" class="${s.held === v.id ? 'on' : ''}" ${s.phase !== 'prep' ? 'disabled' : ''}><b>${s.held === v.id ? 'Held for next round' : 'Hold for next round'}</b><small>Keeps this ship on offer</small></button>`}
       </div>
       ${signatureBlock(v)}${rolesBlock(v.roles)}${statsGrid(st)}${v.refits.length ? fitChips(v.refits) : ''}<div class="note">${esc(v.note)}</div>${fileBlock(v.id)}`;
@@ -583,7 +583,7 @@ function openSheet(what, quiet) {
       <h2 style="color:var(--amber)">${s.camp ? 'Long Ear' : 'The colony'}</h2>
       <div class="sub">${c.hp}/${COLONY.hp} hull · ${c.known ? 'Known to the hunter' : 'Not yet found by the hunter'}</div>
       <div class="roleline">Domes on the ice holding the records that would lead the hunter to Earth. Every ${COLONY.exposurePerDamage} damage adds 1 Exposure. ${s.camp ? 'If it falls, the moon falls with it.' : 'If it falls, the run is lost.'}</div>
-      <div class="roleline">Bulkheads seal after ${COLONY.perFight} damage in one fight. The main fleet in round ${lastRound(s)} can break them. The domes mend ${LEVELS[s.level].mend} by themselves each round, and once seen, later waves come straight for them.</div>`;
+      <div class="roleline">Bulkheads seal after ${COLONY.perFight} damage in one fight. The main fleet in round ${roundCount(s)} can break them. The domes mend ${LEVELS[s.level].mend} by themselves each round, and once seen, later waves come straight for them.</div>`;
     if (s.phase === 'prep') html += `<div class="row" style="margin-top:10px"><button class="primary" id="shColRepair" ${c.hp >= COLONY.hp || s.flux < cost ? 'disabled' : ''}><b>Patch domes · ${cost} Flux</b><small>+${Math.min(COLONY.repairPer, COLONY.hp - c.hp) || COLONY.repairPer} hull</small></button></div>`;
   } else if (what.site != null) {
     const i = what.site, d = s.defences.find(x => x.site === i);
@@ -606,7 +606,7 @@ function openSheet(what, quiet) {
   } else if (what.gauge) {
     const inc = G.incomePreview(s);
     const [name, now, text] = s.duel ? (what.gauge === 'flux' ? ['Flux', String(s.flux), 'Everyone on the list gets the same Flux for ships and refits. Everything goes back for what it cost, so you can try things out.'] : ['Fleet', G.deployed(s).length + ' placed', 'Up to six ships. Ships in reserve do not fight.']) : {
-      round: ['Round', s.round + ' of ' + lastRound(s), `Survive ${lastRound(s)} waves. The last one is the hunter's main fleet. Bigger ships open in rounds ${G.levelRound(s, 2)} and ${G.levelRound(s, 3)}.`],
+      round: ['Round', roundNo(s) + ' of ' + roundCount(s), `Survive ${roundCount(s)} waves. The last one is the hunter's main fleet. ${s.from ? `The biggest ships open in round ${Math.max(1, roundNo(s, G.levelRound(s, 3)))}.` : `Bigger ships open in rounds ${G.levelRound(s, 2)} and ${G.levelRound(s, 3)}.`}`],
       flux: ['Flux', String(s.flux), `Pays for ships, refits, repairs and defences. You get ${inc.base} next round, ${RULES.winBonus} more after a win, and 1 for every ${RULES.interestPer} you save, up to ${RULES.interestMax}.`],
       energy: ['Energy', G.energyLeft(s) + ' of ' + G.energyMax(s), `Pays for scans and for moving ships that have already fought. It refills every round and cannot be banked. A new ship's first placement is free.${G.ordersOn(s) ? ' ' + Orders.note : ''}`],
       exposure: ['Exposure', s.exposure + ' of 100', `How close the hunter is to finding Earth. At 100 the run is lost. A wave that gets through adds ${G.lossBase(s, false)}, or ${G.lossBase(s, true)} for the last one. Hunter ships that get away and damage to the colony add more.`],
@@ -688,9 +688,10 @@ function titleScreen() {
       </div>
       <div class="title-foot">
         <div class="levels" role="group" aria-label="Difficulty">${Object.entries(LEVELS).map(([k, l]) => `<button data-level="${k}">${l.name}</button>`).join('')}</div>
+        ${Replay.canShort() ? '<div class="levels lengths" role="group" aria-label="Length"><button data-length="full">Full · 8 waves</button><button data-length="short">Short · 6 waves</button></div>' : ''}
         <p class="lvl-blurb" id="lvlBlurb"></p>
         <div class="opts">
-          ${saved ? `<button class="primary" id="tCont"><b>Continue · round ${saved.round} →</b></button><button class="outline" id="tPlay"><b>New run</b></button>` : '<button class="primary" id="tPlay"><b>Play →</b></button>'}
+          ${saved ? `<button class="primary" id="tCont"><b>Continue · round ${roundNo(saved)} of ${roundCount(saved)} →</b></button><button class="outline" id="tPlay"><b>New run</b></button>` : '<button class="primary" id="tPlay"><b>Play →</b></button>'}
           ${War.titleRow()}${Replay.titleRow()}${Rivals.titleRow()}
           <div class="trio"><button id="tWatch">Watch</button><button id="tHelp">How to play</button><button id="tSet">Settings</button></div>
         </div>
@@ -701,13 +702,19 @@ function titleScreen() {
   const setLevel = k => {
     app.level = k;
     for (const b of document.querySelectorAll('[data-level]')) { b.classList.toggle('on', b.dataset.level === k); b.setAttribute('aria-pressed', b.dataset.level === k); }
-    $('lvlBlurb').textContent = LEVELS[k].blurb;
+    $('lvlBlurb').textContent = short && Replay.canShort() ? LEVELS[k].blurb + ' Skips the two quiet waves and buys your fleet at once.' : LEVELS[k].blurb;
   };
-  setLevel(lvl || settings.level);
   for (const b of document.querySelectorAll('[data-level]')) b.onclick = () => { setLevel(b.dataset.level); settings.level = app.level; saveSettings(); };
+  // The length, like the level, can come from a shared link.
+  const shared = Replay.extrasFromHash(location.hash);
+  let short = shared === undefined ? settings.length === 'short' : !!(shared && shared.q);
+  const setLength = () => { for (const b of document.querySelectorAll('[data-length]')) { const on = (b.dataset.length === 'short') === short; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } setLevel(app.level); };
+  app.level = lvl || settings.level; setLength();
+  for (const b of document.querySelectorAll('[data-length]')) b.onclick = () => { short = b.dataset.length === 'short'; settings.length = b.dataset.length; saveSettings(); setLength(); };
+  const chosen = () => { const x = { ...(shared === undefined ? Replay.freshExtras() : shared) }; if (Replay.canShort()) { delete x.q; if (short) x.q = 1; } return Object.keys(x).length ? x : null; };
   if (saved) $('tCont').onclick = () => startRun('play', saved.seed, saved.level, saved);
-  $('tPlay').onclick = () => startRun('play', undefined, app.level);
-  $('tWatch').onclick = () => startRun('watch', undefined, app.level);
+  $('tPlay').onclick = () => startRun('play', undefined, app.level, null, chosen());
+  $('tWatch').onclick = () => startRun('watch', undefined, app.level, null, chosen());
   Replay.bindTitle(); Rivals.bindTitle(); War.bindTitle();
   $('tHelp').onclick = helpScreen;
   $('tSet').onclick = settingsScreen;
@@ -1149,10 +1156,10 @@ function launch() {
       view.arrive(false);
       // The wave falls out of transfer orbit, one hull after another.
       wave.forEach((u, i) => { if (!cut) view.enter(keyOf(u), 'drop', 0.25 + i * 0.09); });
-      banner(Replay.sectorName(s) || Fields.fieldName(s) || 'Round ' + s.round + ' of ' + lastRound(s), 'Contact: ' + BEARINGS[w.approach].name, '', hold ? 1250 : 1700); sound.play('alarm'); buzz(30);
+      banner(Replay.sectorName(s) || Fields.fieldName(s) || 'Round ' + roundNo(s) + ' of ' + roundCount(s), 'Contact: ' + BEARINGS[w.approach].name, '', hold ? 1250 : 1700); sound.play('alarm'); buzz(30);
       sound.setMood('fight', s.exposure / 100);
     };
-    hold = app.speed >= 4 ? 0 : Intro.openFight(s, r.battle, G.approachDirOf(s), s.round === 1, contact);
+    hold = app.speed >= 4 ? 0 : Intro.openFight(s, r.battle, G.approachDirOf(s), roundNo(s) === 1, contact);
     if (hold) { app.intro = hold / rate; wave.forEach(u => view.enter(keyOf(u), 'drop', 99)); } else contact();
   }
   const callouts = wait => scheduleOpeningPowers(r.battle, prePos, wait);
@@ -1358,7 +1365,7 @@ function showResult() {
   app.battle = null;
   if (app.mode === 'play') {
     if (s.phase === 'over' && s.camp) { if (settings.remember !== false) saveNotes(keepNotes(s, loadNotes())); refresh(); return War.finished(s); }
-    if (s.phase === 'over') { if (settings.remember !== false) saveNotes(keepNotes(s, loadNotes())); clearRun(slotOf(s)); app.rec = recordRun({ won: s.over.won, clean: s.over.won && b.result === 'win', round: s.round, exposure: s.exposure }); app.extras = Replay.settle(s, { clean: s.over.won && b.result === 'win' }); }
+    if (s.phase === 'over') { if (settings.remember !== false) saveNotes(keepNotes(s, loadNotes())); clearRun(slotOf(s)); app.rec = recordRun({ won: s.over.won, clean: s.over.won && b.result === 'win', round: roundNo(s), exposure: s.exposure }); app.extras = Replay.settle(s, { clean: s.over.won && b.result === 'win' }); }
     else saveRun(s);
   }
   if (s.phase === 'over') { stopWatch(); return endScreen(res.entry); }
@@ -1392,7 +1399,7 @@ function debrief(e) {
   notes += Replay.reportNote(e) + Fields.report(e) + Orders.report(e);
   const n = Story.fieldNotes(s, e);
   if (app.mode === 'play') saveRun(s);
-  showModal(`${e.round === lastRound(s) - 1 ? scene('gate') : ''}<div class="eyebrow">Debrief / round ${e.round} of ${lastRound(s)}</div>
+  showModal(`${e.round === lastRound(s) - 1 ? scene('gate') : ''}<div class="eyebrow">Debrief / round ${roundNo(s, e.round)} of ${roundCount(s)}</div>
     <h1 class="${won ? 'win' : 'loss'}">${won ? 'Wave stopped' : 'The wave got through'}</h1>
     <div class="tally">
       <div><b class="${won ? 'cool' : ''}">${e.kills}/${e.waveSize}</b><small>Destroyed</small></div>
@@ -1439,7 +1446,7 @@ function takeRoute(id) {
 function roundOpens(s, inc, hpWas) {
   if (app.mode === 'play') app.tab = s.fleet.length < G.cap(s) + 1 ? 'vault' : 'fleet';
   const mended = s.colony.hp - hpWas;
-  toast(`Round ${s.round}: +${inc.base + inc.win + inc.interest} Flux${mended > 0 ? ', domes mend ' + mended : ''}`);
+  toast(`Round ${roundNo(s)}: +${inc.base + inc.win + inc.interest} Flux${mended > 0 ? ', domes mend ' + mended : ''}`);
   const opened = Object.entries(VAULT_LEVEL_ROUND).find(([lv]) => +lv > 1 && G.levelRound(s, lv) === s.round);
   // Later notes wait their turn, and are dropped if the player has already launched.
   const later = (ms, msg) => setTimeout(() => {
@@ -1482,7 +1489,7 @@ function endScreen(e) {
     ${app.mode === 'play' ? Replay.endBlock(s, app.extras) : ''}
     <div class="sect">Your fleet's damage</div>${damageBars(career(s).slice(0, 6))}
     <div class="sect">Rounds</div>
-    <div class="ledger">${s.history.map(h => `<div><span>R${h.round} · ${h.result === 'win' ? 'Stopped' : 'Breach'} · ${esc(BEARINGS[h.approach].name)}</span><span>+${h.gained ?? h.exposureDelta}</span></div>`).join('')}${lastSplit(s)}</div>
+    <div class="ledger">${s.history.map(h => `<div><span>R${roundNo(s, h.round)} · ${h.result === 'win' ? 'Stopped' : 'Breach'} · ${esc(BEARINGS[h.approach].name)}</span><span>+${h.gained ?? h.exposureDelta}</span></div>`).join('')}${lastSplit(s)}</div>
     <div class="opts">
       <button class="primary" id="eAgain"><b>Play again →</b></button>
       <button class="outline" id="eLevel" style="display:none"></button>
@@ -1528,7 +1535,7 @@ async function runWatch() {
     closeModal();
     while (s.phase !== 'over') {
       if (s.phase === 'prep') {
-        caption('Round ' + s.round + '. ' + (s.wave.voice || s.wave.lines[0]));
+        caption('Round ' + roundNo(s) + '. ' + (s.wave.voice || s.wave.lines[0]));
         await wait(2600, token);
         if (s.sector && !s.sector.pick) { const r = chooseSector(s, s.sector.options[0]); caption(r.msg); refresh(); await wait(1900, token); }
         if (s.field) { caption(Fields.caption(s)); await wait(3000, token); }
